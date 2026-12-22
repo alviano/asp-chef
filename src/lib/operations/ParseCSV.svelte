@@ -34,11 +34,21 @@
         const data = csv.Sheets[csv.SheetNames[0]]["!data"];
         return data.map((row_data, row) => {
             return row_data.map((value, col) => {
-                return `${options.output_predicate}(${row + 1},${col + 1},${value.t === 'n' ?
-                    (Number.isInteger(value.v) ? value.v : `real("${value.v}")`) :
-                    '"' + value.v.replaceAll('\\', '\\\\"').replaceAll('"', '\\"').replaceAll('\n', '\\n') + '"'}).`;
+                return `${options.output_predicate}(${row + 1},${col + 1},${cell2term(value)}).`;
             }).join('\n');
         }).join('\n');
+    }
+
+    const NUMBER = /^[-+]?(\d+(\.\d*)?|\.\d+)([eE][-+]?\d+)?$/;
+
+    // Numbers written as numbers are mapped to integers or real("..."); anything else is a string as written
+    // (xlsx also reads booleans, errors like #N/A, and dates, which would be turned into serial numbers).
+    function cell2term(value) {
+        const text = value.t === 's' ? value.v : (value.w ?? String(value.v));
+        if (value.t === 'n' && NUMBER.test(text.trim())) {
+            return Number.isInteger(value.v) ? value.v : `real("${value.v}")`;
+        }
+        return '"' + text.replaceAll('\\', '\\\\').replaceAll('"', '\\"').replaceAll('\n', '\\n') + '"';
     }
 
     Recipe.register_operation_type(operation, async (input, options, index) => {

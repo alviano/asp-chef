@@ -26,7 +26,7 @@
                     new_part.push(atom);
                 }
                 try {
-                    const images = await generate_images(atom, index, part, options.multistage, id);
+                    const images = await generate_images(atom, index, part, options.multistage);
                     const new_atoms = Utils.parse_atoms(images.map(image => `${options.output_predicate}("${image}")`));
                     new_part.push(...new_atoms);
                 } catch (error) {

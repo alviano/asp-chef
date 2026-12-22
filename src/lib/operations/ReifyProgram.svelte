@@ -84,6 +84,6 @@
                     lineWrapping={true}
                     onchange={edit}
         />
-        <pre type="textarea" class="d-test">{options.content}</pre>
+        <pre class="d-test">{options.content}</pre>
     </div>
 </Operation>

@@ -74,4 +74,24 @@ cell(2,4,4).
         `);
     });
 
+
+    test("booleans, errors and dates are kept as written", async () => {
+        await check(recipe, `
+TRUE #N/A 2024-01-31
+        `, 'SPACE', 'cell',`
+cell(1,1,"TRUE").
+cell(1,2,"#N/A").
+cell(1,3,"2024-01-31").
+        `);
+    });
+
+    test("backslashes and quotes are escaped", async () => {
+        await check(recipe, `
+a\\b "say ""hi"""
+        `, 'SPACE', 'cell',`
+cell(1,1,"a\\\\b").
+cell(1,2,"say \\"hi\\"").
+        `);
+    });
+
 });

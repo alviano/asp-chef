@@ -2,8 +2,7 @@
     import {Option, Recipe} from "$lib/recipe";
     import {Dumbo} from "$lib/operations/@dumbo/dumbo";
     import {Base64} from "js-base64";
-    import {get} from "svelte/store";
-    import {clingo_remote_uuid} from "$lib/stores.js";
+    import {settings} from "$lib/state.svelte";
     import {Utils} from "$lib/utils.js";
 
     const operation = "@dumbo/Pasta";
@@ -30,7 +29,7 @@
                     input_part.push(atom);
                 });
                 const json = await Dumbo.fetch("pasta/", {
-                    uuid: get(clingo_remote_uuid),
+                    uuid: settings.clingo_remote_uuid,
                     program: program.join('\n'),
                     output_predicate: options.output_predicate,
                     bound_multiplier: options.bound_multiplier,

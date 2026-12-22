@@ -1,12 +1,10 @@
 # Migrating components to Svelte 5 runes
 
-The project runs on Svelte 5, but most components still use the legacy syntax (`export let`, `$:`, `on:click`, `<slot>`).
-Components are migrated one at a time; legacy and runes components work together.
-This file collects the rules learned so far.
+The project was migrated from the legacy Svelte syntax (`export let`, `$:`, `on:click`, `<slot>`, stores) to runes.
+This file collects the rules learned while migrating, which also apply to new components.
 
-Status: every component is in runes mode. Outside `src/lib/operations/`, `svelte.config.js` forces it
-(`compilerOptions.runes`), so legacy syntax there is a compile error; operations are in runes mode because they use
-runes (`Filter.svelte` and `Output.svelte` are small examples).
+Status: every component is in runes mode, and `svelte.config.js` forces it (`compilerOptions.runes`), so legacy
+syntax is a compile error. `Filter.svelte` and `Output.svelte` are small examples of operations.
 
 ## Using `migrate()` from `svelte/compiler`
 
@@ -77,26 +75,19 @@ calls `recipe.set(...)`, the component (and `Operation.svelte`/`IngredientHeader
 - Outside (the `Recipe` class, panels, modals), create a new options object: see `Recipe._toggle_common_option`.
 
 Svelte warns `binding_property_non_reactive` in the browser console for these bindings: options are plain objects
-from the `recipe` store, not `$state`. The warning is expected until the recipe store is moved to `$state`
-(planned with the stores refactoring); at that point, `Recipe.process` must pass `$state.snapshot(...)` of options
-to operations, as proxies cannot be sent to web workers.
+from the `recipe` store, not `$state`. This is intended: the recipe stays a store (see "Shared state").
 
-### Slots: content received with `<slot>` from legacy components
+### Content of components: snippets and `{@render}`
 
-Legacy components pass named content as legacy slots (`slot="value"`), which a runes component can only render with
-`<slot name="value" />`; `{@render value()}` would not see them. `<slot>` also renders snippets passed by runes
-components (Svelte sets `$$slots.value = true` and `<slot>` falls back to the `value` prop), so it serves both.
-Mixing `<slot>` and `{@render}` in one component is a compile error.
+No component of the project uses `<slot>`. Content is passed as snippets: the children, or `{#snippet name()}`
+inside the component tag. `Popover.svelte` takes `value` and `title` as a string or as a snippet.
 
-`Operation.svelte` uses `{@render children?.()}`, `{@render output?.()}` and `{@render description?.()}`, as every
-operation is migrated. `Popover.svelte` still uses `<slot>`: two callers pass `slot="value"` because a snippet named
-`value` would clash with a variable `value` (the `value` prop of `Popover`, the bound `value` in `InputPanel.svelte`).
+A snippet declared inside a component tag is in scope for the whole content of that tag, and shadows any variable
+with the same name: `InputPanel.svelte` names its `value` prop `input_value` locally, so that the popover content
+can be a snippet named `value`.
 
-### Passing content to legacy components from runes components
-
-`slot="..."` still works from a runes component, and snippets work too: a `<slot name="x">` in the child renders a
-snippet `x`. Beware of children having a prop with the same name as a slot: `Popover.svelte` has both a `value`
-(and `title`) string prop and slot, and tells a snippet apart from the string by its type.
+`slot="..."` is still needed to pass content to third-party legacy components (e.g., `<span slot="title">` for the
+sveltestrap `Popover`).
 
 ### Side effects of `$:` statements
 
@@ -120,10 +111,22 @@ to web workers (`DataCloneError`). Use `$state.raw` for data owned by stores or 
 `+OperationsList.svelte`). As `$state.raw` compares by identity and stores are often updated in place,
 `RecipePanel.svelte` copies each ingredient when the store changes, and compares ingredients by `id`.
 
+### Shared state
+
+`$lib/state.svelte.ts` holds the state shared by components and modules, as `$state` objects: `ui` (state of the
+session, e.g. `ui.pause_baking`, `ui.recipe_input`) and `settings` (persisted in the local storage by an effect,
+e.g. `settings.server_url`). Read and assign them directly, also from `.ts` modules (`settings.server_url`,
+`ui.encode_input = true`); `bind:value={settings.baking_delay}` works.
+
+The recipe is the only store left (`$lib/stores`): it is replaced as a whole by the `Recipe` class, read with `get()`
+outside components, and its options are sent to web workers, so it must not be a deep proxy.
+
 ### Don't call functions that write state in the template
 
 `{#await load()}` runs `load()` in an effect: if `load()` reads and writes `$state` synchronously, the block
 depends on that state and starts over at each write. Start the promise in the script (`const loading = load();`).
+This includes state written indirectly: `Recipe.process` writes `ui.errors_at_index` and `ui.processing_index`, and
+`{#await process()}` made the `/headless` page process the recipe in an endless loop once they became `$state`.
 
 ## Checks
 

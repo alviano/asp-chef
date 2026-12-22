@@ -83,7 +83,7 @@
                     lineWrapping={true}
                     onchange={edit}
         />
-        <pre type="textarea" class="d-test">{options.rules}</pre>
+        <pre class="d-test">{options.rules}</pre>
     </div>
     <InputGroup>
         <InputGroupText># of models</InputGroupText>

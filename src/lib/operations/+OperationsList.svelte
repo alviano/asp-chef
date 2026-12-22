@@ -2,7 +2,7 @@
     import {Recipe} from "$lib/recipe";
     import {Input} from "@sveltestrap/sveltestrap";
     import {onDestroy, onMount, tick, untrack} from "svelte";
-    import {keydown} from "dumbo-svelte";
+    import {keydown} from "$lib/dumbo";
     import Popover from "$lib/Popover.svelte";
     import {Utils} from "$lib/utils";
     import {consts} from "$lib/consts";

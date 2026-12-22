@@ -25,8 +25,8 @@
     import {Button, Icon, Input, InputGroup, InputGroupText} from "@sveltestrap/sveltestrap";
     import Operation from "$lib/Operation.svelte";
     import {onDestroy, onMount} from "svelte";
-    import {Tooltip} from "dumbo-svelte";
-    import {readonly_ingredients} from "$lib/stores";
+    import {Tooltip} from "$lib/dumbo";
+    import {ui} from "$lib/state.svelte";
 
     let {
         id,
@@ -36,7 +36,7 @@
         keybinding
     } = $props();
 
-    let readonly = $derived((options && options.readonly) || $readonly_ingredients);
+    let readonly = $derived((options && options.readonly) || ui.readonly_ingredients);
     let min = $state.raw(-999_999);
     let max = $state.raw(999_999);
 
@@ -136,7 +136,7 @@
         <div >
             {#if readonly && options.label}
                 <InputGroup>
-                    <Input readonly="true" value={options.label} />
+                    <Input readonly value={options.label} />
                     <Button size="sm" title="Start" disabled={options.value <= min} onclick={() => start()}>
                         <Icon name="skip-start" />
                     </Button>

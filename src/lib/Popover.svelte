@@ -1,53 +1,57 @@
-<script>
+<script lang="ts">
+  import type {Snippet} from "svelte";
   import { Popover } from "@sveltestrap/sveltestrap";
   import newUniqueId from 'locally-unique-id-generator';
-  import {show_help} from "$lib/stores";
+  import {ui} from "$lib/state.svelte";
 
-  /*
-   * Content is received with <slot> elements (deprecated in Svelte 5) because legacy components pass it as
-   * slot="value" and slot="title" (see SVELTE5_MIGRATION.md); <slot> also renders snippets passed by runes components.
-   * `value` and `title` are also string props: a snippet with the same name is told apart by its type.
-   */
+  interface Props {
+    // the element showing the popover: the children (wrapped in a span), or the element with this id
+    id?: string | null;
+    children?: Snippet;
+    // content and title of the popover: a string, or a snippet
+    value?: string | Snippet | null;
+    title?: string | Snippet;
+    placement?: 'left' | 'top' | 'bottom' | 'right' | 'auto';
+    trigger?: 'click' | 'hover' | 'focus';
+    isOpen?: boolean | null;
+    block?: boolean | null;
+    class?: string;
+  }
+
   let {
     id = null,
+    children,
     value = null,
+    title = '',
     placement = 'top',
     trigger = 'hover',
-    title = '',
     isOpen = null,
     block = null,
     class: className = undefined,
-  } = $props();
+  }: Props = $props();
 
   const random_id = newUniqueId();
   let _id = $derived(id || random_id);
 </script>
 
+{#snippet string_or_snippet(content: string | Snippet | null)}
+  {#if typeof content === 'function'}
+    {@render content()}
+  {:else if content}
+    {content}
+  {/if}
+{/snippet}
+
 {#if id}
-  <!-- svelte-ignore slot_element_deprecated -->
-  <slot class={block ? 'd-block' : 'd-inline-block'} />
+  {@render children?.()}
 {:else}
   <span id={_id} class={block ? 'd-block' : 'd-inline-block'}>
-    <!-- svelte-ignore slot_element_deprecated -->
-    <slot />
+    {@render children?.()}
   </span>
 {/if}
-{#if $show_help}
+{#if ui.show_help}
   <Popover target={_id} {placement} {trigger} {isOpen} class={className}>
-    <span slot="title">
-      {#if typeof title === 'string' && title}
-        {title}
-      {:else}
-        <!-- svelte-ignore slot_element_deprecated -->
-        <slot name="title" />
-      {/if}
-    </span>
-
-    {#if typeof value === 'string' && value}
-      {value}
-    {:else}
-      <!-- svelte-ignore slot_element_deprecated -->
-      <slot name="value" />
-    {/if}
+    <span slot="title">{@render string_or_snippet(title)}</span>
+    {@render string_or_snippet(value)}
   </Popover>
 {/if}

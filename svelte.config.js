@@ -42,11 +42,10 @@ const config = {
     },
 
     compilerOptions: {
-        // Runes mode everywhere except in libraries and in operations, which are migrated one at a time
-        // (see SVELTE5_MIGRATION.md); there, runes mode is enabled by using runes. Can be removed when all is migrated.
+        // Runes mode for the project, so that legacy syntax is a compile error; libraries choose their own mode
         runes: ({ filename }) => {
             const path = filename.split(/[/\\]/).join('/');
-            return path.includes('node_modules/') || path.includes('src/lib/operations/') ? undefined : true;
+            return path.includes('node_modules/') ? undefined : true;
         }
     },
 

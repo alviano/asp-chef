@@ -51,7 +51,7 @@
     $effect.pre(() => {
         filter;  // dependencies of the legacy `$:` statement
         untrack(() => {
-            get_operations(filter);
+            get_operations();
         });
     });
 </script>

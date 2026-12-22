@@ -11,17 +11,7 @@
         ModalFooter,
         ModalHeader
     } from "@sveltestrap/sveltestrap";
-    import {
-        baking_delay,
-        server_url,
-        github_api_token,
-        github_path,
-        github_repository,
-        github_username,
-        input_height,
-        io_panel_width,
-        operations_panel_width
-    } from "$lib/stores";
+    import {settings} from "$lib/state.svelte";
     import {consts} from "$lib/consts";
 
     /**
@@ -41,46 +31,46 @@
     <ModalHeader {toggle}>Options</ModalHeader>
     <ModalBody>
         <FormGroup>
-            <Label>Operations panel ({$operations_panel_width}%)</Label>
+            <Label>Operations panel ({settings.operations_panel_width}%)</Label>
             <Input
                     type="range"
                     name="operations"
                     min={consts.OPERATIONS_PANEL_MIN_VALUE}
                     max={consts.OPERATIONS_PANEL_MAX_VALUE}
-                    bind:value={$operations_panel_width}
+                    bind:value={settings.operations_panel_width}
                     step={1}
             />
         </FormGroup>
         <FormGroup>
-            <Label>I/O panel ({$io_panel_width}%)</Label>
+            <Label>I/O panel ({settings.io_panel_width}%)</Label>
             <Input
                     type="range"
                     name="io"
                     min={consts.IO_PANEL_MIN_VALUE}
                     max={consts.IO_PANEL_MAX_VALUE}
-                    bind:value={$io_panel_width}
+                    bind:value={settings.io_panel_width}
                     step={1}
             />
         </FormGroup>
         <FormGroup>
-            <Label>Input height ({$input_height}%)</Label>
+            <Label>Input height ({settings.input_height}%)</Label>
             <Input
                     type="range"
                     name="height"
                     min={consts.INPUT_HEIGHT_MIN_VALUE}
                     max={consts.INPUT_HEIGHT_MAX_VALUE}
-                    bind:value={$input_height}
+                    bind:value={settings.input_height}
                     step={1}
             />
         </FormGroup>
         <FormGroup>
-            <Label>Baking delay ({$baking_delay}ms)</Label>
+            <Label>Baking delay ({settings.baking_delay}ms)</Label>
             <Input
-                    type="delay"
-                    name="io"
+                    type="range"
+                    name="delay"
                     min={consts.BAKING_DELAY_MIN_VALUE}
                     max={consts.BAKING_DELAY_MAX_VALUE}
-                    bind:value={$baking_delay}
+                    bind:value={settings.baking_delay}
                     step={50}
             />
         </FormGroup>
@@ -88,7 +78,7 @@
             <Label>Server</Label>
             <Input
                     name="server"
-                    bind:value={$server_url}
+                    bind:value={settings.server_url}
             />
         </FormGroup>
         <FormGroup>
@@ -96,7 +86,7 @@
             <Input
                     type="password"
                     name="github-token"
-                    bind:value={$github_api_token}
+                    bind:value={settings.github_api_token}
             />
         </FormGroup>
         <FormGroup>
@@ -104,12 +94,12 @@
             <InputGroup>
                 <Input
                         name="github-username"
-                        bind:value={$github_username}
+                        bind:value={settings.github_username}
                         placeholder="username"
                 />
                 <Input
                         name="github-repository"
-                        bind:value={$github_repository}
+                        bind:value={settings.github_repository}
                         placeholder="repository"
                 />
             </InputGroup>
@@ -117,7 +107,7 @@
                 <InputGroupText>/</InputGroupText>
                 <Input
                         name="github-path"
-                        bind:value={$github_path}
+                        bind:value={settings.github_path}
                         placeholder="path"
                 />
             </InputGroup>

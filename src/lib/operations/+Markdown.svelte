@@ -1,10 +1,10 @@
 <script>
-    import {mount, onMount, tick} from "svelte";
+    import {onMount, tick} from "svelte";
     import {consts} from "$lib/consts";
     import {Base64} from "js-base64";
     import {Utils} from "$lib/utils";
     import renderMathInElement from 'katex/dist/contrib/auto-render.mjs';
-    import QrCode from "svelte-qrcode";
+    import QRious from "qrious";
 
     let {
         part,
@@ -53,12 +53,11 @@
                 element.innerHTML = "";
                 element.removeAttribute("href");
                 element.removeAttribute("target");
-                mount(QrCode, {
-                    target: element,
-                    props: {
-                        value: content,
-                    },
-                });
+                const image = document.createElement('img');
+                image.className = 'qrcode';
+                image.alt = content;
+                image.src = new QRious({value: content, size: 200, level: 'L', padding: 0}).toDataURL('image/jpeg');
+                element.appendChild(image);
             });
     });
 </script>

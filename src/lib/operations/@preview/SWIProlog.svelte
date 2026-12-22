@@ -14,7 +14,8 @@
 
     async function answer(program, query) {
         const swipl = await SWIPL({ arguments: ["-q"] });
-        const prolog = swipl.prolog;
+        // any: the declarations of swipl-wasm lack load_string(), Query.close() and the iteration of queries
+        const prolog = /** @type {any} */ (swipl.prolog);
 
         await prolog.load_string(program);
 

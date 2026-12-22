@@ -2,19 +2,10 @@
     import {Recipe} from "$lib/recipe";
     import {flip} from "svelte/animate";
     import {dndzone} from "svelte-dnd-action";
-    import {
-        clingo_remote_on,
-        drag_disabled,
-        errors_at_index, github_path,
-        pause_baking,
-        readonly_ingredients,
-        recipe,
-        show_help,
-        show_ingredient_details,
-        show_ingredient_headers,
-    } from "$lib/stores";
+    import {recipe} from "$lib/stores";
+    import {settings, ui} from "$lib/state.svelte";
     import {Badge, Button, ButtonGroup, Card, CardBody, CardHeader, CardTitle, Icon, Input, InputGroup} from "@sveltestrap/sveltestrap";
-    import {keydown} from "dumbo-svelte";
+    import {keydown} from "$lib/dumbo";
     import Popover from "$lib/Popover.svelte";
     import {Utils} from "$lib/utils";
     import Nop from "$lib/operations/Nop.svelte";
@@ -51,7 +42,7 @@
 
     async function copy_short_url() {
         Utils.confirm({
-            message: `The recipe contains no sensitive information and I want to create a short URL (path ${$github_path}) for it.`,
+            message: `The recipe contains no sensitive information and I want to create a short URL (path ${settings.github_path}) for it.`,
             onconfirm: async () => {
                 try {
                     const url = await Recipe.shorten_link(Recipe.as_url().replace("http://localhost:5188", "https://asp-chef.alviano.net"));
@@ -65,28 +56,28 @@
     }
 
     function toggle_show_help() {
-        $show_help = !$show_help;
+        ui.show_help = !ui.show_help;
     }
 
     function toggle_readonly_ingredients() {
-        $readonly_ingredients = !$readonly_ingredients;
+        ui.readonly_ingredients = !ui.readonly_ingredients;
         rerun_recipe();
     }
 
     function toggle_show_ingredient_headers() {
-        $show_ingredient_headers = !$show_ingredient_headers;
+        ui.show_ingredient_headers = !ui.show_ingredient_headers;
     }
 
     function toggle_show_details() {
-        $show_ingredient_details = !$show_ingredient_details;
+        ui.show_ingredient_details = !ui.show_ingredient_details;
         rerun_recipe();
     }
 
     function toggle_pause_baking() {
-        $pause_baking = !$pause_baking;
-        $errors_at_index.length = 0;
+        ui.pause_baking = !ui.pause_baking;
+        ui.errors_at_index.length = 0;
         Recipe.invalidate_cached_output(0);
-        Utils.snackbar("Baking " + ($pause_baking ? "disabled" : "enabled"), { position: "is-top-left" });
+        Utils.snackbar("Baking " + (ui.pause_baking ? "disabled" : "enabled"), { position: "is-top-left" });
     }
 
     function remove_all() {
@@ -99,14 +90,14 @@
     }
 
     function fix_ingredient(index, id) {
-        const operation = document.querySelector(`div[data-fix-ingredient-index='${index}'] input`).value;
+        const operation = /** @type {HTMLInputElement} */ (document.querySelector(`div[data-fix-ingredient-index='${index}'] input`)).value;
         Recipe.fix_operation(id, index, operation);
     }
 
     // Not $state: a deep proxy would give operations proxies of their options, so that edits would not reach the
     // recipe store and options could not be sent to web workers.
     let items = $state.raw([]);
-    let dragDisabled = $derived($drag_disabled);
+    let dragDisabled = $derived(ui.drag_disabled);
     
     const flipDurationMs = 300;
     async function handleDndConsider(e) {
@@ -190,7 +181,7 @@
                             </div>
                         {/snippet}
                         <Button size="sm"
-                                outline={!$show_help}
+                                outline={!ui.show_help}
                                 onclick={() => toggle_show_help()}>
                             <Icon name="question-square" />
                         </Button>
@@ -214,9 +205,9 @@
                             </div>
                         {/snippet}
                         <Button size="sm"
-                                color={$clingo_remote_on ? "warning" : "secondary"}
-                                outline={!$clingo_remote_on}
-                                onclick={() => $clingo_remote_on = !$clingo_remote_on}>
+                                color={settings.clingo_remote_on ? "warning" : "secondary"}
+                                outline={!settings.clingo_remote_on}
+                                onclick={() => settings.clingo_remote_on = !settings.clingo_remote_on}>
                             <Icon name="cloud-check" />
                         </Button>
                     </Popover>
@@ -258,7 +249,7 @@
                         {/snippet}
                         <Button size="sm"
                                 color="secondary"
-                                outline={!$show_ingredient_details}
+                                outline={!ui.show_ingredient_details}
                                 onclick={() => toggle_show_details()}>
                             <Icon name="binoculars" />
                         </Button>
@@ -274,7 +265,7 @@
                         {/snippet}
                         <Button size="sm"
                                 color="secondary"
-                                outline={$readonly_ingredients}
+                                outline={ui.readonly_ingredients}
                                 onclick={() => toggle_readonly_ingredients()}>
                             <Icon name="pencil" />
                         </Button>
@@ -289,8 +280,8 @@
                         {/snippet}
                         <Button size="sm"
                                 color="secondary"
-                                outline={!$show_ingredient_headers}
-                                onclick={(event) => {event.target.id === "number_of_hidden_headers_badge" ? hidden_headers = true : toggle_show_ingredient_headers()}}>
+                                outline={!ui.show_ingredient_headers}
+                                onclick={(event) => {/** @type {HTMLElement} */ (event.target).id === "number_of_hidden_headers_badge" ? hidden_headers = true : toggle_show_ingredient_headers()}}>
                             <Icon name="arrow-down-up" />
                             <Badge id="number_of_hidden_headers_badge">{$recipe ? Recipe.number_of_hidden_headers : 0}</Badge>
                         </Button>
@@ -303,8 +294,8 @@
                             </div>
                         {/snippet}
                         <Button size="sm"
-                                color={$pause_baking ? "danger" : "secondary"}
-                                outline={!$pause_baking}
+                                color={ui.pause_baking ? "danger" : "secondary"}
+                                outline={!ui.pause_baking}
                                 onclick={() => toggle_pause_baking()}
                                 data-testid="RecipePanel-pause-baking"
                         >
@@ -364,7 +355,7 @@
     <CardBody class="p-0" style="background-color: lightgray;">
         <section style="padding-bottom: 20em;" use:dndzone="{{items, dragDisabled, flipDurationMs}}" onconsider={handleDndConsider} onfinalize={handleDndFinalize}>
             {#each items as item, index (item.id)}
-                <div animate:flip="{{duration: flipDurationMs}}" class:mt-1={$show_ingredient_headers && !item.options.hide_header}>
+                <div animate:flip="{{duration: flipDurationMs}}" class:mt-1={ui.show_ingredient_headers && !item.options.hide_header}>
                     {#if Recipe.is_remote_javascript_operation(item.operation)}
                         <Javascript remote_name={item.operation} id={item.id} options={item.options} {index} add_to_recipe={undefined} keybinding={undefined} />
                     {:else if Recipe.is_remote_recipe_operation(item.operation)}

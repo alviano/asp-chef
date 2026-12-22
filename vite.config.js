@@ -2,7 +2,6 @@ import { sveltekit } from '@sveltejs/kit/vite';
 import { svelteTesting } from '@testing-library/svelte/vite';
 import { defineConfig } from 'vite';
 
-/** @type {import('vite').UserConfig} */
 const config = defineConfig(({ command, mode }) => {
     const isProduction = command === 'build';
 

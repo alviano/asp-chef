@@ -191,7 +191,7 @@
                     lineWrapping={true}
                     onchange={edit}
         />
-        <pre type="textarea" class="d-test">{options.model}</pre>
+        <pre class="d-test">{options.model}</pre>
     </div>
     <InputGroup>
         <InputGroupText># of solutions</InputGroupText>

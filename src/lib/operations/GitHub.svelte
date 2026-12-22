@@ -58,7 +58,7 @@
 <script>
     import {Button, Icon, Input, InputGroup, InputGroupText} from "@sveltestrap/sveltestrap";
     import Operation from "$lib/Operation.svelte";
-    import {readonly_ingredients} from "$lib/stores";
+    import {ui} from "$lib/state.svelte";
 
     let {
         id,
@@ -68,7 +68,7 @@
         keybinding
     } = $props();
 
-    let readonly = $derived((options && options.readonly) || $readonly_ingredients);
+    let readonly = $derived((options && options.readonly) || ui.readonly_ingredients);
 
     function edit() {
         Recipe.edit_operation(id, index, options);

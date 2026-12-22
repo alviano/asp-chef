@@ -32,8 +32,6 @@ jobs:
         run: npx vitest run
 
       - name: Type check
-        # not blocking until the remaining svelte-check errors are fixed
-        continue-on-error: true
         run: npm run check
 
       - name: E2E tests

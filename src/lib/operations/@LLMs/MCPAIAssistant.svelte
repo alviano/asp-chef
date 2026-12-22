@@ -1,6 +1,5 @@
 <script module lang="ts">
     import { Option, Recipe } from '$lib/recipe';
-    import { encode_input } from '$lib/stores';
 
     const operation = '@LLMs/MCP AI Assistant';
 
@@ -23,16 +22,8 @@
     import { Button, Badge, Input, InputGroup, InputGroupText, Collapse } from '@sveltestrap/sveltestrap';
     import Operation from '$lib/Operation.svelte';
     import { onDestroy, untrack } from 'svelte';
-    import {
-        recipe as recipeStore,
-        recipe_input as inputStore,
-        pause_baking,
-        readonly_ingredients,
-        show_ingredient_headers,
-        show_ingredient_details,
-        show_help,
-        errors_at_index
-    } from '$lib/stores';
+    import { recipe as recipeStore } from '$lib/stores';
+    import { ui } from '$lib/state.svelte';
 
     let {
         id,
@@ -95,15 +86,15 @@
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     recipe,
-                    input: $inputStore,
+                    input: ui.recipe_input,
                     connector_index: num_ingredients,
                     connector_id: id,
                     global_options: {
-                        pause_baking: $pause_baking,
-                        readonly_ingredients: $readonly_ingredients,
-                        show_ingredient_headers: $show_ingredient_headers,
-                        show_ingredient_details: $show_ingredient_details,
-                        show_help: $show_help
+                        pause_baking: ui.pause_baking,
+                        readonly_ingredients: ui.readonly_ingredients,
+                        show_ingredient_headers: ui.show_ingredient_headers,
+                        show_ingredient_details: ui.show_ingredient_details,
+                        show_help: ui.show_help
                     }
                 })
             });
@@ -131,9 +122,9 @@
     }
 
     $effect.pre(() => {
-        status; $recipeStore; $inputStore;  // dependencies of the legacy `$:` statement
+        status; $recipeStore; ui.recipe_input;  // dependencies of the legacy `$:` statement
         untrack(() => {
-            if (status === 'Connected' && ($recipeStore || $inputStore !== undefined)) {
+            if (status === 'Connected' && ($recipeStore || ui.recipe_input !== undefined)) {
                 if (syncTimer) clearTimeout(syncTimer);
                 syncTimer = setTimeout(syncRecipe, 300);
             }
@@ -149,9 +140,9 @@
         },
 
         set_input: async (data) => {
-            $inputStore = data.input || '';
+            ui.recipe_input = data.input || '';
             if (data.encode !== undefined) {
-                encode_input.set(!!data.encode);
+                ui.encode_input = !!data.encode;
             }
             addLog(`set_input (encode: ${!!data.encode})`);
         },
@@ -160,21 +151,21 @@
             const val = !!data.value;
             switch (data.option) {
                 case 'pause_baking':
-                    $pause_baking = val;
-                    $errors_at_index.length = 0;
+                    ui.pause_baking = val;
+                    ui.errors_at_index.length = 0;
                     Recipe.invalidate_cached_output(0);
                     break;
                 case 'readonly_ingredients':
-                    $readonly_ingredients = val;
+                    ui.readonly_ingredients = val;
                     break;
                 case 'show_ingredient_headers':
-                    $show_ingredient_headers = val;
+                    ui.show_ingredient_headers = val;
                     break;
                 case 'show_ingredient_details':
-                    $show_ingredient_details = val;
+                    ui.show_ingredient_details = val;
                     break;
                 case 'show_help':
-                    $show_help = val;
+                    ui.show_help = val;
                     break;
                 default:
                     addLog(`unknown global option "${data.option}"`, false);

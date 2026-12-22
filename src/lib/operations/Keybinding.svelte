@@ -26,7 +26,7 @@
     import {Button, Input, InputGroup, InputGroupText} from "@sveltestrap/sveltestrap";
     import Operation from "$lib/Operation.svelte";
     import {onDestroy, onMount} from "svelte";
-    import {keydown} from "dumbo-svelte";
+    import {keydown} from "$lib/dumbo";
 
     let {
         id,
@@ -74,7 +74,7 @@
 <Operation {id} {operation} {options} {index} {default_extra_options} {add_to_recipe} {keybinding}>
     <InputGroup>
         <InputGroupText style="width: 9em;">Key</InputGroupText>
-        <Input bind:value={options.key} />
+        <Input bind:value={options.key} oninput={edit} />
         <Button style="width: 12em;" outline={!options.case_sensitive} onclick={toggle_case_sensitive}>Case sensitive</Button>
     </InputGroup>
     <InputGroup>

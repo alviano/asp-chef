@@ -1,18 +1,7 @@
 import {get} from "svelte/store";
 import {Utils} from "$lib/utils";
-import {
-    errors_at_index,
-    github_api_token,
-    github_path,
-    github_repository,
-    github_username,
-    processing_index,
-    recipe,
-    registered_javascript,
-    registered_recipes,
-    encode_input,
-    decode_output
-} from "$lib/stores";
+import {recipe} from "$lib/stores";
+import {settings, ui} from "$lib/state.svelte";
 import {consts} from "$lib/consts";
 import {v4 as uuidv4} from 'uuid';
 import {Base64} from "js-base64";
@@ -75,10 +64,6 @@ export class Recipe {
         return get(recipe);
     }
 
-    private static get errors_at_index() {
-        return get(errors_at_index);
-    }
-
     static operations(filter: string) {
         const res = [];
         this._sort_operation_keys();
@@ -110,8 +95,8 @@ export class Recipe {
           '/src/lib/operations/**/*.svelte',
           '!**/+*.svelte'
         ]));
-        this._remote_javascript_operations = new Map(Object.entries(get(registered_javascript)));
-        this._remote_recipe_operations = new Map(Object.entries(get(registered_recipes)));
+        this._remote_javascript_operations = new Map(Object.entries(settings.registered_javascript));
+        this._remote_recipe_operations = new Map(Object.entries(settings.registered_recipes));
         let total = map.length + this._remote_javascript_operations.size + this._remote_recipe_operations.size;
         let processed = 0;
         feedback(processed, total, '', true, null);
@@ -267,11 +252,11 @@ export class Recipe {
     }
 
     private static _update_registered_javascript_store() {
-        registered_javascript.set(Object.fromEntries(this._remote_javascript_operations.entries()));
+        settings.registered_javascript = Object.fromEntries(this._remote_javascript_operations.entries());
     }
 
     private static _update_registered_recipes_store() {
-        registered_recipes.set(Object.fromEntries(this._remote_recipe_operations.entries()));
+        settings.registered_recipes = Object.fromEntries(this._remote_recipe_operations.entries());
     }
 
     static async new_remote_javascript_operation(prefix: string, url: string, update_store = true) {
@@ -430,12 +415,12 @@ export class Recipe {
                     Accept: "application/vnd.github.raw+json",
                 }
             };
-            if (get(github_api_token)) {
-                options.headers["Authorization"] = `Bearer ${get(github_api_token)}`;
+            if (settings.github_api_token) {
+                options.headers["Authorization"] = `Bearer ${settings.github_api_token}`;
             }
             const response = await fetch(url, options);
             if (response.status !== 200) {
-                throw new Error(`Cannot load ${url}` + (get(github_api_token) ? "\nIs the GitHub token valid?" : ""));
+                throw new Error(`Cannot load ${url}` + (settings.github_api_token ? "\nIs the GitHub token valid?" : ""));
             }
             const contentType = response.headers.get("content-type");
             let content;
@@ -457,15 +442,15 @@ export class Recipe {
     }
 
     static async shorten_link(recipe_url: string) : Promise<string> {
-        if (get(github_api_token) === '') {
+        if (settings.github_api_token === '') {
             throw new Error("Missing GitHub API Token")
         }
-        const username = get(github_username) || consts.SHORT_LINKS_DEFAULT_USERNAME;
-        const repository = get(github_repository) || consts.SHORT_LINKS_DEFAULT_REPOSITORY;
-        const path = get(github_path) || uuidv4();
+        const username = settings.github_username || consts.SHORT_LINKS_DEFAULT_USERNAME;
+        const repository = settings.github_repository || consts.SHORT_LINKS_DEFAULT_REPOSITORY;
+        const path = settings.github_path || uuidv4();
         const url = `${consts.GITHUB_API_DOMAIN}/repos/${username}/${repository}/contents/${path}.url`;
         const headers = {
-            "Authorization": `Bearer ${get(github_api_token)}`,
+            "Authorization": `Bearer ${settings.github_api_token}`,
         };
 
         let response = await fetch(url, {
@@ -547,9 +532,7 @@ export class Recipe {
     }
 
     static set_errors_at_index(index: number, errors: string, result: object[] = null) {
-        const the_errors = this.errors_at_index;
-        the_errors[index] = errors;
-        errors_at_index.set(the_errors);
+        ui.errors_at_index[index] = errors;
         if (result !== null) {
             result.push([{str: errors}])
         }
@@ -583,7 +566,7 @@ export class Recipe {
         this.aborted = false;
         Utils.reset_config();
         let where = 'Input';
-        processing_index.set(-1);
+        ui.processing_index = -1;
         try {
             let result = await this.process_input(input, encode_input);
             for (const [index, ingredient] of this.recipe.entries()) {
@@ -591,7 +574,7 @@ export class Recipe {
                     break;
                 }
                 where = `#${index + 1}. ${ingredient.operation}`;
-                processing_index.set(index);
+                ui.processing_index = index;
                 if (!this.uncachable_operations_types.has(ingredient.operation) && this.cached_output[index] !== undefined) {
                     result = ingredient.options.apply ? this.cached_output[index] : result;
                 } else {
@@ -612,7 +595,7 @@ export class Recipe {
                 { str: error },
             ]];
         } finally {
-            processing_index.set(this.recipe.length);
+            ui.processing_index = this.recipe.length;
         }
     }
 
@@ -758,27 +741,27 @@ export class Recipe {
     }
 
     static toggle_encode_input() {
-        encode_input.update(v => !v);
+        ui.encode_input = !ui.encode_input;
     }
 
     static toggle_decode_output() {
-        decode_output.update(v => !v);
+        ui.decode_output = !ui.decode_output;
     }
 
     static set_encode_input(value: boolean) {
-        encode_input.set(value);
+        ui.encode_input = value;
     }
 
     static set_decode_output(value: boolean) {
-        decode_output.set(value);
+        ui.decode_output = value;
     }
 
     static get is_encode_input(): boolean {
-        return get(encode_input);
+        return ui.encode_input;
     }
 
     static get is_decode_output(): boolean {
-        return get(decode_output);
+        return ui.decode_output;
     }
 
     static remove_operation(index: number) {

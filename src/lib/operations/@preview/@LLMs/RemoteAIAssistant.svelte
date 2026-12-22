@@ -3,7 +3,7 @@
     import { LLMs } from "$lib/operations/@LLMs/llms";
     import { Utils } from "$lib/utils";
     import { AIAssistantUtils } from "./ai_assistant";
-    import { recipe_input } from "$lib/stores";
+    import {ui} from "$lib/state.svelte";
 
     const operation = "@preview/@LLMs/Remote AI Assistant";
     export const default_extra_options = {
@@ -186,7 +186,7 @@
 
                 const toolCall = AIAssistantUtils.parseAssistantToolCall(current_assistant_content);
                 const protocolResult = toolCall
-                    ? await AIAssistantUtils.handleAssistantToolCall(toolCall, interactionCount, $recipe_input, false)
+                    ? await AIAssistantUtils.handleAssistantToolCall(toolCall, interactionCount, ui.recipe_input, false)
                     : null;
 
                 if (protocolResult) {

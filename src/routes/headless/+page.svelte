@@ -30,16 +30,21 @@
                 .join(consts.SYMBOLS.MODELS_SEPARATOR);
         }
     }
+
+    // started here, not in the template: processing reads and writes state (e.g., ui.errors_at_index), which would
+    // become a dependency of the {#await} block and restart the processing at each update
+    const loading = load_operations_and_clingo();
+    const processing = loading.then(process);
 </script>
 
 <svelte:head>
     <script src="https://cdn.jsdelivr.net/npm/clingo-wasm@0.1.1"></script>
 </svelte:head>
 
-{#await load_operations_and_clingo()}
+{#await loading}
     Loading...
 {:then _}
-    {#await process()}
+    {#await processing}
     Processing...
     {:then output}
         <pre data-testid="Headless-output">{output}</pre>

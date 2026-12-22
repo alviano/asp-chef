@@ -6,8 +6,7 @@ import AsyncLock from 'async-lock';
 // import {run} from 'clingo-wasm'
 import ClingoWorker from '$lib/clingo.worker?worker';
 import JavascriptWorker from '$lib/javascript.worker?worker';
-import { clingo_remote_on, clingo_remote_uuid, processing_index, server_url } from '$lib/stores';
-import { get } from 'svelte/store';
+import {settings, ui} from "$lib/state.svelte";
 import { Base64 } from 'js-base64';
 import { v4 as uuidv4 } from 'uuid';
 import really_relaxed_json from 'really-relaxed-json';
@@ -153,7 +152,7 @@ export class Utils extends BaseUtils {
         try {
             this._clingo_worker.terminate();
             this._clingo_worker = new ClingoWorker();
-            if (get(clingo_remote_on)) {
+            if (settings.clingo_remote_on) {
                 await this.__remote_clingo_terminate();
             }
         } catch (error) {
@@ -167,14 +166,14 @@ export class Utils extends BaseUtils {
     }
 
     static async __remote_clingo(endpoint, data = {}) {
-        return fetch(`${get(server_url)}/clingo/${endpoint}/`, {
+        return fetch(`${settings.server_url}/clingo/${endpoint}/`, {
             method: 'POST',
             mode: 'cors',
             cache: Utils.browser_cache_policy,
             credentials: 'same-origin',
             headers: new Headers([['Content-Type', 'application/json']]),
             body: JSON.stringify({
-                uuid: get(clingo_remote_uuid),
+                uuid: settings.clingo_remote_uuid,
                 ...data
             })
         });
@@ -211,7 +210,7 @@ export class Utils extends BaseUtils {
                     ...options,
                     ...Array.from(this._clingo_options, ([key, value]) => `${key}${value}`)
                 ];
-                if (get(clingo_remote_on)) {
+                if (settings.clingo_remote_on) {
                     this.__remote_clingo_run(program, number, the_options, the_timeout).then(
                         (data) => {
                             clearTimeout(timeout_ref);
@@ -1209,8 +1208,6 @@ end
             console.error('Unhandled Promise Rejection:', event.reason);
         };
 
-        let log_where = -1;
-        processing_index.subscribe((value) => (log_where = value + 1));
 
         function formatArgs(args) {
             if (args.length === 0) return [];
@@ -1275,7 +1272,7 @@ end
                 logEntry.appendChild(span);
             });
 
-            Utils.snackbar(`${type.toUpperCase()} - #${log_where}`, {
+            Utils.snackbar(`${type.toUpperCase()} - #${ui.processing_index + 1}`, {
                 body: logEntry.outerHTML,
                 html_body: true,
                 position: 'is-bottom-left',

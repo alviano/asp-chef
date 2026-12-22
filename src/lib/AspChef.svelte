@@ -4,27 +4,13 @@
     import {Recipe} from "$lib/recipe";
     import InputPanel from "$lib/InputPanel.svelte";
     import OutputPanel from "$lib/OutputPanel.svelte";
-    import {
-        baking_delay,
-        input_height,
-        io_panel_width,
-        operations_panel_width,
-        pause_baking,
-        processing_index,
-        readonly_ingredients,
-        recipe,
-        recipe_input,
-        show_help,
-        show_ingredient_details,
-        show_ingredient_headers,
-        encode_input,
-        decode_output
-    } from "$lib/stores";
+    import {recipe} from "$lib/stores";
+    import {settings, ui} from "$lib/state.svelte";
     import RecipePanel from "$lib/RecipePanel.svelte";
     import {onDestroy, onMount, untrack} from "svelte";
     import {Utils} from "$lib/utils";
     import AsyncLock from "async-lock";
-    import {keydown} from "dumbo-svelte";
+    import {keydown} from "$lib/dumbo";
     import {v4 as uuidv4} from 'uuid';
     import {consts} from "$lib/consts";
 
@@ -41,13 +27,13 @@
         location.hash = Recipe.serialize(recipe_input, {
             encode_input,
             decode_output,
-            show_help: $show_help,
+            show_help: ui.show_help,
             show_operations: show_operations,
             show_io_panel: show_io_panel,
-            show_ingredient_details: $show_ingredient_details,
-            readonly_ingredients: $readonly_ingredients,
-            show_ingredient_headers: $show_ingredient_headers,
-            pause_baking: $pause_baking,
+            show_ingredient_details: ui.show_ingredient_details,
+            readonly_ingredients: ui.readonly_ingredients,
+            show_ingredient_headers: ui.show_ingredient_headers,
+            pause_baking: ui.pause_baking,
         });
     }
 
@@ -68,7 +54,7 @@
         }
         if (pause_baking) {
             await Recipe.abort()
-            $processing_index = Recipe.number_of_ingredients;
+            ui.processing_index = Recipe.number_of_ingredients;
             if (process_timeout) {
                 clearTimeout(process_timeout);
                 process_timeout = null;
@@ -93,7 +79,7 @@
             output_value = await Recipe.process(recipe_input, encode_input);
             process_timeout = null;
             processing = false;
-        }, $baking_delay);
+        }, settings.baking_delay);
     }
 
     let recipe_unsubscribe = null;
@@ -111,17 +97,17 @@
     // functions run untracked (they read state that must not become a dependency). $effect.pre keeps the legacy
     // timing (before the DOM is updated).
     $effect.pre(() => {
-        $recipe_input; $encode_input;
+        ui.recipe_input; ui.encode_input;
         untrack(() => Recipe.invalidate_cached_output(0));
     });
     $effect.pre(() => {
-        const args = [$recipe_input, $encode_input, $decode_output, $pause_baking];
+        const args = [ui.recipe_input, ui.encode_input, ui.decode_output, ui.pause_baking];
         untrack(() => delayed_process(...args));
     });
     $effect.pre(() => {
-        $show_help; show_operations; show_io_panel;
-        $show_ingredient_details; $readonly_ingredients; $show_ingredient_headers; $pause_baking;
-        const args = [$recipe_input, $encode_input, $decode_output];
+        ui.show_help; show_operations; show_io_panel;
+        ui.show_ingredient_details; ui.readonly_ingredients; ui.show_ingredient_headers; ui.pause_baking;
+        const args = [ui.recipe_input, ui.encode_input, ui.decode_output];
         untrack(() => update_url(...args));
     });
 
@@ -129,16 +115,16 @@
         if (location.hash.length > 1) {
             const data = Recipe.deserialize(location.hash.slice(1));
             if (data !== null) {
-                $recipe_input = data.input;
+                ui.recipe_input = data.input;
                 Recipe.set_encode_input(data.encode_input);
                 Recipe.set_decode_output(data.decode_output);
-                $show_help = data.show_help;
+                ui.show_help = data.show_help;
                 show_operations = data.show_operations;
                 show_io_panel = data.show_io_panel;
-                $show_ingredient_details = data.show_ingredient_details;
-                $readonly_ingredients = data.readonly_ingredients;
-                $show_ingredient_headers = data.show_ingredient_headers;
-                $pause_baking = data.pause_baking;
+                ui.show_ingredient_details = data.show_ingredient_details;
+                ui.readonly_ingredients = data.readonly_ingredients;
+                ui.show_ingredient_headers = data.show_ingredient_headers;
+                ui.pause_baking = data.pause_baking;
             }
         }
         rerun_recipe();
@@ -146,7 +132,7 @@
 
     function rerun_recipe() {
         Recipe.invalidate_cached_output(0);
-        delayed_process($recipe_input, $encode_input, $decode_output, $pause_baking);
+        delayed_process(ui.recipe_input, ui.encode_input, ui.decode_output, ui.pause_baking);
     }
 
     onMount(() => {
@@ -207,8 +193,8 @@
 
         reload_recipe();
         recipe_unsubscribe = recipe.subscribe(async () => {
-            await update_url($recipe_input, $encode_input, $decode_output);
-            await delayed_process($recipe_input, $encode_input, $decode_output, $pause_baking);
+            await update_url(ui.recipe_input, ui.encode_input, ui.decode_output);
+            await delayed_process(ui.recipe_input, ui.encode_input, ui.decode_output, ui.pause_baking);
         });
     }
 
@@ -230,7 +216,7 @@
 {:then _}
     <Row class="vw-100 vh-100 m-0" style="overflow: hidden;">
         {#if show_operations}
-            <Col class="p-0 vh-100" style="min-width: {$operations_panel_width}%; max-width: {$operations_panel_width}%; overflow-x: hidden; overflow-y: scroll;">
+            <Col class="p-0 vh-100" style="min-width: {settings.operations_panel_width}%; max-width: {settings.operations_panel_width}%; overflow-x: hidden; overflow-y: scroll;">
                 <Operations />
             </Col>
         {/if}
@@ -243,9 +229,9 @@
             />
         </Col>
         {#if show_io_panel}
-            <Col class="p-0 vh-100" style="min-width: {$io_panel_width}%; max-width: {$io_panel_width}%; overflow: hidden;">
-                <div bind:this={input_panel_div} style="height: {$input_height}vh; overflow-x: hidden; overflow-y: scroll;">
-                    <InputPanel bind:value={$recipe_input} />
+            <Col class="p-0 vh-100" style="min-width: {settings.io_panel_width}%; max-width: {settings.io_panel_width}%; overflow: hidden;">
+                <div bind:this={input_panel_div} style="height: {settings.input_height}vh; overflow-x: hidden; overflow-y: scroll;">
+                    <InputPanel bind:value={ui.recipe_input} />
                 </div>
                 <div bind:this={progress_panel_div} data-testid="AspChef-baking-bar">
                     <span class="d-test">{processing ? "Baking..." : "Ready!"}</span>
@@ -258,8 +244,8 @@
                         </Progress>
                     </Progress>
                 </div>
-                <div bind:this={output_panel_div} style="height: {100 - $input_height}vh; padding-bottom: 1em; overflow-x: hidden; overflow-y: scroll;">
-                    <OutputPanel value={output_value} change_input={(value) => $recipe_input = value} />
+                <div bind:this={output_panel_div} style="height: {100 - settings.input_height}vh; padding-bottom: 1em; overflow-x: hidden; overflow-y: scroll;">
+                    <OutputPanel value={output_value} change_input={(value) => ui.recipe_input = value} />
                 </div>
             </Col>
         {/if}

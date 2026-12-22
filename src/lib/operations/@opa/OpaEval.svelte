@@ -1,10 +1,9 @@
 <script module>
     import { Option, Recipe } from '$lib/recipe';
     import { Base64 } from 'js-base64';
-    import { get } from 'svelte/store';
     import { Utils } from '$lib/utils';
     import { Opa } from '$lib/operations/@opa/opa';
-    import { clingo_remote_uuid } from '$lib/stores.js';
+    import {settings} from "$lib/state.svelte";
 
     const operation = '@opa/Opa Eval';
     export const default_extra_options = {
@@ -42,7 +41,7 @@
                 }
 
                 const accepted_inputs = await Opa.fetch('opa-eval/', {
-                    uuid: get(clingo_remote_uuid),
+                    uuid: settings.clingo_remote_uuid,
                     policy,
                     json,
                     key,

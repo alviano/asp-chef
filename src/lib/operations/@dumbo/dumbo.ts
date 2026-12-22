@@ -1,7 +1,6 @@
 import {Utils} from "$lib/utils";
 import {Base64} from "js-base64";
-import {get} from "svelte/store";
-import {server_url} from "$lib/stores";
+import {settings} from "$lib/state.svelte";
 
 export class Dumbo {
     private static __core_templates = null;
@@ -22,7 +21,7 @@ export class Dumbo {
     }
 
     public static async fetch(url, data) {
-        const response = await fetch(`${get(server_url)}/dumbo/${url}`, {
+        const response = await fetch(`${settings.server_url}/dumbo/${url}`, {
             method: "POST",
             mode: "cors",
             cache: Utils.browser_cache_policy,

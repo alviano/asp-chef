@@ -1,6 +1,7 @@
 <script>
     import {Badge, Button, ButtonGroup, CardHeader, CardTitle, Icon} from "@sveltestrap/sveltestrap";
-    import {recipe, errors_at_index, processing_index, drag_disabled} from "$lib/stores";
+    import {recipe} from "$lib/stores";
+    import {ui} from "$lib/state.svelte";
     import Popover from "$lib/Popover.svelte";
     import {Recipe} from "$lib/recipe";
 
@@ -12,11 +13,11 @@
     } = $props();
 
     function mouse_in_draggable_area() {
-        drag_disabled.set(false);
+        ui.drag_disabled = false;
     }
 
     function mouse_out_of_draggable_area() {
-        drag_disabled.set(true);
+        ui.drag_disabled = true;
     }
 </script>
 
@@ -44,12 +45,12 @@
             {/if}
         </Popover>
         <span class="float-end">
-            {#if $processing_index === index}
+            {#if ui.processing_index === index}
                 <Badge color="warning me-2">Processing</Badge>
-            {:else if $processing_index < index}
+            {:else if ui.processing_index < index}
                 <Badge color="info me-2">Waiting</Badge>
             {/if}
-            {#if $errors_at_index[index]}
+            {#if ui.errors_at_index[index]}
                 <Badge color="danger me-2">Errors!</Badge>
             {/if}
             <Popover title="Remove operation" value="Remove ingredient #{index + 1} from the recipe.">

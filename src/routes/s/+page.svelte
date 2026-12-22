@@ -1,5 +1,5 @@
 <script>
-    import {page} from '$app/stores';
+    import {page} from '$app/state';
 
-    location.href = `${$page.url}/index`;
+    location.href = `${page.url}/index`;
 </script>

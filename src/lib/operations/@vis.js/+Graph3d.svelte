@@ -1,11 +1,12 @@
 <script module>
     import { Graph3d } from 'vis-graph3d/standalone';
 
+    /** @this {any} replaces Graph3d.prototype._onMouseUp */
     function mouse_up(event) {
         this.frame.style.cursor = "auto";
         this.leftButtonDown = false;
         document.removeEventListener("mousemove", this.onmousemove);
-        document.removeEventListener("mouseup", this.onmousemove);
+        document.removeEventListener("mouseup", this.onmouseup);
         if (event) {
             event.preventDefault();
         }

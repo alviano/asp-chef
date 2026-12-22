@@ -31,4 +31,14 @@ __base64__("IyBGaXJzdCBsZXZlbCB0aXRsZQoKe3s9IChZLFgpIDogZm9vKFksWCkgfX0gCgp8IEZv
         });
     });
 
+    test("qrcode link is rendered as a QR code image", async () => {
+        await recipe.input(`__base64__("IyBRUgoKW2h0dHBzOi8vZXhhbXBsZS5vcmcvcmVjaXBlXShxcmNvZGUpCg==").`);
+        await recipe.markdown(async output => {
+            const image = output.locator('img.qrcode');
+            await expect(image).toHaveAttribute('alt', 'https://example.org/recipe');
+            await expect(image).toHaveAttribute('src', /^data:image\/jpeg;base64,/);
+            await expect(image).toHaveJSProperty('naturalWidth', 200);
+        });
+    });
+
 });

@@ -1,16 +1,17 @@
 <script>
     import {Button, Card, CardBody, CardHeader, CardTitle, Icon} from "@sveltestrap/sveltestrap";
     import {consts} from "$lib/consts";
-    import {keydown} from "dumbo-svelte";
+    import {keydown} from "$lib/dumbo";
     import Popover from "$lib/Popover.svelte";
     import {Utils} from "$lib/utils";
     import CodeMirror from "$lib/CodeMirror.svelte";
     import {onDestroy, onMount} from "svelte";
     import {v4 as uuidv4} from "uuid";
-    import {encode_input} from "$lib/stores";
+    import {ui} from "$lib/state.svelte";
     import {Recipe} from "$lib/recipe";
 
-    let { value = $bindable() } = $props();
+    // named input_value here: Popover content below is a snippet named `value`
+    let { value: input_value = $bindable() } = $props();
 
     let editor = $state();
 
@@ -20,7 +21,7 @@
         Utils.confirm({
             message: "Remove input content?",
             onconfirm: () => {
-                value = '';
+                input_value = '';
             }
         })
     }
@@ -45,29 +46,30 @@
         <CardTitle>
             Input
             <span class="float-end">
-                <code class="me-3" style="font-size: 70%;">models: {value.split(consts.SYMBOLS.MODELS_SEPARATOR).length}</code>
+                <code class="me-3" style="font-size: 70%;">models: {input_value.split(consts.SYMBOLS.MODELS_SEPARATOR).length}</code>
                 <Popover title="Clear input" value="Remove input content.">
                     <Button size="sm" color="danger" onclick={clear_input}><Icon name="trash" /></Button>
                 </Popover>
                 <Popover title="Encode input" value="If active, the input is Base64 encoded as a single fact.">
-                    <Button size="sm" outline={!$encode_input} onclick={() => Recipe.toggle_encode_input()}>Encode</Button>
+                    <Button size="sm" outline={!ui.encode_input} onclick={() => Recipe.toggle_encode_input()}>Encode</Button>
                 </Popover>
             </span>
         </CardTitle>
     </CardHeader>
     <CardBody class="p-0">
         <Popover block placement="left" title="Input panel">
-            <!-- slot="value", not a snippet: a snippet named `value` would shadow the `value` prop used below -->
-            <div slot="value">
-                <p>Provide one or more models separated by {consts.SYMBOLS.MODELS_SEPARATOR}</p>
-                <p>Jump to this textarea with the keybinding <code>I</code></p>
-            </div>
+            {#snippet value()}
+                <div>
+                    <p>Provide one or more models separated by {consts.SYMBOLS.MODELS_SEPARATOR}</p>
+                    <p>Jump to this textarea with the keybinding <code>I</code></p>
+                </div>
+            {/snippet}
             <div data-testid="InputPanel-textarea">
-                <CodeMirror bind:this={editor} bind:value
+                <CodeMirror bind:this={editor} bind:value={input_value}
                             placeholder={`One or more models separated by ${consts.SYMBOLS.MODELS_SEPARATOR}\n\nDON'T KNOW HOW TO USE ASP CHEF?!?\nHave a look at our tutorials and examples at\n    ${consts.DOMAIN}/s/`}
                             lineWrapping={true}
                 />
-                <pre class="d-test">{value}</pre>
+                <pre class="d-test">{input_value}</pre>
             </div>
         </Popover>
     </CardBody>

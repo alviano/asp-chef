@@ -1,6 +1,5 @@
 import { Utils } from "$lib/utils";
-import { get } from "svelte/store";
-import { server_url } from "$lib/stores";
+import {settings} from "$lib/state.svelte";
 
 export class Opa {
     public static get PREDICATE() {
@@ -19,7 +18,7 @@ export class Opa {
     }
 
     public static async fetch(url, data) {
-        const response = await fetch(`${get(server_url)}/opa/${url}`, {
+        const response = await fetch(`${settings.server_url}/opa/${url}`, {
             method: "POST",
             mode: "cors",
             cache: Utils.browser_cache_policy,

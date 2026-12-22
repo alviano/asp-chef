@@ -1,0 +1,89 @@
+// Application state shared by components and modules, as runes.
+// The recipe itself is in the `recipe` store of `$lib/stores`: it is replaced as a whole, and must not be proxied
+// (its options are sent to web workers).
+import {browser} from '$app/environment';
+import {consts} from '$lib/consts';
+import {v4 as uuidv4} from 'uuid';
+
+// State of the current session, not persisted.
+export const ui = $state({
+    pause_baking: false,
+    show_ingredient_details: true,
+    show_ingredient_headers: true,
+    show_help: true,
+    readonly_ingredients: false,
+    drag_disabled: true,
+    recipe_input: '',
+    encode_input: false,
+    decode_output: false,
+    // index of the ingredient being processed (-1 before the input is processed, the recipe length when done)
+    processing_index: 1,
+    // error messages of the ingredients, by index
+    errors_at_index: [] as string[],
+});
+
+function stored(key: string): string | null {
+    return browser ? localStorage.getItem(key) : null;
+}
+
+function stored_int_in_range(key: string, min: number, max: number, default_value: number): number {
+    const value = Number(stored(key) ?? NaN);
+    return value >= min && value <= max ? value : default_value;
+}
+
+function stored_json(key: string) {
+    return JSON.parse(stored(key) || '{}');
+}
+
+// Settings of the user, persisted in the local storage of the browser.
+export const settings = $state({
+    privacy_policy: stored('privacy-policy') ?? '',
+    operations_panel_width: stored_int_in_range('operations-panel-width', consts.OPERATIONS_PANEL_MIN_VALUE, consts.OPERATIONS_PANEL_MAX_VALUE, consts.OPERATIONS_PANEL_DEFAULT_VALUE),
+    io_panel_width: stored_int_in_range('io-panel-width', consts.IO_PANEL_MIN_VALUE, consts.IO_PANEL_MAX_VALUE, consts.IO_PANEL_DEFAULT_VALUE),
+    input_height: stored_int_in_range('input-height', consts.INPUT_HEIGHT_MIN_VALUE, consts.INPUT_HEIGHT_MAX_VALUE, consts.INPUT_HEIGHT_DEFAULT_VALUE),
+    baking_delay: stored_int_in_range('baking-delay', consts.BAKING_DELAY_MIN_VALUE, consts.BAKING_DELAY_MAX_VALUE, consts.BAKING_DELAY_DEFAULT_VALUE),
+    registered_javascript: stored_json('registered-javascript') as Record<string, unknown>,
+    registered_recipes: stored_json('registered-recipes') as Record<string, unknown>,
+    clingo_remote_uuid: stored('clingo-remote-uuid') || uuidv4(),
+    clingo_remote_on: stored('clingo-remote-on') === 'true',
+    server_url: stored('server-url') || 'http://localhost:8000',
+    github_api_token: stored('github-api-token') || '',
+    github_username: stored('github-username') || '',
+    github_repository: stored('github-repository') || '',
+    github_path: stored('github-slug') || '',
+});
+
+type Setting = keyof typeof settings;
+
+// local storage key of each setting, and whether an empty value is saved
+const STORAGE: Record<Setting, [string, 'string' | 'json', boolean]> = {
+    privacy_policy: ['privacy-policy', 'string', false],
+    operations_panel_width: ['operations-panel-width', 'string', false],
+    io_panel_width: ['io-panel-width', 'string', false],
+    input_height: ['input-height', 'string', false],
+    baking_delay: ['baking-delay', 'string', true],
+    registered_javascript: ['registered-javascript', 'json', true],
+    registered_recipes: ['registered-recipes', 'json', true],
+    clingo_remote_uuid: ['clingo-remote-uuid', 'string', true],
+    clingo_remote_on: ['clingo-remote-on', 'string', true],
+    server_url: ['server-url', 'string', true],
+    github_api_token: ['github-api-token', 'string', true],
+    github_username: ['github-username', 'string', true],
+    github_repository: ['github-repository', 'string', true],
+    github_path: ['github-slug', 'string', true],
+};
+
+if (browser) {
+    // saves each setting when it changes (and once at startup, e.g., the generated clingo_remote_uuid)
+    $effect.root(() => {
+        for (const [setting, [key, format, save_empty]] of Object.entries(STORAGE) as [Setting, typeof STORAGE[Setting]][]) {
+            $effect(() => {
+                const value = settings[setting];
+                if (!value && !save_empty) {
+                    return;
+                }
+                localStorage.setItem(key, format === 'json' ? JSON.stringify(value) : '' + value);
+            });
+        }
+    });
+}

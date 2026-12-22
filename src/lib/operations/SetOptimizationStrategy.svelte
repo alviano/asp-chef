@@ -86,7 +86,7 @@
             {#if options.algorithm === 'usc,k'}
                 <InputGroup>
                     <InputGroupText style="width: 9em;">k size</InputGroupText>
-                    <Input type="number" bind:value={options.k_parameter} min="0" />
+                    <Input type="number" bind:value={options.k_parameter} min="0" oninput={edit} />
                 </InputGroup>
             {/if}
 
@@ -100,7 +100,7 @@
             </InputGroup>
             <InputGroup>
                 <InputGroupText style="width: 9em;">Limit conflicts</InputGroupText>
-                <Input type="number" name="limit" bind:value={options.shrink_limit} min="0" />
+                <Input type="number" name="limit" bind:value={options.shrink_limit} min="0" oninput={edit} />
             </InputGroup>
 
             <Input class='mt-3' type="switch" label={usc_options['disjoint']} bind:checked={options.disjoint} onchange={edit} />

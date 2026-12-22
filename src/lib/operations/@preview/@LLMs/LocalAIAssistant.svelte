@@ -3,7 +3,7 @@
     import { CreateServiceWorkerMLCEngine, prebuiltAppConfig } from "@mlc-ai/web-llm";
     import { writable } from "svelte/store";
     import { AIAssistantUtils } from "./ai_assistant";
-    import { recipe_input } from "$lib/stores";
+    import {ui} from "$lib/state.svelte";
 
     const operation = "@preview/@LLMs/Local AI Assistant";
 
@@ -363,7 +363,7 @@
                 const toolCall = AIAssistantUtils.parseAssistantToolCall(current_assistant_content);
 
                 const protocolResult = toolCall
-                    ? await AIAssistantUtils.handleAssistantToolCall(toolCall, interactionCount, $recipe_input, true)
+                    ? await AIAssistantUtils.handleAssistantToolCall(toolCall, interactionCount, ui.recipe_input, true)
                     : null;
 
                 if (protocolResult) {
