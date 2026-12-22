@@ -1,7 +1,7 @@
 <script>
     import {Button, Card, CardBody, CardHeader, CardTitle, Icon} from "@sveltestrap/sveltestrap";
     import {consts} from "$lib/consts";
-    import {keydown} from "$lib/dumbo";
+    import {keydown} from "dumbo-svelte";
     import Popover from "$lib/Popover.svelte";
     import {Utils} from "$lib/utils";
     import CodeMirror from "$lib/CodeMirror.svelte";

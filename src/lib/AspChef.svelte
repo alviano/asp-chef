@@ -10,7 +10,7 @@
     import {onDestroy, onMount, untrack} from "svelte";
     import {Utils} from "$lib/utils";
     import AsyncLock from "async-lock";
-    import {keydown} from "$lib/dumbo";
+    import {keydown} from "dumbo-svelte";
     import {v4 as uuidv4} from 'uuid';
     import {consts} from "$lib/consts";
 

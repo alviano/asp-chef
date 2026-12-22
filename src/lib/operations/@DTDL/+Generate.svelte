@@ -2,6 +2,7 @@
     import { DTDL } from '$lib/operations/@DTDL/dtdl.js';
     import { LLMs } from '$lib/operations/@LLMs/llms';
     import { Utils } from '$lib/utils.js';
+    import { Recipe } from '$lib/recipe';
     import { HumanMessage, SystemMessage } from '@langchain/core/messages';
 import { ChatOpenRouter } from "@langchain/openrouter";    
 import {
@@ -18,7 +19,6 @@ import {
         NavLink,
         Spinner
     } from '@sveltestrap/sveltestrap';
-    import { Base64 } from 'js-base64';
     import { onMount } from 'svelte';
   let {
     id,
@@ -32,7 +32,9 @@ import {
 
     // LLM mode
     let textualDescription = $state.raw('');
-    let generatedDTDL = $state.raw('');
+    // the DTDL sent to the pipeline, so that it is still shown when the view is recreated (on every bake)
+    // svelte-ignore state_referenced_locally
+    let generatedDTDL = $state.raw(options.dtdl ?? '');
     let generatedJSON = null;
     let validationResult = $state.raw(null);
     let aspConstraints = $state.raw('');
@@ -239,7 +241,7 @@ import {
             // Phase 5: Quality Check with ASP
             await checkQuality(generatedDTDL);
 
-            Utils.snackbar('[DTDL/Generate] DTDL generated successfully!', 'success');
+            Utils.snackbar('[DTDL/Generate] DTDL generated successfully!', {color: 'success'});
         } catch (error) {
             Utils.snackbar(`[DTDL/Generate] Generation error: ${error.message}`);
             // console.error(error);
@@ -622,14 +624,11 @@ completeness_score(Score) :-
         if (!generatedDTDL) return;
 
         try {
-            // Encode DTDL in base64 and add to pipeline
-            const encoded = Base64.encode(generatedDTDL);
-            const atom = Utils.parse_atom(`${options.predicate}("${encoded}")`);
+            // the operation adds the DTDL to its output (see Generate.svelte)
+            options.dtdl = generatedDTDL;
+            Recipe.edit_operation(id, index, options);
 
-            // Update recipe output at this operation's index
-            Utils.to_index_map(atom, [['atom']], index);
-
-            Utils.snackbar('[DTDL/Generate] DTDL sent to pipeline!', 'success');
+            Utils.snackbar('[DTDL/Generate] DTDL sent to pipeline!', {color: 'success'});
         } catch (error) {
             Utils.snackbar(`[DTDL/Generate] Error sending to pipeline: ${error.message}`);
         }
@@ -700,7 +699,7 @@ completeness_score(Score) :-
             generatedDTDL = JSON.stringify(dtdl, null, 2);
             await validateDTDL(generatedDTDL);
             await checkQuality(generatedDTDL);
-            Utils.snackbar('[DTDL/Generate] DTDL generated from template!', 'success');
+            Utils.snackbar('[DTDL/Generate] DTDL generated from template!', {color: 'success'});
         } catch (error) {
             Utils.snackbar(`[DTDL/Generate] Generation error: ${error.message}`);
 
@@ -773,7 +772,7 @@ completeness_score(Score) :-
 
             await checkQuality(generatedDTDL);
 
-            Utils.snackbar('[DTDL/Generate] DTDL generated from JSON Schema!', 'success');
+            Utils.snackbar('[DTDL/Generate] DTDL generated from JSON Schema!', {color: 'success'});
         } catch (error) {
             Utils.snackbar(`[DTDL/Generate] Conversion error: ${error.message}`);
 

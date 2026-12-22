@@ -34,6 +34,9 @@ function operation_names(dir = OPERATIONS_DIR): string[] {
 // errors not related to operations (e.g., service worker is not available in the dev server)
 const IGNORED_PAGE_ERRORS = [/ServiceWorker/];
 
+// Svelte warnings (in the console, only in development) that point to a bug in an operation
+const FAILING_WARNINGS = [/binding_property_non_reactive/, /ownership_invalid_mutation/, /state_proxy_equality_mismatch/];
+
 test.describe("Smoke", () => {
     const operations = operation_names();
 
@@ -47,6 +50,11 @@ test.describe("Smoke", () => {
             page.on('pageerror', error => {
                 if (!IGNORED_PAGE_ERRORS.some(pattern => pattern.test(error.message))) {
                     errors.push(error.message);
+                }
+            });
+            page.on('console', message => {
+                if (FAILING_WARNINGS.some(pattern => pattern.test(message.text()))) {
+                    errors.push(message.text());
                 }
             });
 

@@ -87,3 +87,29 @@ if (browser) {
         }
     });
 }
+
+// Reactive views of the options of the ingredients, given to their components: bindings to their properties
+// (bind:value={options.x}) update the component, and are not reported as non-reactive by Svelte.
+// The view of an options object is created once; the recipe replaces the options of an ingredient on every edit
+// (Recipe.edit_operation), and the new object gets a new view. Writes go to the view, never to the recipe: store
+// them with Recipe.edit_operation, which saves a plain snapshot (the recipe is sent to web workers).
+const options_views = new WeakMap<object, object>();
+
+export function reactive_options<T extends object>(options: T): T {
+    let view = options_views.get(options) as T | undefined;
+    if (view === undefined) {
+        view = to_state(options);
+        options_views.set(options, view);
+    }
+    return view;
+}
+
+function to_state<T>(value: T): T {
+    const res = $state(value);
+    return res;
+}
+
+// a plain deep copy, also of reactive state (for modules other than .svelte and .svelte.ts)
+export function snapshot<T>(value: T): T {
+    return $state.snapshot(value) as T;
+}

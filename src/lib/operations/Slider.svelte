@@ -25,7 +25,7 @@
     import {Button, Icon, Input, InputGroup, InputGroupText} from "@sveltestrap/sveltestrap";
     import Operation from "$lib/Operation.svelte";
     import {onDestroy, onMount} from "svelte";
-    import {Tooltip} from "$lib/dumbo";
+    import {Tooltip} from "dumbo-svelte";
     import {ui} from "$lib/state.svelte";
 
     let {

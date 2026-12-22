@@ -1,7 +1,7 @@
 import {get} from "svelte/store";
 import {Utils} from "$lib/utils";
 import {recipe} from "$lib/stores";
-import {settings, ui} from "$lib/state.svelte";
+import {settings, snapshot, ui} from "$lib/state.svelte";
 import {consts} from "$lib/consts";
 import {v4 as uuidv4} from 'uuid';
 import {Base64} from "js-base64";
@@ -672,9 +672,9 @@ export class Recipe {
 
     static edit_operation(id: string, index: number, options: any) {
         this.invalidate_cached_output(index);
-        // a new object, so that operations receive it as a changed prop: in runes mode, the in-place mutations of their
-        // bindings (bind:value={options.x}) are not tracked
-        options = {...options};
+        // a plain copy: operations edit a reactive view of their options (see reactive_options), which must not
+        // reach the recipe (it is sent to web workers); the new object also gets a new view
+        options = snapshot(options);
         const the_recipe = this.recipe as Ingredient[];
         if (the_recipe[index] && the_recipe[index].id === id) {
             the_recipe[index].options = options;

@@ -3,9 +3,9 @@
     import {flip} from "svelte/animate";
     import {dndzone} from "svelte-dnd-action";
     import {recipe} from "$lib/stores";
-    import {settings, ui} from "$lib/state.svelte";
+    import {reactive_options, settings, ui} from "$lib/state.svelte";
     import {Badge, Button, ButtonGroup, Card, CardBody, CardHeader, CardTitle, Icon, Input, InputGroup} from "@sveltestrap/sveltestrap";
-    import {keydown} from "$lib/dumbo";
+    import {keydown} from "dumbo-svelte";
     import Popover from "$lib/Popover.svelte";
     import {Utils} from "$lib/utils";
     import Nop from "$lib/operations/Nop.svelte";
@@ -357,17 +357,17 @@
             {#each items as item, index (item.id)}
                 <div animate:flip="{{duration: flipDurationMs}}" class:mt-1={ui.show_ingredient_headers && !item.options.hide_header}>
                     {#if Recipe.is_remote_javascript_operation(item.operation)}
-                        <Javascript remote_name={item.operation} id={item.id} options={item.options} {index} add_to_recipe={undefined} keybinding={undefined} />
+                        <Javascript remote_name={item.operation} id={item.id} options={reactive_options(item.options)} {index} add_to_recipe={undefined} keybinding={undefined} />
                     {:else if Recipe.is_remote_recipe_operation(item.operation)}
-                        <RecipeOperation remote_name={item.operation} id={item.id} options={item.options} {index} add_to_recipe={undefined} keybinding={undefined} />
+                        <RecipeOperation remote_name={item.operation} id={item.id} options={reactive_options(item.options)} {index} add_to_recipe={undefined} keybinding={undefined} />
                     {:else if Recipe.has_operation_type(item.operation)}
                         {@const SvelteComponent = Recipe.operation_component(item.operation)}
-                        <SvelteComponent id={item.id} options={item.options} {index} add_to_recipe={undefined} keybinding={undefined} />
+                        <SvelteComponent id={item.id} options={reactive_options(item.options)} {index} add_to_recipe={undefined} keybinding={undefined} />
                     {:else if Recipe.has_operation_type(`@deprecated/${item.operation}`)}
                         {@const SvelteComponent_1 = Recipe.operation_component(`@deprecated/${item.operation}`)}
-                        <SvelteComponent_1 id={item.id} options={item.options} {index} add_to_recipe={undefined} keybinding={undefined} />
+                        <SvelteComponent_1 id={item.id} options={reactive_options(item.options)} {index} add_to_recipe={undefined} keybinding={undefined} />
                     {:else}
-                        <Nop id={item.id} options={item.options} index={index} add_to_recipe={undefined} keybinding={undefined} />
+                        <Nop id={item.id} options={reactive_options(item.options)} index={index} add_to_recipe={undefined} keybinding={undefined} />
                         <div class="alert-warning" style="color: white" data-fix-ingredient-index={index}>
                             <h5 class="alert-heading">Oops!</h5>
                             Unknown operation replaced by Nop: {item.operation}.

@@ -26,7 +26,7 @@
     import {Button, Input, InputGroup, InputGroupText} from "@sveltestrap/sveltestrap";
     import Operation from "$lib/Operation.svelte";
     import {onDestroy, onMount} from "svelte";
-    import {keydown} from "$lib/dumbo";
+    import {keydown} from "dumbo-svelte";
 
     let {
         id,
