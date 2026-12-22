@@ -3,11 +3,12 @@ import InputPanel from './InputPanel.svelte';
 import {consts} from "$lib/consts";
 
 describe('<InputPanel />', () => {
-  it('should export a textarea value', () => {
+  it('should render the given value and count its models', () => {
     const value = `hello.\n${consts.SYMBOLS.MODELS_SEPARATOR}\nworld.`;
     render(InputPanel, {value: value});
     expect(screen.getByText('Input')).toBeInTheDocument();
-    const textarea = screen.getByTestId('InputPanel-textarea') as HTMLTextAreaElement;
-    expect(textarea.value).toBe(value);
+    expect(screen.getByText('models: 2')).toBeInTheDocument();
+    const mirror = screen.getByTestId('InputPanel-textarea').querySelector('.d-test');
+    expect(mirror?.textContent).toBe(value);
   })
 });

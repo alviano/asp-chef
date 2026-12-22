@@ -8,6 +8,6 @@
     const data = recipe ? Recipe.deserialize(recipe) : { recipe: [] };
     delete data.input;
     const new_recipe = Recipe.serialize(replace.input, {...data});
-    location = `/#${new_recipe}`;
+    location.href = `/#${new_recipe}`;
 </script>
 

@@ -1,3 +1,3 @@
 <script>
-    location = '/docs';
+    location.href = '/docs';
 </script>

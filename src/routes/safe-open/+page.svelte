@@ -7,7 +7,7 @@
         const the_input = data.input;
         delete data.input;
         const new_recipe = Recipe.serialize(the_input, {...data, pause_baking: true});
-        location = `/#${new_recipe}`;
+        location.href = `/#${new_recipe}`;
     } catch (error) {
         document.write(error);
     }

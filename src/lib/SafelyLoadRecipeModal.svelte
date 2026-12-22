@@ -29,7 +29,7 @@
     async function load() {
         const url = await rewrite_url(value);
         if (url) {
-            location = url;
+            location.href = url;
         }
     }
 

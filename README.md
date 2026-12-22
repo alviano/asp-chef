@@ -72,8 +72,8 @@ An ASP Chef recipe solving the problem and including a graphical representation 
 Checkout the repository and run
 ```bash
 $ npm install             # install dependencies
-$ npx playwright install  # for E2E test automation
 ```
+The Chromium build used by E2E tests is installed automatically by `npm run test` (it matches the installed Playwright version).
 
 Link `clingo.wasm` as a static file with
 ```bash
@@ -91,6 +91,14 @@ $ npm run test                                 # all tests are run headless
 $ npm run test tests/test.Something.ts         # tests from a single file
 $ npm run test:headed                          # all tests, show the browser
 $ npm run test:headed tests/test.Something.ts  # single file, show the browser
+```
+
+`tests/test.Smoke.ts` adds every operation to a recipe and fails on uncaught page errors; it is the safety net for operations without dedicated tests.
+
+Unit tests (vitest, `src/**/*.test.ts`) and type checking run with
+```bash
+$ npx vitest run
+$ npm run check
 ```
 
 ### Adding new operations

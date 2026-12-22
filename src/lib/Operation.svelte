@@ -1,7 +1,7 @@
 <script lang="ts">
     import {Button, Card, CardBody} from "@sveltestrap/sveltestrap";
     import IngredientHeader from "$lib/IngredientHeader.svelte";
-    import {type DefaultExtraOption, Recipe} from "$lib/recipe";
+    import {type DefaultExtraOptions, Recipe} from "$lib/recipe";
     import Popover from "$lib/Popover.svelte";
     import {errors_at_index, readonly_ingredients, show_ingredient_details, show_ingredient_headers} from "$lib/stores";
 
@@ -12,7 +12,7 @@
         };
     }
 
-    export let default_extra_options : Record<string, DefaultExtraOption>;
+    export let default_extra_options : DefaultExtraOptions | Record<never, never>;
 
     export let id;
     export let operation;

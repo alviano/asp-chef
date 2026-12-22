@@ -1,4 +1,5 @@
 import { sveltekit } from '@sveltejs/kit/vite';
+import { svelteTesting } from '@testing-library/svelte/vite';
 import { defineConfig } from 'vite';
 
 /** @type {import('vite').UserConfig} */
@@ -6,7 +7,7 @@ const config = defineConfig(({ command, mode }) => {
     const isProduction = command === 'build';
 
     return {
-        plugins: [sveltekit()],
+        plugins: [sveltekit(), svelteTesting()],
         optimizeDeps: {
             exclude: isProduction ? ['swipl-wasm'] : [],
         },
@@ -14,7 +15,7 @@ const config = defineConfig(({ command, mode }) => {
             include: ['src/**/*.{test,spec}.{js,ts}'],
             environment: 'jsdom',
             globals: true,
-            setupFiles: ['@testing-library/jest-dom/extend-expect']
+            setupFiles: ['@testing-library/jest-dom/vitest']
         }
     };
 });

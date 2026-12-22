@@ -62,7 +62,11 @@
 
     onMount(async () => {
         if (id !== undefined) {
-            templates = await Dumbo.fetch_core_templates();
+            try {
+                templates = await Dumbo.fetch_core_templates();
+            } catch (error) {
+                Utils.snackbar(`Cannot fetch core templates from the server: ${error.message}`);
+            }
         }
 
         listeners.set(id, async (input, options) => {

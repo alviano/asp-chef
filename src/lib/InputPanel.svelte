@@ -28,7 +28,7 @@
     onMount(() => {
         $keydown.push([keydown_uuid, (event) => {
             if (event.uKey === 'I') {
-                editor.$$.ctx[15].focus();  // a bit fragile, but I have not found any other way to get the EditorView
+                editor.focus();
                 Utils.snackbar("Focus on Input...");
                 return true;
             }

@@ -18,6 +18,22 @@ import {v4 as uuidv4} from 'uuid';
 import {Base64} from "js-base64";
 import { dump } from 'js-yaml';
 
+/**
+ * An atom (or term) as produced by the parser in utils.ts.
+ * Atoms carry `predicate`, terms carry `functor`/`string`/`number`; code may move between the two.
+ */
+export interface Atom {
+    str: string;
+    predicate?: string;
+    functor?: string;
+    terms?: Atom[];
+    string?: string;
+    number?: number;
+    strongly_negated?: boolean;
+}
+
+export type Model = Atom[];
+
 export interface Ingredient {
     id: string;
     operation: string;
@@ -29,6 +45,9 @@ export interface DefaultExtraOption {
     description: string;
     type: string;
 }
+
+/** Default options of an operation; groups of options can be nested (e.g., `at_terms` in IntrospectionTerms). */
+export type DefaultExtraOptions = { [key: string]: DefaultExtraOption | DefaultExtraOptions };
 
 export function Option(default_value: any, description: string, type: string) {
     return {
@@ -182,7 +201,7 @@ export class Recipe {
 
     static register_operation_type(
         operation: string,
-        apply: (input: string[][], options: any, index: number, id: string) => Promise<string[][]>,
+        apply: (input: Model[], options: any, index: number, id: string) => Promise<Model[]>,
     ) {
         this._operation_types.set(operation, apply);
         this._operation_doc.set(operation, this.markdown_doc(operation));
@@ -536,7 +555,7 @@ export class Recipe {
         }
     }
 
-    static store(id: string, value: object[][]) {
+    static store(id: string, value: Model[]) {
         this.stores.set(id, value);
     }
 
@@ -560,7 +579,7 @@ export class Recipe {
         }
     }
 
-    static async process(input: string, encode_input: boolean): Promise<object[][]> {
+    static async process(input: string, encode_input: boolean): Promise<Model[]> {
         this.aborted = false;
         Utils.reset_config();
         let where = 'Input';
@@ -597,7 +616,7 @@ export class Recipe {
         }
     }
 
-    static async apply_operation_type(index: number, ingredient: any, input: string[][]) {
+    static async apply_operation_type(index: number, ingredient: any, input: Model[]) {
         if (this._operation_types.has(ingredient.operation)) {
             return await this._operation_types.get(ingredient.operation)(input, ingredient.options, index, ingredient.id);
         }

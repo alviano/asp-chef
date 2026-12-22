@@ -1,4 +1,4 @@
-import {test} from '@playwright/test';
+import {expect, test} from '@playwright/test';
 import {TestRecipe} from "./utils.js";
 
 async function check(recipe, input, trim, encode, expected_output) {
@@ -27,6 +27,13 @@ test.describe("Input Panel", () => {
 
     test("encode also preserves spaces", async () => {
         await check(recipe, ' input ', false, true, '__base64__("IGlucHV0IA==").');
+    });
+
+    test("keybinding I focuses the input editor", async ({ page }) => {
+        await page.locator('body').click({ position: { x: 1, y: 1 } });
+        await page.keyboard.press('Escape');
+        await page.keyboard.press('i');
+        await expect(page.getByTestId("InputPanel-textarea").getByRole('textbox')).toBeFocused();
     });
 
 });
