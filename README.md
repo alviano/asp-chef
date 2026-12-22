@@ -73,6 +73,9 @@ Checkout the repository and run
 ```bash
 $ npm install             # install dependencies
 ```
+The `xlsx` package is installed from the SheetJS CDN, because its releases on the npm registry stop at 0.18.5, which has known vulnerabilities.
+npm 12 refuses dependencies from URLs by default, so with npm 12 or later add `--allow-remote=all` (`npm install --allow-remote=all`, `npm ci --allow-remote=all`).
+Without it, `npm ci` deletes `node_modules` before failing.
 The Chromium build used by E2E tests is installed automatically by `npm run test` (it matches the installed Playwright version).
 
 Link `clingo.wasm` as a static file with
