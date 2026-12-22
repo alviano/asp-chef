@@ -1,4 +1,4 @@
-<script context="module">
+<script module>
     import {Option, Recipe} from "$lib/recipe";
 
     const operation = "Output";
@@ -24,14 +24,10 @@
     import {AutoHideBadge} from "dumbo-svelte";
     import {Utils} from "$lib/utils";
 
-    export let id;
-    export let options;
-    export let index;
-    export let add_to_recipe;
-    export let keybinding;
+    let {id, options, index, add_to_recipe, keybinding} = $props();
 
-    let models = [];
-    $: text_value = Utils.flatten_output(models);
+    let models = $state.raw([]);  // replaced as a whole on each run: no need to proxy every atom
+    let text_value = $derived(Utils.flatten_output(models));
 
     function edit() {
         Recipe.edit_operation(id, index, options);
@@ -55,13 +51,15 @@
                bind:value={options.height}
                min="20"
                step="20"
-               on:input={edit}
+               oninput={edit}
         />
         <InputGroupText><code>models: {models.length}</code></InputGroupText>
     </InputGroup>
-    <div slot="output" style="height: {options.height}px; overflow-y: auto" data-testid="Output-textarea">
-        <AutoHideBadge color="warning">readonly</AutoHideBadge>
-        <CodeMirror bind:value={text_value} readonly placeholder="NO MODELS" lineWrapping="{true}" />
-        <pre class="d-test">{text_value}</pre>
-    </div>
+    {#snippet output()}
+        <div style="height: {options.height}px; overflow-y: auto" data-testid="Output-textarea">
+            <AutoHideBadge color="warning">readonly</AutoHideBadge>
+            <CodeMirror value={text_value} readonly placeholder="NO MODELS" lineWrapping={true} />
+            <pre class="d-test">{text_value}</pre>
+        </div>
+    {/snippet}
 </Operation>

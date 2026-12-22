@@ -1,4 +1,4 @@
-<script context="module">
+<script module>
     import {Option, Recipe} from "$lib/recipe";
 
     const operation = "Filter";
@@ -17,11 +17,7 @@
     import {Input} from "@sveltestrap/sveltestrap";
     import Operation from "$lib/Operation.svelte";
 
-    export let id;
-    export let options;
-    export let index;
-    export let add_to_recipe;
-    export let keybinding;
+    let {id, options, index, add_to_recipe, keybinding} = $props();
 
     function edit() {
         Recipe.edit_operation(id, index, options);
@@ -32,6 +28,6 @@
     <Input type="search"
            bind:value="{options.pattern}"
            placeholder="Filter..."
-           on:input={edit}
+           oninput={edit}
     />
 </Operation>

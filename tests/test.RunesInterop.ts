@@ -1,0 +1,63 @@
+import {expect, test} from '@playwright/test';
+import {TestRecipe} from "./utils.js";
+
+/*
+ * Behaviors at risk while operations are migrated from legacy Svelte syntax to runes:
+ * - ingredient options are plain objects mutated in place (bindings in operations, Recipe.toggle_* methods),
+ *   and the UI must still react to such mutations;
+ * - Operation.svelte receives content as legacy slots (slot="output") or as snippets ({#snippet output()}).
+ */
+
+test.describe("Runes interop", () => {
+    let recipe;
+
+    test.beforeEach(async ({ page }) => {
+        recipe = await TestRecipe.create(page);
+    });
+
+    test("editing an option bound in the ingredient updates the ingredient", async () => {
+        const ingredient = await recipe.ingredient('Output');
+        const container = ingredient.getByTestId('Output-textarea');
+        await expect(container).toHaveCSS('height', '200px');
+        await ingredient.getByRole('spinbutton').fill('300');
+        await expect(container).toHaveCSS('height', '300px');
+    });
+
+    test("toggling the details from the header hides and shows the ingredient body", async () => {
+        const ingredient = await recipe.ingredient('Output');
+        await expect(ingredient.getByTestId('Output-textarea')).toBeVisible();
+        await ingredient.locator('button:has(.bi-binoculars)').click();
+        await expect(ingredient.getByTestId('Output-textarea')).toHaveCount(0);
+        await ingredient.locator('button:has(.bi-binoculars)').click();
+        await expect(ingredient.getByTestId('Output-textarea')).toBeVisible();
+    });
+
+    test("toggling the edit controls from the header hides the controls but not the output", async () => {
+        const ingredient = await recipe.ingredient('Output');
+        await expect(ingredient.getByRole('spinbutton')).toBeVisible();
+        await ingredient.locator('button:has(.bi-pencil)').click();
+        await expect(ingredient.getByRole('spinbutton')).toHaveCount(0);
+        await expect(ingredient.getByTestId('Output-textarea')).toBeVisible();
+    });
+
+    test("typing in an ingredient input re-bakes the recipe", async () => {
+        await recipe.input('a. b. ab.');
+        const ingredient = await recipe.ingredient('Filter');
+        await ingredient.getByPlaceholder('Filter...').fill('a');
+        await recipe.output('a.\nab.');
+    });
+
+    test("operation output passed to Operation is rendered (Output after a legacy ingredient)", async () => {
+        await recipe.input('a. b.');
+        await recipe.ingredient('Reverse Models');
+        const ingredient = await recipe.ingredient('Output');
+        await with_d_test(ingredient, async () => {
+            await expect(ingredient.getByTestId('Output-textarea').locator('.d-test')).toHaveText('a.\nb.');
+        });
+    });
+});
+
+async function with_d_test(location, callback) {
+    await location.locator('.d-test').evaluateAll(elements => elements.forEach(element => element.style.display = 'block'));
+    await callback();
+}

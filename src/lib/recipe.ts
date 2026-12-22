@@ -799,33 +799,32 @@ export class Recipe {
 
     static toggle_stop_at_operation(index: number) {
         this.invalidate_cached_output(index);
-        const the_recipe = this.recipe;
-        the_recipe[index].options.stop = !the_recipe[index].options.stop;
-        recipe.set(the_recipe);
+        this._toggle_common_option(index, 'stop');
     }
 
     static toggle_apply_operation(index: number) {
         this.invalidate_cached_output(index);
-        const the_recipe = this.recipe;
-        the_recipe[index].options.apply = !the_recipe[index].options.apply;
-        recipe.set(the_recipe);
+        this._toggle_common_option(index, 'apply');
     }
 
     static toggle_show_operation(index: number) {
-        const the_recipe = this.recipe;
-        the_recipe[index].options.show = !the_recipe[index].options.show;
-        recipe.set(the_recipe);
+        this._toggle_common_option(index, 'show');
     }
 
     static toggle_readonly_operation(index: number) {
-        const the_recipe = this.recipe;
-        the_recipe[index].options.readonly = !the_recipe[index].options.readonly;
-        recipe.set(the_recipe);
+        this._toggle_common_option(index, 'readonly');
     }
 
     static toggle_hide_header_operation(index: number) {
+        this._toggle_common_option(index, 'hide_header');
+    }
+
+    private static _toggle_common_option(index: number, option: string) {
         const the_recipe = this.recipe;
-        the_recipe[index].options.hide_header = !the_recipe[index].options.hide_header;
+        const options = the_recipe[index].options;
+        // replace options rather than mutating them: components in runes mode don't react to in-place mutations
+        // of plain objects received as props
+        the_recipe[index].options = {...options, [option]: !options[option]};
         recipe.set(the_recipe);
     }
 
