@@ -66,5 +66,19 @@ export default [
             'prefer-const': 'off',
             'svelte/prefer-const': 'warn'
         }
+    },
+    {
+        // the logic of operations runs without UI (unit tests, and later Node): see src/lib/core/operation.ts
+        files: ['src/lib/core/**/*.ts', 'src/lib/operations/**/*.logic.ts'],
+        ignores: ['**/*.test.ts'],
+        rules: {
+            'no-restricted-imports': ['error', {
+                patterns: [
+                    {group: ['*.svelte', 'svelte', 'svelte/*', '@sveltestrap/*', 'dumbo-svelte'], message: 'Logic must not depend on the UI.'},
+                    {group: ['$lib/recipe', '$lib/utils', '$lib/stores', '$lib/state.svelte', '$lib/*.svelte'], message: 'Logic must get the environment from its OperationContext.'},
+                    {group: ['*?worker'], message: 'Logic must use OperationContext.clingo.'},
+                ],
+            }],
+        }
     }
 ];

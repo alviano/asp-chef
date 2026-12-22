@@ -7,43 +7,18 @@ import {v4 as uuidv4} from 'uuid';
 import {Base64} from "js-base64";
 import { dump } from 'js-yaml';
 
-/**
- * An atom (or term) as produced by the parser in utils.ts.
- * Atoms carry `predicate`, terms carry `functor`/`string`/`number`; code may move between the two.
- */
-export interface Atom {
-    str: string;
-    predicate?: string;
-    functor?: string;
-    terms?: Atom[];
-    string?: string;
-    number?: number;
-    strongly_negated?: boolean;
-}
+import {type Model} from "$lib/core/atoms";
+import {get_defaults, Option, type OperationContext, type OperationLogic} from "$lib/core/operation";
 
-export type Model = Atom[];
+// moved to $lib/core (no UI), re-exported for existing code
+export type {Atom, Model} from "$lib/core/atoms";
+export {Option};
+export type {DefaultExtraOption, DefaultExtraOptions} from "$lib/core/operation";
 
 export interface Ingredient {
     id: string;
     operation: string;
     options: any;
-}
-
-export interface DefaultExtraOption {
-    default: any;
-    description: string;
-    type: string;
-}
-
-/** Default options of an operation; groups of options can be nested (e.g., `at_terms` in IntrospectionTerms). */
-export type DefaultExtraOptions = { [key: string]: DefaultExtraOption | DefaultExtraOptions };
-
-export function Option(default_value: any, description: string, type: string) {
-    return {
-        default: default_value,
-        description,
-        type,
-    } as DefaultExtraOption;
 }
 
 export class Recipe {
@@ -59,6 +34,8 @@ export class Recipe {
     private static cached_output = [];
     private static aborted = false;
     private static stores = new Map();
+    // UI of ingredients that receive data from the logic of their operation (OperationContext.show), by id
+    private static views = new Map<string, (data: unknown) => unknown>();
 
     private static get recipe() {
         return get(recipe);
@@ -91,6 +68,10 @@ export class Recipe {
     }
 
     static async load_operation_components(feedback = (processed, total, file, skip, error) => { /* empty */ }) {
+        // logic of operations (Name.logic.ts), registered before their components are loaded
+        const logic_modules = import.meta.glob<OperationLogic>('/src/lib/operations/**/*.logic.ts');
+        await Promise.all(Object.values(logic_modules).map(async load => this.register_operation_logic(await load())));
+
         const map = Object.entries(import.meta.glob([
           '/src/lib/operations/**/*.svelte',
           '!**/+*.svelte'
@@ -190,6 +171,42 @@ export class Recipe {
     ) {
         this._operation_types.set(operation, apply);
         this._operation_doc.set(operation, this.markdown_doc(operation));
+    }
+
+    /** Register an operation whose logic is in a `Name.logic.ts` module (see `$lib/core/operation`). */
+    static register_operation_logic(logic: OperationLogic) {
+        this.register_operation_type(logic.operation, (input, options, index, id) =>
+            logic.apply(input, options, this.operation_context(index, id)));
+    }
+
+    /** The environment of the logic of an operation, in the browser. */
+    static operation_context(index: number, id: string): OperationContext {
+        return {
+            index,
+            id,
+            show: async (data) => {
+                const view = this.views.get(id);
+                if (view !== undefined) {
+                    await view(data);
+                }
+            },
+            error: (error, result = null) => this.set_errors_at_index(index, error as string, result),
+            clingo: Utils,
+            fetch: (url, init = {}) => fetch(url, {cache: Utils.browser_cache_policy, ...init}),
+        };
+    }
+
+    /**
+     * Receive the data that the logic of the operation of ingredient `id` sends to its UI (OperationContext.show).
+     * Returns the function to stop receiving it (call it when the component is destroyed).
+     */
+    static show_in_view(id: string, view: (data: any) => unknown) {
+        this.views.set(id, view);
+        return () => {
+            if (this.views.get(id) === view) {
+                this.views.delete(id);
+            }
+        };
     }
 
     static async operation_doc(operation: string, short = false, markdown = false, default_extra_options = false) : Promise<string> {
@@ -610,14 +627,7 @@ export class Recipe {
     }
 
     static get_defaults(options: any) : any {
-        return Object.fromEntries(
-            Object.entries(options).map(([key, value]: [string, any]) => {
-                if (value && typeof value === 'object' && value.default === undefined) {
-                    return [key, this.get_defaults(value)];
-                }
-                return [key, (value && typeof value === 'object' && 'default' in value) ? value.default : value];
-            })
-        );
+        return get_defaults(options);
     }
 
     static operation_default_options(operation: string) {

@@ -1,64 +1,75 @@
-# Handoff: Svelte 5 migration and follow-ups
+# Handoff: separating the logic of operations from their UI
 
 Notes for continuing this work on another machine or in another Claude Code session.
 Give this file to the new session ("read HANDOFF.md and continue"). Delete it once the work is merged.
 
-## Branches
+## History
 
-Each branch is based on the previous one; none of them is merged into `master`.
+The Svelte 5 migration (runes everywhere, shared state in `src/lib/state.svelte.ts`, dumbo-svelte 0.6, bindable
+options) is merged into `master` (`7d2e34b`), and its branches are deleted. `SVELTE5_MIGRATION.md` has the rules
+learned during the migration: read it before changing components.
 
-| Branch | Content |
-|---|---|
-| `svelte5/phase-0-tooling` | Working Playwright, vitest, ESLint flat config, usable svelte-check, smoke tests, CI |
-| `svelte5/phase-1-spike` | `Operation`, `Filter`, `Output` in runes mode (legacy and runes operations coexist) |
-| `svelte5/phase-2-shell` | App shell (`AspChef`, panels, modals, layout) in runes mode |
-| `svelte5/phase-3-operations` | All ~155 operations in runes mode |
-| `svelte5/phase-4-stores` | Stores replaced by `$state` (`src/lib/state.svelte.ts`), runes forced by config, known bugs fixed, type check with 0 errors and required in CI |
-| `svelte5/deps-cleanup` | Unused dependencies removed, d3 versions pinned, build/test tools moved to devDependencies |
-| `dumbo-svelte-0.6` | dumbo-svelte 0.3.1 → 0.6, DTDL Generate "Send to Pipeline" fixed, no `binding_property_non_reactive` warnings (current work) |
+## Plan (decided by the owner)
 
-`SVELTE5_MIGRATION.md` has the rules learned during the migration (runes pitfalls, `migrate()` bugs, shared state).
-Read it before changing components.
+Separate the logic of each operation from its UI first, then adopt dumbo-svelte 1.0 on top. One branch per step,
+each based on the previous one:
 
-## Current state of `dumbo-svelte-0.6`
+1. `refactor/operation-logic` (current): infrastructure, and 5 pilot operations with unit tests.
+2. Migrate the other operations (mechanical for most; see "Special cases" below).
+3. Lazy loading of the UI: the pipeline (and `/headless`) needs only `*.logic.ts`.
+4. Node/CLI runner: recipe URL + input → output, with clingo-wasm in Node.
+5. Versioned recipe format, with migrations, so that old links keep working.
+6. Then dumbo-svelte 1.0 (needs Tailwind 4 + daisyUI 5; Bootstrap's `.modal` and `.tooltip` hide its dialogs and
+   tooltips): either only its non-visual parts, with small Bootstrap replacements for `Tooltip`, `AutoHideBadge`,
+   `Confirm`, `Alert`, or the whole app on Tailwind. Recipe URLs stay compatible (`compress`/`uncompress`).
 
-- dumbo-svelte 0.6 (the last Bootstrap release; 1.0 moved to Tailwind and daisyUI, see below).
-  `src/lib/dumbo.ts` (typed re-exports) was removed: 0.6 has correct types.
-  `svelte-awesome` removed (only old dumbo-svelte needed it); `locally-unique-id-generator` added (imported by
-  `Popover.svelte` and `+TreeSpider.svelte`, it came only through old dumbo-svelte).
-- `@DTDL/Generate`: "Send to Pipeline" stores the DTDL in the new option `dtdl`; the operation adds
-  `__base64__("<DTDL>")` (the `predicate` option) to every model, as `Encode` does. Test: `tests/test.DTDLGenerate.ts`.
-- Operations receive a reactive view of their options (`reactive_options` in `src/lib/state.svelte.ts`, used by
-  `RecipePanel.svelte`); `Recipe.edit_operation` stores a plain `snapshot`. This removes the
-  `binding_property_non_reactive` warnings, and `tests/test.Smoke.ts` now fails on that warning.
-- Operations declare `options = $bindable()` and `RecipePanel.svelte` passes `bind:options` (getter/setter): without
-  it, every `options.x = ...` in an operation warns `ownership_invalid_mutation` (see `SVELTE5_MIGRATION.md`).
-  `tests/test.Smoke.ts` "Editing options" fails on that warning.
-- `src/app.css`: `overflow: hidden` on `html` and `body`, so that popovers (attached to `<body>`) sticking out of the
-  window don't make the page scrollable (horizontal scrollbar when hovering the operations panel).
-- Markdown: `qrcode/1` links are matched by their `href="qrcode"` attribute, not by `${VITE_DOMAIN}/qrcode`, so QR
-  codes are shown whatever the port of the dev server.
-- CSP: `font-src` also allows `data:` (fonts injected by the browser or an extension were reported as violations).
-- Full E2E run with these changes (except the Markdown/CSP fixes, checked by `tests/test.Markdown.ts` afterwards):
-  280 passed, 2 flaky (`OptionEdits` k parameter, `ParseCSV` empty separator: passed on retry and with `retries: 0`
-  when run alone; the machine was loaded by other browser checks).
+Open question for the owner: Parse CSV now keeps `50%` as the string `"50%"` (was `real("0.5")`).
 
-## Next steps (decided or proposed)
+## Step 1: what is in place
 
-1. Commit the work in progress on `dumbo-svelte-0.6` (E2E suite passed, see above).
-2. dumbo-svelte 1.0, still to choose (1.0 needs Tailwind 4 + daisyUI 5; Bootstrap's `.modal` and `.tooltip` hide its
-   dialogs and tooltips):
-   - use 1.0 only for non-visual parts (keybindings, markdown, compression, svelte-sonner snackbar) and replace
-     `Tooltip`, `AutoHideBadge`, `Confirm`, `Alert` with small Bootstrap components in asp-chef; translate the
-     snackbar positions (`is-top-left` → `top-left`);
-   - or move the whole app to Tailwind and daisyUI (large).
-   Recipe URLs stay compatible: `compress`/`uncompress` produce the same format.
-3. Proposed evolution (not started):
-   - separate the logic of each operation (`Name.ts`) from its UI (`Name.svelte`): unit tests, a Node/CLI runner,
-     lazy loading of operations (all are loaded at startup today);
-   - version the recipe format, with migrations, so that old links keep working;
-   - generate option forms from the `Option(...)` definitions.
-4. Open question for the owner: Parse CSV now keeps `50%` as the string `"50%"` (was `real("0.5")`).
+- `src/lib/core/atoms.ts`: `Atom`, `Model`, the atom parser, `parse_atom(s)`, `predicates`, `rename_predicate`,
+  `is_valid_predicate` (moved from `utils.ts`; `Utils.*` and `$lib/recipe` keep the old names as re-exports).
+- `src/lib/core/operation.ts`: `Option`, `get_defaults`, and the contract of the logic of an operation:
+  `OperationLogic` (`operation`, `default_extra_options`, `apply(input, options, context)`) and `OperationContext`
+  (`index`, `id`, `show(data)` to the UI, `error(error, result?)`, `clingo`, `fetch` with the cache policy).
+- `Recipe.load_operation_components` registers every `src/lib/operations/**/*.logic.ts` (before the components);
+  `Recipe.operation_context` is the browser context; components receive `show` data with
+  `Recipe.show_in_view(id, callback)`, which returns the function to call on destroy (return it from `onMount`).
+- ESLint forbids UI imports (`svelte`, `*.svelte`, sveltestrap, dumbo-svelte, `$lib/recipe`, `$lib/utils`,
+  `$lib/state.svelte`, workers) in `src/lib/core/` and `*.logic.ts`.
+- Pilots: `Unique`, `Select Predicates`, `Markdown` (with `show`), `Search Models` (clingo, errors), `npm` (fetch).
+  Unit tests next to them (`*.logic.test.ts`, `npm run test:unit`), with `test_context()` from
+  `src/lib/core/testing.ts` (records `shown` and `errors`; clingo and fetch are given by the test).
+- `tests/test.Smoke.ts` reads operation names from `.logic.ts` too.
+
+## How to migrate an operation
+
+1. Move the module script of `Name.svelte` to `Name.logic.ts`: `export const operation`, `default_extra_options`
+   and `export async function apply(input, options, context)` (the old `(input, options, index, id)` callback).
+2. Replace the environment with the context: `listeners.get(id)(x)` → `await context.show(x)`;
+   `Recipe.set_errors_at_index(index, e, res)` → `context.error(e, res)`; `Utils.search_model(s)` →
+   `context.clingo.search_model(s)`; `fetch(url, {cache: Utils.browser_cache_policy})` → `context.fetch(url)`;
+   `Utils.parse_atom(s)` → `parse_atom(s)` from `$lib/core/atoms`.
+3. In `Name.svelte`, the module script becomes `import * as logic from "./Name.logic"`, `const operation =
+   logic.operation`, `export const default_extra_options = logic.default_extra_options` (not `export {x}` of an
+   import: eslint-plugin-svelte reports it); the instance script imports what the module script imported for it
+   (`Recipe`, `Utils`, `consts`, ...), and `listeners.set(id, f)` becomes
+   `onMount(() => { if (id !== undefined) return Recipe.show_in_view(id, f); })`.
+4. Add `Name.logic.test.ts`.
+
+## Special cases for step 2
+
+The context needs new parts for these (found by scanning the module scripts):
+
+- Svelte/UI imports in the module script (6): `@dumbo/Casper`, `@dumbo/Pasta`, `@dumbo/PyQASP`, `@opa/OpaEval`,
+  `@preview/@LLMs/LocalAIAssistant`, `@preview/@LLMs/RemoteAIAssistant`.
+- Uncachable operations that change clingo or HTTP settings (7): `InvalidateCache`, `SetConfiguration`,
+  `SetHTTPCachePolicy`, `SetOptimizationStrategy`, `SetSATPreprocessing`, `SetTransformationofExtendedRules`, `Timer`
+  (a `context.config` for clingo options, timeout and cache policy).
+- `Recipe` internals (7): `DecodeInput` (`process_input`), `Documentation` (`operation_doc`, `operations`),
+  `InvalidateCache`, `Recipe` (nested recipes), `Restore`/`Store` (a `context.store`), `Timer`.
+- Other module-level state shared with the UI (7): `@DTDL/Instances`, `Encode`, `GenerateCSV`, `Graph`,
+  `Keybinding`, `Timer`, `UnreifyProgram`.
 
 ## Environment
 

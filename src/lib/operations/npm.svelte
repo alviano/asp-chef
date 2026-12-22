@@ -1,45 +1,18 @@
 <script module>
-    import {Option, Recipe} from "$lib/recipe";
-    import {Utils} from "$lib/utils";
-    import {Base64} from "js-base64";
-    import {consts} from "$lib/consts";
+    // the logic of the operation is in npm.logic.ts
+    import * as logic from "./npm.logic";
 
-    const operation = "npm";
-    export const default_extra_options = {
-        predicate: Option('__base64__', "Predicate to wrap the fetched npm content in (Base64)", "predicate_name"),
-        url: Option('', "URL of the npm package on jsDelivr", "string"),
-    };
-
-    const CDN_JSDELIVER_DOMAIN = consts.CDN_JSDELIVER_DOMAIN;
-
-    Recipe.register_operation_type(operation, async (input, options, index) => {
-        if (options.url === '') {
-            return input;
-        } else  if (!options.url.startsWith(`${CDN_JSDELIVER_DOMAIN}/`)) {
-            Recipe.set_errors_at_index(index, `Error: invalid URL, must point to ${CDN_JSDELIVER_DOMAIN}. Forward input.`);
-            return input;
-        }
-
-        let res = input;
-        try {
-            const response = await fetch(options.url, {
-                cache: Utils.browser_cache_policy,
-            });
-            const text = await response.text();
-            const content = Base64.encode(text);
-            const encoded_content = `${options.predicate}("${content}")`;
-            const atom = Utils.parse_atom(encoded_content);
-            res = res.map(part => [...part, atom]);
-        } catch (error) {
-            Recipe.set_errors_at_index(index, error, res);
-        }
-        return res;
-    });
+    const operation = logic.operation;
+    export const default_extra_options = logic.default_extra_options;
+    const CDN_JSDELIVER_DOMAIN = logic.CDN_JSDELIVER_DOMAIN;
 </script>
 
 <script>
     import {Button, Icon, Input, InputGroup, InputGroupText} from "@sveltestrap/sveltestrap";
     import Operation from "$lib/Operation.svelte";
+    import {Recipe} from "$lib/recipe";
+    import {Utils} from "$lib/utils";
+    import {consts} from "$lib/consts";
     import {ui} from "$lib/state.svelte";
 
     let {
