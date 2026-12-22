@@ -99,6 +99,7 @@ Unit tests (vitest, `src/**/*.test.ts`) and type checking run with
 ```bash
 $ npx vitest run
 $ npm run check
+$ npm run lint     # ESLint; existing violations are warnings, new ones are errors (see eslint.config.js)
 ```
 
 ### Adding new operations
