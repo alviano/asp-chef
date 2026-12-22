@@ -1,4 +1,4 @@
-<script context="module">
+<script module>
     import { Recipe, Option } from "$lib/recipe";
     import { CreateServiceWorkerMLCEngine, prebuiltAppConfig } from "@mlc-ai/web-llm";
     import { writable } from "svelte/store";
@@ -51,34 +51,37 @@
 </script>
 
 <script>
-    import { onMount, onDestroy, tick } from "svelte";
+
+    import { onMount, onDestroy, tick, untrack } from "svelte";
     import { Button, Input, InputGroup, InputGroupText, Progress, Collapse } from "@sveltestrap/sveltestrap";
     import Operation from "$lib/Operation.svelte";
     import { Utils } from "$lib/utils";
     import AIAssistantChat from "./+AIAssistant.svelte";
 
-    export let id;
-    export let options;
-    export let index;
-    export let add_to_recipe;
-    export let keybinding;
+    let {
+        id,
+        options,
+        index,
+        add_to_recipe,
+        keybinding
+    } = $props();
 
-    let isTuningOpen = false;
-    let messages = [];
-    let userInput = "";
-    let isGeneratingLocally = false;
-    let isSystemWorking = false;
-    let interactionCount = 0;
+    let isTuningOpen = $state.raw(false);
+    let messages = $state([]);
+    let userInput = $state.raw("");
+    let isGeneratingLocally = $state.raw(false);
+    let isSystemWorking = $state.raw(false);
+    let interactionCount = $state.raw(0);
     let pendingClear = false;
-    let chatContainer;
-    let isUserScrolling = false;
-    let editingIndex = -1;
-    let editingContent = "";
-    let isModelDropdownOpen = false;
-    let highlightedModelIndex = -1;
-    let modelInputElement;
-    let modelDropdownElement;
-    let modelSearch = options?.model ?? "";
+    let chatContainer = $state();
+    let isUserScrolling = $state.raw(false);
+    let editingIndex = $state.raw(-1);
+    let editingContent = $state.raw("");
+    let isModelDropdownOpen = $state.raw(false);
+    let highlightedModelIndex = $state.raw(-1);
+    let modelInputElement = $state.raw();
+    let modelDropdownElement = $state.raw();
+    let modelSearch = $state.raw(options?.model ?? "");
 
     let input_of_operation = [];
 
@@ -87,23 +90,10 @@
         return input;
     });
 
-    $: cl = AIAssistantUtils.common_logic(messages, userInput, isGeneratingLocally, interactionCount, generate_response);
 
-    $: if (options?.model !== modelSearch && !isModelDropdownOpen) {
-        modelSearch = options?.model ?? "";
-    }
 
-    $: normalizedModelSearch = (modelSearch ?? "").toLowerCase().trim();
 
-    $: filteredModels = normalizedModelSearch
-        ? availableModels.filter((modelName) =>
-            modelName.toLowerCase().includes(normalizedModelSearch)
-        )
-        : availableModels;
 
-    $: if (highlightedModelIndex >= filteredModels.length) {
-        highlightedModelIndex = filteredModels.length - 1;
-    }
 
     function editMessage(index) {
         ({ editingIndex, editingContent } = cl.editMessage(index));
@@ -417,6 +407,29 @@
             }
         }
     }
+    let cl = $derived(AIAssistantUtils.common_logic(messages, userInput, isGeneratingLocally, interactionCount, generate_response));
+    $effect.pre(() => {
+        options; isModelDropdownOpen;  // dependencies of the legacy `$:` statement
+        untrack(() => {
+            if (options?.model !== modelSearch && !isModelDropdownOpen) {
+                modelSearch = options?.model ?? "";
+            }
+        });
+    });
+    let normalizedModelSearch = $derived((modelSearch ?? "").toLowerCase().trim());
+    let filteredModels = $derived(normalizedModelSearch
+        ? availableModels.filter((modelName) =>
+            modelName.toLowerCase().includes(normalizedModelSearch)
+        )
+        : availableModels);
+    $effect.pre(() => {
+        filteredModels;  // dependencies of the legacy `$:` statement
+        untrack(() => {
+            if (highlightedModelIndex >= filteredModels.length) {
+                highlightedModelIndex = filteredModels.length - 1;
+            }
+        });
+    });
 </script>
 
 <style>
@@ -538,10 +551,10 @@
                         type="text"
                         bind:this={modelInputElement}
                         value={modelSearch}
-                        on:input={(e) => updateModelSearch(e.currentTarget.value)}
-                        on:focus={openModelDropdown}
-                        on:keydown={handleModelInputKeydown}
-                        on:blur={handleModelBlur}
+                        oninput={(e) => updateModelSearch(e.currentTarget.value)}
+                        onfocus={openModelDropdown}
+                        onkeydown={handleModelInputKeydown}
+                        onblur={handleModelBlur}
                         disabled={$kitchenState.isBusy || $kitchenState.isLoading}
                         class="border-start-0 border-end-0 rounded-0 model-autocomplete-input"
                         placeholder="Select model..."
@@ -561,7 +574,7 @@
                                         class="model-autocomplete-item"
                                         class:active-model={modelName === options.model}
                                         class:highlighted={modelIndex === highlightedModelIndex}
-                                        on:mousedown|preventDefault={() => selectModel(modelName)}
+                                        onmousedown={(event) => { event.preventDefault(); selectModel(modelName); }}
                                     >
                                         <span class="model-autocomplete-item-name">{modelName}</span>
 
@@ -579,7 +592,7 @@
                     {/if}
                 </div>
 
-                <Button color={$kitchenState.activeModel === options.model ? "warning" : "primary"} on:click={load_model} disabled={$kitchenState.isLoading || $kitchenState.isBusy || !options.model} class="px-3 fw-bold">
+                <Button color={$kitchenState.activeModel === options.model ? "warning" : "primary"} onclick={load_model} disabled={$kitchenState.isLoading || $kitchenState.isBusy || !options.model} class="px-3 fw-bold">
                     {#if $kitchenState.isLoading}
                         <span class="spinner-border spinner-border-sm me-1"></span> Prep...
                     {:else if !$kitchenState.activeModel}
@@ -592,8 +605,8 @@
                 </Button>
             </InputGroup>
 
-            <Button color="outline-secondary" size="sm" class="rounded shadow-sm" on:click={() => isTuningOpen = !isTuningOpen}>⚙️</Button>
-            <Button color="outline-danger" size="sm" class="rounded shadow-sm" on:click={reset_service_worker} title="Reset Service Worker">🔄</Button>
+            <Button color="outline-secondary" size="sm" class="rounded shadow-sm" onclick={() => isTuningOpen = !isTuningOpen}>⚙️</Button>
+            <Button color="outline-danger" size="sm" class="rounded shadow-sm" onclick={reset_service_worker} title="Reset Service Worker">🔄</Button>
         </div>
 
         <Collapse isOpen={isTuningOpen}>
@@ -604,7 +617,7 @@
                             <span>HEAT (TEMP)</span>
                             <span>{options.temperature}</span>
                         </label>
-                        <input type="range" class="form-range" min="0" max="2" step="0.1" bind:value={options.temperature} on:change={edit} />
+                        <input type="range" class="form-range" min="0" max="2" step="0.1" bind:value={options.temperature} onchange={edit} />
                     </div>
 
                     <div class="col-6">
@@ -612,7 +625,7 @@
                             <span>PRECISION (TOP P)</span>
                             <span>{options.top_p}</span>
                         </label>
-                        <input type="range" class="form-range" min="0" max="1" step="0.05" bind:value={options.top_p} on:change={edit} />
+                        <input type="range" class="form-range" min="0" max="1" step="0.05" bind:value={options.top_p} onchange={edit} />
                     </div>
 
                     <div class="col-6 mt-2">
@@ -620,7 +633,7 @@
                             <span>MAX OUTPUT</span>
                             <span>{options.max_tokens}</span>
                         </label>
-                        <input type="range" class="form-range" min="64" max="4096" step="64" bind:value={options.max_tokens} on:change={edit} />
+                        <input type="range" class="form-range" min="64" max="4096" step="64" bind:value={options.max_tokens} onchange={edit} />
                     </div>
 
                     <div class="col-6 mt-2">
@@ -628,7 +641,7 @@
                             <span>REPETITION</span>
                             <span>{options.repetition_penalty}</span>
                         </label>
-                        <input type="range" class="form-range" min="1.0" max="2.0" step="0.01" bind:value={options.repetition_penalty} on:change={edit} />
+                        <input type="range" class="form-range" min="1.0" max="2.0" step="0.01" bind:value={options.repetition_penalty} onchange={edit} />
                     </div>
 
                     <div class="col-12 mt-2">
@@ -636,7 +649,7 @@
                             <span>CONTEXT INGREDIENTS (steps above this one - 0 for all)</span>
                             <span>{options.context_ingredients}</span>
                         </label>
-                        <input type="range" class="form-range" min="0" max={index} step="1" bind:value={options.context_ingredients} on:change={edit} />
+                        <input type="range" class="form-range" min="0" max={index} step="1" bind:value={options.context_ingredients} onchange={edit} />
                     </div>
 
                     <div class="col-12 mt-2">
@@ -644,13 +657,13 @@
                             <span>HEIGHT (PX)</span>
                             <span>{options.height}</span>
                         </label>
-                        <input type="range" class="form-range" min="200" max="1000" step="50" bind:value={options.height} on:change={edit} />
+                        <input type="range" class="form-range" min="200" max="1000" step="50" bind:value={options.height} onchange={edit} />
                     </div>
 
                     <div class="col-12 mt-2">
                         <InputGroup size="sm" class="mb-3 shadow-sm rounded overflow-hidden">
                             <InputGroupText class="bg-dark text-white border-0"><small class="fw-bold px-1">SYSTEM</small></InputGroupText>
-                            <Input type="textarea" bind:value={options.system_prompt} on:input={edit} rows={10} disabled={$kitchenState.isBusy} class="border-0 bg-light" style="resize: none;" />
+                            <Input type="textarea" bind:value={options.system_prompt} oninput={edit} rows={10} disabled={$kitchenState.isBusy} class="border-0 bg-light" style="resize: none;" />
                         </InputGroup>
                     </div>
                 </div>
@@ -687,7 +700,7 @@
                     </p>
 
                     {#if !$kitchenState.isLoading}
-                        <Button color="primary" size="sm" class="rounded-pill px-4 shadow-sm" on:click={load_model}>Load Chef</Button>
+                        <Button color="primary" size="sm" class="rounded-pill px-4 shadow-sm" onclick={load_model}>Load Chef</Button>
                     {/if}
                 </div>
             {/if}
@@ -715,7 +728,7 @@
                         class="border-0 shadow-none bg-transparent"
                         style="max-height: 150px; min-height: 50px; resize: none; width: 100%;"
                         disabled={isGeneratingLocally || $kitchenState.isLoading || $kitchenState.activeModel !== options.model}
-                        on:keydown={(e) => {
+                        onkeydown={(e) => {
                             if (e.key === "Enter" && !e.shiftKey) {
                                 e.preventDefault();
                                 send_message();
@@ -726,19 +739,19 @@
 
                 <div class="d-flex flex-column gap-1 justify-content-between">
                     {#if isGeneratingLocally}
-                        <Button color="danger" class="rounded-3 shadow-sm fw-bold w-100" style="height: 50px;" on:click={() => sharedEngine.interruptGenerate()}>STOP</Button>
+                        <Button color="danger" class="rounded-3 shadow-sm fw-bold w-100" style="height: 50px;" onclick={() => sharedEngine.interruptGenerate()}>STOP</Button>
                     {:else}
-                        <Button color="success" class="rounded-3 shadow-sm fw-bold w-100" style="height: 50px;" on:click={send_message} disabled={!userInput.trim() || isGeneratingLocally || $kitchenState.isLoading || $kitchenState.activeModel !== options.model}>
+                        <Button color="success" class="rounded-3 shadow-sm fw-bold w-100" style="height: 50px;" onclick={send_message} disabled={!userInput.trim() || isGeneratingLocally || $kitchenState.isLoading || $kitchenState.activeModel !== options.model}>
                             {$kitchenState.isBusy ? "..." : "SEND"}
                         </Button>
                     {/if}
 
                     <div class="d-flex flex-column align-items-center mt-1">
                         {#if $kitchenState.isBusy && !isGeneratingLocally}
-                            <Button color="link" size="sm" class="text-danger text-decoration-none fw-bold p-0 mb-1" style="font-size: 0.6rem;" on:click={force_stop_global}>KILL</Button>
+                            <Button color="link" size="sm" class="text-danger text-decoration-none fw-bold p-0 mb-1" style="font-size: 0.6rem;" onclick={force_stop_global}>KILL</Button>
                         {/if}
 
-                        <Button color="link" size="sm" class="text-muted text-decoration-none fw-bold p-0" style="font-size: 0.7rem;" on:click={clear_messages}>CLEAR</Button>
+                        <Button color="link" size="sm" class="text-muted text-decoration-none fw-bold p-0" style="font-size: 0.7rem;" onclick={clear_messages}>CLEAR</Button>
                     </div>
                 </div>
             </div>

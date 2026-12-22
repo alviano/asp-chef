@@ -4,15 +4,17 @@
     import {Base64} from "js-base64";
     import {onMount} from "svelte";
 
-    export let part;
-    export let index;
-    export let configuration_atom;
-    export let multistage;
+    let {
+        part,
+        index,
+        configuration_atom,
+        multistage
+    } = $props();
 
     let canvas;
-    let chart;
-    let height = 400;
-    let style = '';
+    let chart = $state.raw();
+    let height = $state.raw(400);
+    let style = $state.raw('');
 
     onMount(async () => {
         let atom = configuration_atom;
@@ -52,6 +54,6 @@
 </script>
 
 <div style="height: {height}px;">
-    <canvas bind:this={chart} style="{style}"></canvas>
+    <canvas bind:this={chart} style={style}></canvas>
 </div>
 

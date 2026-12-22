@@ -1,4 +1,4 @@
-<script context="module">
+<script module>
     import {Option, Recipe} from "$lib/recipe";
     import {Utils} from "$lib/utils";
 
@@ -29,11 +29,13 @@
     import Operation from "$lib/Operation.svelte";
     import CodeMirror from "$lib/CodeMirror.svelte";
 
-    export let id;
-    export let options;
-    export let index;
-    export let add_to_recipe;
-    export let keybinding;
+    let {
+        id,
+        options,
+        index,
+        add_to_recipe,
+        keybinding
+    } = $props();
 
     function edit() {
         Recipe.edit_operation(id, index, options);
@@ -47,13 +49,13 @@
                bind:value={options.height}
                min="20"
                step="20"
-               on:input={edit}
+               oninput={edit}
         />
     </InputGroup>
     <div style="height: {options.height}px; overflow-y: auto" data-testid="Show-content">
         <CodeMirror bind:value={options.rules}
                     placeholder={`One or more #show directives...`}
-                    lineWrapping="{true}"
+                    lineWrapping={true}
                     onchange={edit}
         />
         <pre class="d-test">{options.content}</pre>

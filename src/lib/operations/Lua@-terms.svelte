@@ -1,4 +1,4 @@
-<script context="module">
+<script module>
     import {Option, Recipe} from "$lib/recipe";
     import {Utils} from "$lib/utils";
     import {Base64} from "js-base64";
@@ -39,11 +39,13 @@ ${options.content}
     import Operation from "$lib/Operation.svelte";
     import CodeMirror from "$lib/CodeMirror.svelte";
 
-    export let id;
-    export let options;
-    export let index;
-    export let add_to_recipe;
-    export let keybinding;
+    let {
+        id,
+        options,
+        index,
+        add_to_recipe,
+        keybinding
+    } = $props();
 
     function edit() {
         Recipe.edit_operation(id, index, options);
@@ -57,13 +59,13 @@ ${options.content}
                bind:value={options.height}
                min="20"
                step="20"
-               on:input={edit}
+               oninput={edit}
         />
     </InputGroup>
     <div style="height: {options.height}px; overflow-y: auto" data-testid="Lua-content">
         <CodeMirror bind:value={options.content}
                     placeholder={`One or more lines...`}
-                    lineWrapping="{true}"
+                    lineWrapping={true}
                     onchange={edit}
         />
         <pre class="d-test">{options.content}</pre>
@@ -73,7 +75,7 @@ ${options.content}
         <Input type="text"
                bind:value={options.encode_predicate}
                placeholder="encode predicate"
-               on:input={edit}
+               oninput={edit}
                data-testid="Lua-encode-predicate"
         />
     </InputGroup>

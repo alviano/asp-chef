@@ -1,5 +1,5 @@
 <script>
-    import {onDestroy, onMount, tick} from "svelte";
+    import { onDestroy, onMount, tick, untrack } from "svelte";
     import {scaleLinear, scaleOrdinal} from "d3-scale";
     import {zoom, zoomIdentity} from "d3-zoom";
     import {schemeCategory10} from "d3-scale-chromatic";
@@ -29,10 +29,28 @@
         forceY,
     };
 
-    export let graph;
-    export let predicate;
-    export let copy_layout;
-    export let max_height;
+
+    /**
+     * @typedef {Object} Props
+     * @property {any} graph
+     * @property {any} predicate
+     * @property {any} copy_layout
+     * @property {any} max_height
+     * @property {string} [search_pattern]
+     * @property {string} [search_color]
+     * @property {string} [search_text_color]
+     */
+
+    /** @type {Props} */
+    let {
+        graph,
+        predicate,
+        copy_layout,
+        max_height,
+        search_pattern = "",
+        search_color = "yellow",
+        search_text_color = "red"
+    } = $props();
 
     let defaults = {
         node_radius: 20,
@@ -49,14 +67,9 @@
     };
     defaults = {...defaults, ...graph.defaults}
 
-    export let search_pattern = "";
-    export let search_color = "yellow";
-    export let search_text_color = "red";
 
-    $: search = build_regex(search_pattern);
-    $: search_color, update_search(search);
 
-    let canvas;
+    let canvas = $state();
 
     let transform = d3.zoomIdentity;
     let context = null;
@@ -349,6 +362,13 @@
 
     onDestroy(() => {
         resizeObserver.disconnect();
+    });
+    let search = $derived(build_regex(search_pattern));
+    $effect.pre(() => {
+        search_color; search;  // dependencies of the legacy `$:` statement
+        untrack(() => {
+            update_search(search);
+        });
     });
 </script>
 

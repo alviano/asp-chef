@@ -17,32 +17,34 @@
         Table
     } from '@sveltestrap/sveltestrap';
     import { Base64 } from 'js-base64';
-    import { onDestroy } from 'svelte';
+    import { onDestroy, untrack } from 'svelte';
     import { Utils } from '$lib/utils.js';
     import { set_derived_facts } from '$lib/operations/@DTDL/Instances.svelte';
     import { AzureDT } from '$lib/operations/@DTDL/azure_dt';
 
-    export let id;
-    export let inputData;
-    export let options;
-    export let index;
+    let {
+        id,
+        inputData,
+        options,
+        index
+    } = $props();
 
-    let activeTab = 'instances';
-    let helpOpen = false;
-    let isLoading = false;
-    let errorMessage = '';
-    let twins = [];
-    let writableProps = {};
-    let selectedTwinId = '';
-    let editValues = {};
-    let pushError = '';
-    let pushSuccess = false;
+    let activeTab = $state.raw('instances');
+    let helpOpen = $state.raw(false);
+    let isLoading = $state.raw(false);
+    let errorMessage = $state.raw('');
+    let twins = $state([]);
+    let writableProps = $state.raw({});
+    let selectedTwinId = $state.raw('');
+    let editValues = $state({});
+    let pushError = $state.raw('');
+    let pushSuccess = $state.raw(false);
 
-    let rulesText = options.rules || '';
-    let derivedFacts = [];
-    let rulesError = '';
-    let rulesRunning = false;
-    let rulesFactCount = 0;
+    let rulesText = $state.raw(options.rules || '');
+    let derivedFacts = $state.raw([]);
+    let rulesError = $state.raw('');
+    let rulesRunning = $state.raw(false);
+    let rulesFactCount = $state.raw(0);
 
     function read_config() {
         const config = { endpoint: '', api_version: '2023-10-31', model_filter: '' };
@@ -330,21 +332,18 @@
         }
     }
 
-    let detailTwinId = '';
-    let searchText = '';
-    let sortCol = '';
-    let sortDir = '';
-    let groupByModel = false;
-    let exportMenuOpen = false;
-    let confirmModalOpen = false;
-    let pendingPatches = [];
+    let detailTwinId = $state.raw('');
+    let searchText = $state.raw('');
+    let sortCol = $state.raw('');
+    let sortDir = $state.raw('');
+    let groupByModel = $state.raw(false);
+    let exportMenuOpen = $state.raw(false);
+    let confirmModalOpen = $state.raw(false);
+    let pendingPatches = $state([]);
     let pendingAzurePatches = [];
-    let fetchRelationships = false;
-    let relationships = [];
+    let fetchRelationships = $state.raw(false);
+    let relationships = $state([]);
 
-    $: options.rules = rulesText;
-    $: columns = scalar_keys(twins);
-    $: detailFacts = detailTwinId ? correlated_facts_for(detailTwinId) : [];
 
     function shortId(dtmi) {
         if (!dtmi) return '';
@@ -352,68 +351,9 @@
         return parts[parts.length - 1] || dtmi;
     }
 
-    $: filteredTwins = (() => {
-        const needle = searchText.trim().toLowerCase();
-        let result = twins;
-        if (needle) {
-            result = result.filter((twin) => {
-                if (twin['$dtId']?.toLowerCase().includes(needle)) return true;
-                for (const [k, v] of Object.entries(twin)) {
-                    if (k.startsWith('$')) continue;
-                    if (
-                        (typeof v === 'string' || typeof v === 'number') &&
-                        String(v).toLowerCase().includes(needle)
-                    )
-                        return true;
-                }
-                return false;
-            });
-        }
-        if (sortCol && sortDir) {
-            result = [...result].sort((a, b) => {
-                let aVal, bVal;
-                if (sortCol === '$dtId') {
-                    aVal = a['$dtId'] ?? '';
-                    bVal = b['$dtId'] ?? '';
-                } else if (sortCol === '$model') {
-                    aVal = a['$metadata']?.['$model'] ?? '';
-                    bVal = b['$metadata']?.['$model'] ?? '';
-                } else {
-                    aVal = a[sortCol] ?? '';
-                    bVal = b[sortCol] ?? '';
-                }
-                let cmp = 0;
-                if (aVal === '' && bVal === '') cmp = 0;
-                else if (aVal === '') cmp = -1;
-                else if (bVal === '') cmp = 1;
-                else if (typeof aVal === 'number' && typeof bVal === 'number') cmp = aVal - bVal;
-                else cmp = String(aVal).localeCompare(String(bVal));
-                return sortDir === 'asc' ? cmp : -cmp;
-            });
-        }
-        return result;
-    })();
 
-    $: modelGroups = (() => {
-        const map = new Map();
-        for (const twin of filteredTwins) {
-            const model = twin['$metadata']?.['$model'] || '';
-            if (!map.has(model)) map.set(model, []);
-            map.get(model).push(twin);
-        }
-        return Array.from(map.entries());
-    })();
 
-    $: if (inputData) {
-        writableProps = read_writable_props();
-    }
 
-    $: signalPredicates = new Set(
-        (options.label_predicates || '')
-            .split(',')
-            .map((s) => s.trim().replace(/\/\d+$/, ''))
-            .filter(Boolean)
-    );
 
     function upstream_labels_for(dtId) {
         if (signalPredicates.size === 0) return [];
@@ -683,11 +623,83 @@
         if (_mockInterval) clearInterval(_mockInterval);
         _mockInterval = setInterval(_mockTick, 2000);
     }
+    $effect.pre(() => {
+        options; rulesText;  // dependencies of the legacy `$:` statement
+        untrack(() => {
+            options.rules = rulesText;
+        });
+    });
+    let columns = $derived(scalar_keys(twins));
+    let detailFacts = $derived(detailTwinId ? correlated_facts_for(detailTwinId) : []);
+    let filteredTwins = $derived((() => {
+        const needle = searchText.trim().toLowerCase();
+        let result = twins;
+        if (needle) {
+            result = result.filter((twin) => {
+                if (twin['$dtId']?.toLowerCase().includes(needle)) return true;
+                for (const [k, v] of Object.entries(twin)) {
+                    if (k.startsWith('$')) continue;
+                    if (
+                        (typeof v === 'string' || typeof v === 'number') &&
+                        String(v).toLowerCase().includes(needle)
+                    )
+                        return true;
+                }
+                return false;
+            });
+        }
+        if (sortCol && sortDir) {
+            result = [...result].sort((a, b) => {
+                let aVal, bVal;
+                if (sortCol === '$dtId') {
+                    aVal = a['$dtId'] ?? '';
+                    bVal = b['$dtId'] ?? '';
+                } else if (sortCol === '$model') {
+                    aVal = a['$metadata']?.['$model'] ?? '';
+                    bVal = b['$metadata']?.['$model'] ?? '';
+                } else {
+                    aVal = a[sortCol] ?? '';
+                    bVal = b[sortCol] ?? '';
+                }
+                let cmp = 0;
+                if (aVal === '' && bVal === '') cmp = 0;
+                else if (aVal === '') cmp = -1;
+                else if (bVal === '') cmp = 1;
+                else if (typeof aVal === 'number' && typeof bVal === 'number') cmp = aVal - bVal;
+                else cmp = String(aVal).localeCompare(String(bVal));
+                return sortDir === 'asc' ? cmp : -cmp;
+            });
+        }
+        return result;
+    })());
+    let modelGroups = $derived((() => {
+        const map = new Map();
+        for (const twin of filteredTwins) {
+            const model = twin['$metadata']?.['$model'] || '';
+            if (!map.has(model)) map.set(model, []);
+            map.get(model).push(twin);
+        }
+        return Array.from(map.entries());
+    })());
+    $effect.pre(() => {
+        inputData;  // dependencies of the legacy `$:` statement
+        untrack(() => {
+            if (inputData) {
+                writableProps = read_writable_props();
+            }
+        });
+    });
+    let signalPredicates = $derived(new Set(
+        (options.label_predicates || '')
+            .split(',')
+            .map((s) => s.trim().replace(/\/\d+$/, ''))
+            .filter(Boolean)
+    ));
 </script>
 
 <div class="p-2">
     <div class="d-flex align-items-center mb-2 gap-2">
-        <Button color="primary" size="sm" on:click={fetchInstances} disabled={isLoading}>
+        <Button color="primary" size="sm" onclick={fetchInstances} disabled={isLoading}>
             {#if isLoading}
                 <Spinner size="sm" /> Loading...
             {:else}
@@ -698,7 +710,7 @@
         <Button
             color="warning"
             size="sm"
-            on:click={loadMockData}
+            onclick={loadMockData}
             disabled={isLoading}
             title="Load fake data for UI development"
         >
@@ -707,7 +719,7 @@
         <Button
             color={groupByModel ? 'secondary' : 'outline-secondary'}
             size="sm"
-            on:click={() => (groupByModel = !groupByModel)}
+            onclick={() => (groupByModel = !groupByModel)}
             title="Group twins by model"
         >
             <i class="bi bi-collection"></i> Group by model
@@ -716,7 +728,7 @@
             <Button
                 color="outline-secondary"
                 size="sm"
-                on:click={() => (exportMenuOpen = !exportMenuOpen)}
+                onclick={() => (exportMenuOpen = !exportMenuOpen)}
                 disabled={twins.length === 0}
             >
                 Export ▾
@@ -728,7 +740,7 @@
                     <button
                         class="dropdown-item"
                         style="display:block; width:100%; padding:0.4em 0.75em; background:none; border:none; text-align:left; cursor:pointer;"
-                        on:click={() => {
+                        onclick={() => {
                             exportCSVAll();
                             exportMenuOpen = false;
                         }}>Download CSV (tutti)</button
@@ -736,7 +748,7 @@
                     <button
                         class="dropdown-item"
                         style="display:block; width:100%; padding:0.4em 0.75em; background:none; border:none; text-align:left; cursor:pointer;"
-                        on:click={() => {
+                        onclick={() => {
                             exportCSVFiltered();
                             exportMenuOpen = false;
                         }}>Download CSV (filtrati)</button
@@ -744,7 +756,7 @@
                     <button
                         class="dropdown-item"
                         style="display:block; width:100%; padding:0.4em 0.75em; background:none; border:none; text-align:left; cursor:pointer;"
-                        on:click={() => {
+                        onclick={() => {
                             exportJSONAll();
                             exportMenuOpen = false;
                         }}>Download JSON (tutti)</button
@@ -752,7 +764,7 @@
                     <button
                         class="dropdown-item"
                         style="display:block; width:100%; padding:0.4em 0.75em; background:none; border:none; text-align:left; cursor:pointer;"
-                        on:click={() => {
+                        onclick={() => {
                             exportJSONFiltered();
                             exportMenuOpen = false;
                         }}>Download JSON (filtrati)</button
@@ -774,7 +786,7 @@
         <button
             class="btn btn-link p-0 text-secondary lh-1 ms-auto"
             title="Setup instructions"
-            on:click={() => (helpOpen = true)}
+            onclick={() => (helpOpen = true)}
         >
             <i class="bi bi-info-circle" style="font-size: 0.95em;"></i>
         </button>
@@ -790,7 +802,7 @@
             <NavItem>
                 <NavLink
                     active={activeTab === 'instances'}
-                    on:click={() => (activeTab = 'instances')}
+                    onclick={() => (activeTab = 'instances')}
                 >
                     Instances
                 </NavLink>
@@ -798,23 +810,23 @@
             <NavItem>
                 <NavLink
                     active={activeTab === 'relationships'}
-                    on:click={() => (activeTab = 'relationships')}
+                    onclick={() => (activeTab = 'relationships')}
                 >
                     Relationships{relationships.length > 0 ? ` (${relationships.length})` : ''}
                 </NavLink>
             </NavItem>
             <NavItem>
-                <NavLink active={activeTab === 'edit'} on:click={() => (activeTab = 'edit')}>
+                <NavLink active={activeTab === 'edit'} onclick={() => (activeTab = 'edit')}>
                     Edit
                 </NavLink>
             </NavItem>
             <NavItem>
-                <NavLink active={activeTab === 'rules'} on:click={() => (activeTab = 'rules')}>
+                <NavLink active={activeTab === 'rules'} onclick={() => (activeTab = 'rules')}>
                     Rules
                 </NavLink>
             </NavItem>
             <NavItem>
-                <NavLink active={activeTab === 'raw'} on:click={() => (activeTab = 'raw')}>
+                <NavLink active={activeTab === 'raw'} onclick={() => (activeTab = 'raw')}>
                     Raw ASP
                 </NavLink>
             </NavItem>
@@ -833,7 +845,7 @@
                                 <th>
                                     <button
                                         style="background:none; border:none; cursor:pointer; font-weight:bold; padding:0; color:inherit;"
-                                        on:click={() => toggleSort('$dtId')}
+                                        onclick={() => toggleSort('$dtId')}
                                     >
                                         $dtId{sortCol === '$dtId'
                                             ? sortDir === 'asc'
@@ -845,7 +857,7 @@
                                 <th>
                                     <button
                                         style="background:none; border:none; cursor:pointer; font-weight:bold; padding:0; color:inherit;"
-                                        on:click={() => toggleSort('$model')}
+                                        onclick={() => toggleSort('$model')}
                                     >
                                         Model{sortCol === '$model'
                                             ? sortDir === 'asc'
@@ -858,7 +870,7 @@
                                     <th>
                                         <button
                                             style="background:none; border:none; cursor:pointer; font-weight:bold; padding:0; color:inherit;"
-                                            on:click={() => toggleSort(key)}
+                                            onclick={() => toggleSort(key)}
                                         >
                                             {key}{sortCol === key
                                                 ? sortDir === 'asc'
@@ -886,7 +898,7 @@
                                     style={rowBg
                                         ? `background:${rowBg}; cursor:pointer;`
                                         : 'cursor:pointer;'}
-                                    on:click={() => toggle_detail(twin['$dtId'])}
+                                    onclick={() => toggle_detail(twin['$dtId'])}
                                 >
                                     <td><code>{twin['$dtId']}</code></td>
                                     <td
@@ -932,7 +944,7 @@
                                         <th>
                                             <button
                                                 style="background:none; border:none; cursor:pointer; font-weight:bold; padding:0; color:inherit;"
-                                                on:click={() => toggleSort('$dtId')}
+                                                onclick={() => toggleSort('$dtId')}
                                             >
                                                 $dtId{sortCol === '$dtId'
                                                     ? sortDir === 'asc'
@@ -944,7 +956,7 @@
                                         <th>
                                             <button
                                                 style="background:none; border:none; cursor:pointer; font-weight:bold; padding:0; color:inherit;"
-                                                on:click={() => toggleSort('$model')}
+                                                onclick={() => toggleSort('$model')}
                                             >
                                                 Model{sortCol === '$model'
                                                     ? sortDir === 'asc'
@@ -957,7 +969,7 @@
                                             <th>
                                                 <button
                                                     style="background:none; border:none; cursor:pointer; font-weight:bold; padding:0; color:inherit;"
-                                                    on:click={() => toggleSort(key)}
+                                                    onclick={() => toggleSort(key)}
                                                 >
                                                     {key}{sortCol === key
                                                         ? sortDir === 'asc'
@@ -987,7 +999,7 @@
                                             style={rowBg
                                                 ? `background:${rowBg}; cursor:pointer;`
                                                 : 'cursor:pointer;'}
-                                            on:click={() => toggle_detail(twin['$dtId'])}
+                                            onclick={() => toggle_detail(twin['$dtId'])}
                                         >
                                             <td><code>{twin['$dtId']}</code></td>
                                             <td
@@ -1035,7 +1047,7 @@
                             <button
                                 class="btn btn-link p-0 ms-2"
                                 style="font-size:0.85em;"
-                                on:click={() => (detailTwinId = '')}>✕</button
+                                onclick={() => (detailTwinId = '')}>✕</button
                             >
                         </div>
                         <div style="display:flex; gap:1.5em; flex-wrap:wrap;">
@@ -1124,7 +1136,7 @@
         {#if activeTab === 'edit'}
             <InputGroup class="mb-3">
                 <InputGroupText style="width: 8em;">Twin</InputGroupText>
-                <Input type="select" value={selectedTwinId} on:change={onTwinSelect}>
+                <Input type="select" value={selectedTwinId} onchange={onTwinSelect}>
                     {#each twins as twin}
                         <option value={twin['$dtId']}>{twin['$dtId']}</option>
                     {/each}
@@ -1168,7 +1180,7 @@
                     <Alert color="danger" class="py-2 mt-2">{pushError}</Alert>
                 {/if}
 
-                <Button color="primary" class="mt-2" on:click={requestPush} disabled={isLoading}>
+                <Button color="primary" class="mt-2" onclick={requestPush} disabled={isLoading}>
                     {#if isLoading}
                         <Spinner size="sm" /> Sending...
                     {:else}
@@ -1191,7 +1203,7 @@
                 <Button
                     color="primary"
                     size="sm"
-                    on:click={run_rules}
+                    onclick={run_rules}
                     disabled={rulesRunning || twins.length === 0}
                 >
                     {#if rulesRunning}
@@ -1254,10 +1266,10 @@
         </table>
     </ModalBody>
     <ModalFooter>
-        <Button color="secondary" on:click={() => (confirmModalOpen = false)} disabled={isLoading}
+        <Button color="secondary" onclick={() => (confirmModalOpen = false)} disabled={isLoading}
             >Annulla</Button
         >
-        <Button color="primary" on:click={confirmPush} disabled={isLoading}>
+        <Button color="primary" onclick={confirmPush} disabled={isLoading}>
             {#if isLoading}<Spinner size="sm" /> Invio...{:else}Conferma push{/if}
         </Button>
     </ModalFooter>
@@ -1316,7 +1328,7 @@ dtdl_property_value("twinId", "propertyName", value).</pre>
     </ModalBody>
 </Modal>
 
-<svelte:window on:click={handleWindowClick} />
+<svelte:window onclick={handleWindowClick} />
 
 <style>
     :global(.instances-table th) {

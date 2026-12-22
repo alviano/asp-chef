@@ -1,6 +1,6 @@
 <script>
     import { Button, InputGroup } from '@sveltestrap/sveltestrap';
-    import { onMount } from 'svelte';
+    import { onMount, untrack } from 'svelte';
     import { Base64 } from 'js-base64';
     import { Utils } from '$lib/utils.js';
     import { Recipe } from '$lib/recipe';
@@ -8,12 +8,14 @@
     import yaml from 'js-yaml';
     import analysisProgram from '$lib/operations/@DTDL/res/analysis.lp?raw';
 
-    export let id;
-    export let inputData;
-    export let options;
-    export let index;
+    let {
+        id,
+        inputData,
+        options,
+        index
+    } = $props();
 
-    let analysisData = null;
+    let analysisData = $state.raw(null);
 
     function shortId(dtmi) {
         if (!dtmi) return dtmi;
@@ -127,9 +129,14 @@
         processInput();
     });
 
-    $: if (inputData) {
-        processInput();
-    }
+    $effect.pre(() => {
+        inputData;  // dependencies of the legacy `$:` statement
+        untrack(() => {
+            if (inputData) {
+                processInput();
+            }
+        });
+    });
 </script>
 
 <InputGroup class="m-2 justify-content-end">
@@ -137,7 +144,7 @@
         title="Analysis results"
         value="Download the analysis results as JSON file. The JSON file contains the list of errors found in the DTDL model and suggestions for fixing them (if available)."
     >
-        <Button class="m-1" on:click={() => Utils.download(analysisData, `analysis_${id}.json`)}
+        <Button class="m-1" onclick={() => Utils.download(analysisData, `analysis_${id}.json`)}
             ><i class="bi bi-download"></i> <span>Analysis Json</span></Button
         >
     </Popover>
@@ -147,7 +154,7 @@
     >
         <Button
             class="m-1"
-            on:click={() => Utils.download(yaml.dump(analysisData), `analysis_${id}.yaml`)}
+            onclick={() => Utils.download(yaml.dump(analysisData), `analysis_${id}.yaml`)}
             ><i class="bi bi-download"></i> <span>Analysis Yaml</span></Button
         >
     </Popover>

@@ -689,6 +689,9 @@ export class Recipe {
 
     static edit_operation(id: string, index: number, options: any) {
         this.invalidate_cached_output(index);
+        // a new object, so that operations receive it as a changed prop: in runes mode, the in-place mutations of their
+        // bindings (bind:value={options.x}) are not tracked
+        options = {...options};
         const the_recipe = this.recipe as Ingredient[];
         if (the_recipe[index] && the_recipe[index].id === id) {
             the_recipe[index].options = options;

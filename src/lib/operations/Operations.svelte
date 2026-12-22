@@ -1,4 +1,4 @@
-<script context="module">
+<script module>
     import {Recipe} from "$lib/recipe";
 
     const operation = "Operations";
@@ -14,13 +14,17 @@
     import Operation from "$lib/Operation.svelte";
     import OperationsList from "$lib/operations/+OperationsList.svelte";
 
-    export let id;
-    export let options;
-    export let index;
-    export let add_to_recipe;
-    export let keybinding;
+    let {
+        id,
+        options,
+        index,
+        add_to_recipe,
+        keybinding
+    } = $props();
 </script>
 
 <Operation {id} {operation} {options} {index} {default_extra_options} {add_to_recipe} {keybinding}>
-    <OperationsList slot="output" {index} style="height: 50vh; overflow-y: scroll" />
+    {#snippet output()}
+        <OperationsList  {index} style="height: 50vh; overflow-y: scroll" />
+    {/snippet}
 </Operation>

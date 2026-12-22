@@ -1,4 +1,4 @@
-<script context="module">
+<script module>
     import {Option, Recipe} from "$lib/recipe";
     import {Utils} from "$lib/utils";
     import XLSX from "xlsx";
@@ -67,11 +67,13 @@
     import {Button, Input, InputGroup, InputGroupText} from "@sveltestrap/sveltestrap";
     import Operation from "$lib/Operation.svelte";
 
-    export let id;
-    export let options;
-    export let index;
-    export let add_to_recipe;
-    export let keybinding;
+    let {
+        id,
+        options,
+        index,
+        add_to_recipe,
+        keybinding
+    } = $props();
 
     function edit() {
         Recipe.edit_operation(id, index, options);
@@ -84,15 +86,15 @@
         <Input type="text"
                bind:value={options.decode_predicate}
                placeholder="decode predicate"
-               on:input={edit}
+               oninput={edit}
                data-testid="ParseCSV-decode-predicate"
         />
-        <Button outline="{!options.echo_encoded_content}" on:click={() => { options.echo_encoded_content = !options.echo_encoded_content; edit(); }}>Echo</Button>
+        <Button outline={!options.echo_encoded_content} onclick={() => { options.echo_encoded_content = !options.echo_encoded_content; edit(); }}>Echo</Button>
         <InputGroupText>Separator</InputGroupText>
         <Input type="text"
                bind:value={options.separator}
                placeholder="TAB|SPACE|char"
-               on:input={edit}
+               oninput={edit}
                data-testid="ParseCSV-separator"
         />
     </InputGroup>
@@ -101,7 +103,7 @@
         <Input type="text"
                bind:value={options.output_predicate}
                placeholder="predicate"
-               on:input={edit}
+               oninput={edit}
                data-testid="ParseCSV-output-predicate"
         />
     </InputGroup>

@@ -40,7 +40,7 @@ export default [
             '@typescript-eslint/ban-ts-comment': 'warn',
             '@typescript-eslint/no-explicit-any': 'warn',
             '@typescript-eslint/no-this-alias': 'warn',
-            '@typescript-eslint/no-unused-expressions': 'warn',  // legacy `$: a, b, f()` statements
+            '@typescript-eslint/no-unused-expressions': 'warn',  // dependency reads in `$effect.pre` (ex `$:` statements)
             '@typescript-eslint/no-unused-vars': 'warn',
             'no-case-declarations': 'warn',
             'no-empty': 'warn',
@@ -57,6 +57,14 @@ export default [
             'svelte/no-useless-mustaches': 'warn',
             'svelte/prefer-svelte-reactivity': 'warn',
             'svelte/require-each-key': 'warn'
+        }
+    },
+    {
+        // `let {...} = $props()` and `let x = $derived(...)` are idiomatic: the svelte rule does not report them
+        files: ['**/*.svelte', '**/*.svelte.ts', '**/*.svelte.js'],
+        rules: {
+            'prefer-const': 'off',
+            'svelte/prefer-const': 'warn'
         }
     }
 ];

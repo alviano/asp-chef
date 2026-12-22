@@ -1,4 +1,4 @@
-<script context="module">
+<script module>
     import {Recipe} from "$lib/recipe";
 
     const operation = "Interceptor";
@@ -13,11 +13,13 @@
 <script>
     import Operation from "$lib/Operation.svelte";
 
-    export let id;
-    export let options;
-    export let index;
-    export let add_to_recipe;
-    export let keybinding;
+    let {
+        id,
+        options,
+        index,
+        add_to_recipe,
+        keybinding
+    } = $props();
 
     function edit() {
         Recipe.edit_operation(id, index, options);

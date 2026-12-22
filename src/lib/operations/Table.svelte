@@ -1,4 +1,4 @@
-<script context="module">
+<script module>
     import {Option, Recipe} from "$lib/recipe";
 
     const operation = "Table";
@@ -25,13 +25,15 @@
     import {onDestroy, onMount} from "svelte";
     import Popover from "$lib/Popover.svelte";
 
-    export let id;
-    export let options;
-    export let index;
-    export let add_to_recipe;
-    export let keybinding;
+    let {
+        id,
+        options,
+        index,
+        add_to_recipe,
+        keybinding
+    } = $props();
 
-    let models = [];
+    let models = $state.raw([]);
 
     function edit() {
         Recipe.edit_operation(id, index, options);
@@ -72,81 +74,83 @@
 <Operation {id} {operation} {options} {index} {default_extra_options} {add_to_recipe} {keybinding}>
     <InputGroup>
         <InputGroupText>UI Elements</InputGroupText>
-        <Button outline="{options.hide_search}" on:click={() => { options.hide_search = !options.hide_search; edit(); }}>Search</Button>
-        <Button outline="{options.hide_model_index}" on:click={() => { options.hide_model_index = !options.hide_model_index; edit(); }}>Model Index</Button>
-        <Button outline="{options.hide_sort_buttons}" on:click={() => { options.hide_sort_buttons = !options.hide_sort_buttons; edit(); }}>Sort Buttons</Button>
+        <Button outline={options.hide_search} onclick={() => { options.hide_search = !options.hide_search; edit(); }}>Search</Button>
+        <Button outline={options.hide_model_index} onclick={() => { options.hide_model_index = !options.hide_model_index; edit(); }}>Model Index</Button>
+        <Button outline={options.hide_sort_buttons} onclick={() => { options.hide_sort_buttons = !options.hide_sort_buttons; edit(); }}>Sort Buttons</Button>
     </InputGroup>
-    <div slot="output">
-        {#if !options.hide_search}
-            <InputGroup>
-                <InputGroupText>Search</InputGroupText>
-                <Input type="search" placeholder="Search..." bind:value={options.search} on:input={edit} data-testid="Table-search" />
-            </InputGroup>
-        {/if}
-        <div class="m-1" style="overflow-y: auto;">
-            {#each models as model, model_index}
-                {#if !options.hide_model_index}
-                    <h6 class="text-center">Model #{model_index + 1}</h6>
-                {/if}
-                <Table bordered data-testid="Table">
-                    {#if !options.hide_sort_buttons}
-                        <thead>
-                            <tr>
-                                <th>
-                                    <Popover block title="Sort by predicate" value="Add a Sort operation before this ingredient.">
-                                        <ButtonGroup class="align-content-center">
-                                        <InputGroupText>Predicate</InputGroupText>
-                                                <Button size="sm" on:click={() => add_sort(0, true)} data-testid="Table-sort-desc-0">
-                                                    <Icon name="arrow-up" />
-                                                </Button>
-                                            <Button size="sm" on:click={() => add_sort(0, false)} data-testid="Table-sort-asc-0">
-                                                <Icon name="arrow-down" />
-                                            </Button>
-                                        </ButtonGroup>
-                                    </Popover>
-                                </th>
-                                {#each argument_indices(model) as arg_index}
+    {#snippet output()}
+        <div >
+            {#if !options.hide_search}
+                <InputGroup>
+                    <InputGroupText>Search</InputGroupText>
+                    <Input type="search" placeholder="Search..." bind:value={options.search} oninput={edit} data-testid="Table-search" />
+                </InputGroup>
+            {/if}
+            <div class="m-1" style="overflow-y: auto;">
+                {#each models as model, model_index}
+                    {#if !options.hide_model_index}
+                        <h6 class="text-center">Model #{model_index + 1}</h6>
+                    {/if}
+                    <Table bordered data-testid="Table">
+                        {#if !options.hide_sort_buttons}
+                            <thead>
+                                <tr>
                                     <th>
-                                        <Popover block title="Sort by argument #{arg_index + 1}" value="Add a Sort operation before this ingredient.">
+                                        <Popover block title="Sort by predicate" value="Add a Sort operation before this ingredient.">
                                             <ButtonGroup class="align-content-center">
-                                                <InputGroupText>Arg#{arg_index + 1}</InputGroupText>
-                                                <Button size="sm" on:click={() => add_sort(arg_index + 1, true)} data-testid="Table-sort-desc-{arg_index + 1}">
-                                                    <Icon name="arrow-up" />
-                                                </Button>
-                                                <Button size="sm" on:click={() => add_sort(arg_index + 1, false)} data-testid="Table-sort-asc-{arg_index + 1}">
+                                            <InputGroupText>Predicate</InputGroupText>
+                                                    <Button size="sm" onclick={() => add_sort(0, true)} data-testid="Table-sort-desc-0">
+                                                        <Icon name="arrow-up" />
+                                                    </Button>
+                                                <Button size="sm" onclick={() => add_sort(0, false)} data-testid="Table-sort-asc-0">
                                                     <Icon name="arrow-down" />
                                                 </Button>
                                             </ButtonGroup>
                                         </Popover>
                                     </th>
-                                {/each}
-                            </tr>
-                        </thead>
-                    {/if}
-                    <tbody>
-                        {#if model.length === 0}
-                            <tr>
-                                <td>EMPTY</td>
-                            </tr>
-                        {:else}
-                            {#each model as atom}
-                                {#if match(atom)}
-                                    <tr>
-                                        <td><code>{atom.predicate || 'CONSTANT'}</code></td>
-                                        {#if atom.terms}
-                                            {#each atom.terms as term}
-                                                <td><code>{term.str}</code></td>
-                                            {/each}
-                                        {:else if atom.string !== undefined || atom.number !== undefined}
-                                            <td><code>{atom.str}</code></td>
-                                        {/if}
-                                    </tr>
-                                {/if}
-                            {/each}
+                                    {#each argument_indices(model) as arg_index}
+                                        <th>
+                                            <Popover block title="Sort by argument #{arg_index + 1}" value="Add a Sort operation before this ingredient.">
+                                                <ButtonGroup class="align-content-center">
+                                                    <InputGroupText>Arg#{arg_index + 1}</InputGroupText>
+                                                    <Button size="sm" onclick={() => add_sort(arg_index + 1, true)} data-testid="Table-sort-desc-{arg_index + 1}">
+                                                        <Icon name="arrow-up" />
+                                                    </Button>
+                                                    <Button size="sm" onclick={() => add_sort(arg_index + 1, false)} data-testid="Table-sort-asc-{arg_index + 1}">
+                                                        <Icon name="arrow-down" />
+                                                    </Button>
+                                                </ButtonGroup>
+                                            </Popover>
+                                        </th>
+                                    {/each}
+                                </tr>
+                            </thead>
                         {/if}
-                    </tbody>
-                </Table>
-            {/each}
+                        <tbody>
+                            {#if model.length === 0}
+                                <tr>
+                                    <td>EMPTY</td>
+                                </tr>
+                            {:else}
+                                {#each model as atom}
+                                    {#if match(atom)}
+                                        <tr>
+                                            <td><code>{atom.predicate || 'CONSTANT'}</code></td>
+                                            {#if atom.terms}
+                                                {#each atom.terms as term}
+                                                    <td><code>{term.str}</code></td>
+                                                {/each}
+                                            {:else if atom.string !== undefined || atom.number !== undefined}
+                                                <td><code>{atom.str}</code></td>
+                                            {/if}
+                                        </tr>
+                                    {/if}
+                                {/each}
+                            {/if}
+                        </tbody>
+                    </Table>
+                {/each}
+            </div>
         </div>
-    </div>
+    {/snippet}
 </Operation>

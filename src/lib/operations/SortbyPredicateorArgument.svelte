@@ -1,4 +1,4 @@
-<script context="module">
+<script module>
     import {Option, Recipe} from "$lib/recipe";
     import _ from 'lodash';
 
@@ -35,11 +35,13 @@
     import Operation from "$lib/Operation.svelte";
     import {Button, Input, InputGroup, InputGroupText} from "@sveltestrap/sveltestrap";
 
-    export let id;
-    export let options;
-    export let index;
-    export let add_to_recipe;
-    export let keybinding;
+    let {
+        id,
+        options,
+        index,
+        add_to_recipe,
+        keybinding
+    } = $props();
 
     function edit() {
         Recipe.edit_operation(id, index, options);
@@ -58,9 +60,9 @@
         <Input type="number"
                min="0"
                bind:value={options.sort_index}
-               on:input={edit}
+               oninput={edit}
                data-testid="SortByPredicateOrArgument-sort-index"
         />
-        <Button outline="{!options.descending}" on:click={toggle_descending}>Descending</Button>
+        <Button outline={!options.descending} onclick={toggle_descending}>Descending</Button>
     </InputGroup>
 </Operation>

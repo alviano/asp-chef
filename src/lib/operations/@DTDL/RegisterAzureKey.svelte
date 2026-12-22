@@ -1,5 +1,5 @@
 <!-- src/lib/operations/@DTDL/RegisterAzureKey.svelte -->
-<script context="module">
+<script module>
     import { Option, Recipe } from '$lib/recipe';
 
     const operation = '@DTDL/Register Azure Key';
@@ -16,16 +16,18 @@
     import { Utils } from '$lib/utils';
     import { AzureDT } from '$lib/operations/@DTDL/azure_dt';
 
-    export let id;
-    export let options;
-    export let index;
-    export let add_to_recipe;
-    export let keybinding;
+    let {
+        id,
+        options,
+        index,
+        add_to_recipe,
+        keybinding
+    } = $props();
 
-    let tenant_id = '';
-    let client_id = '';
-    let client_secret = '';
-    let helpOpen = false;
+    let tenant_id = $state.raw('');
+    let client_id = $state.raw('');
+    let client_secret = $state.raw('');
+    let helpOpen = $state.raw(false);
 
     function register_in_session_storage() {
         if (!tenant_id || !client_id || !client_secret) return;
@@ -41,34 +43,36 @@
 </script>
 
 <Operation {id} {operation} {options} {index} {default_extra_options} {add_to_recipe} {keybinding}>
-    <div slot="output">
-        <InputGroup>
-            <InputGroupText style="width: 8em;">Tenant ID</InputGroupText>
-            <Input type="text" bind:value={tenant_id} placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" />
-        </InputGroup>
-        <InputGroup>
-            <InputGroupText style="width: 8em;">Client ID</InputGroupText>
-            <Input type="text" bind:value={client_id} placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" />
-        </InputGroup>
-        <InputGroup>
-            <InputGroupText style="width: 8em;">Client Secret</InputGroupText>
-            <Input type="password" bind:value={client_secret} placeholder="your-client-secret" />
-            <InputGroupText>
-                <button class="btn btn-link p-0 text-secondary lh-1" title="Setup instructions"
-                    on:click={() => helpOpen = true}>
-                    <i class="bi bi-info-circle" style="font-size: 0.95em;"></i>
-                </button>
-            </InputGroupText>
-        </InputGroup>
-        <Button block color="primary" on:click={register_in_session_storage}
-            disabled={!tenant_id || !client_id || !client_secret}>
-            Enable for this session only
-        </Button>
-        <Button block color="danger" on:click={register_in_local_storage}
-            disabled={!tenant_id || !client_id || !client_secret}>
-            Enable and register permanently (Local Storage)
-        </Button>
-    </div>
+    {#snippet output()}
+        <div >
+            <InputGroup>
+                <InputGroupText style="width: 8em;">Tenant ID</InputGroupText>
+                <Input type="text" bind:value={tenant_id} placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" />
+            </InputGroup>
+            <InputGroup>
+                <InputGroupText style="width: 8em;">Client ID</InputGroupText>
+                <Input type="text" bind:value={client_id} placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" />
+            </InputGroup>
+            <InputGroup>
+                <InputGroupText style="width: 8em;">Client Secret</InputGroupText>
+                <Input type="password" bind:value={client_secret} placeholder="your-client-secret" />
+                <InputGroupText>
+                    <button class="btn btn-link p-0 text-secondary lh-1" title="Setup instructions"
+                        onclick={() => helpOpen = true}>
+                        <i class="bi bi-info-circle" style="font-size: 0.95em;"></i>
+                    </button>
+                </InputGroupText>
+            </InputGroup>
+            <Button block color="primary" onclick={register_in_session_storage}
+                disabled={!tenant_id || !client_id || !client_secret}>
+                Enable for this session only
+            </Button>
+            <Button block color="danger" onclick={register_in_local_storage}
+                disabled={!tenant_id || !client_id || !client_secret}>
+                Enable and register permanently (Local Storage)
+            </Button>
+        </div>
+    {/snippet}
 </Operation>
 
 <Modal isOpen={helpOpen} toggle={() => helpOpen = false} size="lg">

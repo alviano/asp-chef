@@ -8,7 +8,7 @@
 		Spinner,
 		Alert
 	} from '@sveltestrap/sveltestrap';
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { Base64 } from 'js-base64';
 	import { Utils } from '$lib/utils.js';
 	import { Recipe } from '$lib/recipe';
@@ -18,15 +18,17 @@
 	import queryProgram from '$lib/operations/@DTDL/res/query.lp?raw';
 	import yaml from 'js-yaml';
 
-	export let id;
-	export let inputData;
-	export let options;
-	export let index;
-	let isProcessing = false;
-	let naturalLanguageQuery = '';
-	let generatedASP = '';
-	let queryResults = [];
-	let naturalLanguageAnswer = '';
+	let {
+		id,
+		inputData,
+		options,
+		index
+	} = $props();
+	let isProcessing = $state.raw(false);
+	let naturalLanguageQuery = $state.raw('');
+	let generatedASP = $state.raw('');
+	let queryResults = $state.raw([]);
+	let naturalLanguageAnswer = $state.raw('');
 
 	let default_config = {
 		model: 'qwen/qwen2.5-coder-7b-instruct',
@@ -318,9 +320,14 @@ Now translate this query:`;
 		await processInput();
 	});
 
-	$: if (inputData) {
-		processInput();
-	}
+	$effect.pre(() => {
+	    inputData;  // dependencies of the legacy `$:` statement
+	    untrack(() => {
+	        if (inputData) {
+	        processInput();
+	        }
+	    });
+	});
 </script>
 
 <div class="container-fluid my-3">
@@ -339,7 +346,7 @@ Now translate this query:`;
 				<div class="form-label fw-bold">Example Queries:</div>
 				<div class="d-flex flex-wrap gap-2">
 					{#each exampleQueries as example}
-						<Button size="sm" color="secondary" outline on:click={() => useExampleQuery(example)}>
+						<Button size="sm" color="secondary" outline onclick={() => useExampleQuery(example)}>
 							{example}
 						</Button>
 					{/each}
@@ -361,7 +368,7 @@ Now translate this query:`;
 			<!-- Execute Button -->
 			<div class="mb-3">
 				<ButtonGroup>
-					<Button color="primary" on:click={executeQuery} disabled={isProcessing}>
+					<Button color="primary" onclick={executeQuery} disabled={isProcessing}>
 						{#if isProcessing}
 							<Spinner size="sm" />
 							Processing...
@@ -371,11 +378,11 @@ Now translate this query:`;
 						{/if}
 					</Button>
 					{#if queryResults.length > 0}
-						<Button color="success" outline on:click={downloadJSON}>
+						<Button color="success" outline onclick={downloadJSON}>
 							<i class="bi bi-download"></i>
 							JSON
 						</Button>
-						<Button color="success" outline on:click={downloadYAML}>
+						<Button color="success" outline onclick={downloadYAML}>
 							<i class="bi bi-download"></i>
 							YAML
 						</Button>

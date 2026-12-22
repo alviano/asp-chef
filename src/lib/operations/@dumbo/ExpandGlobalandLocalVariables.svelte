@@ -1,4 +1,4 @@
-<script context="module">
+<script module>
     import {Option, Recipe} from "$lib/recipe";
     import {Dumbo} from "$lib/operations/@dumbo/dumbo";
     import {Base64} from "js-base64";
@@ -38,11 +38,13 @@
     import Operation from "$lib/Operation.svelte";
     import {Input, InputGroup, InputGroupText} from "@sveltestrap/sveltestrap";
 
-    export let id;
-    export let options;
-    export let index;
-    export let add_to_recipe;
-    export let keybinding;
+    let {
+        id,
+        options,
+        index,
+        add_to_recipe,
+        keybinding
+    } = $props();
 
     function edit() {
         Recipe.edit_operation(id, index, options);
@@ -55,7 +57,7 @@
         <Input type="text"
                bind:value={options.program_predicate}
                placeholder="program predicate"
-               on:input={edit}
+               oninput={edit}
         />
     </InputGroup>
 </Operation>

@@ -1,4 +1,4 @@
-<script context="module">
+<script module>
     import {Option, Recipe} from "$lib/recipe";
     import {Utils} from "$lib/utils";
 
@@ -26,11 +26,13 @@
     import {Input} from "@sveltestrap/sveltestrap";
     import Operation from "$lib/Operation.svelte";
 
-    export let id;
-    export let options;
-    export let index;
-    export let add_to_recipe;
-    export let keybinding;
+    let {
+        id,
+        options,
+        index,
+        add_to_recipe,
+        keybinding
+    } = $props();
 
     function edit() {
         Recipe.edit_operation(id, index, options);
@@ -39,9 +41,9 @@
 
 <Operation {id} {operation} {options} {index} {default_extra_options} {add_to_recipe} {keybinding}>
     <Input type="text"
-           bind:value="{options.predicate}"
+           bind:value={options.predicate}
            placeholder="predicate"
-           on:input={edit}
+           oninput={edit}
            data-testid="Merge-predicate"
     />
 </Operation>

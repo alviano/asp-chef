@@ -1,4 +1,4 @@
-<script context="module">
+<script module>
     import {Option, Recipe} from "$lib/recipe";
     import {Utils} from "$lib/utils";
 
@@ -165,16 +165,18 @@
     import {onDestroy, onMount, tick} from "svelte";
     import GraphCanvas from "$lib/operations/+GraphCanvas.svelte";
 
-    export let id;
-    export let options;
-    export let index;
-    export let add_to_recipe;
-    export let keybinding;
+    let {
+        id,
+        options,
+        index,
+        add_to_recipe,
+        keybinding
+    } = $props();
 
-    let copy_layout = false;
+    let copy_layout = $state.raw(false);
 
-    let graphs = [];
-    let number_of_models = 0;
+    let graphs = $state.raw([]);
+    let number_of_models = $state.raw(0);
 
     function edit() {
         Recipe.edit_operation(id, index, options);
@@ -183,7 +185,7 @@
     onMount(() => {
         listeners.set(id, async (input, options) => {
             number_of_models = input.length;
-            graphs.length = 0;
+            graphs = [];
             await tick();
             if (input.length > 0) {
                 graphs = [model2graph(input[0], options)];
@@ -199,11 +201,11 @@
 <Operation {id} {operation} {options} {index} {default_extra_options} {add_to_recipe} {keybinding}>
     <InputGroup>
         <InputGroupText>Height</InputGroupText>
-        <Input type="number" min="50" step="50" bind:value={options.height} on:input={edit} style="max-width: 5em;" />
+        <Input type="number" min="50" step="50" bind:value={options.height} oninput={edit} style="max-width: 5em;" />
         <InputGroupText>Predicate</InputGroupText>
-        <Input type="text" placeholder="predicate" bind:value={options.predicate} on:input={edit} data-testid="Graph-predicate" />
-        <Button outline="{!options.echo}" on:click={() => { options.echo = !options.echo; edit(); }}>Echo</Button>
-        <Button outline="{!copy_layout}" on:click={() => { copy_layout = !copy_layout; }} title="Copy the position of nodes in the clipboard when the graph is dragged"><Icon name="clipboard-plus" /></Button>
+        <Input type="text" placeholder="predicate" bind:value={options.predicate} oninput={edit} data-testid="Graph-predicate" />
+        <Button outline={!options.echo} onclick={() => { options.echo = !options.echo; edit(); }}>Echo</Button>
+        <Button outline={!copy_layout} onclick={() => { copy_layout = !copy_layout; }} title="Copy the position of nodes in the clipboard when the graph is dragged"><Icon name="clipboard-plus" /></Button>
     </InputGroup>
     {#if number_of_models !== 1}
         <InputGroup>
@@ -214,25 +216,27 @@
     {/if}
     <InputGroup>
         <InputGroupText>Highlight color</InputGroupText>
-        <Input type="text" placeholder="Color..." bind:value={options.search_color} on:change={edit} />
+        <Input type="text" placeholder="Color..." bind:value={options.search_color} onchange={edit} />
         <InputGroupText>Highlight text color</InputGroupText>
-        <Input type="text" placeholder="Text color..." bind:value={options.search_text_color} on:change={edit} />
+        <Input type="text" placeholder="Text color..." bind:value={options.search_text_color} onchange={edit} />
     </InputGroup>
-    <div slot="output">
-        {#each graphs as graph}
-            <GraphCanvas
-                    {graph}
-                    predicate="{options.predicate}"
-                    {copy_layout}
-                    max_height="{options.height}"
-                    search_pattern={options.search}
-                    search_color={options.search_color}
-                    search_text_color={options.search_text_color}
-            />
-        {/each}
-        <InputGroup>
-            <InputGroupText>Search</InputGroupText>
-            <Input type="search" placeholder="Search..." bind:value={options.search} on:change={edit} />
-        </InputGroup>
-    </div>
+    {#snippet output()}
+        <div >
+            {#each graphs as graph}
+                <GraphCanvas
+                        {graph}
+                        predicate={options.predicate}
+                        {copy_layout}
+                        max_height={options.height}
+                        search_pattern={options.search}
+                        search_color={options.search_color}
+                        search_text_color={options.search_text_color}
+                />
+            {/each}
+            <InputGroup>
+                <InputGroupText>Search</InputGroupText>
+                <Input type="search" placeholder="Search..." bind:value={options.search} onchange={edit} />
+            </InputGroup>
+        </div>
+    {/snippet}
 </Operation>

@@ -1,4 +1,4 @@
-<script context="module">
+<script module>
     import {Option, Recipe} from "$lib/recipe";
     import {Utils} from "$lib/utils";
 
@@ -24,16 +24,18 @@
     import Operation from "$lib/Operation.svelte";
     import {onDestroy, onMount} from "svelte";
 
-    export let id;
-    export let options;
-    export let index;
-    export let add_to_recipe;
-    export let keybinding;
+    let {
+        id,
+        options,
+        index,
+        add_to_recipe,
+        keybinding
+    } = $props();
 
-    let input_predicates = [];
-    let program_predicates = new Set();
+    let input_predicates = $state.raw([]);
+    let program_predicates = $state.raw(new Set());
 
-    let new_predicate = '';
+    let new_predicate = $state.raw('');
 
     function edit() {
         Recipe.edit_operation(id, index, options);
@@ -97,14 +99,14 @@
     <div>
         {#each input_predicates as predicate}
             <InputGroup>
-                <Button outline="{!options.predicates.includes(predicate)}" on:click={() => toggle_predicate(predicate)}
+                <Button outline={!options.predicates.includes(predicate)} onclick={() => toggle_predicate(predicate)}
                     title="Include/exclude this predicate in the output"
                     data-testid="SelectPredicates-{predicate}">
-                    <Icon name="{options.predicates.includes(predicate) ? 'eye' : 'eye-slash'}" />
+                    <Icon name={options.predicates.includes(predicate) ? 'eye' : 'eye-slash'} />
                 </Button>
-                <Input disabled="{true}" value="{predicate}" />
+                <Input disabled={true} value={predicate} />
                 {#if !program_predicates.has(predicate)}
-                    <Button on:click={(event) => { event.preventDefault(); remove_predicate(predicate); }}
+                    <Button onclick={(event) => { event.preventDefault(); remove_predicate(predicate); }}
                         title="Forget this predicate (not occurring in the program)">
                         <Icon name="trash" />
                     </Button>
@@ -113,11 +115,11 @@
         {/each}
         <InputGroup>
             <Input type="text"
-                   bind:value="{new_predicate}"
+                   bind:value={new_predicate}
                    placeholder="predicate"
-                   on:keydown={(event) => { if (event.key === 'Enter') { add_predicate(new_predicate) } }}
+                   onkeydown={(event) => { if (event.key === 'Enter') { add_predicate(new_predicate) } }}
             />
-            <Button on:click={() => add_predicate(new_predicate)}
+            <Button onclick={() => add_predicate(new_predicate)}
                 title="Add as selected predicate">
                 <Icon name="cart-plus" />
             </Button>

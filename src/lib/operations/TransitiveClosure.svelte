@@ -1,4 +1,4 @@
-<script context="module">
+<script module>
     import {Option, Recipe} from "$lib/recipe";
     import {Utils} from "$lib/utils";
     import {Base64} from "js-base64";
@@ -42,14 +42,16 @@ ${options.closure_predicate}(X,Z) :- ${options.closure_predicate}(X,Y); ${option
     import Operation from "$lib/Operation.svelte";
     import {onDestroy, onMount} from "svelte";
 
-    export let id;
-    export let options;
-    export let index;
-    export let add_to_recipe;
-    export let keybinding;
+    let {
+        id,
+        options,
+        index,
+        add_to_recipe,
+        keybinding
+    } = $props();
 
-    let input_predicates = [];
-    let show_predicate_list = false;
+    let input_predicates = $state.raw([]);
+    let show_predicate_list = $state.raw(false);
 
     function toggle_show_predicate_list() {
         show_predicate_list = !show_predicate_list;
@@ -76,10 +78,10 @@ ${options.closure_predicate}(X,Z) :- ${options.closure_predicate}(X,Y); ${option
         <Input type="text"
                bind:value={options.input_predicate}
                placeholder="input predicate"
-               on:input={edit}
+               oninput={edit}
                data-testid="TransitiveClosure-input-predicate"
         />
-        <Button on:click={() => toggle_show_predicate_list()}>
+        <Button onclick={() => toggle_show_predicate_list()}>
             <Icon name="list-ul" />
         </Button>
     </InputGroup>
@@ -88,8 +90,8 @@ ${options.closure_predicate}(X,Z) :- ${options.closure_predicate}(X,Y); ${option
             {#each input_predicates as predicate}
                 <Input type="radio"
                        bind:group={options.input_predicate}
-                       value="{predicate}"
-                       label="{predicate}"
+                       value={predicate}
+                       label={predicate}
                 />
             {/each}
         </FormGroup>
@@ -99,7 +101,7 @@ ${options.closure_predicate}(X,Z) :- ${options.closure_predicate}(X,Y); ${option
         <Input type="text"
                bind:value={options.closure_predicate}
                placeholder="closure predicate"
-               on:input={edit}
+               oninput={edit}
                data-testid="TransitiveClosure-closure-predicate"
         />
     </InputGroup>
@@ -108,7 +110,7 @@ ${options.closure_predicate}(X,Z) :- ${options.closure_predicate}(X,Y); ${option
         <Input type="text"
                bind:value={options.encode_predicate}
                placeholder="encode predicate"
-               on:input={edit}
+               oninput={edit}
                data-testid="TransitiveClosure-encode-predicate"
         />
     </InputGroup>

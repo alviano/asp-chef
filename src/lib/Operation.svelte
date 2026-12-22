@@ -6,11 +6,6 @@
     import Popover from "$lib/Popover.svelte";
     import {errors_at_index, readonly_ingredients, show_ingredient_details, show_ingredient_headers} from "$lib/stores";
 
-    /*
-     * Content is received with <slot> elements (deprecated in Svelte 5) rather than {@render} because operations
-     * not yet migrated to runes pass legacy slots (slot="output"); <slot> also renders snippets passed by migrated
-     * operations ({#snippet output()}). Switch to {@render children?.()} etc. when all operations are migrated.
-     */
     interface Props {
         default_extra_options: DefaultExtraOptions | Record<never, never>;
         id: string | undefined;
@@ -19,8 +14,7 @@
         index: number | undefined;
         add_to_recipe: boolean | undefined;
         keybinding: string | undefined;
-        // rendered by the <slot> elements below
-        children?: Snippet;
+        children?: Snippet;     // controls, hidden when the ingredient is readonly
         output?: Snippet;
         description?: Snippet;
     }
@@ -36,6 +30,9 @@
         index,
         add_to_recipe,
         keybinding,
+        children,
+        output,
+        description,
     }: Props = $props();
 
     // runs once, with the initial values of the props, when the component is created (as in the legacy version)
@@ -54,11 +51,9 @@
         {#if $show_ingredient_details && options.show}
             <CardBody class="p-0" style="cursor: auto;">
                 {#if !$readonly_ingredients && !options.readonly}
-                    <!-- svelte-ignore slot_element_deprecated -->
-                    <slot />
+                    {@render children?.()}
                 {/if}
-                <!-- svelte-ignore slot_element_deprecated -->
-                <slot name="output" />
+                {@render output?.()}
                 {#if $errors_at_index[index]}
                     <div class="alert-danger p-3" style="color: white">
                         <h5 class="alert-heading">Errors</h5>
@@ -70,15 +65,14 @@
     </Card>
 {:else}
     <Popover block placement="right" title="Add {operation} Operation" class="mw-70">
-        <!-- slot="value" (not a snippet): legacy Popover also has a `value` string prop -->
+        <!-- slot="value" (not a snippet): Popover also has a `value` string prop -->
         <div slot="value">
             {#await Recipe.operation_doc(operation, true)}
                 <em>Loading documentation...</em>
             {:then doc}
                 {@html doc}
             {/await}
-            <!-- svelte-ignore slot_element_deprecated -->
-            <slot name="description" />
+            {@render description?.()}
             {#if keybinding !== undefined}
                 <p>Keybinding: <code>{keybinding}</code></p>
             {/if}

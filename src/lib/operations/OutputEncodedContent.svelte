@@ -1,4 +1,4 @@
-<script context="module">
+<script module>
     import {Option, Recipe} from "$lib/recipe";
 
     const operation = "Output Encoded Content";
@@ -30,15 +30,17 @@
     import {Base64} from "js-base64";
     import {readable} from "$lib/operations/@dumbo/sdlDisplay";
 
-    export let id;
-    export let options;
-    export let index;
-    export let add_to_recipe;
-    export let keybinding;
+    let {
+        id,
+        options,
+        index,
+        add_to_recipe,
+        keybinding
+    } = $props();
 
     let rawOutput = '';
-    let displayOutput = '';
-    let viewKey = 0;
+    let displayOutput = $state.raw('');
+    let viewKey = $state.raw(0);
 
     function edit() {
         Recipe.edit_operation(id, index, options);
@@ -100,19 +102,21 @@
                bind:value={options.height}
                min="20"
                step="20"
-               on:input={edit}
+               oninput={edit}
         />
         <InputGroupText>Predicate</InputGroupText>
-        <Input type="text" placeholder="predicate" bind:value={options.predicate} on:input={edit} data-testid="OutputEncodedContent-predicate" />
-        <Button outline="{!options.echo}" on:click={() => { options.echo = !options.echo; edit(); }}>Echo</Button>
-        <Button outline="{!readableOn()}" on:click={toggleReadable} data-testid="OutputEncodedContent-readable">Readable</Button>
-        <Button outline="{!options.minizinc}" disabled="{!readableOn()}" on:click={toggleMiniZinc}>MiniZinc</Button>
+        <Input type="text" placeholder="predicate" bind:value={options.predicate} oninput={edit} data-testid="OutputEncodedContent-predicate" />
+        <Button outline={!options.echo} onclick={() => { options.echo = !options.echo; edit(); }}>Echo</Button>
+        <Button outline={!readableOn()} onclick={toggleReadable} data-testid="OutputEncodedContent-readable">Readable</Button>
+        <Button outline={!options.minizinc} disabled={!readableOn()} onclick={toggleMiniZinc}>MiniZinc</Button>
     </InputGroup>
-    <div slot="output" style="height: {options.height}px; overflow-y: auto" data-testid="OutputEncodedContent-textarea">
-        <AutoHideBadge color="warning">readonly</AutoHideBadge>
-        {#key viewKey}
-            <CodeMirror value={displayOutput} readonly placeholder="NO CONTENT" lineWrapping="{true}" />
-        {/key}
-        <pre class="d-test">{displayOutput}</pre>
-    </div>
+    {#snippet output()}
+        <div  style="height: {options.height}px; overflow-y: auto" data-testid="OutputEncodedContent-textarea">
+            <AutoHideBadge color="warning">readonly</AutoHideBadge>
+            {#key viewKey}
+                <CodeMirror value={displayOutput} readonly placeholder="NO CONTENT" lineWrapping={true} />
+            {/key}
+            <pre class="d-test">{displayOutput}</pre>
+        </div>
+    {/snippet}
 </Operation>

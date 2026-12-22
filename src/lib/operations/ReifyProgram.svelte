@@ -1,4 +1,4 @@
-<script context="module">
+<script module>
     import {Option, Recipe} from "$lib/recipe";
     import {Utils} from "$lib/utils";
     import {Base64} from "js-base64";
@@ -40,11 +40,13 @@
     import Operation from "$lib/Operation.svelte";
     import CodeMirror from "$lib/CodeMirror.svelte";
 
-    export let id;
-    export let options;
-    export let index;
-    export let add_to_recipe;
-    export let keybinding;
+    let {
+        id,
+        options,
+        index,
+        add_to_recipe,
+        keybinding
+    } = $props();
 
     function edit() {
         Recipe.edit_operation(id, index, options);
@@ -59,27 +61,27 @@
                min="20"
                step="20"
                style="max-width: 5em;"
-               on:input={edit}
+               oninput={edit}
         />
         <InputGroupText>Decode</InputGroupText>
         <Input type="text"
                bind:value={options.decode_predicate}
                placeholder="decode predicate"
-               on:input={edit}
+               oninput={edit}
                data-testid="ReifyProgram-decode-predicate"
         />
-        <Button outline="{!options.echo_encoded_content}"
-                on:click={() => { options.echo_encoded_content = !options.echo_encoded_content; edit(); }}>Echo
+        <Button outline={!options.echo_encoded_content}
+                onclick={() => { options.echo_encoded_content = !options.echo_encoded_content; edit(); }}>Echo
         </Button>
-        <Button outline="{!options.input_as_constraints}"
-                on:click={() => { options.input_as_constraints = !options.input_as_constraints; edit(); }}>
+        <Button outline={!options.input_as_constraints}
+                onclick={() => { options.input_as_constraints = !options.input_as_constraints; edit(); }}>
             Use constraints
         </Button>
     </InputGroup>
     <div style="height: {options.height}px; overflow-y: auto" data-testid="ReifyProgram-rules">
         <CodeMirror bind:value={options.rules}
                     placeholder={`One or more ASP rules...`}
-                    lineWrapping="{true}"
+                    lineWrapping={true}
                     onchange={edit}
         />
         <pre type="textarea" class="d-test">{options.content}</pre>

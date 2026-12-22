@@ -1,4 +1,4 @@
-<script context="module">
+<script module>
     import {Option, Recipe} from "$lib/recipe";
     import {Utils} from "$lib/utils";
     import {Base64} from "js-base64";
@@ -52,16 +52,18 @@
     import {onDestroy, onMount} from "svelte";
     import {Dumbo} from "$lib/operations/@dumbo/dumbo.js";
 
-    export let id;
-    export let options;
-    export let index;
-    export let add_to_recipe;
-    export let keybinding;
+    let {
+        id,
+        options,
+        index,
+        add_to_recipe,
+        keybinding
+    } = $props();
 
-    let templates = [];
+    let templates = $state.raw([]);
     let doc = '';
-    let predicate_mapping = [];
-    let localCustomTemplates = new Map();
+    let predicate_mapping = $state([]);
+    let localCustomTemplates = $state(new Map());
 
     function change_predicate_mapping(index, value) {
         predicate_mapping[index][1] = value;
@@ -69,7 +71,7 @@
     }
 
     function edit() {
-        options.predicate_mapping = [...predicate_mapping];
+        options.predicate_mapping = $state.snapshot(predicate_mapping);
         Recipe.edit_operation(id, index, options);
     }
 
@@ -153,20 +155,22 @@
 </script>
 
 <Operation {id} operation={operation} {options} {index} {default_extra_options} {add_to_recipe} {keybinding}>
-    <div slot="description">
-        {@html Utils.render_markdown(doc)}
-    </div>
+    {#snippet description()}
+        <div >
+            {@html Utils.render_markdown(doc)}
+        </div>
+    {/snippet}
     <InputGroup>
         <InputGroupText style="width: 10em;">Templates Library</InputGroupText>
         <Input type="text"
-               bind:value="{options.custom_template_input_predicate}"
+               bind:value={options.custom_template_input_predicate}
                placeholder="predicate"
-               on:input={edit}
+               oninput={edit}
         />
     </InputGroup>
     <InputGroup>
         <InputGroupText style="width: 10em;">Output Predicate</InputGroupText>
-        <Input type="text" placeholder="predicate" bind:value={options.output_predicate} on:input={edit} data-testid="ApplyTemplate-output_predicate" />
+        <Input type="text" placeholder="predicate" bind:value={options.output_predicate} oninput={edit} data-testid="ApplyTemplate-output_predicate" />
     </InputGroup>
     <InputGroup>
         <Input type="search"
@@ -174,26 +178,26 @@
                bind:value={options.filter}
                placeholder="Filter templates..."
                autocomplete="off"
-               on:input={edit}
+               oninput={edit}
         />
     </InputGroup>
     <InputGroup class="overflow-auto pt-1" style="max-height: 10em">
         {#each templates.filter(template => template.match(new RegExp(options.filter, 'i'))) as template}
              <InputGroup class="ps-2">
-                 <Input type="radio" bind:group={options.template_name} value={template} label="{template}" on:change={() => add_predicates_of_template(options.template_name)} />
+                 <Input type="radio" bind:group={options.template_name} value={template} label={template} onchange={() => add_predicates_of_template(options.template_name)} />
              </InputGroup>
         {/each}
         {#if localCustomTemplates.size > 0}
             {#each Array.from(localCustomTemplates.entries()) as [key, template]}
                 <InputGroup class="ps-2">
-                    <Input type="radio" bind:group={options.template_name} value={key} label="{key}" on:change={() => add_predicates_of_template(options.template_name)} />
+                    <Input type="radio" bind:group={options.template_name} value={key} label={key} onchange={() => add_predicates_of_template(options.template_name)} />
                 </InputGroup>
             {/each}
         {/if}
     </InputGroup>
     <InputGroup>
         <Input type="text" value="Predicate mapping" disabled={true} />
-        <Button on:click={(event) => { event.preventDefault(); remove_predicates_not_in_template(options.template_name); }}>
+        <Button onclick={(event) => { event.preventDefault(); remove_predicates_not_in_template(options.template_name); }}>
             <Icon name="trash" class="me-2" />
             Remove predicates not in the template
         </Button>
@@ -202,31 +206,33 @@
         {#each predicate_mapping as [predicate, new_name], index}
             <InputGroup>
                 <InputGroupText></InputGroupText>
-                <Input value="{predicate}" disabled="{true}" />
+                <Input value={predicate} disabled={true} />
                 <Input type="text"
                        value={new_name}
                        placeholder="A new predicate name"
-                       on:input={(event) => change_predicate_mapping(index, event.target.value)}
+                       oninput={(event) => change_predicate_mapping(index, event.target.value)}
                        data-testid="new_name"
-                       invalid="{new_name && !Utils.is_valid_predicate(new_name)}"
+                       invalid={new_name && !Utils.is_valid_predicate(new_name)}
                 />
             </InputGroup>
         {/each}
     </InputGroup>
-    <div slot="output">
-        {#if options.template_name}
-            <div style="margin: 0.5em">
-                <h2>{options.template_name}</h2>
-                {#if Dumbo.is_core_template(options.template_name)}
-                    {@html Utils.render_markdown(Dumbo.core_template_documentation(options.template_name))}
-                {:else if localCustomTemplates.has(options.template_name)}
-                    {@html Utils.render_markdown(localCustomTemplates.get(options.template_name).documentation)}
-                {:else}
-                    <em>No documentation available for this template.</em>
-                {/if}
-                <hr />
-                <pre class="position-relative p-2"><div class="position-absolute top-0 end-0" style="z-index: 1;"><button class="btn btn-secondary btn-sm" on:click={() => navigator.clipboard.writeText(pack_apply_template(options.template_name, options.predicate_mapping))} aria-label="copy"><i class="bi-clipboard-plus"></i></button></div><code>{pack_apply_template(options.template_name, options.predicate_mapping)}</code></pre>
-            </div>
-        {/if}
-    </div>
+    {#snippet output()}
+        <div >
+            {#if options.template_name}
+                <div style="margin: 0.5em">
+                    <h2>{options.template_name}</h2>
+                    {#if Dumbo.is_core_template(options.template_name)}
+                        {@html Utils.render_markdown(Dumbo.core_template_documentation(options.template_name))}
+                    {:else if localCustomTemplates.has(options.template_name)}
+                        {@html Utils.render_markdown(localCustomTemplates.get(options.template_name).documentation)}
+                    {:else}
+                        <em>No documentation available for this template.</em>
+                    {/if}
+                    <hr />
+                    <pre class="position-relative p-2"><div class="position-absolute top-0 end-0" style="z-index: 1;"><button class="btn btn-secondary btn-sm" onclick={() => navigator.clipboard.writeText(pack_apply_template(options.template_name, options.predicate_mapping))} aria-label="copy"><i class="bi-clipboard-plus"></i></button></div><code>{pack_apply_template(options.template_name, options.predicate_mapping)}</code></pre>
+                </div>
+            {/if}
+        </div>
+    {/snippet}
 </Operation>

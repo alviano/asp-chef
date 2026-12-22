@@ -1,4 +1,4 @@
-<script context="module">
+<script module>
     import {Option, Recipe} from "$lib/recipe";
     import {Dumbo} from "$lib/operations/@dumbo/dumbo";
     import {Base64} from "js-base64";
@@ -60,11 +60,13 @@
     import Operation from "$lib/Operation.svelte";
     import {Button, Input, InputGroup, InputGroupText} from "@sveltestrap/sveltestrap";
 
-    export let id;
-    export let options;
-    export let index;
-    export let add_to_recipe;
-    export let keybinding;
+    let {
+        id,
+        options,
+        index,
+        add_to_recipe,
+        keybinding
+    } = $props();
 
     function edit() {
         Recipe.edit_operation(id, index, options);
@@ -77,7 +79,7 @@
         <Input type="text"
                bind:value={options.program_predicate}
                placeholder="program predicate"
-               on:input={edit}
+               oninput={edit}
         />
     </InputGroup>
     <InputGroup>
@@ -85,7 +87,7 @@
         <Input type="text"
                bind:value={options.answer_set_predicate}
                placeholder="answer set predicate"
-               on:input={edit}
+               oninput={edit}
         />
     </InputGroup>
     <InputGroup>
@@ -93,7 +95,7 @@
         <Input type="text"
                bind:value={options.herbrand_base_predicate}
                placeholder="Herbrand base predicate"
-               on:input={edit}
+               oninput={edit}
         />
     </InputGroup>
     <InputGroup>
@@ -101,7 +103,7 @@
         <Input type="text"
                bind:value={options.query_predicate}
                placeholder="query predicate"
-               on:input={edit}
+               oninput={edit}
         />
     </InputGroup>
     <InputGroup>
@@ -109,7 +111,7 @@
         <Input type="text"
                bind:value={options.pus_predicate}
                placeholder="PUS Program predicate"
-               on:input={edit}
+               oninput={edit}
         />
     </InputGroup>
     <InputGroup>
@@ -117,9 +119,9 @@
         <Input type="text"
                bind:value={options.url_predicate}
                placeholder="URL predicate"
-               on:input={edit}
+               oninput={edit}
         />
-        <Button outline="{!options.as_forest}" on:click={() => { options.as_forest = !options.as_forest; edit(); }}>
+        <Button outline={!options.as_forest} onclick={() => { options.as_forest = !options.as_forest; edit(); }}>
             As Forest
         </Button>
     </InputGroup>

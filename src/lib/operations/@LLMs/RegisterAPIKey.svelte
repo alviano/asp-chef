@@ -1,4 +1,4 @@
-<script context="module">
+<script module>
     import {Option, Recipe} from "$lib/recipe";
     import {LLMs} from "$lib/operations/@LLMs/llms";
 
@@ -18,13 +18,15 @@
     import Operation from "$lib/Operation.svelte";
     import {Utils} from "$lib/utils";
 
-    export let id;
-    export let options;
-    export let index;
-    export let add_to_recipe;
-    export let keybinding;
+    let {
+        id,
+        options,
+        index,
+        add_to_recipe,
+        keybinding
+    } = $props();
 
-    let api_key = '';
+    let api_key = $state.raw('');
 
     function edit() {
         Recipe.edit_operation(id, index, options);
@@ -43,23 +45,25 @@
 </script>
 
 <Operation {id} {operation} {options} {index} {default_extra_options} {add_to_recipe} {keybinding}>
-    <div slot="output">
-        <InputGroup>
-            <InputGroupText style="width: 7em;">Server</InputGroupText>
-            <Input type="text"
-                bind:value="{options.server}"
-                placeholder="{LLMs.DEFAULT_SERVER()}"
-                on:input={edit}
-            />
-        </InputGroup>
-        <InputGroup>
-            <InputGroupText style="width: 7em;">Api Key</InputGroupText>
-            <Input type="password"
-                bind:value="{api_key}"
-                placeholder="gsk_...."
-            />
-        </InputGroup>
-        <Button block color="primary" on:click={register_in_session_storage} disabled="{!options.server || !api_key}">Enable for this session only</Button>
-        <Button block color="danger" on:click={register_in_local_storage} disabled="{!options.server || !api_key}">Enable and register permanently (in Local Storage)</Button>
-    </div>
+    {#snippet output()}
+        <div >
+            <InputGroup>
+                <InputGroupText style="width: 7em;">Server</InputGroupText>
+                <Input type="text"
+                    bind:value={options.server}
+                    placeholder={LLMs.DEFAULT_SERVER()}
+                    oninput={edit}
+                />
+            </InputGroup>
+            <InputGroup>
+                <InputGroupText style="width: 7em;">Api Key</InputGroupText>
+                <Input type="password"
+                    bind:value={api_key}
+                    placeholder="gsk_...."
+                />
+            </InputGroup>
+            <Button block color="primary" onclick={register_in_session_storage} disabled={!options.server || !api_key}>Enable for this session only</Button>
+            <Button block color="danger" onclick={register_in_local_storage} disabled={!options.server || !api_key}>Enable and register permanently (in Local Storage)</Button>
+        </div>
+    {/snippet}
 </Operation>

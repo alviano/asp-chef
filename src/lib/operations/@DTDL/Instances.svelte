@@ -1,4 +1,4 @@
-<script context="module">
+<script module>
     import { Option, Recipe } from '$lib/recipe';
     import { Utils } from '$lib/utils.js';
 
@@ -36,20 +36,24 @@
     import { onMount, onDestroy } from 'svelte';
     import InstancesView from './+Instances.svelte';
 
-    export let id;
-    export let options;
-    export let index;
-    export let add_to_recipe;
-    export let keybinding;
+    let {
+        id,
+        options,
+        index,
+        add_to_recipe,
+        keybinding
+    } = $props();
 
-    let input_data = [];
+    let input_data = $state.raw([]);
 
     onMount(() => listeners.set(id, (data) => { input_data = data; }));
     onDestroy(() => { listeners.delete(id); derived_facts_store.delete(id); });
 </script>
 
 <Operation {id} {operation} {options} {index} {default_extra_options} {add_to_recipe} {keybinding}>
-    <div slot="output">
-        <InstancesView {id} inputData={input_data} {options} {index} />
-    </div>
+    {#snippet output()}
+        <div >
+            <InstancesView {id} inputData={input_data} {options} {index} />
+        </div>
+    {/snippet}
 </Operation>

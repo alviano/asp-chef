@@ -1,4 +1,4 @@
-<script context="module">
+<script module>
     import {Recipe} from "$lib/recipe";
 
     const operation = "Store";
@@ -17,11 +17,13 @@
     import {Tooltip} from "dumbo-svelte";
     import {Utils} from "$lib/utils";
 
-    export let id;
-    export let options;
-    export let index;
-    export let add_to_recipe;
-    export let keybinding;
+    let {
+        id,
+        options,
+        index,
+        add_to_recipe,
+        keybinding
+    } = $props();
 
     function edit() {
         Recipe.edit_operation(id, index, options);
@@ -36,8 +38,8 @@
 <Operation {id} {operation} {options} {index} {default_extra_options} {add_to_recipe} {keybinding}>
     <InputGroup>
         <InputGroupText>ID</InputGroupText>
-        <Input value="{id}" readonly data-testid="Store-id" />
-        <Button size="sm" on:click={() => copy_to_clipboard()}>
+        <Input value={id} readonly data-testid="Store-id" />
+        <Button size="sm" onclick={() => copy_to_clipboard()}>
             <Tooltip value="Copy to clipboard" placement="top">
                 <Icon name="clipboard-plus" />
             </Tooltip>

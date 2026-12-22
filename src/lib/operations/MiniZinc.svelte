@@ -1,4 +1,4 @@
-<script context="module">
+<script module>
     import {Option, Recipe} from "$lib/recipe";
     import {Utils} from "$lib/utils";
     import {Base64} from "js-base64";
@@ -146,11 +146,13 @@
     import Operation from "$lib/Operation.svelte";
     import CodeMirror from "$lib/CodeMirror.svelte";
 
-    export let id;
-    export let options;
-    export let index;
-    export let add_to_recipe;
-    export let keybinding;
+    let {
+        id,
+        options,
+        index,
+        add_to_recipe,
+        keybinding
+    } = $props();
 
     function edit() {
         Recipe.edit_operation(id, index, options);
@@ -165,28 +167,28 @@
                min="20"
                step="20"
                style="max-width: 5em;"
-               on:input={edit}
+               oninput={edit}
         />
         <InputGroupText>Input</InputGroupText>
         <Input type="text"
                bind:value={options.input_predicate}
                placeholder="input predicate"
-               on:input={edit}
+               oninput={edit}
                data-testid="MiniZinc-input-predicate"
         />
         <InputGroupText>Decode</InputGroupText>
         <Input type="text"
                bind:value={options.decode_predicate}
                placeholder="decode predicate"
-               on:input={edit}
+               oninput={edit}
                data-testid="MiniZinc-decode-predicate"
         />
-        <Button outline="{!options.echo}" on:click={() => { options.echo = !options.echo; edit(); }}>Echo</Button>
+        <Button outline={!options.echo} onclick={() => { options.echo = !options.echo; edit(); }}>Echo</Button>
     </InputGroup>
     <div style="height: {options.height}px; overflow-y: auto" data-testid="MiniZinc-model">
         <CodeMirror bind:value={options.model}
                     placeholder={`MiniZinc model...`}
-                    lineWrapping="{true}"
+                    lineWrapping={true}
                     onchange={edit}
         />
         <pre type="textarea" class="d-test">{options.model}</pre>
@@ -196,14 +198,14 @@
         <Input type="number"
                bind:value={options.number}
                min="0"
-               on:input={edit}
+               oninput={edit}
                data-testid="MiniZinc-number"
         />
         <InputGroupText>Output predicate</InputGroupText>
         <Input type="text"
                bind:value={options.output_predicate}
                placeholder="output predicate"
-               on:input={edit}
+               oninput={edit}
                data-testid="MiniZinc-output-predicate"
         />
     </InputGroup>

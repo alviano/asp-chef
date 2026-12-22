@@ -1,4 +1,4 @@
-<script context="module">
+<script module>
     import {Option, Recipe} from "$lib/recipe";
     import {Utils} from "$lib/utils";
 
@@ -28,11 +28,13 @@
     import {onDestroy, onMount} from "svelte";
     import {keydown} from "dumbo-svelte";
 
-    export let id;
-    export let options;
-    export let index;
-    export let add_to_recipe;
-    export let keybinding;
+    let {
+        id,
+        options,
+        index,
+        add_to_recipe,
+        keybinding
+    } = $props();
 
     function edit() {
         Recipe.edit_operation(id, index, options);
@@ -73,11 +75,11 @@
     <InputGroup>
         <InputGroupText style="width: 9em;">Key</InputGroupText>
         <Input bind:value={options.key} />
-        <Button style="width: 12em;" outline="{!options.case_sensitive}" on:click={toggle_case_sensitive}>Case sensitive</Button>
+        <Button style="width: 12em;" outline={!options.case_sensitive} onclick={toggle_case_sensitive}>Case sensitive</Button>
     </InputGroup>
     <InputGroup>
         <InputGroupText style="width: 9em;">Output predicate</InputGroupText>
-        <Input bind:value={options.output_predicate} on:change={edit} placeholder="output predicate" />
-        <Button title="Remove any emitted atom" style="width: 12em;" on:click={clear}>Clear</Button>
+        <Input bind:value={options.output_predicate} onchange={edit} placeholder="output predicate" />
+        <Button title="Remove any emitted atom" style="width: 12em;" onclick={clear}>Clear</Button>
     </InputGroup>
 </Operation>

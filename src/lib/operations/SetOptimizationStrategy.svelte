@@ -1,4 +1,4 @@
-<script context="module">
+<script module>
     import {Option, Recipe} from "$lib/recipe";
     import {Utils} from "$lib/utils";
 
@@ -59,11 +59,13 @@
     import {Input, InputGroup, InputGroupText} from "@sveltestrap/sveltestrap";
     import Operation from "$lib/Operation.svelte";
 
-    export let id;
-    export let options;
-    export let index;
-    export let add_to_recipe;
-    export let keybinding;
+    let {
+        id,
+        options,
+        index,
+        add_to_recipe,
+        keybinding
+    } = $props();
 
     function edit() {
         Recipe.edit_operation(id, index, options);
@@ -74,9 +76,9 @@
     <div class="m-3">
         <InputGroup>
             <InputGroupText style="width: 9em;">Algorithm</InputGroupText>
-            <Input type="select" bind:value={options.algorithm} on:change={edit}>
+            <Input type="select" bind:value={options.algorithm} onchange={edit}>
                 {#each Object.keys(algorithms) as key}
-                    <option value="{key}">{key}: {algorithms[key]}</option>
+                    <option value={key}>{key}: {algorithms[key]}</option>
                 {/each}
             </Input>
         </InputGroup>
@@ -90,9 +92,9 @@
 
             <InputGroup>
                 <InputGroupText style="width: 9em;">Shrinking</InputGroupText>
-                <Input type="select" bind:value={options.shrink_algorithm} on:change={edit}>
+                <Input type="select" bind:value={options.shrink_algorithm} onchange={edit}>
                     {#each Object.keys(shrink_algorithms) as key}
-                        <option value="{key}">{key}: {shrink_algorithms[key]}</option>
+                        <option value={key}>{key}: {shrink_algorithms[key]}</option>
                     {/each}
                 </Input>
             </InputGroup>
@@ -101,9 +103,9 @@
                 <Input type="number" name="limit" bind:value={options.shrink_limit} min="0" />
             </InputGroup>
 
-            <Input class='mt-3' type="switch" label={usc_options['disjoint']} bind:checked={options.disjoint} on:change={edit} />
-            <Input type="switch" label={usc_options['succinct']} bind:checked={options.succinct} on:change={edit} />
-            <Input type="switch" label={usc_options['stratify']} bind:checked={options.stratify} on:change={edit} />
+            <Input class='mt-3' type="switch" label={usc_options['disjoint']} bind:checked={options.disjoint} onchange={edit} />
+            <Input type="switch" label={usc_options['succinct']} bind:checked={options.succinct} onchange={edit} />
+            <Input type="switch" label={usc_options['stratify']} bind:checked={options.stratify} onchange={edit} />
         {/if}
     </div>
 </Operation>

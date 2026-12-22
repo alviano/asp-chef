@@ -1,4 +1,4 @@
-<script context="module">
+<script module>
     import {Option, Recipe} from "$lib/recipe";
     import {Base64} from "js-base64";
 
@@ -57,11 +57,13 @@
     import Operation from "$lib/Operation.svelte";
     import CodeMirror from "$lib/CodeMirror.svelte";
 
-    export let id;
-    export let options;
-    export let index;
-    export let add_to_recipe;
-    export let keybinding;
+  let {
+    id,
+    options,
+    index,
+    add_to_recipe,
+    keybinding
+  } = $props();
 
     function edit() {
         Recipe.edit_operation(id, index, options);
@@ -76,20 +78,20 @@
                min="20"
                step="20"
                style="max-width: 5em;"
-               on:input={edit}
+               oninput={edit}
         />
         <InputGroupText>Configuration</InputGroupText>
         <Input type="text"
-               bind:value="{options.config_predicate}"
+               bind:value={options.config_predicate}
                placeholder="predicate"
-               on:input={edit}
+               oninput={edit}
         />
-        <Button outline="{!options.echo}" on:click={() => { options.echo = !options.echo; edit(); }}>Echo</Button>
+        <Button outline={!options.echo} onclick={() => { options.echo = !options.echo; edit(); }}>Echo</Button>
     </InputGroup>
     <div style="height: {options.height}px; overflow-y: auto" data-testid="Confetti-code">
         <CodeMirror bind:value={options.config}
                     placeholder={`A JSON configuration object...`}
-                    lineWrapping="{true}"
+                    lineWrapping={true}
                     onchange={edit}
         />
         <pre class="d-test">{options.config}</pre>

@@ -66,6 +66,22 @@ test.describe("Runes interop", () => {
         await page.getByTestId('OperationsPanel-list').getByRole('button', { name: 'Filter', exact: true }).hover();
         await expect(page.locator('.popover').getByText('Add Filter Operation')).toBeVisible();
     });
+
+    test("options edited in an operation drive its own UI and survive re-rendering (Set Optimization Strategy)", async ({ page }) => {
+        const ingredient = await recipe.ingredient('Set Optimization Strategy');
+        const algorithm = ingredient.getByRole('combobox').first();
+        await expect(ingredient.getByText('Shrinking')).toBeVisible();
+        await algorithm.selectOption('bb,lin');
+        await expect(ingredient.getByText('Shrinking')).toHaveCount(0);
+        await page.getByTestId('InputPanel-textarea').getByRole('textbox').fill('a.');   // re-bakes the recipe
+        await recipe.complete_baking();
+        await expect(algorithm).toHaveValue('bb,lin');
+        await expect(ingredient.getByText('Shrinking')).toHaveCount(0);
+        await algorithm.selectOption('usc,oll');
+        await expect(ingredient.getByText('Shrinking')).toBeVisible();
+        await ingredient.getByRole('checkbox').nth(1).check();
+        await expect(ingredient.getByRole('checkbox').nth(1)).toBeChecked();
+    });
 });
 
 async function with_d_test(location, callback) {

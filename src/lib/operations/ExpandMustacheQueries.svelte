@@ -1,4 +1,4 @@
-<script context="module">
+<script module>
     import {Option, Recipe} from "$lib/recipe";
     import {Base64} from "js-base64";
     import {Utils} from "$lib/utils";
@@ -36,11 +36,13 @@
     import {Button, Input, InputGroup, InputGroupText} from "@sveltestrap/sveltestrap";
     import Operation from "$lib/Operation.svelte";
 
-    export let id;
-    export let options;
-    export let index;
-    export let add_to_recipe;
-    export let keybinding;
+    let {
+        id,
+        options,
+        index,
+        add_to_recipe,
+        keybinding
+    } = $props();
 
     function edit() {
         Recipe.edit_operation(id, index, options);
@@ -50,7 +52,7 @@
 <Operation {id} {operation} {options} {index} {default_extra_options} {add_to_recipe} {keybinding}>
     <InputGroup>
         <InputGroupText>Predicate</InputGroupText>
-        <Input type="text" placeholder="predicate" bind:value={options.predicate} on:input={edit} data-testid="ExpandMustacheQueries-predicate" />
-        <Button outline="{!options.recursively}" on:click={() => { options.recursively = !options.recursively; edit(); }}>Multi-Stage</Button>
+        <Input type="text" placeholder="predicate" bind:value={options.predicate} oninput={edit} data-testid="ExpandMustacheQueries-predicate" />
+        <Button outline={!options.recursively} onclick={() => { options.recursively = !options.recursively; edit(); }}>Multi-Stage</Button>
     </InputGroup>
 </Operation>

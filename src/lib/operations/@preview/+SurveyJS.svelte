@@ -7,16 +7,18 @@
     import {onMount} from "svelte";
     import {Button} from "@sveltestrap/sveltestrap";
 
-    export let part;
-    export let index;
-    export let configuration_atom;
-    export let multistage;
-    export let data;
-    export let on_ok = (data) => {};
-    export let on_clear = (data) => {};
+    let {
+        part,
+        index,
+        configuration_atom,
+        multistage,
+        data,
+        on_ok = (data) => {},
+        on_clear = (data) => {}
+    } = $props();
 
-    let survey_container;
-    let survey;
+    let survey_container = $state.raw();
+    let survey = $state();
 
     onMount(async () => {
         let atom = configuration_atom;
@@ -63,5 +65,5 @@
 </script>
 
 <div class="survey-container" bind:this={survey_container}></div>
-<Button class="inputButton" on:click={() => { if (survey.validate()) on_ok(survey.data) } }>OK</Button>
-<Button class="inputButton" on:click={() => { on_clear(); }}>Clear</Button>
+<Button class="inputButton" onclick={() => { if (survey.validate()) on_ok(survey.data) } }>OK</Button>
+<Button class="inputButton" onclick={() => { on_clear(); }}>Clear</Button>

@@ -6,12 +6,14 @@
     import renderMathInElement from 'katex/dist/contrib/auto-render.mjs';
     import QrCode from "svelte-qrcode";
 
-    export let part;
-    export let index;
-    export let configuration_atom;
-    export let multistage;
+    let {
+        part,
+        index,
+        configuration_atom,
+        multistage
+    } = $props();
 
-    let output_div;
+    let output_div = $state();
 
     onMount(async () => {
         if (!output_div) {

@@ -1,4 +1,4 @@
-<script context="module">
+<script module>
     import {Option, Recipe} from "$lib/recipe";
     import {consts} from "$lib/consts";
     import {Utils} from "$lib/utils";
@@ -72,18 +72,20 @@
     import Nop from "$lib/operations/Nop.svelte";
     import RecipeOperation from "$lib/operations/Recipe.svelte";
 
-    export let id;
-    export let options;
-    export let index;
-    export let add_to_recipe;
-    export let keybinding;
-    export let remote_name = undefined;
+    let {
+        id,
+        options,
+        index,
+        add_to_recipe,
+        keybinding,
+        remote_name = undefined
+    } = $props();
 
-    let recipe_url = '';
-    let ingredients = [];
-    let number_of_ingredients_to_implode = 0;
-    let doc = '';
-    let predicate_mapping = [];
+    let recipe_url = $state.raw('');
+    let ingredients = $state.raw([]);
+    let number_of_ingredients_to_implode = $state.raw(0);
+    let doc = $state.raw('');
+    let predicate_mapping = $state([]);
 
     function normalized_recipe_url(recipe_url) {
         try {
@@ -121,7 +123,7 @@
     }
 
     function edit() {
-        options.predicate_mapping = [...predicate_mapping];
+        options.predicate_mapping = $state.snapshot(predicate_mapping);
         Recipe.edit_operation(id, index, options);
     }
 
@@ -198,42 +200,44 @@
 </script>
 
 <Operation {id} operation={remote_name || operation} {options} {index} {default_extra_options} {add_to_recipe} {keybinding}>
-    <div slot="description">
-        {#if remote_name}
-            {@html Utils.render_markdown(doc)}
-        {/if}
-    </div>
+    {#snippet description()}
+        <div >
+            {#if remote_name}
+                {@html Utils.render_markdown(doc)}
+            {/if}
+        </div>
+    {/snippet}
     {#if !options.locked}
         <InputGroup>
             <InputGroupText>Name</InputGroupText>
             <Input type="text"
                    bind:value={options.name}
                    placeholder="Recipe name (possibly to register it as an operation)"
-                   on:input={edit}
+                   oninput={edit}
                    data-testid="Recipe-name"
             />
-            <Button size="sm" disabled="{!options.name || !options.url}" on:click={() => register(options)}>Register</Button>
+            <Button size="sm" disabled={!options.name || !options.url} onclick={() => register(options)}>Register</Button>
         </InputGroup>
         <InputGroup>
             <Input type="text"
-                   bind:value="{options.url}"
-                   placeholder="{consts.DOMAIN + '#/...%21'}"
-                   on:input={edit}
+                   bind:value={options.url}
+                   placeholder={consts.DOMAIN + '#/...%21'}
+                   oninput={edit}
                    data-testid="Recipe-url"
             />
             {#if recipe_url === options.url}
-                <Button size="sm" title="Shorten recipe URL (not suggested in case of sensitive information in the URL)" on:click={shorten_url}>
+                <Button size="sm" title="Shorten recipe URL (not suggested in case of sensitive information in the URL)" onclick={shorten_url}>
                     <Icon name="arrows-angle-contract" />
                 </Button>
             {:else}
-                <Button size="sm" title="Replace shorten recipe URL with its long version" on:click={resolve_url}>
+                <Button size="sm" title="Replace shorten recipe URL with its long version" onclick={resolve_url}>
                     <Icon name="arrows-angle-expand" />
                 </Button>
             {/if}
-            <Button size="sm" title="Copy to clipboard" on:click={() => copy_to_clipboard(normalized_recipe_url(recipe_url))}>
+            <Button size="sm" title="Copy to clipboard" onclick={() => copy_to_clipboard(normalized_recipe_url(recipe_url))}>
                 <Icon name="clipboard-plus" />
             </Button>
-            <Button href="{normalized_recipe_url(recipe_url)}" target="_blank">
+            <Button href={normalized_recipe_url(recipe_url)} target="_blank">
                 Open in new tab
             </Button>
         </InputGroup>
@@ -241,14 +245,14 @@
     <InputGroup>
         <Input type="text" value="Predicate mapping" disabled={true} />
         {#if options.locked}
-            <Button on:click={edit_recipe}>
+            <Button onclick={edit_recipe}>
                 Edit recipe
             </Button>
         {:else}
-            <Button on:click={lock_recipe}>
+            <Button onclick={lock_recipe}>
                 Lock recipe
             </Button>
-            <Button on:click={add_predicate_mapping} title="Add new predicate mapping">
+            <Button onclick={add_predicate_mapping} title="Add new predicate mapping">
                 <Icon name="cart-plus" />
             </Button>
         {/if}
@@ -260,21 +264,21 @@
                 <Input type="text"
                        value={predicate}
                        placeholder="A predicate used in the recipe"
-                       on:input={(event) => change_predicate_mapping(index, 0, event.target.value)}
+                       oninput={(event) => change_predicate_mapping(index, 0, event.target.value)}
                        data-testid="predicate"
-                       invalid="{predicate && !Utils.is_valid_predicate(predicate)}"
-                       disabled="{options.locked}"
+                       invalid={predicate && !Utils.is_valid_predicate(predicate)}
+                       disabled={options.locked}
                 />
                 <InputGroupText>from</InputGroupText>
                 <Input type="text"
                        value={source}
                        placeholder="A predicate in input (to be replaced with the predicate in the recipe)"
-                       on:input={(event) => change_predicate_mapping(index, 1, event.target.value)}
+                       oninput={(event) => change_predicate_mapping(index, 1, event.target.value)}
                        data-testid="source"
-                       invalid="{source && !Utils.is_valid_predicate(source)}"
+                       invalid={source && !Utils.is_valid_predicate(source)}
                 />
                 {#if !options.locked}
-                    <Button on:click={(event) => { event.preventDefault(); remove_predicate_mapping(index); }}>
+                    <Button onclick={(event) => { event.preventDefault(); remove_predicate_mapping(index); }}>
                         <Icon name="trash" />
                     </Button>
                 {/if}
@@ -283,7 +287,7 @@
     </InputGroup>
     {#if !options.locked}
         <InputGroup>
-            <Button on:click={() => implode(number_of_ingredients_to_implode)}>
+            <Button onclick={() => implode(number_of_ingredients_to_implode)}>
                 Implode
             </Button>
             <Input type="number"
@@ -297,48 +301,54 @@
             </InputGroupText>
         </InputGroup>
         <InputGroup>
-            <Button on:click={explode}>Explode</Button>
+            <Button onclick={explode}>Explode</Button>
             <InputGroupText>
                 <Popover title="Ingredients in the Recipe">
-                    <div slot="value">
-                        {#each ingredients as ingredient, index}
-                            <span>
-                                #{index + 1}. {ingredient.operation}
-                                {#if !ingredient.options.apply}
-                                    [not applied]
-                                {/if}
-                                {#if ingredient.options.stop}
-                                    [STOP!]
-                                {/if}
-                            </span><br />
-                        {/each}
-                    </div>
+                    {#snippet value()}
+                                        <div >
+                            {#each ingredients as ingredient, index}
+                                <span>
+                                    #{index + 1}. {ingredient.operation}
+                                    {#if !ingredient.options.apply}
+                                        [not applied]
+                                    {/if}
+                                    {#if ingredient.options.stop}
+                                        [STOP!]
+                                    {/if}
+                                </span><br />
+                            {/each}
+                        </div>
+                                    {/snippet}
                     <code>{ingredients.length} ingredients</code>
                 </Popover>
             </InputGroupText>
             <Input disabled={true} />
         </InputGroup>
     {/if}
-    <div slot="output">
-        {#key ingredients}
-            {#each ingredients as item}
-                {#if Recipe.is_remote_javascript_operation(item.operation)}
-                    <Javascript remote_name={item.operation} id="{item.id}" options="{leave_only_side_output(item.options)}" {index} add_to_recipe="{undefined}" keybinding={undefined} />
-                {:else if Recipe.is_remote_recipe_operation(item.operation)}
-                    <RecipeOperation remote_name={item.operation} id="{item.id}" options="{leave_only_side_output(item.options)}" {index} add_to_recipe="{undefined}" keybinding={undefined} />
-                {:else if Recipe.has_operation_type(item.operation)}
-                    <svelte:component this={Recipe.operation_component(item.operation)} id="{item.id}" options="{leave_only_side_output(item.options)}" {index} add_to_recipe="{undefined}" keybinding={undefined} />
-                {:else if Recipe.has_operation_type(`@deprecated/${item.operation}`)}
-                    <svelte:component this={Recipe.operation_component(`@deprecated/${item.operation}`)} id="{item.id}" options="{leave_only_side_output(item.options)}" {index} add_to_recipe="{undefined}" keybinding={undefined} />
-                {:else}
-                    <Nop id={item.id} options={item.options} index={index} add_to_recipe={undefined} keybinding={undefined} />
-                    <div class="alert-warning" style="color: white" data-fix-ingredient-index="{index}">
-                        <h5 class="alert-heading">Oops!</h5>
-                        Unknown operation replaced by Nop: {item.operation}.
-                        Explode the recipe, fix it, and implode it back.
-                    </div>
-                {/if}
-            {/each}
-        {/key}
-    </div>
+    {#snippet output()}
+        <div >
+            {#key ingredients}
+                {#each ingredients as item}
+                    {#if Recipe.is_remote_javascript_operation(item.operation)}
+                        <Javascript remote_name={item.operation} id={item.id} options={leave_only_side_output(item.options)} {index} add_to_recipe={undefined} keybinding={undefined} />
+                    {:else if Recipe.is_remote_recipe_operation(item.operation)}
+                        <RecipeOperation remote_name={item.operation} id={item.id} options={leave_only_side_output(item.options)} {index} add_to_recipe={undefined} keybinding={undefined} />
+                    {:else if Recipe.has_operation_type(item.operation)}
+                        {@const SvelteComponent = Recipe.operation_component(item.operation)}
+                    <SvelteComponent id={item.id} options={leave_only_side_output(item.options)} {index} add_to_recipe={undefined} keybinding={undefined} />
+                    {:else if Recipe.has_operation_type(`@deprecated/${item.operation}`)}
+                        {@const SvelteComponent_1 = Recipe.operation_component(`@deprecated/${item.operation}`)}
+                    <SvelteComponent_1 id={item.id} options={leave_only_side_output(item.options)} {index} add_to_recipe={undefined} keybinding={undefined} />
+                    {:else}
+                        <Nop id={item.id} options={item.options} index={index} add_to_recipe={undefined} keybinding={undefined} />
+                        <div class="alert-warning" style="color: white" data-fix-ingredient-index={index}>
+                            <h5 class="alert-heading">Oops!</h5>
+                            Unknown operation replaced by Nop: {item.operation}.
+                            Explode the recipe, fix it, and implode it back.
+                        </div>
+                    {/if}
+                {/each}
+            {/key}
+        </div>
+    {/snippet}
 </Operation>

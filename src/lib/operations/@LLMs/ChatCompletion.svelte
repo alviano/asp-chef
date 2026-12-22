@@ -1,4 +1,4 @@
-<script context="module">
+<script module>
     import {Option, Recipe} from "$lib/recipe";
     import {Base64} from "js-base64";
     import {LLMs} from "$lib/operations/@LLMs/llms";
@@ -144,11 +144,13 @@
     import {Button, Input, InputGroup, InputGroupText} from "@sveltestrap/sveltestrap";
     import Operation from "$lib/Operation.svelte";
 
-    export let id;
-    export let options;
-    export let index;
-    export let add_to_recipe;
-    export let keybinding;
+    let {
+        id,
+        options,
+        index,
+        add_to_recipe,
+        keybinding
+    } = $props();
 
     function edit() {
         Recipe.edit_operation(id, index, options);
@@ -159,9 +161,9 @@
     <InputGroup>
         <InputGroupText style="width: 8em;">Configuration</InputGroupText>
         <Input type="text"
-               bind:value="{options.config}"
+               bind:value={options.config}
                placeholder="__config__"
-               on:input={edit}
+               oninput={edit}
                data-testid="@LLMs/ChatCompletion-config"
         />
     </InputGroup>
@@ -170,47 +172,47 @@
         <Input type="text"
                bind:value={options.message}
                placeholder="__message__"
-               on:input={edit}
+               oninput={edit}
                data-testid="@LLMs/ChatCompletion-messages"
         />
-        <Button outline="{!options.echo_message}" on:click={() => { options.echo_message = !options.echo_message; edit(); }}>Echo</Button>
+        <Button outline={!options.echo_message} onclick={() => { options.echo_message = !options.echo_message; edit(); }}>Echo</Button>
     </InputGroup>
     <InputGroup>
         <InputGroupText style="width: 8em;">System role</InputGroupText>
         <Input type="text"
                bind:value={options.system}
                placeholder="__system__"
-               on:input={edit}
+               oninput={edit}
                data-testid="@LLMs/ChatCompletion-system-role"
         />
-        <Button outline="{!options.echo_system}" on:click={() => { options.echo_system = !options.echo_system; edit(); }}>Echo</Button>
+        <Button outline={!options.echo_system} onclick={() => { options.echo_system = !options.echo_system; edit(); }}>Echo</Button>
     </InputGroup>
     <InputGroup>
         <InputGroupText style="width: 8em;">User role</InputGroupText>
         <Input type="text"
                bind:value={options.user}
                placeholder="__user__"
-               on:input={edit}
+               oninput={edit}
                data-testid="@LLMs/ChatCompletion-user-role"
         />
-        <Button outline="{!options.echo_user}" on:click={() => { options.echo_user = !options.echo_user; edit(); }}>Echo</Button>
+        <Button outline={!options.echo_user} onclick={() => { options.echo_user = !options.echo_user; edit(); }}>Echo</Button>
     </InputGroup>
     <InputGroup>
         <InputGroupText style="width: 8em;">Assistant role</InputGroupText>
         <Input type="text"
                bind:value={options.assistant}
                placeholder="__assistant__"
-               on:input={edit}
+               oninput={edit}
                data-testid="@LLMs/ChatCompletion-assistant-role"
         />
-        <Button outline="{!options.echo_assistant}" on:click={() => { options.echo_assistant = !options.echo_assistant; edit(); }}>Echo</Button>
+        <Button outline={!options.echo_assistant} onclick={() => { options.echo_assistant = !options.echo_assistant; edit(); }}>Echo</Button>
     </InputGroup>
     <InputGroup>
         <InputGroupText style="width: 8em;">Output</InputGroupText>
         <Input type="text"
-               bind:value="{options.output}"
+               bind:value={options.output}
                placeholder="__base64__"
-               on:input={edit}
+               oninput={edit}
                data-testid="@LLMs/ChatCompletion-output"
         />
     </InputGroup>

@@ -1,4 +1,4 @@
-<script context="module">
+<script module>
     import {Option, Recipe} from "$lib/recipe";
     import {Base64} from "js-base64";
     import {Utils} from "$lib/utils";
@@ -41,16 +41,18 @@
     import Operation from "$lib/Operation.svelte";
     import {onDestroy, onMount, tick} from "svelte";
 
-    export let id;
-    export let options;
-    export let index;
-    export let add_to_recipe;
-    export let keybinding;
+    let {
+        id,
+        options,
+        index,
+        add_to_recipe,
+        keybinding
+    } = $props();
 
-    let output_div;
+    let output_div = $state.raw();
 
-    let operations = [];
-    let docs = [];
+    let operations = $state.raw([]);
+    let docs = $state.raw([]);
 
     function edit() {
         Recipe.edit_operation(id, index, options);
@@ -82,16 +84,16 @@
                min="20"
                step="20"
                style="max-width: 5em;"
-               on:input={edit}
+               oninput={edit}
         />
-        <Button outline="{!options.show_schema}" on:click={() => { options.show_schema = !options.show_schema; edit(); }}>Schema</Button>
+        <Button outline={!options.show_schema} onclick={() => { options.show_schema = !options.show_schema; edit(); }}>Schema</Button>
         <InputGroupText>Output predicate</InputGroupText>
         <Input type="text"
-               bind:value="{options.output_predicate}"
+               bind:value={options.output_predicate}
                placeholder="predicate"
-               on:input={edit}
+               oninput={edit}
         />
-        <Button outline="{!options.html}" on:click={() => { options.html = !options.html; edit(); }}>HTML</Button>
+        <Button outline={!options.html} onclick={() => { options.html = !options.html; edit(); }}>HTML</Button>
     </InputGroup>
     <InputGroup>
         <Input type="search"
@@ -99,16 +101,18 @@
                bind:value={options.filter}
                placeholder="Filter operations..."
                autocomplete="off"
-               on:input={edit}
+               oninput={edit}
         />
     </InputGroup>
-    <div slot="output" style="height: {options.height}px; overflow-y: auto" data-testid="Documentation-content" bind:this={output_div}>
-        {#each operations as operation, index}
-            <div style="margin: 0.5em">
-                <h2>{operation}</h2>
-                {@html docs[index]}
-            </div>
-            <hr />
-        {/each}
-    </div>
+    {#snippet output()}
+        <div  style="height: {options.height}px; overflow-y: auto" data-testid="Documentation-content" bind:this={output_div}>
+            {#each operations as operation, index}
+                <div style="margin: 0.5em">
+                    <h2>{operation}</h2>
+                    {@html docs[index]}
+                </div>
+                <hr />
+            {/each}
+        </div>
+    {/snippet}
 </Operation>

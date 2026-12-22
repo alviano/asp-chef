@@ -20,35 +20,39 @@ import {
     } from '@sveltestrap/sveltestrap';
     import { Base64 } from 'js-base64';
     import { onMount } from 'svelte';
-    export let id;
-    export let inputData;
-    export let options;
-    export let index;
+  let {
+    id,
+    inputData,
+    options,
+    index
+  } = $props();
 
-    let isProcessing = false;
-    let activeTab = 'llm';
+    let isProcessing = $state.raw(false);
+    let activeTab = $state.raw('llm');
 
     // LLM mode
-    let textualDescription = '';
-    let generatedDTDL = '';
+    let textualDescription = $state.raw('');
+    let generatedDTDL = $state.raw('');
     let generatedJSON = null;
-    let validationResult = null;
-    let aspConstraints = '';
-    let qualityScore = null;
-    let rawLLMOutput = ''; // Raw output from LLM for debugging
+    let validationResult = $state.raw(null);
+    let aspConstraints = $state.raw('');
+    let qualityScore = $state.raw(null);
+    let rawLLMOutput = $state.raw(''); // Raw output from LLM for debugging
 
     // Template mode
-    let selectedTemplate = 'sensor';
-    let templateParams = {
+    let selectedTemplate = $state.raw('sensor');
+    let templateParams = $state({
         name: '',
+        displayName: '',
+        description: '',
         namespace: 'custom',
         telemetries: [],
         properties: [],
         commands: []
-    };
+    });
 
     // Schema mode
-    let jsonSchemaInput = '';
+    let jsonSchemaInput = $state.raw('');
 
     let default_config = {
         model: 'qwen/qwen2.5-coder-7b-instruct',
@@ -859,17 +863,17 @@ completeness_score(Score) :-
 <div class="generate-container">
     <Nav tabs>
         <NavItem>
-            <NavLink active={activeTab === 'llm'} on:click={() => (activeTab = 'llm')}>
+            <NavLink active={activeTab === 'llm'} onclick={() => (activeTab = 'llm')}>
                 LLM Generation
             </NavLink>
         </NavItem>
         <NavItem>
-            <NavLink active={activeTab === 'template'} on:click={() => (activeTab = 'template')}>
+            <NavLink active={activeTab === 'template'} onclick={() => (activeTab = 'template')}>
                 Template
             </NavLink>
         </NavItem>
         <NavItem>
-            <NavLink active={activeTab === 'schema'} on:click={() => (activeTab = 'schema')}>
+            <NavLink active={activeTab === 'schema'} onclick={() => (activeTab = 'schema')}>
                 JSON Schema
             </NavLink>
         </NavItem>
@@ -897,7 +901,7 @@ completeness_score(Score) :-
                             size="sm"
                             color="secondary"
                             outline
-                            on:click={() => useExampleDescription(example)}
+                            onclick={() => useExampleDescription(example)}
                             disabled={isProcessing}
                             style="color: #495057;"
                         >
@@ -910,7 +914,7 @@ completeness_score(Score) :-
             <div class="mb-3">
                 <Button
                     color="primary"
-                    on:click={generateFromLLM}
+                    onclick={generateFromLLM}
                     disabled={isProcessing || !textualDescription.trim()}
                 >
                     {#if isProcessing}
@@ -980,10 +984,10 @@ completeness_score(Score) :-
                         <CardTitle>Generated DTDL:</CardTitle>
                         <pre class="code-preview">{generatedDTDL}</pre>
                         <ButtonGroup>
-                            <Button color="success" size="sm" on:click={downloadDTDL}
+                            <Button color="success" size="sm" onclick={downloadDTDL}
                                 >Download JSON</Button
                             >
-                            <Button color="primary" size="sm" on:click={sendToPipeline}>
+                            <Button color="primary" size="sm" onclick={sendToPipeline}>
                                 Send to Pipeline
                             </Button>
                         </ButtonGroup>
@@ -1000,7 +1004,7 @@ completeness_score(Score) :-
                     {#each Object.entries(templates) as [key, template]}
                         <Button
                             color={selectedTemplate === key ? 'primary' : 'outline-secondary'}
-                            on:click={() => loadTemplate(key)}
+                            onclick={() => loadTemplate(key)}
                             disabled={isProcessing}
                         >
                             {template.name}
@@ -1063,7 +1067,7 @@ completeness_score(Score) :-
                             <Button
                                 size="sm"
                                 color="success"
-                                on:click={addTelemetry}
+                                onclick={addTelemetry}
                                 disabled={isProcessing}
                             >
                                 Add
@@ -1116,7 +1120,7 @@ completeness_score(Score) :-
                                     <Button
                                         size="sm"
                                         color="danger"
-                                        on:click={() => removeTelemetry(i)}
+                                        onclick={() => removeTelemetry(i)}
                                         disabled={isProcessing}
                                     >
                                         X
@@ -1135,7 +1139,7 @@ completeness_score(Score) :-
                             <Button
                                 size="sm"
                                 color="success"
-                                on:click={addProperty}
+                                onclick={addProperty}
                                 disabled={isProcessing}
                             >
                                 Add
@@ -1197,7 +1201,7 @@ completeness_score(Score) :-
                                     <Button
                                         size="sm"
                                         color="danger"
-                                        on:click={() => removeProperty(i)}
+                                        onclick={() => removeProperty(i)}
                                         disabled={isProcessing}
                                     >
                                         X
@@ -1216,7 +1220,7 @@ completeness_score(Score) :-
                             <Button
                                 size="sm"
                                 color="success"
-                                on:click={addCommand}
+                                onclick={addCommand}
                                 disabled={isProcessing}
                             >
                                 Add
@@ -1246,7 +1250,7 @@ completeness_score(Score) :-
                                     <Button
                                         size="sm"
                                         color="danger"
-                                        on:click={() => removeCommand(i)}
+                                        onclick={() => removeCommand(i)}
                                         disabled={isProcessing}
                                     >
                                         X
@@ -1260,7 +1264,7 @@ completeness_score(Score) :-
                 <div class="mb-3">
                     <Button
                         color="primary"
-                        on:click={generateFromTemplate}
+                        onclick={generateFromTemplate}
                         disabled={isProcessing || !templateParams.name}
                     >
                         {#if isProcessing}
@@ -1306,10 +1310,10 @@ completeness_score(Score) :-
                         <CardTitle>Generated DTDL:</CardTitle>
                         <pre class="code-preview">{generatedDTDL}</pre>
                         <ButtonGroup>
-                            <Button color="success" size="sm" on:click={downloadDTDL}
+                            <Button color="success" size="sm" onclick={downloadDTDL}
                                 >Download JSON</Button
                             >
-                            <Button color="primary" size="sm" on:click={sendToPipeline}>
+                            <Button color="primary" size="sm" onclick={sendToPipeline}>
                                 Send to Pipeline
                             </Button>
                         </ButtonGroup>
@@ -1368,7 +1372,7 @@ completeness_score(Score) :-
             <div class="mb-3">
                 <Button
                     color="primary"
-                    on:click={generateFromSchema}
+                    onclick={generateFromSchema}
                     disabled={isProcessing || !jsonSchemaInput.trim()}
                 >
                     {#if isProcessing}
@@ -1413,10 +1417,10 @@ completeness_score(Score) :-
                         <CardTitle>Generated DTDL:</CardTitle>
                         <pre class="code-preview">{generatedDTDL}</pre>
                         <ButtonGroup>
-                            <Button color="success" size="sm" on:click={downloadDTDL}
+                            <Button color="success" size="sm" onclick={downloadDTDL}
                                 >Download JSON</Button
                             >
-                            <Button color="primary" size="sm" on:click={sendToPipeline}>
+                            <Button color="primary" size="sm" onclick={sendToPipeline}>
                                 Send to Pipeline
                             </Button>
                         </ButtonGroup>

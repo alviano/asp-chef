@@ -1,4 +1,4 @@
-<script context="module">
+<script module>
     import {Option, Recipe} from "$lib/recipe";
     import {Utils} from "$lib/utils";
 
@@ -56,21 +56,23 @@ week
     import Popover from "$lib/Popover.svelte";
     import {AutoHideBadge} from "dumbo-svelte";
 
-    export let id;
-    export let options;
-    export let index;
-    export let add_to_recipe;
-    export let keybinding;
-    export let remote_name = undefined;
+    let {
+        id,
+        options,
+        index,
+        add_to_recipe,
+        keybinding,
+        remote_name = undefined
+    } = $props();
 
     function edit() {
         Recipe.edit_operation(id, index, options);
     }
 
-    let the_options = [];
-    let name = '';
-    let doc = '';
-    let show_remote_code = false;
+    let the_options = $state.raw([]);
+    let name = $state.raw('');
+    let doc = $state.raw('');
+    let show_remote_code = $state.raw(false);
 
     function change_option(option, value) {
         options.options[option] = value;
@@ -133,11 +135,13 @@ week
 </script>
 
 <Operation {id} operation={remote_name || operation} {options} {index} {default_extra_options} {add_to_recipe} {keybinding}>
-    <div slot="description">
-        {#if remote_name}
-            {@html Utils.render_markdown(doc)}
-        {/if}
-    </div>
+    {#snippet description()}
+        <div >
+            {#if remote_name}
+                {@html Utils.render_markdown(doc)}
+            {/if}
+        </div>
+    {/snippet}
     {#if !remote_name}
         <InputGroup>
             <InputGroupText>Height</InputGroupText>
@@ -145,19 +149,21 @@ week
                    bind:value={options.height}
                    min="20"
                    step="20"
-                   on:input={edit}
+                   oninput={edit}
             />
         </InputGroup>
     {/if}
     {#if remote_name}
         <InputGroup>
-            <Button block outline="{!show_remote_code}" on:click={toggle_show_remote_code}>Show code</Button>
+            <Button block outline={!show_remote_code} onclick={toggle_show_remote_code}>Show code</Button>
         </InputGroup>
     {:else if doc}
-        <Popover block title="{name}" class="mw-70">
-            <div slot="value">
-                {@html Utils.render_markdown(doc)}
-            </div>
+        <Popover block title={name} class="mw-70">
+            {#snippet value()}
+                                <div >
+                    {@html Utils.render_markdown(doc)}
+                </div>
+                            {/snippet}
             <InputGroup>
                 <InputGroupText class="w-100" style="font-weight: bold;">
                     {name}
@@ -169,14 +175,14 @@ week
         {#if option.type !== "bool"}
             <InputGroup>
                 <InputGroupText>{option.name}</InputGroupText>
-                <Input type="{option.type}"
-                       placeholder="{option.placeholder}"
-                       value="{options.options[option.name]}"
-                       on:input={(event) => change_option(option.name, event.target.value)}/>
+                <Input type={option.type}
+                       placeholder={option.placeholder}
+                       value={options.options[option.name]}
+                       oninput={(event) => change_option(option.name, event.target.value)}/>
             </InputGroup>
         {:else}
-            <Button block outline="{!options.options[option.name]}"
-                    on:click={() => { options.options[option.name] = !options.options[option.name]; edit(); }}>{option.name}</Button>
+            <Button block outline={!options.options[option.name]}
+                    onclick={() => { options.options[option.name] = !options.options[option.name]; edit(); }}>{option.name}</Button>
         {/if}
     {/each}
     {#if !remote_name || show_remote_code}
@@ -186,8 +192,8 @@ week
             {/if}
             <CodeMirror bind:value={options.code}
                         placeholder={`One or more lines of Javascript code...`}
-                        lineWrapping="{true}"
-                        readonly="{remote_name}"
+                        lineWrapping={true}
+                        readonly={remote_name}
                         onchange={edit}
             />
             <pre class="d-test">{options.code}</pre>

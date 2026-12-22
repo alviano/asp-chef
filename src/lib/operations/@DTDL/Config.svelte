@@ -1,5 +1,5 @@
 <!-- src/lib/operations/@DTDL/Config.svelte -->
-<script context="module">
+<script module>
     import { Option, Recipe } from '$lib/recipe';
     import { Utils } from '$lib/utils';
     import { DTDL } from '$lib/operations/@DTDL/dtdl';
@@ -31,13 +31,15 @@
     import { Input, InputGroup, InputGroupText, Modal, ModalBody, ModalHeader } from '@sveltestrap/sveltestrap';
     import Operation from '$lib/Operation.svelte';
 
-    export let id;
-    export let options;
-    export let index;
-    export let add_to_recipe;
-    export let keybinding;
+    let {
+        id,
+        options,
+        index,
+        add_to_recipe,
+        keybinding
+    } = $props();
 
-    let helpOpen = false;
+    let helpOpen = $state.raw(false);
 
     function edit() {
         Recipe.edit_operation(id, index, options);
@@ -48,29 +50,29 @@
     <InputGroup>
         <InputGroupText style="width: 8em;">Endpoint</InputGroupText>
         <Input type="text" bind:value={options.endpoint}
-            placeholder="https://myadt.digitaltwins.azure.net" on:input={edit}
+            placeholder="https://myadt.digitaltwins.azure.net" oninput={edit}
             data-testid="@DTDL/Config-endpoint" />
     </InputGroup>
     <InputGroup>
         <InputGroupText style="width: 8em;">API Version</InputGroupText>
         <Input type="text" bind:value={options.api_version}
-            placeholder="2023-10-31" on:input={edit}
+            placeholder="2023-10-31" oninput={edit}
             data-testid="@DTDL/Config-api-version" />
     </InputGroup>
     <InputGroup>
         <InputGroupText style="width: 8em;">Model Filter</InputGroupText>
         <Input type="text" bind:value={options.model_filter}
-            placeholder="dtmi:myorg:mymodel;1 (optional)" on:input={edit}
+            placeholder="dtmi:myorg:mymodel;1 (optional)" oninput={edit}
             data-testid="@DTDL/Config-model-filter" />
     </InputGroup>
     <InputGroup>
         <InputGroupText style="width: 8em;">Predicate</InputGroupText>
         <Input type="text" bind:value={options.predicate}
-            placeholder="__dtdl_azure_config__" on:input={edit}
+            placeholder="__dtdl_azure_config__" oninput={edit}
             data-testid="@DTDL/Config-predicate" />
         <InputGroupText>
             <button class="btn btn-link p-0 text-secondary lh-1" title="Setup instructions"
-                on:click={() => helpOpen = true}>
+                onclick={() => helpOpen = true}>
                 <i class="bi bi-info-circle" style="font-size: 0.95em;"></i>
             </button>
         </InputGroupText>

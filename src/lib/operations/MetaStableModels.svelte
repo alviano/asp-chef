@@ -1,4 +1,4 @@
-<script context="module">
+<script module>
     import {Option, Recipe} from "$lib/recipe";
     import {Utils} from "$lib/utils";
     import {Base64} from "js-base64";
@@ -46,11 +46,13 @@ body(sum(B,G))  :- rule(_,sum(B,G)),
     import {Input, InputGroup, InputGroupText} from "@sveltestrap/sveltestrap";
     import Operation from "$lib/Operation.svelte";
 
-    export let id;
-    export let options;
-    export let index;
-    export let add_to_recipe;
-    export let keybinding;
+  let {
+    id,
+    options,
+    index,
+    add_to_recipe,
+    keybinding
+  } = $props();
 
     function edit() {
         Recipe.edit_operation(id, index, options);
@@ -63,7 +65,7 @@ body(sum(B,G))  :- rule(_,sum(B,G)),
         <Input type="text"
                bind:value={options.encode_predicate}
                placeholder="encode predicate"
-               on:input={edit}
+               oninput={edit}
                data-testid="MetaStableModels-encode-predicate"
         />
     </InputGroup>

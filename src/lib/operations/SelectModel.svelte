@@ -1,4 +1,4 @@
-<script context="module">
+<script module>
     import {Option, Recipe} from "$lib/recipe";
 
     const operation = "Select Model";
@@ -24,13 +24,15 @@
     import Operation from "$lib/Operation.svelte";
     import {onDestroy, onMount} from "svelte";
 
-    export let id;
-    export let options;
-    export let index;
-    export let add_to_recipe;
-    export let keybinding;
+    let {
+        id,
+        options,
+        index,
+        add_to_recipe,
+        keybinding
+    } = $props();
 
-    let number_of_models = options ? options.model_index : 100;
+    let number_of_models = $state.raw(options ? options.model_index : 100);
 
     function edit() {
         Recipe.edit_operation(id, index, options);
@@ -48,15 +50,17 @@
 </script>
 
 <Operation {id} {operation} {options} {index} {default_extra_options} {add_to_recipe} {keybinding}>
-    <div class="m-3" slot="output">
-        <Input type="range"
-               min="{1}"
-               max="{number_of_models}"
-               bind:value="{options.model_index}"
-               on:change={edit}
-               />
-        <code class="float-end">
-            model {options.model_index} of {number_of_models}
-        </code>
-    </div>
+    {#snippet output()}
+        <div class="m-3" >
+            <Input type="range"
+                   min={1}
+                   max={number_of_models}
+                   bind:value={options.model_index}
+                   onchange={edit}
+                   />
+            <code class="float-end">
+                model {options.model_index} of {number_of_models}
+            </code>
+        </div>
+    {/snippet}
 </Operation>

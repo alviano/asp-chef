@@ -1,4 +1,4 @@
-<script context="module">
+<script module>
     import { Option, Recipe } from '$lib/recipe';
     import { Base64 } from 'js-base64';
     import { get } from 'svelte/store';
@@ -66,11 +66,13 @@
     import { Button, Input, InputGroup, InputGroupText } from '@sveltestrap/sveltestrap';
     import Operation from '$lib/Operation.svelte';
 
-    export let id;
-    export let options;
-    export let index;
-    export let add_to_recipe;
-    export let keybinding;
+    let {
+        id,
+        options,
+        index,
+        add_to_recipe,
+        keybinding
+    } = $props();
 
     function edit() {
         Recipe.edit_operation(id, index, options);
@@ -84,7 +86,7 @@
             type="text"
             bind:value={options.policy}
             placeholder="__policy__"
-            on:input={edit}
+            oninput={edit}
             data-testid="@dumbo/OpaEval-policy"
         />
     </InputGroup>
@@ -94,7 +96,7 @@
             type="text"
             bind:value={options.json}
             placeholder="__json__"
-            on:input={edit}
+            oninput={edit}
             data-testid="@dumbo/OpaEval-json"
         />
         <InputGroupText style="width: 8em;">Index</InputGroupText>
@@ -102,7 +104,7 @@
             type="number"
             bind:value={options.idx}
             placeholder="1"
-            on:input={edit}
+            oninput={edit}
             data-testid="@dumbo/OpaEval-json"
         />
     </InputGroup>
@@ -112,7 +114,7 @@
             type="text"
             bind:value={options.key}
             placeholder="data"
-            on:input={edit}
+            oninput={edit}
             data-testid="@dumbo/OpaEval-key"
         />
     </InputGroup>
@@ -122,7 +124,7 @@
             type="text"
             bind:value={options.policy_name}
             placeholder="policy"
-            on:input={edit}
+            oninput={edit}
             data-testid="@dumbo/OpaEval-policy_name"
         />
     </InputGroup>
@@ -132,12 +134,12 @@
             type="text"
             bind:value={options.output_predicate}
             placeholder="__opa_eval__"
-            on:input={edit}
+            oninput={edit}
             data-testid="@dumbo/OpaEval-output_predicate"
         />
         <Button
             outline={!options.allow}
-            on:click={() => {
+            onclick={() => {
                 options.allow = !options.allow;
                 edit();
             }}>Allow</Button

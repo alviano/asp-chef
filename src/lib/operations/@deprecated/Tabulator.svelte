@@ -1,4 +1,4 @@
-<script context="module">
+<script module>
     import {Option, Recipe} from "$lib/recipe";
 
     const operation = "@deprecated/Tabulator";
@@ -24,13 +24,15 @@
     import {onDestroy, onMount} from "svelte";
     import Tabulator from "./+Tabulator.svelte";
 
-    export let id;
-    export let options;
-    export let index;
-    export let add_to_recipe;
-    export let keybinding;
+    let {
+        id,
+        options,
+        index,
+        add_to_recipe,
+        keybinding
+    } = $props();
 
-    let models = [];
+    let models = $state.raw([]);
 
     function edit() {
         Recipe.edit_operation(id, index, options);
@@ -50,20 +52,22 @@
 <Operation {id} {operation} {options} {index} {default_extra_options} {add_to_recipe} {keybinding}>
     <InputGroup>
         <InputGroupText>Predicate</InputGroupText>
-        <Input type="text" placeholder="predicate" bind:value={options.predicate} on:input={edit} data-testid="Tabulator-predicate" />
-        <Button outline="{!options.echo}" on:click={() => { options.echo = !options.echo; edit(); }}>Echo</Button>
-        <Button outline="{!options.show_model_index}" on:click={() => { options.show_model_index = !options.show_model_index; edit(); }}>Model Index</Button>
+        <Input type="text" placeholder="predicate" bind:value={options.predicate} oninput={edit} data-testid="Tabulator-predicate" />
+        <Button outline={!options.echo} onclick={() => { options.echo = !options.echo; edit(); }}>Echo</Button>
+        <Button outline={!options.show_model_index} onclick={() => { options.show_model_index = !options.show_model_index; edit(); }}>Model Index</Button>
     </InputGroup>
-    <div slot="output">
-        <div class="m-1" style="overflow-y: auto;">
-            {#each models as model, model_index}
-                {#if options.show_model_index}
-                    <h6 class="text-center">Model #{model_index + 1}</h6>
-                {/if}
-                {#key model}
-                    <Tabulator model="{model.filter(atom => atom.predicate === options.predicate)}" />
-                {/key}
-            {/each}
+    {#snippet output()}
+        <div >
+            <div class="m-1" style="overflow-y: auto;">
+                {#each models as model, model_index}
+                    {#if options.show_model_index}
+                        <h6 class="text-center">Model #{model_index + 1}</h6>
+                    {/if}
+                    {#key model}
+                        <Tabulator model={model.filter(atom => atom.predicate === options.predicate)} />
+                    {/key}
+                {/each}
+            </div>
         </div>
-    </div>
+    {/snippet}
 </Operation>

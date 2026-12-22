@@ -1,4 +1,4 @@
-<script context="module">
+<script module>
     import {Option, Recipe} from "$lib/recipe";
     import {Utils} from "$lib/utils";
     import {Base64} from "js-base64";
@@ -47,17 +47,19 @@
     import Operation from "$lib/Operation.svelte";
     import {readonly_ingredients} from "$lib/stores";
 
-    export let id;
-    export let options;
-    export let index;
-    export let add_to_recipe;
-    export let keybinding;
+    let {
+        id,
+        options,
+        index,
+        add_to_recipe,
+        keybinding
+    } = $props();
 
-    $: readonly = (options && options.readonly) || $readonly_ingredients;
+    let readonly = $derived((options && options.readonly) || $readonly_ingredients);
 
-    let the_package = '';
-    let version = '';
-    let directory = '';
+    let the_package = $state.raw('');
+    let version = $state.raw('');
+    let directory = $state.raw('');
 
     function edit() {
         Recipe.edit_operation(id, index, options);
@@ -82,66 +84,68 @@
     <InputGroup>
         <InputGroupText style="width: 7em;">Predicate</InputGroupText>
         <Input type="text"
-               bind:value="{options.predicate}"
+               bind:value={options.predicate}
                placeholder="predicate"
-               on:input={edit}
+               oninput={edit}
         />
-        <Button href="{consts.NPM_DOMAIN}" target="_blank">
+        <Button href={consts.NPM_DOMAIN} target="_blank">
             Visit npm
         </Button>
     </InputGroup>
     <InputGroup>
         <InputGroupText style="width: 7em;">Make URL</InputGroupText>
         <Input type="text"
-               bind:value="{the_package}"
+               bind:value={the_package}
                placeholder="package"
         />
         <InputGroupText>@</InputGroupText>
         <Input type="text"
-               bind:value="{version}"
+               bind:value={version}
                placeholder="version"
         />
         <InputGroupText>/</InputGroupText>
         <Input type="text"
-               bind:value="{directory}"
+               bind:value={directory}
                placeholder="directory"
         />
         <InputGroupText>/</InputGroupText>
-        <Button on:click={use_url} disabled="{!the_package}">
+        <Button onclick={use_url} disabled={!the_package}>
             Use
         </Button>
-        <Button href="{the_package ? make_url(the_package, version, directory) : ''}" target="_blank" disabled="{!the_package}">
+        <Button href={the_package ? make_url(the_package, version, directory) : ''} target="_blank" disabled={!the_package}>
             Open
         </Button>
     </InputGroup>
     <InputGroup>
         <Input type="text"
-               bind:value="{options.url}"
+               bind:value={options.url}
                placeholder="{CDN_JSDELIVER_DOMAIN}..."
-               on:input={edit}
+               oninput={edit}
                data-testid="npm-url"
         />
-        <Button size="sm" title="Copy to clipboard" on:click={() => copy_to_clipboard(options.url)}>
+        <Button size="sm" title="Copy to clipboard" onclick={() => copy_to_clipboard(options.url)}>
             <Icon name="clipboard-plus" />
         </Button>
-        <Button href="{options.url}" target="_blank">
+        <Button href={options.url} target="_blank">
             Open in new tab
         </Button>
-        <Button size="sm" title="Reload" on:click={edit}>
+        <Button size="sm" title="Reload" onclick={edit}>
             <Icon name="arrow-repeat" />
         </Button>
     </InputGroup>
     <InputGroup>
         <InputGroupText style="width: 7em;">Filter</InputGroupText>
         <Input type="text"
-               bind:value="{options.filter}"
+               bind:value={options.filter}
                placeholder="filter"
-               on:input={edit}
+               oninput={edit}
         />
     </InputGroup>
-    <div slot="output">
-        {#if readonly && options.url}
-            <Button block on:click={edit}>Reload {options.url}</Button>
-        {/if}
-    </div>
+    {#snippet output()}
+        <div >
+            {#if readonly && options.url}
+                <Button block onclick={edit}>Reload {options.url}</Button>
+            {/if}
+        </div>
+    {/snippet}
 </Operation>

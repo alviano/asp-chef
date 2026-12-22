@@ -1,4 +1,4 @@
-<script context="module">
+<script module>
     import {Option, Recipe} from "$lib/recipe";
     import {Dumbo} from "$lib/operations/@dumbo/dumbo";
     import {Base64} from "js-base64";
@@ -50,11 +50,13 @@
     import CodeMirror from "$lib/CodeMirror.svelte";
     import {Button, Input, InputGroup, InputGroupText} from "@sveltestrap/sveltestrap";
 
-    export let id;
-    export let options;
-    export let index;
-    export let add_to_recipe;
-    export let keybinding;
+    let {
+        id,
+        options,
+        index,
+        add_to_recipe,
+        keybinding
+    } = $props();
 
     function edit() {
         Recipe.edit_operation(id, index, options);
@@ -67,7 +69,7 @@
         <Input type="text"
                bind:value={options.program_predicate}
                placeholder="program predicate"
-               on:input={edit}
+               oninput={edit}
         />
     </InputGroup>
     <InputGroup>
@@ -75,12 +77,12 @@
         <Input type="text"
                bind:value={options.extra_atoms_predicate}
                placeholder="extra atoms predicate"
-               on:input={edit}
+               oninput={edit}
         />
-        <Button outline="{!options.echo_extra_atoms_predicate}" on:click={() => { options.echo_extra_atoms_predicate = !options.echo_extra_atoms_predicate; edit(); }}>Echo</Button>
+        <Button outline={!options.echo_extra_atoms_predicate} onclick={() => { options.echo_extra_atoms_predicate = !options.echo_extra_atoms_predicate; edit(); }}>Echo</Button>
     </InputGroup>
     <CodeMirror bind:value={options.extra_atoms}
-                lineWrapping="{true}"
+                lineWrapping={true}
                 placeholder="more_extra_atoms(const,Var,...). ..."
                 onchange={edit}
     />

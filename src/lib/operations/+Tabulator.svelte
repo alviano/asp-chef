@@ -9,14 +9,16 @@
     import jsPDF from "jspdf";
     import {applyPlugin} from "jspdf-autotable";
 
-    export let part;
-    export let index;
-    export let configuration_atom;
-    export let multistage;
+    let {
+        part,
+        index,
+        configuration_atom,
+        multistage
+    } = $props();
 
-    let table;
-    let tabulator;
-    let download;
+    let table = $state.raw();
+    let tabulator = $state.raw();
+    let download = $state.raw();
 
     onMount(async () => {
         let atom = configuration_atom;
@@ -55,8 +57,8 @@
 {#if download}
     <div class="mb-1">
         {#each download as download_config}
-            <Button class="me-1" color="{download_config.color || 'secondary'}"
-                on:click={() => tabulator.download(download_config.format || "csv", download_config.filename || `data.${download_config.format || "csv"}`, download_config.options || {})}>
+            <Button class="me-1" color={download_config.color || 'secondary'}
+                onclick={() => tabulator.download(download_config.format || "csv", download_config.filename || `data.${download_config.format || "csv"}`, download_config.options || {})}>
                 {download_config.label || `Download ${download_config.format}`}
             </Button>
         {/each}

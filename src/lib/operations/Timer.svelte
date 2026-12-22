@@ -1,4 +1,4 @@
-<script context="module">
+<script module>
     import {Option, Recipe} from "$lib/recipe";
     import {Utils} from "$lib/utils";
 
@@ -42,15 +42,17 @@
     import {Button, Input, InputGroup, InputGroupText} from "@sveltestrap/sveltestrap";
     import Operation from "$lib/Operation.svelte";
 
-    export let id;
-    export let options;
-    export let index;
-    export let add_to_recipe;
-    export let keybinding;
+    let {
+        id,
+        options,
+        index,
+        add_to_recipe,
+        keybinding
+    } = $props();
 
-    let seconds = options ? options.seconds % 60 : 5;
-    let minutes = options ? Math.floor((options.seconds % 3600) / 60) : 0;
-    let hours = options ? Math.floor(options.seconds / 3600) : 0;
+    let seconds = $state.raw(options ? options.seconds % 60 : 5);
+    let minutes = $state.raw(options ? Math.floor((options.seconds % 3600) / 60) : 0);
+    let hours = $state.raw(options ? Math.floor(options.seconds / 3600) : 0);
 
     function edit() {
         options.seconds = seconds + 60 * minutes + 3600 * hours;
@@ -69,31 +71,31 @@
         <Input type="text"
                bind:value={options.output_predicate}
                placeholder="output predicate"
-               on:input={edit}
+               oninput={edit}
                data-testid="Timer-output-predicate"
         />
-        <Button outline="{!options.active}" on:click={toggle_active}>Active</Button>
+        <Button outline={!options.active} onclick={toggle_active}>Active</Button>
     </InputGroup>
     <div class="m-3">
         <Input type="range"
-               min="{0}"
-               max="{59}"
-               bind:value="{seconds}"
-               on:change={edit}
+               min={0}
+               max={59}
+               bind:value={seconds}
+               onchange={edit}
                title="Seconds"
                />
         <Input type="range"
-               min="{0}"
-               max="{59}"
-               bind:value="{minutes}"
-               on:change={edit}
+               min={0}
+               max={59}
+               bind:value={minutes}
+               onchange={edit}
                title="Minutes"
                />
         <Input type="range"
-               min="{0}"
-               max="{23}"
-               bind:value="{hours}"
-               on:change={edit}
+               min={0}
+               max={23}
+               bind:value={hours}
+               onchange={edit}
                title="Hours"
                />
         <code class="float-start">

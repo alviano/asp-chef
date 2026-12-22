@@ -1,4 +1,4 @@
-<script context="module">
+<script module>
     import { Recipe, Option } from "$lib/recipe";
     import { LLMs } from "$lib/operations/@LLMs/llms";
     import { Utils } from "$lib/utils";
@@ -23,11 +23,13 @@
     import Operation from "$lib/Operation.svelte";
     import AIAssistantChat from "./+AIAssistant.svelte";
 
-    export let id;
-    export let options;
-    export let index;
-    export let add_to_recipe;
-    export let keybinding;
+    let {
+        id,
+        options,
+        index,
+        add_to_recipe,
+        keybinding
+    } = $props();
 
     let input_of_operation = [];
     Recipe.register_operation_type(operation, async (input) => {
@@ -35,19 +37,18 @@
         return input;
     });
 
-    let isTuningOpen = false;
-    let messages = [];
-    let userInput = "";
-    let isGenerating = false;
-    let isSystemWorking = false;
-    let interactionCount = 0;
-    let chatContainer;
-    let isUserScrolling = false;
-    let editingIndex = -1;
-    let editingContent = "";
-    let abortController = null;
+    let isTuningOpen = $state.raw(false);
+    let messages = $state([]);
+    let userInput = $state.raw("");
+    let isGenerating = $state.raw(false);
+    let isSystemWorking = $state.raw(false);
+    let interactionCount = $state.raw(0);
+    let chatContainer = $state();
+    let isUserScrolling = $state.raw(false);
+    let editingIndex = $state.raw(-1);
+    let editingContent = $state.raw("");
+    let abortController = $state.raw(null);
 
-    $: cl = AIAssistantUtils.common_logic(messages, userInput, isGenerating, interactionCount, generate_response);
     function editMessage(index) {
         ({ editingIndex, editingContent } = cl.editMessage(index));
     }
@@ -214,6 +215,7 @@
             abortController = null;
         }
     }
+    let cl = $derived(AIAssistantUtils.common_logic(messages, userInput, isGenerating, interactionCount, generate_response));
 </script>
 
 <style>
@@ -247,8 +249,8 @@
         <div class="d-flex gap-2 mb-3">
             <InputGroup size="sm" class="shadow-sm rounded">
                 <InputGroupText class="bg-white border-end-0">🌐</InputGroupText>
-                <Input type="text" bind:value={options.model} on:input={edit} disabled={isGenerating} class="border-start-0 border-end-0" placeholder="Model ID..."/>
-                <Button color="outline-secondary" size="sm" class="rounded-end shadow-sm" on:click={() => isTuningOpen = !isTuningOpen}>⚙️ Settings</Button>
+                <Input type="text" bind:value={options.model} oninput={edit} disabled={isGenerating} class="border-start-0 border-end-0" placeholder="Model ID..."/>
+                <Button color="outline-secondary" size="sm" class="rounded-end shadow-sm" onclick={() => isTuningOpen = !isTuningOpen}>⚙️ Settings</Button>
             </InputGroup>
         </div>
 
@@ -260,7 +262,7 @@
                         <label class="small fw-bold text-muted d-flex justify-content-between mb-1">
                             <span>SERVER TYPE</span>
                         </label>
-                        <Input type="select" bind:value={options.server_type} on:change={edit}>
+                        <Input type="select" bind:value={options.server_type} onchange={edit}>
                             {#each LLMs.SERVER_TYPES() as type}<option value={type}>{type}</option>{/each}
                         </Input>
                     </div>
@@ -269,14 +271,14 @@
                         <label class="small fw-bold text-muted d-flex justify-content-between mb-1">
                             <span>SERVER URL</span>
                         </label>
-                        <Input type="text" bind:value={options.server} on:input={edit} placeholder="https://api.groq.com/openai/v1" />
+                        <Input type="text" bind:value={options.server} oninput={edit} placeholder="https://api.groq.com/openai/v1" />
                     </div>
                     <div class="col-12 mt-2">
                         <!-- svelte-ignore a11y_label_has_associated_control -->
                         <label class="small fw-bold text-muted d-flex justify-content-between mb-1">
                             <span>ENDPOINT</span>
                         </label>
-                        <Input type="text" bind:value={options.endpoint} on:input={edit} placeholder="chat/completions" />
+                        <Input type="text" bind:value={options.endpoint} oninput={edit} placeholder="chat/completions" />
                     </div>
                     <div class="col-6 mt-2">
                         <!-- svelte-ignore a11y_label_has_associated_control -->
@@ -284,7 +286,7 @@
                             <span>HEAT (TEMP)</span>
                             <span>{options.temperature}%</span>
                         </label>
-                        <input type="range" class="form-range" min="0" max="100" step="1" bind:value={options.temperature} on:change={edit} />
+                        <input type="range" class="form-range" min="0" max="100" step="1" bind:value={options.temperature} onchange={edit} />
                     </div>
                     <div class="col-6 mt-2">
                         <!-- svelte-ignore a11y_label_has_associated_control -->
@@ -292,7 +294,7 @@
                             <span>MAX OUTPUT</span>
                             <span>{options.max_tokens}</span>
                         </label>
-                        <input type="range" class="form-range" min="64" max="8192" step="64" bind:value={options.max_tokens} on:change={edit} />
+                        <input type="range" class="form-range" min="64" max="8192" step="64" bind:value={options.max_tokens} onchange={edit} />
                     </div>
                     <div class="col-12 mt-2">
                         <!-- svelte-ignore a11y_label_has_associated_control -->
@@ -300,7 +302,7 @@
                             <span>CONTEXT INGREDIENTS (steps above this one - 0 for all)</span>
                             <span>{options.context_ingredients}</span>
                         </label>
-                        <input type="range" class="form-range" min="0" max={index} step="1" bind:value={options.context_ingredients} on:change={edit} />
+                        <input type="range" class="form-range" min="0" max={index} step="1" bind:value={options.context_ingredients} onchange={edit} />
                     </div>
                     <div class="col-12 mt-2">
                         <!-- svelte-ignore a11y_label_has_associated_control -->
@@ -308,12 +310,12 @@
                             <span>HEIGHT (PX)</span>
                             <span>{options.height}</span>
                         </label>
-                        <input type="range" class="form-range" min="200" max="1000" step="50" bind:value={options.height} on:change={edit} />
+                        <input type="range" class="form-range" min="200" max="1000" step="50" bind:value={options.height} onchange={edit} />
                     </div>
                     <div class="col-12 mt-2">
                         <InputGroup size="sm" class="mb-3 shadow-sm rounded overflow-hidden">
                             <InputGroupText class="bg-dark text-white border-0"><small class="fw-bold px-1">SYSTEM</small></InputGroupText>
-                            <Input type="textarea" bind:value={options.system_prompt} on:input={edit} rows={5} disabled={isGenerating} class="border-0 bg-light" style="resize: none;" />
+                            <Input type="textarea" bind:value={options.system_prompt} oninput={edit} rows={5} disabled={isGenerating} class="border-0 bg-light" style="resize: none;" />
                         </InputGroup>
                     </div>
                 </div>
@@ -350,19 +352,19 @@
                         class="border-0 shadow-none bg-transparent"
                         style="max-height: 150px; min-height: 50px; resize: none; width: 100%;"
                         disabled={isGenerating}
-                        on:keydown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send_message(); } }} />
+                        onkeydown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send_message(); } }} />
                 </div>
 
                 <div class="d-flex flex-column gap-1 justify-content-between">
                     {#if isGenerating}
-                        <Button color="danger" class="rounded-3 shadow-sm fw-bold w-100" style="height: 50px;" on:click={() => abortController.abort()}>STOP</Button>
+                        <Button color="danger" class="rounded-3 shadow-sm fw-bold w-100" style="height: 50px;" onclick={() => abortController.abort()}>STOP</Button>
                     {:else}
-                        <Button color="success" class="rounded-3 shadow-sm fw-bold w-100" style="height: 50px;" on:click={send_message} disabled={!userInput.trim() || isGenerating}>
+                        <Button color="success" class="rounded-3 shadow-sm fw-bold w-100" style="height: 50px;" onclick={send_message} disabled={!userInput.trim() || isGenerating}>
                             SEND
                         </Button>
                     {/if}
                     <div class="d-flex flex-column align-items-center mt-1">
-                        <Button color="link" size="sm" class="text-muted text-decoration-none fw-bold p-0" style="font-size: 0.7rem;" on:click={clear_messages}>CLEAR</Button>
+                        <Button color="link" size="sm" class="text-muted text-decoration-none fw-bold p-0" style="font-size: 0.7rem;" onclick={clear_messages}>CLEAR</Button>
                     </div>
                 </div>
             </div>

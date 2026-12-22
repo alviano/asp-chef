@@ -1,4 +1,4 @@
-<script context="module">
+<script module>
     import {Recipe} from "$lib/recipe";
     import _ from 'lodash';
 
@@ -16,11 +16,13 @@
 <script>
     import Operation from "$lib/Operation.svelte";
 
-    export let id;
-    export let options;
-    export let index;
-    export let add_to_recipe;
-    export let keybinding;
+    let {
+        id,
+        options,
+        index,
+        add_to_recipe,
+        keybinding
+    } = $props();
 </script>
 
 <Operation {id} {operation} {options} {index} {default_extra_options} {add_to_recipe} {keybinding}>

@@ -4,9 +4,9 @@ The project runs on Svelte 5, but most components still use the legacy syntax (`
 Components are migrated one at a time; legacy and runes components work together.
 This file collects the rules learned so far.
 
-Status: every component outside `src/lib/operations/` is in runes mode, and `svelte.config.js` forces it
-(`compilerOptions.runes`), so legacy syntax there is a compile error. Operations are migrated one at a time
-(`Filter.svelte` and `Output.svelte` are examples); an operation switches to runes mode when it uses runes.
+Status: every component is in runes mode. Outside `src/lib/operations/`, `svelte.config.js` forces it
+(`compilerOptions.runes`), so legacy syntax there is a compile error; operations are in runes mode because they use
+runes (`Filter.svelte` and `Output.svelte` are small examples).
 
 ## Using `migrate()` from `svelte/compiler`
 
@@ -20,6 +20,14 @@ The function behind `npx sv migrate svelte-5` gives a good first draft of a sing
   keep `slot="name"` in that case.
 - `on:click` on components is left as is: use `onclick` (sveltestrap components spread it on their element).
 - `attr="{expr}"` on components: drop the quotes (`attr={expr}`), quoted values will be stringified in the future.
+- Declarations may be reordered: `$props()` is placed where the last `export let` was, which can be after code that
+  reads a prop at initialization (a `ReferenceError` at runtime; `npm run check` reports "used before its declaration").
+- A prop that the component never assigns is not `$bindable()`, even if a parent binds it (`bind:x`): that is an error
+  at runtime; `npm run check` reports "Cannot use 'bind:' with this property".
+- `bind:value={item}` on an `{#each}` item is an error in runes mode; when the bound component only displays the value
+  (e.g., a readonly CodeMirror), pass it as a plain prop.
+- Array/object state copied into options (`options.x = [...array]`) must be a snapshot (`$state.snapshot(array)`):
+  a shallow copy keeps nested proxies, which cannot be sent to web workers.
 
 ## Migrating an operation
 
@@ -63,7 +71,9 @@ A runes component that binds or assigns a property of a prop (e.g., `bind:value=
 memoized by identity (`PROPS_IS_UPDATED`). If code outside the component mutates the same object in place and then
 calls `recipe.set(...)`, the component (and `Operation.svelte`/`IngredientHeader.svelte` below it) does not update.
 
-- Inside an operation, mutating its own `options` (bindings, `options.x = ...` followed by `edit()`) is fine.
+- Inside an operation, mutating its own `options` (bindings, `options.x = ...`) is fine if followed by `edit()`:
+  in runes mode these mutations are not tracked, and the UI of the operation (e.g., `{#if options.algorithm ...}`)
+  updates because `Recipe.edit_operation` stores a shallow copy of the options, which the operation receives as a new prop.
 - Outside (the `Recipe` class, panels, modals), create a new options object: see `Recipe._toggle_common_option`.
 
 Svelte warns `binding_property_non_reactive` in the browser console for these bindings: options are plain objects
@@ -71,15 +81,16 @@ from the `recipe` store, not `$state`. The warning is expected until the recipe 
 (planned with the stores refactoring); at that point, `Recipe.process` must pass `$state.snapshot(...)` of options
 to operations, as proxies cannot be sent to web workers.
 
-### Slots: `Operation.svelte` keeps `<slot>` until every operation is migrated
+### Slots: content received with `<slot>` from legacy components
 
-Legacy components pass named content as legacy slots (`slot="output"`), which a runes component can only render with
-`<slot name="output" />`; `{@render output()}` would not see them. `<slot>` also renders snippets passed by migrated
-operations (Svelte sets `$$slots.output = true` and `<slot>` falls back to the `output` prop), so it serves both.
-Mixing `<slot>` and `{@render}` in one component is a compile error. When all operations are migrated, switch
-`Operation.svelte` to `{@render children?.()}`, `{@render output?.()}` and `{@render description?.()}`.
+Legacy components pass named content as legacy slots (`slot="value"`), which a runes component can only render with
+`<slot name="value" />`; `{@render value()}` would not see them. `<slot>` also renders snippets passed by runes
+components (Svelte sets `$$slots.value = true` and `<slot>` falls back to the `value` prop), so it serves both.
+Mixing `<slot>` and `{@render}` in one component is a compile error.
 
-The same holds for any component receiving named slots from legacy components (e.g., `Popover.svelte`).
+`Operation.svelte` uses `{@render children?.()}`, `{@render output?.()}` and `{@render description?.()}`, as every
+operation is migrated. `Popover.svelte` still uses `<slot>`: two callers pass `slot="value"` because a snippet named
+`value` would clash with a variable `value` (the `value` prop of `Popover`, the bound `value` in `InputPanel.svelte`).
 
 ### Passing content to legacy components from runes components
 

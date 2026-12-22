@@ -1,4 +1,4 @@
-<script context="module">
+<script module>
     import { Option, Recipe } from '$lib/recipe';
     import { Base64 } from 'js-base64';
     import { Utils } from '$lib/utils.js';
@@ -28,13 +28,15 @@
     import { onMount, onDestroy } from 'svelte';
     import GenerateView from './+Generate.svelte';
 
-    export let id;
-    export let options;
-    export let index;
-    export let add_to_recipe;
-    export let keybinding;
+    let {
+        id,
+        options,
+        index,
+        add_to_recipe,
+        keybinding
+    } = $props();
 
-    let inputData = [];
+    let inputData = $state.raw([]);
 
     onMount(() => {
         listeners.set(id, (input) => {
@@ -48,9 +50,11 @@
 </script>
 
 <Operation {id} {operation} {options} {index} {default_extra_options} {add_to_recipe} {keybinding}>
-    <div slot="output">
-        {#key inputData}
-            <GenerateView {id} {inputData} {options} {index} />
-        {/key}
-    </div>
+    {#snippet output()}
+        <div >
+            {#key inputData}
+                <GenerateView {id} {inputData} {options} {index} />
+            {/key}
+        </div>
+    {/snippet}
 </Operation>

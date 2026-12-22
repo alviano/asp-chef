@@ -1,4 +1,4 @@
-<script context="module">
+<script module>
     import {Option, Recipe} from "$lib/recipe";
 
     const operation = "Remove Empty Models";
@@ -23,13 +23,15 @@
     import {onDestroy, onMount} from "svelte";
     import {Utils} from "$lib/utils";
 
-    export let id;
-    export let options;
-    export let index;
-    export let add_to_recipe;
-    export let keybinding;
+    let {
+        id,
+        options,
+        index,
+        add_to_recipe,
+        keybinding
+    } = $props();
 
-    let input_predicates = [];
+    let input_predicates = $state.raw([]);
 
     function edit() {
         Recipe.edit_operation(id, index, options);
@@ -60,9 +62,9 @@
     <div class="m-3">
         <Label>Excluded predicates</Label>
         {#each input_predicates as predicate}
-            <div role="button" tabindex="0"  on:click={() => toggle_predicate(predicate)} on:keydown={() => {}}>
+            <div role="button" tabindex="0"  onclick={() => toggle_predicate(predicate)} onkeydown={() => {}}>
                 <InputGroup>
-                    <Input type="switch" checked="{options.ignored_predicates.includes(predicate)}" />
+                    <Input type="switch" checked={options.ignored_predicates.includes(predicate)} />
                     <Label>{predicate}</Label>
                 </InputGroup>
             </div>

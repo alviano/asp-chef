@@ -1,4 +1,4 @@
-<script context="module">
+<script module>
     import {Option, Recipe} from "$lib/recipe";
     import {Utils} from "$lib/utils";
 
@@ -28,15 +28,17 @@
     import {Tooltip} from "dumbo-svelte";
     import {readonly_ingredients} from "$lib/stores";
 
-    export let id;
-    export let options;
-    export let index;
-    export let add_to_recipe;
-    export let keybinding;
+    let {
+        id,
+        options,
+        index,
+        add_to_recipe,
+        keybinding
+    } = $props();
 
-    $: readonly = (options && options.readonly) || $readonly_ingredients;
-    let min = -999_999;
-    let max = 999_999;
+    let readonly = $derived((options && options.readonly) || $readonly_ingredients);
+    let min = $state.raw(-999_999);
+    let max = $state.raw(999_999);
 
     function edit() {
         Recipe.edit_operation(id, index, options);
@@ -96,7 +98,7 @@
         <Input type="text"
                bind:value={options.label}
                placeholder="Your custom label here"
-               on:input={edit}
+               oninput={edit}
                data-testid="Slider-label"
         />
     </InputGroup>
@@ -105,7 +107,7 @@
         <Input type="text"
                bind:value={options.min}
                placeholder="min"
-               on:input={edit}
+               oninput={edit}
                data-testid="Slider-min"
         />
         <InputGroupText style="width: 5em;"><code class="text-end w-100">{min}</code></InputGroupText>
@@ -115,7 +117,7 @@
         <Input type="text"
                bind:value={options.max}
                placeholder="max"
-               on:input={edit}
+               oninput={edit}
                data-testid="Slider-max"
         />
         <InputGroupText style="width: 5em;"><code class="text-end w-100">{max}</code></InputGroupText>
@@ -125,40 +127,42 @@
         <Input type="text"
                bind:value={options.output_predicate}
                placeholder="output predicate"
-               on:input={edit}
+               oninput={edit}
                data-testid="Slider-output-predicate"
         />
         <InputGroupText style="width: 5em;"><code class="text-end w-100">{options.value}</code></InputGroupText>
     </InputGroup>
-    <div slot="output">
-        {#if readonly && options.label}
-            <InputGroup>
-                <Input readonly="true" value="{options.label}" />
-                <Button size="sm" title="Start" disabled={options.value <= min} on:click={() => start()}>
-                    <Icon name="skip-start" />
-                </Button>
-                <Button size="sm" title="Previous" disabled={options.value <= min} on:click={() => prev()}>
-                    <Icon name="arrow-left" />
-                </Button>
-                <InputGroupText class="float-end"><code>{options.value} in range {min}..{max}</code></InputGroupText>
-                <Button size="sm" title="Next" disabled={options.value >= max} on:click={() => next()}>
-                    <Icon name="arrow-right" />
-                </Button>
-                <Button size="sm" title="End" disabled={options.value >= max} on:click={() => end()}>
-                    <Icon name="skip-end" />
-                </Button>
-            </InputGroup>
-        {/if}
-        <div class="m-3">
-            <Tooltip value="{options.value} (range {min}..{max})" placement="top">
-                <Input type="range"
-                       min="{min}"
-                       max="{max}"
-                       bind:value="{options.value}"
-                       on:input={edit}
-                       />
-                <Input type="number" class="d-test" bind:value={options.value} data-testid="Slider-value" />
-            </Tooltip>
+    {#snippet output()}
+        <div >
+            {#if readonly && options.label}
+                <InputGroup>
+                    <Input readonly="true" value={options.label} />
+                    <Button size="sm" title="Start" disabled={options.value <= min} onclick={() => start()}>
+                        <Icon name="skip-start" />
+                    </Button>
+                    <Button size="sm" title="Previous" disabled={options.value <= min} onclick={() => prev()}>
+                        <Icon name="arrow-left" />
+                    </Button>
+                    <InputGroupText class="float-end"><code>{options.value} in range {min}..{max}</code></InputGroupText>
+                    <Button size="sm" title="Next" disabled={options.value >= max} onclick={() => next()}>
+                        <Icon name="arrow-right" />
+                    </Button>
+                    <Button size="sm" title="End" disabled={options.value >= max} onclick={() => end()}>
+                        <Icon name="skip-end" />
+                    </Button>
+                </InputGroup>
+            {/if}
+            <div class="m-3">
+                <Tooltip value="{options.value} (range {min}..{max})" placement="top">
+                    <Input type="range"
+                           min={min}
+                           max={max}
+                           bind:value={options.value}
+                           oninput={edit}
+                           />
+                    <Input type="number" class="d-test" bind:value={options.value} data-testid="Slider-value" />
+                </Tooltip>
+            </div>
         </div>
-    </div>
+    {/snippet}
 </Operation>

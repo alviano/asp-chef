@@ -1,4 +1,4 @@
-<script context="module">
+<script module>
     import {Option, Recipe} from "$lib/recipe";
     import {Utils} from "$lib/utils";
 
@@ -31,11 +31,13 @@
     import Operation from "$lib/Operation.svelte";
     import CodeMirror from "$lib/CodeMirror.svelte";
 
-    export let id;
-    export let options;
-    export let index;
-    export let add_to_recipe;
-    export let keybinding;
+    let {
+        id,
+        options,
+        index,
+        add_to_recipe,
+        keybinding
+    } = $props();
 
     function edit() {
         Recipe.edit_operation(id, index, options);
@@ -50,20 +52,20 @@
                min="20"
                step="20"
                style="max-width: 5em;"
-               on:input={edit}
+               oninput={edit}
         />
         <InputGroupText>Predicate</InputGroupText>
         <Input type="text"
                bind:value={options.predicate}
                placeholder="relation predicate"
-               on:input={edit}
+               oninput={edit}
                data-testid="ExtensionalRelation-predicate"
         />
     </InputGroup>
     <div style="height: {options.height}px; overflow-y: auto" data-testid="ExtensionalRelation-content">
         <CodeMirror bind:value={options.instances}
                     placeholder={`One or more instances...`}
-                    lineWrapping="{true}"
+                    lineWrapping={true}
                     onchange={edit}
         />
         <pre class="d-test">{options.instances}</pre>

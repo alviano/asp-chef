@@ -1,4 +1,4 @@
-<script context="module">
+<script module>
     import {Option, Recipe} from "$lib/recipe";
 
     const operation = "@config/Register Recipes";
@@ -25,11 +25,13 @@
     import {Utils} from "$lib/utils";
     import {Base64} from "js-base64";
 
-    export let id;
-    export let options;
-    export let index;
-    export let add_to_recipe;
-    export let keybinding;
+    let {
+        id,
+        options,
+        index,
+        add_to_recipe,
+        keybinding
+    } = $props();
 
     let input = [];
 
@@ -85,20 +87,22 @@
     <InputGroup>
         <InputGroupText style="width: 7em;">&amp;r/</InputGroupText>
         <Input type="text"
-               bind:value="{options.prefix}"
+               bind:value={options.prefix}
                placeholder="prefix"
-               on:input={edit}
+               oninput={edit}
         />
     </InputGroup>
     <InputGroup>
         <InputGroupText style="width: 7em;">Predicate</InputGroupText>
         <Input type="text"
-               bind:value="{options.predicate}"
+               bind:value={options.predicate}
                placeholder="__base64__"
-               on:input={edit}
+               oninput={edit}
         />
     </InputGroup>
-    <div slot="output">
-        <Button block on:click={register}>Register</Button>
-    </div>
+    {#snippet output()}
+        <div >
+            <Button block onclick={register}>Register</Button>
+        </div>
+    {/snippet}
 </Operation>

@@ -1,4 +1,4 @@
-<script context="module">
+<script module>
     import {Option, Recipe} from "$lib/recipe";
     import {Dumbo} from "$lib/operations/@dumbo/dumbo";
     import {Base64} from "js-base64";
@@ -63,18 +63,20 @@
     import CodeMirror from "$lib/CodeMirror.svelte";
     import {AutoHideBadge} from "dumbo-svelte";
 
-    export let id;
-    export let options;
-    export let index;
-    export let add_to_recipe;
-    export let keybinding;
+    let {
+        id,
+        options,
+        index,
+        add_to_recipe,
+        keybinding
+    } = $props();
 
     function edit() {
         Recipe.edit_operation(id, index, options);
         rules = rules;
     }
 
-    let rules = [];
+    let rules = $state.raw([]);
 
     function is_expanded(rule, variable) {
         return options.expand[rule] && options.expand[rule][variable];
@@ -113,7 +115,7 @@
         <Input type="text"
                bind:value={options.program_predicate}
                placeholder="program predicate"
-               on:input={edit}
+               oninput={edit}
         />
     </InputGroup>
     <InputGroup>
@@ -121,30 +123,32 @@
         <Input type="text"
                bind:value={options.herbrand_base_predicate}
                placeholder="herbrand base predicate (optional)"
-               on:input={edit}
+               oninput={edit}
         />
     </InputGroup>
-    <Button block on:click={clear}>Clear expanded variables</Button>
-    <div slot="output">
-        {#each rules as {rule, variables}, rule_index}
-            {#if variables.length > 0}
-                <InputGroup>
-                    <InputGroupText style="width: 6em;"><strong>Rule #{rule_index + 1}</strong></InputGroupText>
-                    <Input disabled />
-                    {#each variables as variable}
-                        <Button outline="{!is_expanded(rule, variable)}"
-                                title="Expand"
-                                style="font-family: monospace; text-transform: none;"
-                                on:click={() => toggle_expand(rule, variable)}>
-                            {variable}
-                        </Button>
-                    {/each}
-                </InputGroup>
-                <div style="height: {options.height}px; overflow-y: auto">
-                    <AutoHideBadge color="warning">readonly</AutoHideBadge>
-                    <CodeMirror bind:value={rule} readonly lineWrapping="{true}" />
-                </div>
-            {/if}
-        {/each}
-    </div>
+    <Button block onclick={clear}>Clear expanded variables</Button>
+    {#snippet output()}
+        <div >
+            {#each rules as {rule, variables}, rule_index}
+                {#if variables.length > 0}
+                    <InputGroup>
+                        <InputGroupText style="width: 6em;"><strong>Rule #{rule_index + 1}</strong></InputGroupText>
+                        <Input disabled />
+                        {#each variables as variable}
+                            <Button outline={!is_expanded(rule, variable)}
+                                    title="Expand"
+                                    style="font-family: monospace; text-transform: none;"
+                                    onclick={() => toggle_expand(rule, variable)}>
+                                {variable}
+                            </Button>
+                        {/each}
+                    </InputGroup>
+                    <div style="height: {options.height}px; overflow-y: auto">
+                        <AutoHideBadge color="warning">readonly</AutoHideBadge>
+                        <CodeMirror value={rule} readonly lineWrapping={true} />
+                    </div>
+                {/if}
+            {/each}
+        </div>
+    {/snippet}
 </Operation>

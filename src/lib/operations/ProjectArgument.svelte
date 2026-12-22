@@ -1,4 +1,4 @@
-<script context="module">
+<script module>
     import {Option, Recipe} from "$lib/recipe";
     import {Utils} from "$lib/utils";
 
@@ -32,11 +32,13 @@
     import Operation from "$lib/Operation.svelte";
     import {Input, InputGroup, InputGroupText} from "@sveltestrap/sveltestrap";
 
-    export let id;
-    export let options;
-    export let index;
-    export let add_to_recipe;
-    export let keybinding;
+    let {
+        id,
+        options,
+        index,
+        add_to_recipe,
+        keybinding
+    } = $props();
 
     function edit() {
         Recipe.edit_operation(id, index, options);
@@ -49,7 +51,7 @@
         <Input type="number"
                min="1"
                bind:value={options.index}
-               on:input={edit}
+               oninput={edit}
                data-testid="ProjectArgument-index"
         />
     </InputGroup>

@@ -1,4 +1,4 @@
-<script context="module">
+<script module>
     import {Option, Recipe} from "$lib/recipe";
     import {Base64} from "js-base64";
     import {consts} from "$lib/consts";
@@ -34,11 +34,13 @@
     import {Button, Input, InputGroup, InputGroupText} from "@sveltestrap/sveltestrap";
     import Operation from "$lib/Operation.svelte";
 
-    export let id;
-    export let options;
-    export let index;
-    export let add_to_recipe;
-    export let keybinding;
+    let {
+        id,
+        options,
+        index,
+        add_to_recipe,
+        keybinding
+    } = $props();
 
     function edit() {
         Recipe.edit_operation(id, index, options);
@@ -49,12 +51,12 @@
     <InputGroup>
         <InputGroupText>Predicate</InputGroupText>
         <Input type="text"
-               bind:value="{options.predicate}"
+               bind:value={options.predicate}
                placeholder="predicate"
-               on:input={edit}
+               oninput={edit}
                data-testid="DecodeInput-predicate"
         />
-        <Button outline="{!options.include_others}" on:click={() => { options.include_others = !options.include_others; edit(); }}>Include Others</Button>
-        <Button outline="{!options.echo}" on:click={() => { options.echo = !options.echo; edit(); }}>Echo</Button>
+        <Button outline={!options.include_others} onclick={() => { options.include_others = !options.include_others; edit(); }}>Include Others</Button>
+        <Button outline={!options.echo} onclick={() => { options.echo = !options.echo; edit(); }}>Echo</Button>
     </InputGroup>
 </Operation>

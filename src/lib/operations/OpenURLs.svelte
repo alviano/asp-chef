@@ -1,4 +1,4 @@
-<script context="module">
+<script module>
     import {Option, Recipe} from "$lib/recipe";
 
     const operation = "Open URLs";
@@ -23,13 +23,15 @@
     import {onDestroy, onMount} from "svelte";
     import {Base64} from "js-base64";
 
-    export let id;
-    export let options;
-    export let index;
-    export let add_to_recipe;
-    export let keybinding;
+    let {
+        id,
+        options,
+        index,
+        add_to_recipe,
+        keybinding
+    } = $props();
 
-    let urls = [];
+    let urls = $state([]);
 
     function edit() {
         Recipe.edit_operation(id, index, options);
@@ -57,16 +59,18 @@
     <InputGroup>
         <InputGroupText style="width: 7em;">Predicate</InputGroupText>
         <Input type="text"
-               bind:value="{options.predicate}"
+               bind:value={options.predicate}
                placeholder="__url__"
-               on:input={edit}
+               oninput={edit}
         />
     </InputGroup>
-    <div slot="output">
-        {#each urls as url}
-            <Button block href={url} target="_blank">
-                Open {url.substring(0, 50) + (url.length > 50 ? '...' : '')}
-            </Button>
-        {/each}
-    </div>
+    {#snippet output()}
+        <div >
+            {#each urls as url}
+                <Button block href={url} target="_blank">
+                    Open {url.substring(0, 50) + (url.length > 50 ? '...' : '')}
+                </Button>
+            {/each}
+        </div>
+    {/snippet}
 </Operation>

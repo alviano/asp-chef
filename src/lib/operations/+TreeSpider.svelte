@@ -5,10 +5,12 @@
     import {onMount} from "svelte";
     import newUniqueId from 'locally-unique-id-generator';
 
-    export let part;
-    export let index;
-    export let configuration_atom;
-    export let multistage;
+    let {
+        part,
+        index,
+        configuration_atom,
+        multistage
+    } = $props();
 
     const container_id = newUniqueId();
 

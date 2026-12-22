@@ -1,4 +1,4 @@
-<script context="module">
+<script module>
     import {Option, Recipe} from "$lib/recipe";
     import {Utils} from "$lib/utils";
     import {Base64} from "js-base64";
@@ -125,11 +125,13 @@
     import {Button, Input, InputGroup, InputGroupText} from "@sveltestrap/sveltestrap";
     import Operation from "$lib/Operation.svelte";
 
-    export let id;
-    export let options;
-    export let index;
-    export let add_to_recipe;
-    export let keybinding;
+    let {
+        id,
+        options,
+        index,
+        add_to_recipe,
+        keybinding
+    } = $props();
 
     function edit() {
         Recipe.edit_operation(id, index, options);
@@ -142,20 +144,20 @@
         <Input type="text"
                bind:value={options.encode_predicate}
                placeholder="encode predicate"
-               on:input={edit}
+               oninput={edit}
                data-testid="UnreifyProgram-encode-predicate"
         />
-        <Button style="width: 18em;" outline="{!options.unconditional_show_directives_to_facts}" on:click={() => { options.unconditional_show_directives_to_facts = !options.unconditional_show_directives_to_facts; edit(); }}>Unconditional Show to Facts</Button>
+        <Button style="width: 18em;" outline={!options.unconditional_show_directives_to_facts} onclick={() => { options.unconditional_show_directives_to_facts = !options.unconditional_show_directives_to_facts; edit(); }}>Unconditional Show to Facts</Button>
     </InputGroup>
     <InputGroup>
         <InputGroupText style="width: 10em;">Atom predicate</InputGroupText>
         <Input type="text"
                bind:value={options.atom_predicate}
                placeholder="atom predicate"
-               on:input={edit}
+               oninput={edit}
                data-testid="UnreifyProgram-atom-predicate"
         />
-        <Button style="width: 12em;" outline="{!options.include_show_directives}" on:click={() => { options.include_show_directives = !options.include_show_directives; edit(); }}>Show directives</Button>
-        <Button style="width: 6em;" outline="{!options.echo}" on:click={() => { options.echo = !options.echo; edit(); }}>Echo</Button>
+        <Button style="width: 12em;" outline={!options.include_show_directives} onclick={() => { options.include_show_directives = !options.include_show_directives; edit(); }}>Show directives</Button>
+        <Button style="width: 6em;" outline={!options.echo} onclick={() => { options.echo = !options.echo; edit(); }}>Echo</Button>
     </InputGroup>
 </Operation>

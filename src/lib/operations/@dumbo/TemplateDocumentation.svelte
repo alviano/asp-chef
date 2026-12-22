@@ -1,4 +1,4 @@
-<script context="module">
+<script module>
     import {Option, Recipe} from "$lib/recipe";
     import {Base64} from "js-base64";
     import {Utils} from "$lib/utils";
@@ -45,16 +45,18 @@
     import Operation from "$lib/Operation.svelte";
     import {onDestroy, onMount, tick} from "svelte";
 
-    export let id;
-    export let options;
-    export let index;
-    export let add_to_recipe;
-    export let keybinding;
+    let {
+        id,
+        options,
+        index,
+        add_to_recipe,
+        keybinding
+    } = $props();
 
-    let output_div;
+    let output_div = $state.raw();
 
-    let templates = [];
-    let localCustomTemplates = new Map();
+    let templates = $state.raw([]);
+    let localCustomTemplates = $state(new Map());
 
     function edit() {
         Recipe.edit_operation(id, index, options);
@@ -107,9 +109,9 @@
     <InputGroup>
         <InputGroupText style="width: 10em;">Templates Library</InputGroupText>
         <Input type="text"
-               bind:value="{options.custom_template_input_predicate}"
+               bind:value={options.custom_template_input_predicate}
                placeholder="predicate"
-               on:input={edit}
+               oninput={edit}
         />
         <InputGroupText>Height</InputGroupText>
         <Input type="number"
@@ -117,16 +119,16 @@
                min="20"
                step="20"
                style="max-width: 5em;"
-               on:input={edit}
+               oninput={edit}
         />
-        <Button outline="{!options.show_rules}" on:click={() => { options.show_rules = !options.show_rules; edit(); }}>Show Rules</Button>
+        <Button outline={!options.show_rules} onclick={() => { options.show_rules = !options.show_rules; edit(); }}>Show Rules</Button>
     </InputGroup>
     <InputGroup>
         <InputGroupText style="width: 10em;">Output predicate</InputGroupText>
         <Input type="text"
-               bind:value="{options.output_predicate}"
+               bind:value={options.output_predicate}
                placeholder="predicate"
-               on:input={edit}
+               oninput={edit}
         />
     </InputGroup>
     <InputGroup>
@@ -135,34 +137,36 @@
                bind:value={options.filter}
                placeholder="Filter operations..."
                autocomplete="off"
-               on:input={edit}
+               oninput={edit}
         />
     </InputGroup>
-    <div slot="output" style="height: {options.height}px; overflow-y: auto" data-testid="Documentation-content" bind:this={output_div}>
-        {#each templates.filter(template => template.match(new RegExp(options.filter, 'i'))) as template}
-            <div style="margin: 0.5em">
-                <h2>{template}</h2>
-                {@html Utils.render_markdown(Dumbo.core_template_documentation(template))}
-                {#if options.show_rules}
-                    <h4>Template Rules</h4>
-                    {@html Utils.render_markdown('```asp\n' + Dumbo.core_template_program(template) + '\n```')}
-                {/if}
-            </div>
-            <hr />
-        {/each}
-        {#if localCustomTemplates.size > 0}
-            <h1>Custom Templates</h1>
-            {#each Array.from(localCustomTemplates.entries()) as [key, template]}
+    {#snippet output()}
+        <div  style="height: {options.height}px; overflow-y: auto" data-testid="Documentation-content" bind:this={output_div}>
+            {#each templates.filter(template => template.match(new RegExp(options.filter, 'i'))) as template}
                 <div style="margin: 0.5em">
-                    <h3>{key}</h3>
-                    {@html Utils.render_markdown(template.documentation)}
+                    <h2>{template}</h2>
+                    {@html Utils.render_markdown(Dumbo.core_template_documentation(template))}
                     {#if options.show_rules}
                         <h4>Template Rules</h4>
-                        {@html Utils.render_markdown('```asp\n' + template.program + '\n```')}
+                        {@html Utils.render_markdown('```asp\n' + Dumbo.core_template_program(template) + '\n```')}
                     {/if}
                 </div>
                 <hr />
             {/each}
-        {/if}
-    </div>
+            {#if localCustomTemplates.size > 0}
+                <h1>Custom Templates</h1>
+                {#each Array.from(localCustomTemplates.entries()) as [key, template]}
+                    <div style="margin: 0.5em">
+                        <h3>{key}</h3>
+                        {@html Utils.render_markdown(template.documentation)}
+                        {#if options.show_rules}
+                            <h4>Template Rules</h4>
+                            {@html Utils.render_markdown('```asp\n' + template.program + '\n```')}
+                        {/if}
+                    </div>
+                    <hr />
+                {/each}
+            {/if}
+        </div>
+    {/snippet}
 </Operation>

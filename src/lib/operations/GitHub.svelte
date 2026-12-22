@@ -1,4 +1,4 @@
-<script context="module">
+<script module>
     import {Option, Recipe} from "$lib/recipe";
     import {Utils} from "$lib/utils";
     import {Base64} from "js-base64";
@@ -60,13 +60,15 @@
     import Operation from "$lib/Operation.svelte";
     import {readonly_ingredients} from "$lib/stores";
 
-    export let id;
-    export let options;
-    export let index;
-    export let add_to_recipe;
-    export let keybinding;
+    let {
+        id,
+        options,
+        index,
+        add_to_recipe,
+        keybinding
+    } = $props();
 
-    $: readonly = (options && options.readonly) || $readonly_ingredients;
+    let readonly = $derived((options && options.readonly) || $readonly_ingredients);
 
     function edit() {
         Recipe.edit_operation(id, index, options);
@@ -82,34 +84,36 @@
     <InputGroup>
         <InputGroupText>Predicate</InputGroupText>
         <Input type="text"
-               bind:value="{options.predicate}"
+               bind:value={options.predicate}
                placeholder="predicate"
-               on:input={edit}
+               oninput={edit}
         />
-        <Button href="{GITHUB_DOMAIN}" target="_blank">
+        <Button href={GITHUB_DOMAIN} target="_blank">
             Visit GitHub
         </Button>
     </InputGroup>
     <InputGroup>
         <Input type="text"
-               bind:value="{options.url}"
+               bind:value={options.url}
                placeholder="* | {GITHUB_DOMAIN}..."
-               on:input={edit}
+               oninput={edit}
                data-testid="GitHub-url"
         />
-        <Button size="sm" title="Copy to clipboard" on:click={() => copy_to_clipboard(options.url)}>
+        <Button size="sm" title="Copy to clipboard" onclick={() => copy_to_clipboard(options.url)}>
             <Icon name="clipboard-plus" />
         </Button>
-        <Button href="{options.url}" target="_blank">
+        <Button href={options.url} target="_blank">
             Open in new tab
         </Button>
-        <Button size="sm" title="Reload" on:click={edit}>
+        <Button size="sm" title="Reload" onclick={edit}>
             <Icon name="arrow-repeat" />
         </Button>
     </InputGroup>
-    <div slot="output">
-        {#if readonly && options.url}
-            <Button block on:click={edit}>Reload {options.url}</Button>
-        {/if}
-    </div>
+    {#snippet output()}
+        <div >
+            {#if readonly && options.url}
+                <Button block onclick={edit}>Reload {options.url}</Button>
+            {/if}
+        </div>
+    {/snippet}
 </Operation>

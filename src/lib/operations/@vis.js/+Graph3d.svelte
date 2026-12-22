@@ -1,4 +1,4 @@
-<script context="module">
+<script module>
     import { Graph3d } from 'vis-graph3d/standalone';
 
     function mouse_up(event) {
@@ -19,12 +19,14 @@
     import {Base64} from "js-base64";
     import {onMount} from "svelte";
 
-    export let part;
-    export let index;
-    export let configuration_atom;
-    export let multistage;
+    let {
+        part,
+        index,
+        configuration_atom,
+        multistage
+    } = $props();
 
-    let chart;
+    let chart = $state.raw();
 
     onMount(async () => {
         let atom = configuration_atom;

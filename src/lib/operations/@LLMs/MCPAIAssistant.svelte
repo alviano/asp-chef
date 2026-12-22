@@ -1,4 +1,4 @@
-<script context="module" lang="ts">
+<script module lang="ts">
     import { Option, Recipe } from '$lib/recipe';
     import { encode_input } from '$lib/stores';
 
@@ -22,7 +22,7 @@
 <script lang="ts">
     import { Button, Badge, Input, InputGroup, InputGroupText, Collapse } from '@sveltestrap/sveltestrap';
     import Operation from '$lib/Operation.svelte';
-    import { onDestroy } from 'svelte';
+    import { onDestroy, untrack } from 'svelte';
     import {
         recipe as recipeStore,
         recipe_input as inputStore,
@@ -34,19 +34,21 @@
         errors_at_index
     } from '$lib/stores';
 
-    export let id;
-    export let options;
-    export let index;
-    export let add_to_recipe;
-    export let keybinding;
+    let {
+        id,
+        options,
+        index,
+        add_to_recipe,
+        keybinding
+    } = $props();
 
     let eventSource: EventSource | null = null;
-    let status: 'Disconnected' | 'Connecting...' | 'Connected' | 'Error' = 'Disconnected';
+    let status: 'Disconnected' | 'Connecting...' | 'Connected' | 'Error' = $state.raw('Disconnected');
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
-    let log: { ts: string; msg: string; ok: boolean }[] = [];
-    let syncTimer: ReturnType<typeof setTimeout> | null = null;
+    let log: { ts: string; msg: string; ok: boolean }[] = $state.raw([]);
+    let syncTimer: ReturnType<typeof setTimeout> | null = $state.raw(null);
     let consecutiveErrors = 0;
-    let isTuningOpen = false;
+    let isTuningOpen = $state.raw(false);
 
     const syncChannel = new BroadcastChannel('asp-chef-mcp-exclusive-connection');
 
@@ -59,11 +61,11 @@
         }
     };
 
-    $: start_index =
-        !options || options.context_ingredients === 0
+    let start_index =
+        $derived(!options || options.context_ingredients === 0
             ? 0
-            : Math.max(0, index - options.context_ingredients);
-    $: num_ingredients = index - start_index;
+            : Math.max(0, index - options.context_ingredients));
+    let num_ingredients = $derived(index - start_index);
 
     const RECONNECT_DELAY_MS = 3000;
 
@@ -128,10 +130,15 @@
         }
     }
 
-    $: if (status === 'Connected' && ($recipeStore || $inputStore !== undefined)) {
-        if (syncTimer) clearTimeout(syncTimer);
-        syncTimer = setTimeout(syncRecipe, 300);
-    }
+    $effect.pre(() => {
+        status; $recipeStore; $inputStore;  // dependencies of the legacy `$:` statement
+        untrack(() => {
+            if (status === 'Connected' && ($recipeStore || $inputStore !== undefined)) {
+                if (syncTimer) clearTimeout(syncTimer);
+                syncTimer = setTimeout(syncRecipe, 300);
+            }
+        });
+    });
 
     type ActionHandler = (data: any) => Promise<void>;
 
@@ -432,11 +439,11 @@
             <div class="d-flex gap-2 mb-3">
                 <InputGroup size="sm" class="shadow-sm rounded">
                     <InputGroupText class="bg-white border-end-0">🌐</InputGroupText>
-                    <Input type="text" bind:value={options.server_url} on:input={edit} disabled={status === 'Connected' || status === 'Connecting...'} class="border-start-0 border-end-0" placeholder="http://localhost:8100" />
-                    <Button color={status === 'Disconnected' ? 'success' : 'danger'} size="sm" on:click={() => status === 'Disconnected' ? connect() : disconnect()}>
+                    <Input type="text" bind:value={options.server_url} oninput={edit} disabled={status === 'Connected' || status === 'Connecting...'} class="border-start-0 border-end-0" placeholder="http://localhost:8100" />
+                    <Button color={status === 'Disconnected' ? 'success' : 'danger'} size="sm" onclick={() => status === 'Disconnected' ? connect() : disconnect()}>
                         {status === 'Disconnected' ? 'Connect' : 'Disconnect'}
                     </Button>
-                    <Button color="outline-secondary" size="sm" class="rounded-end shadow-sm" on:click={() => (isTuningOpen = !isTuningOpen)}>⚙️ Settings</Button>
+                    <Button color="outline-secondary" size="sm" class="rounded-end shadow-sm" onclick={() => (isTuningOpen = !isTuningOpen)}>⚙️ Settings</Button>
                 </InputGroup>
             </div>
 
@@ -445,7 +452,7 @@
                     <div class="row g-3">
                         <div class="col-12">
                             <div class="form-check form-switch">
-                                <input class="form-check-input" type="checkbox" role="switch" id="autoReconnectSwitch" bind:checked={options.auto_reconnect} on:change={edit} />
+                                <input class="form-check-input" type="checkbox" role="switch" id="autoReconnectSwitch" bind:checked={options.auto_reconnect} onchange={edit} />
                                 <label class="small fw-bold text-muted" for="autoReconnectSwitch">AUTO-RECONNECT</label>
                             </div>
                         </div>
@@ -455,7 +462,7 @@
                                 <span>CONTEXT INGREDIENTS</span>
                                 <span>{options.context_ingredients === 0 ? 'ALL' : options.context_ingredients}</span>
                             </label>
-                            <input type="range" class="form-range" min="0" max={index} step="1" bind:value={options.context_ingredients} on:change={edit} />
+                            <input type="range" class="form-range" min="0" max={index} step="1" bind:value={options.context_ingredients} onchange={edit} />
                         </div>
                     </div>
                 </div>

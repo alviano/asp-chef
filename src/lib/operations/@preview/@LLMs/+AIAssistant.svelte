@@ -1,30 +1,59 @@
 <script>
+    import {untrack} from "svelte";
     import { Utils } from "$lib/utils";
     import { AIAssistantUtils } from "./ai_assistant";
 
-    export let messages = [];
-    export let isGenerating = false;
-    export let editingIndex = -1;
-    export let editingContent = "";
-    export let chatContainer;
-    export let isUserScrolling = false;
 
-    export let onEditMessage;
-    export let onDeleteMessage;
-    export let onCancelEdit;
-    export let onSaveEdit;
 
-    export let height = 400;
+    /**
+     * @typedef {Object} Props
+     * @property {any} [messages]
+     * @property {boolean} [isGenerating]
+     * @property {any} [editingIndex]
+     * @property {string} [editingContent]
+     * @property {any} chatContainer
+     * @property {boolean} [isUserScrolling]
+     * @property {any} onEditMessage
+     * @property {any} onDeleteMessage
+     * @property {any} onCancelEdit
+     * @property {any} onSaveEdit
+     * @property {number} [height]
+     */
 
-    let chat_box;
+    /** @type {Props} */
+    let {
+        messages = $bindable([]),
+        isGenerating = false,
+        editingIndex = $bindable(-1),
+        editingContent = $bindable(""),
+        chatContainer = $bindable(),
+        isUserScrolling = $bindable(false),
+        onEditMessage,
+        onDeleteMessage,
+        onCancelEdit,
+        onSaveEdit,
+        height = 400
+    } = $props();
 
-    $: chatContainer = chat_box;
+    let chat_box = $state.raw();
 
-    $: if (chat_box && messages) {
-        setTimeout(() => {
-            Array.from(chat_box.getElementsByTagName('pre')).forEach(Utils.add_copy_button);
-        }, 0);
-    }
+    $effect.pre(() => {
+        chat_box;  // dependencies of the legacy `$:` statement
+        untrack(() => {
+            chatContainer = chat_box;
+        });
+    });
+
+    $effect.pre(() => {
+        chat_box; messages;  // dependencies of the legacy `$:` statement
+        untrack(() => {
+            if (chat_box && messages) {
+                setTimeout(() => {
+                    Array.from(chat_box.getElementsByTagName('pre')).forEach(Utils.add_copy_button);
+                }, 0);
+            }
+        });
+    });
 
     function handleScroll() {
         if (chatContainer) {
@@ -91,7 +120,7 @@
 
 <div bind:this={chat_box} class="chat-box mb-3 d-flex flex-column gap-3"
      style="height:{height}px; overflow-y:auto; background:#f1f5f9; border:1px solid #e2e8f0; padding:20px; border-radius:12px;"
-     on:scroll={handleScroll}>
+     onscroll={handleScroll}>
 
     {#if messages.length === 0}
         <div class="h-100 d-flex flex-column align-items-center justify-content-center text-muted opacity-50">
@@ -109,8 +138,8 @@
                             ⚙️ ASP Chef
                         </div>
                         <div class="d-flex gap-2">
-                            <button class="btn btn-sm btn-link p-0 text-decoration-none" on:click={() => AIAssistantUtils.copyToClipboard(msg.content)} title="Copy">📋</button>
-                            <button class="btn btn-sm btn-link p-0 text-decoration-none" on:click={() => { msg.collapsed = !msg.collapsed; messages = [...messages]; }}>
+                            <button class="btn btn-sm btn-link p-0 text-decoration-none" onclick={() => AIAssistantUtils.copyToClipboard(msg.content)} title="Copy">📋</button>
+                            <button class="btn btn-sm btn-link p-0 text-decoration-none" onclick={() => { msg.collapsed = !msg.collapsed; messages = [...messages]; }}>
                                 {msg.collapsed ? '▶ Show Details' : '▼ Hide Details'}
                             </button>
                         </div>
@@ -128,9 +157,9 @@
                             {msg.role === 'user' ? '👨‍🍳 Executive Chef' : '🤖 Sous Chef'}
                         </div>
                         <div class="message-actions position-absolute top-0 end-0 m-2 d-flex gap-1 border">
-                            <button class="btn btn-sm btn-link p-0 px-1 text-decoration-none" on:click={() => AIAssistantUtils.copyToClipboard(msg.content)} title="Copy">📋</button>
-                            <button class="btn btn-sm btn-link p-0 px-1 text-decoration-none" on:click={() => onEditMessage(i)} title="Edit">✏️</button>
-                            <button class="btn btn-sm btn-link p-0 px-1 text-decoration-none text-danger" on:click={() => onDeleteMessage(i)} title="Delete" disabled={isGenerating}>🗑️</button>
+                            <button class="btn btn-sm btn-link p-0 px-1 text-decoration-none" onclick={() => AIAssistantUtils.copyToClipboard(msg.content)} title="Copy">📋</button>
+                            <button class="btn btn-sm btn-link p-0 px-1 text-decoration-none" onclick={() => onEditMessage(i)} title="Edit">✏️</button>
+                            <button class="btn btn-sm btn-link p-0 px-1 text-decoration-none text-danger" onclick={() => onDeleteMessage(i)} title="Delete" disabled={isGenerating}>🗑️</button>
                         </div>
                     </div>
 
@@ -138,14 +167,14 @@
                         <!-- svelte-ignore a11y_autofocus -->
                         <textarea bind:value={editingContent} rows={3} class="form-control mb-2 shadow-inner bg-white" autofocus></textarea>
                         <div class="d-flex gap-2 justify-content-end">
-                            <button class="btn btn-sm btn-light border" on:click={onCancelEdit}>Cancel</button>
-                            <button class="btn btn-sm btn-primary" on:click={onSaveEdit}>Save</button>
+                            <button class="btn btn-sm btn-light border" onclick={onCancelEdit}>Cancel</button>
+                            <button class="btn btn-sm btn-primary" onclick={onSaveEdit}>Save</button>
                         </div>
                     {:else}
                         {#each AIAssistantUtils.parseMessage(msg.content) as part}
                             {#if part.type === 'thought'}
                                 <div class="thought-section mb-2 p-2 ps-3">
-                                    <button class="btn btn-sm btn-link text-decoration-none p-0 text-warning fw-bold d-flex align-items-center" style="font-size: 0.7rem" on:click={() => { msg.showThinking = !msg.showThinking; messages = [...messages]; }}>
+                                    <button class="btn btn-sm btn-link text-decoration-none p-0 text-warning fw-bold d-flex align-items-center" style="font-size: 0.7rem" onclick={() => { msg.showThinking = !msg.showThinking; messages = [...messages]; }}>
                                         <span class="me-1">{msg.showThinking ? '▼' : '▶'}</span>
                                         MISE EN PLACE {part.isOpen ? '(THINKING...)' : ''}
                                     </button>

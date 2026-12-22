@@ -3,9 +3,9 @@
     import {onMount} from 'svelte';
     import {Utils} from "$lib/utils";
 
-    export let model;
+    let { model } = $props();
 
-    let table;
+    let table = $state.raw();
 
     let columns = [];
     let data = [];

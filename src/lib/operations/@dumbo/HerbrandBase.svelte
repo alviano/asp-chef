@@ -1,4 +1,4 @@
-<script context="module">
+<script module>
     import {Option, Recipe} from "$lib/recipe";
     import {Dumbo} from "$lib/operations/@dumbo/dumbo";
     import {Base64} from "js-base64";
@@ -42,11 +42,13 @@
     import Operation from "$lib/Operation.svelte";
     import {Button, Input, InputGroup, InputGroupText} from "@sveltestrap/sveltestrap";
 
-    export let id;
-    export let options;
-    export let index;
-    export let add_to_recipe;
-    export let keybinding;
+    let {
+        id,
+        options,
+        index,
+        add_to_recipe,
+        keybinding
+    } = $props();
 
     function edit() {
         Recipe.edit_operation(id, index, options);
@@ -59,16 +61,16 @@
         <Input type="text"
                bind:value={options.program_predicate}
                placeholder="program predicate"
-               on:input={edit}
+               oninput={edit}
         />
-        <Button outline="{!options.echo_program}" on:click={() => { options.echo_program = !options.echo_program; edit(); }}>Echo</Button>
+        <Button outline={!options.echo_program} onclick={() => { options.echo_program = !options.echo_program; edit(); }}>Echo</Button>
     </InputGroup>
     <InputGroup>
         <InputGroupText style="width: 8em;">Result</InputGroupText>
         <Input type="text"
                bind:value={options.herbrand_base_predicate}
                placeholder="Herbrand base predicate"
-               on:input={edit}
+               oninput={edit}
         />
     </InputGroup>
 </Operation>

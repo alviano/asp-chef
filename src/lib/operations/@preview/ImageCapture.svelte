@@ -1,4 +1,4 @@
-<script context="module">
+<script module>
     import {Option, Recipe} from "$lib/recipe";
     import {Utils} from "$lib/utils";
 
@@ -32,14 +32,16 @@
     import {onDestroy, onMount, tick} from "svelte";
     import html2canvas from "html2canvas";
 
-    export let id;
-    export let options;
-    export let index;
-    export let add_to_recipe;
-    export let keybinding;
+    let {
+        id,
+        options,
+        index,
+        add_to_recipe,
+        keybinding
+    } = $props();
 
-    let self;
-    let output_png = null;
+    let self = $state.raw();
+    let output_png = $state.raw(null);
 
     function edit() {
         Recipe.edit_operation(id, index, options);
@@ -106,22 +108,24 @@
     <Operation {id} {operation} {options} {index} {default_extra_options} {add_to_recipe} {keybinding}>
         <InputGroup>
             <InputGroupText>Crop</InputGroupText>
-            <Input type="number" placeholder="left" bind:value={options.crop_left} min="0" max="1000" on:change={edit} />
-            <Input type="number" placeholder="right" bind:value={options.crop_right} min="0" max="1000" on:change={edit} />
-            <Input type="number" placeholder="top" bind:value={options.crop_top} min="0" max="1000" on:change={edit} />
-            <Input type="number" placeholder="bottom" bind:value={options.crop_bottom} min="0" max="1000" on:change={edit} />
+            <Input type="number" placeholder="left" bind:value={options.crop_left} min="0" max="1000" onchange={edit} />
+            <Input type="number" placeholder="right" bind:value={options.crop_right} min="0" max="1000" onchange={edit} />
+            <Input type="number" placeholder="top" bind:value={options.crop_top} min="0" max="1000" onchange={edit} />
+            <Input type="number" placeholder="bottom" bind:value={options.crop_bottom} min="0" max="1000" onchange={edit} />
         </InputGroup>
         <InputGroup>
             <InputGroupText>Output Predicate</InputGroupText>
-            <Input type="text" placeholder="predicate" bind:value={options.output_predicate} on:change={edit} />
+            <Input type="text" placeholder="predicate" bind:value={options.output_predicate} onchange={edit} />
             <InputGroupText>Auto capture delay (ms)</InputGroupText>
-            <Input type="number" placeholder="ms" bind:value={options.auto_output} min="0" max="10000" on:change={edit} />
+            <Input type="number" placeholder="ms" bind:value={options.auto_output} min="0" max="10000" onchange={edit} />
         </InputGroup>
-        <div slot="output">
-            <ButtonGroup class="w-100">
-                <Button size="sm" color="primary" on:click={() => store_image(true)}>Store Image</Button>
-                <Button size="sm" color="secondary" outline disabled={options.auto_output !== 0 || !output_png} on:click={clear_image}>Clear Image</Button>
-            </ButtonGroup>
-        </div>
+        {#snippet output()}
+                <div >
+                <ButtonGroup class="w-100">
+                    <Button size="sm" color="primary" onclick={() => store_image(true)}>Store Image</Button>
+                    <Button size="sm" color="secondary" outline disabled={options.auto_output !== 0 || !output_png} onclick={clear_image}>Clear Image</Button>
+                </ButtonGroup>
+            </div>
+            {/snippet}
     </Operation>
 </div>
