@@ -9,6 +9,9 @@ jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    env:
+      # .env is not in the repository: the app builds recipe URLs from VITE_DOMAIN (the dev server used by Playwright)
+      VITE_DOMAIN: http://localhost:5188
     steps:
       - uses: actions/checkout@v4
 

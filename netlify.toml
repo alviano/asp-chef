@@ -3,7 +3,8 @@
   publish = "build/"
 
 [build.environment]
-  NODE_VERSION = '20'
+  # dependencies need Node 22.12+ (commander), 22.22.2+ or 24.15+ (isomorphic-dompurify)
+  NODE_VERSION = '24'
   NODE_OPTIONS = "--max-old-space-size=4096"
 
 [context.production.environment]
