@@ -3,9 +3,15 @@
     import {Utils} from "$lib/utils";
     import {Recipe} from "$lib/recipe";
 
-    export let open = false;
+    /**
+     * @typedef {Object} Props
+     * @property {boolean} [open]
+     */
 
-    let value = '';
+    /** @type {Props} */
+    let { open = $bindable(false) } = $props();
+
+    let value = $state('');
 
     function toggle() {
         open = !open;
@@ -56,8 +62,8 @@
         </FormGroup>
     </ModalBody>
     <ModalFooter>
-        <Button color="secondary" on:click={toggle}>Close</Button>
-        <Button color="primary" on:click={load}>Load (here)</Button>
-        <Button color="primary" on:click={open_in_new_tab}>Open (in new tab)</Button>
+        <Button color="secondary" onclick={toggle}>Close</Button>
+        <Button color="primary" onclick={load}>Load (here)</Button>
+        <Button color="primary" onclick={open_in_new_tab}>Open (in new tab)</Button>
     </ModalFooter>
 </Modal>

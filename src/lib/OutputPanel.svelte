@@ -9,15 +9,14 @@
     import {errors_at_index, decode_output} from "$lib/stores";
     import {Recipe} from "$lib/recipe";
 
-    export let value = [];
 
-    export let change_input = (input) => {};
+    let { value = [], change_input = (input) => {} } = $props();
 
-    $: text_value = !$decode_output ? Utils.flatten_output(value) : value.map(model =>
+    let text_value = $derived(!$decode_output ? Utils.flatten_output(value) : value.map(model =>
         model.length === 0 ? 'EMPTY MODEL' :
         model.map(atom => atom.predicate !== '__base64__' ? atom.str + '.' : Base64.decode(atom.terms[0].string))
-            .join('\n')).join('\n' + consts.SYMBOLS.MODELS_SEPARATOR +'\n');
-    $: errors = $errors_at_index.map((value, index) => value ? `#${index + 1}. ${value}` : value).filter(value => value);
+            .join('\n')).join('\n' + consts.SYMBOLS.MODELS_SEPARATOR +'\n'));
+    let errors = $derived($errors_at_index.map((value, index) => value ? `#${index + 1}. ${value}` : value).filter(value => value));
 </script>
 
 <Card class="p-0" data-testid="OutputPanel">
@@ -27,22 +26,24 @@
             <span class="float-end">
                 {#if errors.length > 0}
                     <Popover title="Errors in the Recipe">
-                        <div slot="value">
-                            {#each errors as error}
-                                <p><code>{error}</code></p>
-                            {/each}
-                        </div>
+                        {#snippet value()}
+                            <div>
+                                {#each errors as error}
+                                    <p><code>{error}</code></p>
+                                {/each}
+                            </div>
+                        {/snippet}
                         <Badge color="danger" class="me-3">Errors</Badge>
                     </Popover>
                 {/if}
                 <code class="me-3" style="font-size: 70%;">models: {value.length}</code>
                 <Popover title="Set as input" value="Replace input with the current content in output.">
-                    <Button size="sm" on:click={() => change_input(Utils.flatten_output(value, ''))}>
+                    <Button size="sm" onclick={() => change_input(Utils.flatten_output(value, ''))}>
                         <Icon name="arrow-up-square" />
                     </Button>
                 </Popover>
                 <Popover title="Decode output" value="If active, Base64 encoded content in __base64__/1 instances is decoded.">
-                    <Button size="sm" outline="{!$decode_output}" on:click={() => Recipe.toggle_decode_output()}>Decode</Button>
+                    <Button size="sm" outline={!$decode_output} onclick={() => Recipe.toggle_decode_output()}>Decode</Button>
                 </Popover>
             </span>
         </CardTitle>
@@ -50,7 +51,7 @@
     <CardBody class="p-0">
         <AutoHideBadge color="warning">readonly</AutoHideBadge>
         <div data-testid="OutputPanel-textarea">
-            <CodeMirror bind:value={text_value} readonly placeholder="NO MODELS" lineWrapping="{true}" />
+            <CodeMirror bind:value={text_value} readonly placeholder="NO MODELS" lineWrapping={true} />
             <pre class="d-test">{text_value}</pre>
         </div>
     </CardBody>

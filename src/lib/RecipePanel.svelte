@@ -26,15 +26,17 @@
     import RecipeOperation from "$lib/operations/Recipe.svelte";
     import HiddenHeadersModal from "$lib/HiddenHeadersModal.svelte";
 
-    export let show_operations;
-    export let show_io_panel;
 
-    export let reload_recipe = () => {};
-    export let rerun_recipe = () => {};
+    let {
+        show_operations = $bindable(),
+        show_io_panel = $bindable(),
+        reload_recipe = () => {},
+        rerun_recipe = () => {}
+    } = $props();
 
-    let set_options = false;
-    let safely_open_recipe = false;
-    let hidden_headers = false;
+    let set_options = $state(false);
+    let safely_open_recipe = $state(false);
+    let hidden_headers = $state(false);
 
     function _reload_recipe() {
         reload_recipe();
@@ -101,16 +103,18 @@
         Recipe.fix_operation(id, index, operation);
     }
 
-    let items = [];
-    let dragDisabled;
-    $: dragDisabled = $drag_disabled;
+    // Not $state: a deep proxy would give operations proxies of their options, so that edits would not reach the
+    // recipe store and options could not be sent to web workers.
+    let items = $state.raw([]);
+    let dragDisabled = $derived($drag_disabled);
+    
     const flipDurationMs = 300;
     async function handleDndConsider(e) {
         items = e.detail.items;
     }
     async function handleDndFinalize(e) {
         for (let index = 0; index < $recipe.length; index++) {
-            if ($recipe[index] !== e.detail.items[index]) {
+            if ($recipe[index]?.id !== e.detail.items[index]?.id) {
                 Recipe.invalidate_cached_output(index);
                 break;
             }
@@ -123,7 +127,9 @@
 
     onMount(async () => {
         unsubscribe = recipe.subscribe((value) => {
-            items = value;
+            // shallow copies: the store is often updated in place (same array, same ingredients), which runes
+            // would not see as a change; copies make the {#each} below re-read every ingredient
+            items = value.map(ingredient => ({...ingredient}));
         });
 
         $keydown.push([keydown_uuid, (event) => {
@@ -172,116 +178,134 @@
             <span class="float-end">
                 <ButtonGroup>
                     <Popover title="Remove operation" value="Remove all ingredients from the recipe.">
-                        <Button size="sm" color="danger" on:click={remove_all}><Icon name="trash" /></Button>
+                        <Button size="sm" color="danger" onclick={remove_all}><Icon name="trash" /></Button>
                     </Popover>
                 </ButtonGroup>
                 <ButtonGroup>
                     <Popover title="Show help">
-                        <div slot="value">
-                            <p>Enable/disable inline help (pop-ups on top of operations and main controls).</p>
-                            <p>Keybinding: <code>H</code></p>
-                        </div>
+                        {#snippet value()}
+                            <div>
+                                <p>Enable/disable inline help (pop-ups on top of operations and main controls).</p>
+                                <p>Keybinding: <code>H</code></p>
+                            </div>
+                        {/snippet}
                         <Button size="sm"
                                 outline={!$show_help}
-                                on:click={() => toggle_show_help()}>
+                                onclick={() => toggle_show_help()}>
                             <Icon name="question-square" />
                         </Button>
                     </Popover>
                     <Popover title="Options">
-                        <div slot="value">
-                            <p>Set options of ASP Chef (saved in the local storage of your browser).</p>
-                            <p>Keybinding: <code>O</code></p>
-                        </div>
+                        {#snippet value()}
+                            <div>
+                                <p>Set options of ASP Chef (saved in the local storage of your browser).</p>
+                                <p>Keybinding: <code>O</code></p>
+                            </div>
+                        {/snippet}
                         <Button size="sm"
-                                on:click={() => set_options = true}>
+                                onclick={() => set_options = true}>
                             <Icon name="gear" />
                         </Button>
                     </Popover>
                     <Popover title="Remote clingo">
-                        <div slot="value">
-                            <p>Replace clingo-wasm with native clingo served by a remote server.</p>
-                        </div>
+                        {#snippet value()}
+                            <div>
+                                <p>Replace clingo-wasm with native clingo served by a remote server.</p>
+                            </div>
+                        {/snippet}
                         <Button size="sm"
                                 color={$clingo_remote_on ? "warning" : "secondary"}
                                 outline={!$clingo_remote_on}
-                                on:click={() => $clingo_remote_on = !$clingo_remote_on}>
+                                onclick={() => $clingo_remote_on = !$clingo_remote_on}>
                             <Icon name="cloud-check" />
                         </Button>
                     </Popover>
                 </ButtonGroup>
                 <ButtonGroup>
                     <Popover title="Hide/show Operations panel">
-                        <div slot="value">
-                            <p>Keybinding: <code>Arrow Left</code></p>
-                        </div>
+                        {#snippet value()}
+                            <div>
+                                <p>Keybinding: <code>Arrow Left</code></p>
+                            </div>
+                        {/snippet}
                         <Button size="sm"
                                 outline={!show_operations}
-                                on:click={() => show_operations = !show_operations}>
+                                onclick={() => show_operations = !show_operations}>
                             <Icon name="box-arrow-left" />
                         </Button>
                     </Popover>
                     <Popover title="Hide/show I/O panel">
-                        <div slot="value">
-                            <p>Keybinding: <code>Arrow Right</code></p>
-                        </div>
+                        {#snippet value()}
+                            <div>
+                                <p>Keybinding: <code>Arrow Right</code></p>
+                            </div>
+                        {/snippet}
                         <Button size="sm"
                                 outline={!show_io_panel}
-                                on:click={() => show_io_panel = !show_io_panel}>
+                                onclick={() => show_io_panel = !show_io_panel}>
                             <Icon name="box-arrow-right" />
                         </Button>
                     </Popover>
                 </ButtonGroup>
                 <ButtonGroup>
                     <Popover title="Show details">
-                        <div slot="value">
-                            <p>You may want to hide details when ordering your recipe.</p>
-                            <p><em>It also invalidates the cache and runs the recipe.</em></p>
-                            <p>Keybinding: <code>D</code></p>
-                        </div>
+                        {#snippet value()}
+                            <div>
+                                <p>You may want to hide details when ordering your recipe.</p>
+                                <p><em>It also invalidates the cache and runs the recipe.</em></p>
+                                <p>Keybinding: <code>D</code></p>
+                            </div>
+                        {/snippet}
                         <Button size="sm"
                                 color="secondary"
                                 outline={!$show_ingredient_details}
-                                on:click={() => toggle_show_details()}>
+                                onclick={() => toggle_show_details()}>
                             <Icon name="binoculars" />
                         </Button>
                     </Popover>
                     <Popover title="Edit ingredients">
-                        <div slot="value">
-                            <p>Enable/disable editing of ingredients.</p>
-                            <p>Note that the editing of some options is always enabled (e.g., search keys in <strong>Graph</strong> and <strong>Table</strong>).</p>
-                            <p><em>It also invalidates the cache and runs the recipe.</em></p>
-                            <p>Keybinding: <code>E</code></p>
-                        </div>
+                        {#snippet value()}
+                            <div>
+                                <p>Enable/disable editing of ingredients.</p>
+                                <p>Note that the editing of some options is always enabled (e.g., search keys in <strong>Graph</strong> and <strong>Table</strong>).</p>
+                                <p><em>It also invalidates the cache and runs the recipe.</em></p>
+                                <p>Keybinding: <code>E</code></p>
+                            </div>
+                        {/snippet}
                         <Button size="sm"
                                 color="secondary"
                                 outline={$readonly_ingredients}
-                                on:click={() => toggle_readonly_ingredients()}>
+                                onclick={() => toggle_readonly_ingredients()}>
                             <Icon name="pencil" />
                         </Button>
                     </Popover>
                     <Popover title="Show ingredient header bars">
-                        <div slot="value">
-                            <p>Show/hide ingredient header bars, and consequently enable/disable ingredient movement in the recipe.</p>
-                            <p>You may want to hide ingredient header bars (and disable editing) when distributing your final recipe.</p>
-                            <p>Keybinding: <code>B</code></p>
-                        </div>
+                        {#snippet value()}
+                            <div>
+                                <p>Show/hide ingredient header bars, and consequently enable/disable ingredient movement in the recipe.</p>
+                                <p>You may want to hide ingredient header bars (and disable editing) when distributing your final recipe.</p>
+                                <p>Keybinding: <code>B</code></p>
+                            </div>
+                        {/snippet}
                         <Button size="sm"
                                 color="secondary"
                                 outline={!$show_ingredient_headers}
-                                on:click={(event) => {event.target.id === "number_of_hidden_headers_badge" ? hidden_headers = true : toggle_show_ingredient_headers()}}>
+                                onclick={(event) => {event.target.id === "number_of_hidden_headers_badge" ? hidden_headers = true : toggle_show_ingredient_headers()}}>
                             <Icon name="arrow-down-up" />
                             <Badge id="number_of_hidden_headers_badge">{$recipe ? Recipe.number_of_hidden_headers : 0}</Badge>
                         </Button>
                     </Popover>
                     <Popover title="Pause baking">
-                        <div slot="value">
-                            <p>You may want to pause the baking of your recipe if it becomes too expensive.</p>
-                            <p>Keybinding: <code>P</code></p>
-                        </div>
+                        {#snippet value()}
+                            <div>
+                                <p>You may want to pause the baking of your recipe if it becomes too expensive.</p>
+                                <p>Keybinding: <code>P</code></p>
+                            </div>
+                        {/snippet}
                         <Button size="sm"
                                 color={$pause_baking ? "danger" : "secondary"}
                                 outline={!$pause_baking}
-                                on:click={() => toggle_pause_baking()}
+                                onclick={() => toggle_pause_baking()}
                                 data-testid="RecipePanel-pause-baking"
                         >
                             <Icon name="pause-fill" />
@@ -290,66 +314,76 @@
                 </ButtonGroup>
                 <ButtonGroup>
                     <Popover title="Safely load recipe">
-                        <div slot="value">
-                            <p>Load a recipe from a URL without baking it.</p>
-                            <p>Keybinding: <code>S</code></p>
-                        </div>
-                        <Button size="sm" on:click={() => safely_open_recipe = true}><Icon name="envelope-open" /></Button>
+                        {#snippet value()}
+                            <div>
+                                <p>Load a recipe from a URL without baking it.</p>
+                                <p>Keybinding: <code>S</code></p>
+                            </div>
+                        {/snippet}
+                        <Button size="sm" onclick={() => safely_open_recipe = true}><Icon name="envelope-open" /></Button>
                     </Popover>
                     <Popover title="Copy short recipe URL">
-                        <div slot="value">
-                            <p>Shorten recipe URL with a short URL (according to the options) and copy it in the clipboard.</p>
-                            <p>Note that a GitHub API token with write permission is required (use an ad-hoc repository).</p>
-                            <p><strong>Important!</strong> Don't include sensitive data in shortened recipes.</p>
-                        </div>
-                        <Button size="sm" on:click={copy_short_url}>
+                        {#snippet value()}
+                            <div>
+                                <p>Shorten recipe URL with a short URL (according to the options) and copy it in the clipboard.</p>
+                                <p>Note that a GitHub API token with write permission is required (use an ad-hoc repository).</p>
+                                <p><strong>Important!</strong> Don't include sensitive data in shortened recipes.</p>
+                            </div>
+                        {/snippet}
+                        <Button size="sm" onclick={copy_short_url}>
                             <Icon name="arrows-angle-contract" />
                         </Button>
                     </Popover>
                     <Popover title="Copy recipe">
-                        <div slot="value">
-                            <p>Copy the recipe URL in the clipboard.</p>
-                            <p>Keybinding: <code>C</code></p>
-                        </div>
-                        <Button size="sm" on:click={() => copy_to_clipboard()}><Icon name="clipboard-plus" /></Button>
+                        {#snippet value()}
+                            <div>
+                                <p>Copy the recipe URL in the clipboard.</p>
+                                <p>Keybinding: <code>C</code></p>
+                            </div>
+                        {/snippet}
+                        <Button size="sm" onclick={() => copy_to_clipboard()}><Icon name="clipboard-plus" /></Button>
                     </Popover>
                     <Popover title="Reload recipe">
-                        <div slot="value">
-                            <p>Reload recipe from URL.</p>
-                            <p>
-                                Your browser history keeps track of changes you do to your recipe.
-                                Moving back and forth in the history does not automatically reload the recipe.
-                                If you don't want to reload the page, you can use this button to reload just the recipe.
-                            </p>
-                            <p>Keybinding: <code>R</code></p>
-                        </div>
-                        <Button size="sm" on:click={_reload_recipe}><Icon name="arrow-repeat" /></Button>
+                        {#snippet value()}
+                            <div>
+                                <p>Reload recipe from URL.</p>
+                                <p>
+                                    Your browser history keeps track of changes you do to your recipe.
+                                    Moving back and forth in the history does not automatically reload the recipe.
+                                    If you don't want to reload the page, you can use this button to reload just the recipe.
+                                </p>
+                                <p>Keybinding: <code>R</code></p>
+                            </div>
+                        {/snippet}
+                        <Button size="sm" onclick={_reload_recipe}><Icon name="arrow-repeat" /></Button>
                     </Popover>
                 </ButtonGroup>
             </span>
         </CardTitle>
     </CardHeader>
     <CardBody class="p-0" style="background-color: lightgray;">
-        <section style="padding-bottom: 20em;" use:dndzone="{{items, dragDisabled, flipDurationMs}}" on:consider="{handleDndConsider}" on:finalize="{handleDndFinalize}">
+        <section style="padding-bottom: 20em;" use:dndzone="{{items, dragDisabled, flipDurationMs}}" onconsider={handleDndConsider} onfinalize={handleDndFinalize}>
             {#each items as item, index (item.id)}
                 <div animate:flip="{{duration: flipDurationMs}}" class:mt-1={$show_ingredient_headers && !item.options.hide_header}>
                     {#if Recipe.is_remote_javascript_operation(item.operation)}
-                        <Javascript remote_name={item.operation} id="{item.id}" options="{item.options}" {index} add_to_recipe="{undefined}" keybinding={undefined} />
+                        <Javascript remote_name={item.operation} id={item.id} options={item.options} {index} add_to_recipe={undefined} keybinding={undefined} />
                     {:else if Recipe.is_remote_recipe_operation(item.operation)}
-                        <RecipeOperation remote_name={item.operation} id="{item.id}" options="{item.options}" {index} add_to_recipe="{undefined}" keybinding={undefined} />
+                        <RecipeOperation remote_name={item.operation} id={item.id} options={item.options} {index} add_to_recipe={undefined} keybinding={undefined} />
                     {:else if Recipe.has_operation_type(item.operation)}
-                        <svelte:component this={Recipe.operation_component(item.operation)} id="{item.id}" options="{item.options}" {index} add_to_recipe="{undefined}" keybinding={undefined} />
+                        {@const SvelteComponent = Recipe.operation_component(item.operation)}
+                        <SvelteComponent id={item.id} options={item.options} {index} add_to_recipe={undefined} keybinding={undefined} />
                     {:else if Recipe.has_operation_type(`@deprecated/${item.operation}`)}
-                        <svelte:component this={Recipe.operation_component(`@deprecated/${item.operation}`)} id="{item.id}" options="{item.options}" {index} add_to_recipe="{undefined}" keybinding={undefined} />
+                        {@const SvelteComponent_1 = Recipe.operation_component(`@deprecated/${item.operation}`)}
+                        <SvelteComponent_1 id={item.id} options={item.options} {index} add_to_recipe={undefined} keybinding={undefined} />
                     {:else}
                         <Nop id={item.id} options={item.options} index={index} add_to_recipe={undefined} keybinding={undefined} />
-                        <div class="alert-warning" style="color: white" data-fix-ingredient-index="{index}">
+                        <div class="alert-warning" style="color: white" data-fix-ingredient-index={index}>
                             <h5 class="alert-heading">Oops!</h5>
                             Unknown operation replaced by Nop: {item.operation}.
                             Can you fix it manually?
                             <InputGroup>
-                                <Input rows="{10}" value="{item.operation}" />
-                                <Button on:click={() => fix_ingredient(index, item.id)}>Fix</Button>
+                                <Input rows={10} value={item.operation} />
+                                <Button onclick={() => fix_ingredient(index, item.id)}>Fix</Button>
                             </InputGroup>
                         </div>
                     {/if}
@@ -359,6 +393,6 @@
     </CardBody>
 </Card>
 
-<OptionsModal bind:open="{set_options}" />
-<SafelyLoadRecipeModal bind:open="{safely_open_recipe}" />
-<HiddenHeadersModal bind:open="{hidden_headers}" />
+<OptionsModal bind:open={set_options} />
+<SafelyLoadRecipeModal bind:open={safely_open_recipe} />
+<HiddenHeadersModal bind:open={hidden_headers} />

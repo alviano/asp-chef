@@ -21,17 +21,17 @@
         decode_output
     } from "$lib/stores";
     import RecipePanel from "$lib/RecipePanel.svelte";
-    import {onDestroy, onMount} from "svelte";
+    import {onDestroy, onMount, untrack} from "svelte";
     import {Utils} from "$lib/utils";
     import AsyncLock from "async-lock";
     import {keydown} from "dumbo-svelte";
     import {v4 as uuidv4} from 'uuid';
     import {consts} from "$lib/consts";
 
-    let output_value = [];
+    let output_value = $state.raw([]);  // models: replaced as a whole, no need to proxy every atom
 
-    let process_timeout = null;
-    let processing = false;
+    let process_timeout = $state(null);
+    let processing = $state(false);
 
     async function update_url(recipe_input, encode_input, decode_output) {
         if (recipe_unsubscribe === null) {
@@ -97,21 +97,33 @@
     }
 
     let recipe_unsubscribe = null;
-    let input_panel_div;
-    let output_panel_div;
-    let progress_panel_div;
-    let show_operations = true;
-    let show_io_panel = true;
+    let input_panel_div = $state();
+    let output_panel_div = $state();
+    let progress_panel_div = $state();
+    let show_operations = $state(true);
+    let show_io_panel = $state(true);
 
     const keydown_uuid = uuidv4();
 
     Utils.capture_log();
 
-    $: $recipe_input, $encode_input, Recipe.invalidate_cached_output(0);
-    $: delayed_process($recipe_input, $encode_input, $decode_output, $pause_baking);
-    $: $show_help, show_operations, show_io_panel,
-        $show_ingredient_details, $readonly_ingredients, $show_ingredient_headers, $pause_baking,
-        update_url($recipe_input, $encode_input, $decode_output);
+    // Side effects of the legacy `$:` statements: each effect depends only on the values it lists, and the called
+    // functions run untracked (they read state that must not become a dependency). $effect.pre keeps the legacy
+    // timing (before the DOM is updated).
+    $effect.pre(() => {
+        $recipe_input; $encode_input;
+        untrack(() => Recipe.invalidate_cached_output(0));
+    });
+    $effect.pre(() => {
+        const args = [$recipe_input, $encode_input, $decode_output, $pause_baking];
+        untrack(() => delayed_process(...args));
+    });
+    $effect.pre(() => {
+        $show_help; show_operations; show_io_panel;
+        $show_ingredient_details; $readonly_ingredients; $show_ingredient_headers; $pause_baking;
+        const args = [$recipe_input, $encode_input, $decode_output];
+        untrack(() => update_url(...args));
+    });
 
     function reload_recipe() {
         if (location.hash.length > 1) {
@@ -175,11 +187,11 @@
         $keydown = $keydown.filter(key_value => key_value[0] !== keydown_uuid);
     });
 
-    let loading_operation_components = {
+    let loading_operation_components = $state({
         processed: 0,
         total: 0,
         files: [],
-    };
+    });
     async function load_operation_components() {
         await Recipe.load_operation_components((p, t, f, s, e) => {
             loading_operation_components.processed = p;
@@ -200,9 +212,13 @@
         });
     }
 
+    // started here, not in {#await}: the loader reads and writes loading_operation_components, which would make
+    // the {#await} block depend on it and restart the loading at each update
+    const loading = load_operation_components();
+
 </script>
 
-{#await load_operation_components()}
+{#await loading}
     <Alert color="info">
         <h5 class="alert-heading">ASP Chef is loading!</h5>
         <p>Please, wait! I'm loading around {loading_operation_components.total} operations... </p>

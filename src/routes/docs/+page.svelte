@@ -1,15 +1,14 @@
 <script>
     import {Recipe} from "$lib/recipe";
     import {Input} from "@sveltestrap/sveltestrap";
-    import {onMount, tick} from "svelte";
+    import {onMount, tick, untrack} from "svelte";
     import {Utils} from "$lib/utils";
 
-    let filter = "";
-    $: load(filter);
+    let filter = $state("");
 
-    let output_div;
-    let operations = null;
-    let docs = [];
+    let output_div = $state();
+    let operations = $state(null);
+    let docs = $state([]);
 
     async function load(filter) {
         if (!output_div) {
@@ -25,6 +24,10 @@
 
     onMount(async () => {
         await load(filter);
+    });
+    $effect.pre(() => {
+        const the_filter = filter;
+        untrack(() => load(the_filter));
     });
 </script>
 

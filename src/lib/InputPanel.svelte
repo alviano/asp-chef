@@ -10,9 +10,9 @@
     import {encode_input} from "$lib/stores";
     import {Recipe} from "$lib/recipe";
 
-    export let value;
+    let { value = $bindable() } = $props();
 
-    let editor;
+    let editor = $state();
 
     const keydown_uuid = uuidv4();
 
@@ -47,16 +47,17 @@
             <span class="float-end">
                 <code class="me-3" style="font-size: 70%;">models: {value.split(consts.SYMBOLS.MODELS_SEPARATOR).length}</code>
                 <Popover title="Clear input" value="Remove input content.">
-                    <Button size="sm" color="danger" on:click={clear_input}><Icon name="trash" /></Button>
+                    <Button size="sm" color="danger" onclick={clear_input}><Icon name="trash" /></Button>
                 </Popover>
                 <Popover title="Encode input" value="If active, the input is Base64 encoded as a single fact.">
-                    <Button size="sm" outline="{!$encode_input}" on:click={() => Recipe.toggle_encode_input()}>Encode</Button>
+                    <Button size="sm" outline={!$encode_input} onclick={() => Recipe.toggle_encode_input()}>Encode</Button>
                 </Popover>
             </span>
         </CardTitle>
     </CardHeader>
     <CardBody class="p-0">
         <Popover block placement="left" title="Input panel">
+            <!-- slot="value", not a snippet: a snippet named `value` would shadow the `value` prop used below -->
             <div slot="value">
                 <p>Provide one or more models separated by {consts.SYMBOLS.MODELS_SEPARATOR}</p>
                 <p>Jump to this textarea with the keybinding <code>I</code></p>
@@ -64,7 +65,7 @@
             <div data-testid="InputPanel-textarea">
                 <CodeMirror bind:this={editor} bind:value
                             placeholder={`One or more models separated by ${consts.SYMBOLS.MODELS_SEPARATOR}\n\nDON'T KNOW HOW TO USE ASP CHEF?!?\nHave a look at our tutorials and examples at\n    ${consts.DOMAIN}/s/`}
-                            lineWrapping="{true}"
+                            lineWrapping={true}
                 />
                 <pre class="d-test">{value}</pre>
             </div>

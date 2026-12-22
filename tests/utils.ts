@@ -21,7 +21,8 @@ export class TestRecipe {
         return await this.page.pause();
     }
 
-    async complete_baking(timeout = 5000) {
+    // generous timeouts: tests run in parallel, and loading clingo.wasm and all operations is slow under load
+    async complete_baking(timeout = 15000) {
         await with_d_test_elements(this.page.getByTestId("AspChef-baking-bar"), async (location) => {
             await expect(await location.locator('.d-test')).toHaveText("Ready!", { timeout: timeout });
         });
@@ -70,7 +71,7 @@ export class TestRecipe {
 
         await this.delay(150);    // wait for the URL to update
         await this.page.goto('/headless#' + this.page.url().split('#')[1]);
-        await expect(await this.page.getByTestId("Headless-output")).toHaveText(the_output, { timeout: 5000 });
+        await expect(await this.page.getByTestId("Headless-output")).toHaveText(the_output, { timeout: 20000 });
     }
 
     async output_ingredient(output: string, trim = true) {

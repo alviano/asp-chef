@@ -20,6 +20,6 @@
         </CardTitle>
     </CardHeader>
     <CardBody class="p-0" data-testid="OperationsPanel-list">
-        <OperationsList index="{undefined}" />
+        <OperationsList index={undefined} />
     </CardBody>
 </Card>

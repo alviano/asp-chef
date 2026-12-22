@@ -2,7 +2,24 @@
 
 The project runs on Svelte 5, but most components still use the legacy syntax (`export let`, `$:`, `on:click`, `<slot>`).
 Components are migrated one at a time; legacy and runes components work together.
-This file collects the rules learned so far (`Operation.svelte`, `Filter.svelte` and `Output.svelte` are migrated examples).
+This file collects the rules learned so far.
+
+Status: every component outside `src/lib/operations/` is in runes mode, and `svelte.config.js` forces it
+(`compilerOptions.runes`), so legacy syntax there is a compile error. Operations are migrated one at a time
+(`Filter.svelte` and `Output.svelte` are examples); an operation switches to runes mode when it uses runes.
+
+## Using `migrate()` from `svelte/compiler`
+
+The function behind `npx sv migrate svelte-5` gives a good first draft of a single file
+(`migrate(source, {filename}).code`), but review it for:
+
+- `run(() => ...)` from `svelte/legacy` for `$:` statements: replace with effects (see below).
+- `$state(...)` for variables holding data owned elsewhere (stores, models): see "Do not proxy data owned elsewhere".
+- `slot="name"` converted to `{#snippet name()}`: check that no variable named `name` is used in the other
+  content of the same component, which the snippet would shadow (it broke `bind:value` in `InputPanel.svelte`);
+  keep `slot="name"` in that case.
+- `on:click` on components is left as is: use `onclick` (sveltestrap components spread it on their element).
+- `attr="{expr}"` on components: drop the quotes (`attr={expr}`), quoted values will be stringified in the future.
 
 ## Migrating an operation
 
@@ -66,9 +83,36 @@ The same holds for any component receiving named slots from legacy components (e
 
 ### Passing content to legacy components from runes components
 
-`slot="..."` still works from a runes component and is required when the legacy child has a prop with the same name
-as the slot: `Popover.svelte` has both a `value` prop and a `value` slot, so a `{#snippet value()}` would be taken as
-the prop and printed as text.
+`slot="..."` still works from a runes component, and snippets work too: a `<slot name="x">` in the child renders a
+snippet `x`. Beware of children having a prop with the same name as a slot: `Popover.svelte` has both a `value`
+(and `title`) string prop and slot, and tells a snippet apart from the string by its type.
+
+### Side effects of `$:` statements
+
+A legacy `$: f(a, b)` re-runs when `a` or `b` change, whatever `f` reads. An `$effect` would also depend on
+everything `f` reads synchronously, so read the dependencies explicitly and call the function untracked:
+
+```js
+$effect.pre(() => {                     // .pre: runs before the DOM update, like `$:`
+    const args = [$recipe_input, $encode_input];
+    untrack(() => delayed_process(...args));
+});
+```
+
+Use `$derived` for `$:` statements that only compute a value.
+
+### Do not proxy data owned elsewhere
+
+`$state(value)` creates a deep proxy: writes through it don't reach the original objects, and proxies cannot be sent
+to web workers (`DataCloneError`). Use `$state.raw` for data owned by stores or replaced as a whole (the recipe in
+`RecipePanel.svelte`, models in `AspChef.svelte` and `Output.svelte`, component constructors in
+`+OperationsList.svelte`). As `$state.raw` compares by identity and stores are often updated in place,
+`RecipePanel.svelte` copies each ingredient when the store changes, and compares ingredients by `id`.
+
+### Don't call functions that write state in the template
+
+`{#await load()}` runs `load()` in an effect: if `load()` reads and writes `$state` synchronously, the block
+depends on that state and starts over at each write. Start the promise in the script (`const loading = load();`).
 
 ## Checks
 

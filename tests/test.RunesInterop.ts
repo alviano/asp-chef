@@ -55,6 +55,17 @@ test.describe("Runes interop", () => {
             await expect(ingredient.getByTestId('Output-textarea').locator('.d-test')).toHaveText('a.\nb.');
         });
     });
+
+    test("popover content passed as a snippet is shown (ingredient header)", async ({ page }) => {
+        const ingredient = await recipe.ingredient('Output');
+        await ingredient.locator('button:has(.bi-binoculars)').hover();
+        await expect(page.locator('.popover').getByText('to show the ingredient details.')).toBeVisible();
+    });
+
+    test("popover content passed as a legacy slot is shown (operations panel)", async ({ page }) => {
+        await page.getByTestId('OperationsPanel-list').getByRole('button', { name: 'Filter', exact: true }).hover();
+        await expect(page.locator('.popover').getByText('Add Filter Operation')).toBeVisible();
+    });
 });
 
 async function with_d_test(location, callback) {

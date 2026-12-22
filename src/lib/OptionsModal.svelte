@@ -24,7 +24,13 @@
     } from "$lib/stores";
     import {consts} from "$lib/consts";
 
-    export let open = false;
+    /**
+     * @typedef {Object} Props
+     * @property {boolean} [open]
+     */
+
+    /** @type {Props} */
+    let { open = $bindable(false) } = $props();
 
     function toggle() {
         open = !open;
@@ -118,6 +124,6 @@
         </FormGroup>
     </ModalBody>
     <ModalFooter>
-        <Button color="primary" on:click={toggle}>Close</Button>
+        <Button color="primary" onclick={toggle}>Close</Button>
     </ModalFooter>
 </Modal>

@@ -1,7 +1,7 @@
 <script>
     import {Recipe} from "$lib/recipe";
     import {Input} from "@sveltestrap/sveltestrap";
-    import {onDestroy, onMount, tick} from "svelte";
+    import {onDestroy, onMount, tick, untrack} from "svelte";
     import {keydown} from "dumbo-svelte";
     import Popover from "$lib/Popover.svelte";
     import {Utils} from "$lib/utils";
@@ -10,15 +10,25 @@
     import Javascript from "$lib/operations/Javascript.svelte";
     import RecipeOperation from "$lib/operations/Recipe.svelte";
 
-    export let index;
-    export let style = '';
+    /**
+     * @typedef {Object} Props
+     * @property {any} index
+     * @property {string} [style]
+     */
 
-    let filter = '';
-    let filter_focused = false;
-    let components = [];
-    let component_to_add = null;
+    /** @type {Props} */
+    let { index, style = '' } = $props();
 
-    $: filter === 'TEST-3faf3fb6-5c02-451a-be19-2a55708d5194' ? consts.TESTING = true : null;
+    let filter = $state('');
+    let filter_focused = $state(false);
+    let components = $state.raw([]);  // component constructors: never proxy them
+    let component_to_add = $state.raw(null);
+
+    $effect.pre(() => {
+        if (filter === 'TEST-3faf3fb6-5c02-451a-be19-2a55708d5194') {
+            consts.TESTING = true;
+        }
+    });
 
     async function load_components(filter) {
         components = Recipe.operation_components(filter);
@@ -79,51 +89,58 @@
         $keydown = $keydown.filter(key_value => key_value[0] !== keydown_uuid);
     });
 
-    $: load_components(filter);
+    $effect.pre(() => {
+        const the_filter = filter;
+        untrack(() => load_components(the_filter));
+    });
 </script>
 
 <Popover block placement="right" title="Filter operations">
-    <div slot="value">
-        <p>Use a regular expression to filter the list of operation.</p>
-        {#if index === undefined}
-            <p>Jump to this filter with the keybinding <code>F</code>.</p>
-        {/if}
-        <p>
-            When filtering, the keybinding shown in the buttons below can be used to add ingredients to the recipe.
-        </p>
-    </div>
+    {#snippet value()}
+        <div>
+            <p>Use a regular expression to filter the list of operation.</p>
+            {#if index === undefined}
+                <p>Jump to this filter with the keybinding <code>F</code>.</p>
+            {/if}
+            <p>
+                When filtering, the keybinding shown in the buttons below can be used to add ingredients to the recipe.
+            </p>
+        </div>
+    {/snippet}
     <Input type="search"
            id="OperationsDetail-search"
            data-testid="OperationsDetail-search"
            bind:value={filter}
            placeholder=">>> Filter operations..."
            autocomplete="off"
-           on:keydown={onkeydown}
-           on:focus={() => filter_focused = true}
-           on:blur={() => filter_focused = false}
+           onkeydown={onkeydown}
+           onfocus={() => filter_focused = true}
+           onblur={() => filter_focused = false}
     />
 </Popover>
 <div {style}>
     {#each components as component, number}
         {#if Recipe.is_remote_javascript_operation(component)}
-            <Javascript id="{undefined}" options="{undefined}" {index} add_to_recipe="{undefined}"
-                    keybinding="{keybinding(number, filter_focused)}" remote_name="{component}" />
+            <Javascript id={undefined} options={undefined} {index} add_to_recipe={undefined}
+                    keybinding={keybinding(number, filter_focused)} remote_name={component} />
         {:else if Recipe.is_remote_recipe_operation(component)}
-            <RecipeOperation id="{undefined}" options="{undefined}" {index} add_to_recipe="{undefined}"
-                    keybinding="{keybinding(number, filter_focused)}" remote_name="{component}" />
+            <RecipeOperation id={undefined} options={undefined} {index} add_to_recipe={undefined}
+                    keybinding={keybinding(number, filter_focused)} remote_name={component} />
         {:else}
-            <svelte:component this={component} id="{undefined}" options="{undefined}" {index} add_to_recipe="{undefined}"
-                          keybinding="{keybinding(number, filter_focused)}" />
+            {@const OperationComponent = component}
+            <OperationComponent id={undefined} options={undefined} {index} add_to_recipe={undefined}
+                          keybinding={keybinding(number, filter_focused)} />
         {/if}
     {/each}
 </div>
 
 {#if component_to_add}
     {#if Recipe.is_remote_javascript_operation(component_to_add)}
-        <Javascript id="{undefined}" options="{undefined}" {index} add_to_recipe="{true}" keybinding="{undefined}" remote_name="{component_to_add}" />
+        <Javascript id={undefined} options={undefined} {index} add_to_recipe={true} keybinding={undefined} remote_name={component_to_add} />
     {:else if Recipe.is_remote_recipe_operation(component_to_add)}
-        <RecipeOperation id="{undefined}" options="{undefined}" {index} add_to_recipe="{true}" keybinding="{undefined}" remote_name="{component_to_add}" />
+        <RecipeOperation id={undefined} options={undefined} {index} add_to_recipe={true} keybinding={undefined} remote_name={component_to_add} />
     {:else}
-        <svelte:component this={component_to_add} id="{undefined}" options="{undefined}" {index} add_to_recipe="{true}" keybinding="{undefined}" />
+        {@const ComponentToAdd = component_to_add}
+        <ComponentToAdd id={undefined} options={undefined} {index} add_to_recipe={true} keybinding={undefined} />
     {/if}
 {/if}
