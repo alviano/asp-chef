@@ -37,6 +37,22 @@ const IGNORED_PAGE_ERRORS = [/ServiceWorker/];
 // Svelte warnings (in the console, only in development) that point to a bug in an operation
 const FAILING_WARNINGS = [/binding_property_non_reactive/, /ownership_invalid_mutation/, /state_proxy_equality_mismatch/];
 
+// page errors and failing warnings of the page, collected while the test runs
+function collect_errors(page): string[] {
+    const errors: string[] = [];
+    page.on('pageerror', error => {
+        if (!IGNORED_PAGE_ERRORS.some(pattern => pattern.test(error.message))) {
+            errors.push(error.message);
+        }
+    });
+    page.on('console', message => {
+        if (FAILING_WARNINGS.some(pattern => pattern.test(message.text()))) {
+            errors.push(message.text());
+        }
+    });
+    return errors;
+}
+
 test.describe("Smoke", () => {
     const operations = operation_names();
 
@@ -46,17 +62,7 @@ test.describe("Smoke", () => {
 
     for (const operation of operations) {
         test(operation, async ({ page }) => {
-            const errors: string[] = [];
-            page.on('pageerror', error => {
-                if (!IGNORED_PAGE_ERRORS.some(pattern => pattern.test(error.message))) {
-                    errors.push(error.message);
-                }
-            });
-            page.on('console', message => {
-                if (FAILING_WARNINGS.some(pattern => pattern.test(message.text()))) {
-                    errors.push(message.text());
-                }
-            });
+            const errors = collect_errors(page);
 
             const recipe = await TestRecipe.create(page);
             await recipe.input('a. b(1,"x"). c(a,b).');
@@ -66,4 +72,23 @@ test.describe("Smoke", () => {
             expect(errors).toEqual([]);
         });
     }
+});
+
+/*
+ * Operations edit their own options (a binding, or `options.x = ...` followed by `edit()`): in development, Svelte
+ * warns if the recipe panel does not pass options with `bind:options` (or the operation does not declare them with
+ * `$bindable()`). Adding an operation, as in the smoke test above, does not edit its options.
+ */
+test.describe("Editing options", () => {
+    test("toggle and input of an operation", async ({ page }) => {
+        const errors = collect_errors(page);
+
+        const recipe = await TestRecipe.create(page);
+        await recipe.input('a. b(1,"x").');
+        await recipe.markdown(async () => { /* nothing to check */ }, { predicate: '__md__', echo: true });
+        await recipe.select_predicates('a');
+        await page.waitForTimeout(1000);
+
+        expect(errors).toEqual([]);
+    });
 });

@@ -38,7 +38,7 @@
 
     let {
         id,
-        options,
+        options = $bindable(),
         index,
         add_to_recipe,
         keybinding
@@ -53,7 +53,7 @@
 <Operation {id} {operation} {options} {index} {default_extra_options} {add_to_recipe} {keybinding}>
     {#snippet output()}
         <div >
-            <InstancesView {id} inputData={input_data} {options} {index} />
+            <InstancesView {id} inputData={input_data} bind:options {index} />
         </div>
     {/snippet}
 </Operation>

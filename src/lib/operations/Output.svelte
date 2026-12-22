@@ -24,7 +24,7 @@
     import {AutoHideBadge} from "dumbo-svelte";
     import {Utils} from "$lib/utils";
 
-    let {id, options, index, add_to_recipe, keybinding} = $props();
+    let {id, options = $bindable(), index, add_to_recipe, keybinding} = $props();
 
     let models = $state.raw([]);  // replaced as a whole on each run: no need to proxy every atom
     let text_value = $derived(Utils.flatten_output(models));

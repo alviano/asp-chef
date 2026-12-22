@@ -40,7 +40,7 @@
 
     let {
         id,
-        options,
+        options = $bindable(),
         index,
         add_to_recipe,
         keybinding
@@ -63,7 +63,7 @@
     {#snippet output()}
         <div >
             {#key inputData}
-                <GenerateView {id} {inputData} {options} {index} />
+                <GenerateView {id} {inputData} bind:options {index} />
             {/key}
         </div>
     {/snippet}

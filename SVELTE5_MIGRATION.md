@@ -70,12 +70,21 @@ memoized by identity (`PROPS_IS_UPDATED`). If code outside the component mutates
 calls `recipe.set(...)`, the component (and `Operation.svelte`/`IngredientHeader.svelte` below it) does not update.
 
 - Inside an operation, mutating its own `options` (bindings, `options.x = ...`) is fine if followed by `edit()`:
-  in runes mode these mutations are not tracked, and the UI of the operation (e.g., `{#if options.algorithm ...}`)
-  updates because `Recipe.edit_operation` stores a shallow copy of the options, which the operation receives as a new prop.
+  `Recipe.edit_operation` stores a plain `snapshot` of the options, which the operation receives as a new prop.
 - Outside (the `Recipe` class, panels, modals), create a new options object: see `Recipe._toggle_common_option`.
 
-Svelte warns `binding_property_non_reactive` in the browser console for these bindings: options are plain objects
-from the `recipe` store, not `$state`. This is intended: the recipe stays a store (see "Shared state").
+Operations receive a reactive view of their options (`reactive_options` in `src/lib/state.svelte.ts`), so that
+bindings like `bind:value={options.pattern}` don't warn `binding_property_non_reactive`. That view is `$state` owned by
+`RecipePanel.svelte`, and Svelte warns `ownership_invalid_mutation` when a component mutates state it received as a
+prop that is not bound. Hence:
+
+- every operation declares `options = $bindable()` in `$props()`, and `RecipePanel.svelte` passes
+  `bind:options={() => reactive_options(item.options), (options) => Recipe.edit_operation(item.id, index, options)}`;
+- a component that receives `options` from an operation and mutates them (e.g., the `@DTDL/+*.svelte` views) also
+  declares them `$bindable()`, and the operation passes `bind:options`.
+
+A new operation without `$bindable()` throws `bind_not_bindable` when added to the recipe. `tests/test.Smoke.ts` fails on
+both warnings: the smoke test adds every operation, and "Editing options" edits the options of some of them.
 
 ### Content of components: snippets and `{@render}`
 

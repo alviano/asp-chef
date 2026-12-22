@@ -44,7 +44,7 @@ ${options.closure_predicate}(Y,X) :- ${options.input_predicate}(X,Y).
 
     let {
         id,
-        options,
+        options = $bindable(),
         index,
         add_to_recipe,
         keybinding

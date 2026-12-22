@@ -41,7 +41,6 @@ If we pack a recipe with the above program in an **Encode** ingredient (with *Pr
 
 ```asp
 __bounds__(28, 28).
-
 ```
 
 We can also interleave an **Expand Mustache Queries** to combine facts in the interpretations in input with the probabilistic program given in the Encode ingredient.

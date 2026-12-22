@@ -28,7 +28,7 @@
 
 	let {
 		id,
-		options,
+		options = $bindable(),
 		index,
 		add_to_recipe,
 		keybinding
@@ -51,7 +51,7 @@
 	{#snippet output()}
 		<div >
 			{#key inputData}
-				<QueryView {id} {inputData} {options} {index} />
+				<QueryView {id} {inputData} bind:options {index} />
 			{/key}
 		</div>
 	{/snippet}

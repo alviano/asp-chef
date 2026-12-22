@@ -32,7 +32,7 @@ const config = {
                 'style-src': ['*', 'unsafe-inline'],
                 'style-src-elem': ['*', 'unsafe-inline'],
                 'img-src': ['*', 'data:', 'blob:'],
-                'font-src': ['*'],
+                'font-src': ['*', 'data:'],
                 'object-src': ['none'],
                 'frame-src': ['none'],
                 'frame-ancestors': ['none'],

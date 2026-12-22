@@ -1,6 +1,5 @@
 <script>
     import {onMount, tick} from "svelte";
-    import {consts} from "$lib/consts";
     import {Base64} from "js-base64";
     import {Utils} from "$lib/utils";
     import renderMathInElement from 'katex/dist/contrib/auto-render.mjs';
@@ -47,7 +46,9 @@
         });
         Array.from(output_div.getElementsByTagName('pre')).forEach(Utils.add_copy_button);
         Array.from(output_div.getElementsByTagName('a'))
-            .filter(element => element.href === `${consts.DOMAIN}/qrcode`)
+            // qrcode/1 is expanded to a relative link (see Utils.expand_mustache_queries): match the attribute, not the
+            // resolved URL, which depends on the port of the server
+            .filter(element => element.getAttribute('href') === 'qrcode')
             .forEach(element => {
                 const content = element.text;
                 element.innerHTML = "";

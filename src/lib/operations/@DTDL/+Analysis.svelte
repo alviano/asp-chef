@@ -11,7 +11,7 @@
     let {
         id,
         inputData,
-        options,
+        options = $bindable(),
         index
     } = $props();
 

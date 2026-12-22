@@ -26,7 +26,7 @@
 
     let {
         id,
-        options,
+        options = $bindable(),
         index,
         add_to_recipe,
         keybinding
@@ -37,35 +37,28 @@
 
     let new_predicate = $state.raw('');
 
-    function edit() {
-        Recipe.edit_operation(id, index, options);
+    // recipes saved before other_predicates was introduced don't have it
+    function other_predicates() {
+        return options.other_predicates ?? [];
+    }
+
+    // options are owned by the recipe panel: build new arrays and store them, never mutate options in place
+    function edit(predicates, other_predicates) {
+        Recipe.edit_operation(id, index, {...options, predicates, other_predicates});
     }
 
     function toggle_predicate(predicate) {
-        const index_of_predicate = options.predicates.indexOf(predicate);
-        if (index_of_predicate !== -1) {
-            options.predicates.splice(index_of_predicate, 1);
-            options.other_predicates.push(predicate);
+        const others = other_predicates().filter(other => other !== predicate);
+        if (options.predicates.includes(predicate)) {
+            edit(options.predicates.filter(included => included !== predicate), [...others, predicate]);
         } else {
-            const other_index_of_predicate = options.other_predicates.indexOf(predicate);
-            if (other_index_of_predicate) {
-                options.other_predicates.splice(other_index_of_predicate, 1);
-            }
-            options.predicates.push(predicate);
+            edit([...options.predicates, predicate], others);
         }
-        edit();
     }
 
     function remove_predicate(predicate) {
-        const index_of_predicate = options.predicates.indexOf(predicate);
-        if (index_of_predicate !== -1) {
-            options.predicates.splice(index_of_predicate, 1);
-        }
-        const other_index_of_predicate = options.other_predicates.indexOf(predicate);
-        if (other_index_of_predicate !== -1) {
-            options.other_predicates.splice(other_index_of_predicate, 1);
-        }
-        edit();
+        edit(options.predicates.filter(included => included !== predicate),
+            other_predicates().filter(other => other !== predicate));
     }
 
     function add_predicate(predicate) {
@@ -78,12 +71,9 @@
 
     onMount(() => {
         if (id !== undefined) {
-            if (options.other_predicates === undefined) {
-                options.other_predicates = [];
-            }
             listeners.set(id, (input) => {
                 program_predicates = new Set(Utils.predicates(input));
-                input_predicates = Array.from([...new Set([...program_predicates, ...options.predicates, ...options.other_predicates])]).sort();
+                input_predicates = Array.from([...new Set([...program_predicates, ...options.predicates, ...other_predicates()])]).sort();
             });
         }
     });

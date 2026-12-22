@@ -17,6 +17,16 @@ h6 {
   pointer-events: none;
 }
 
+/*
+  Every page scrolls inside its own panels, never as a whole. Popovers are attached to <body>: one that sticks out of
+  the window (e.g., the help of an operation near the bottom of the operations panel) must not make the page scrollable.
+*/
+@media screen {
+  html, body {
+    overflow: hidden;
+  }
+}
+
 input, textarea {
   font-family: monospace;
 }

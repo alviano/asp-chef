@@ -18,7 +18,7 @@
     import debugProgram from '$lib/operations/@DTDL/res/debug.lp?raw';
     import Popover from '$lib/Popover.svelte';
 
-    let { inputData, options, index } = $props();
+    let { inputData, options = $bindable(), index } = $props();
 
     let debugData = $state.raw(null);
     let suggestedFixesData = $state.raw({});

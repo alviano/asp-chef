@@ -17,7 +17,7 @@
     import {Input} from "@sveltestrap/sveltestrap";
     import Operation from "$lib/Operation.svelte";
 
-    let {id, options, index, add_to_recipe, keybinding} = $props();
+    let {id, options = $bindable(), index, add_to_recipe, keybinding} = $props();
 
     function edit() {
         Recipe.edit_operation(id, index, options);

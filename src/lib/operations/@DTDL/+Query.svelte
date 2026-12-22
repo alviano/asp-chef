@@ -21,7 +21,7 @@
 	let {
 		id,
 		inputData,
-		options,
+		options = $bindable(),
 		index
 	} = $props();
 	let isProcessing = $state.raw(false);

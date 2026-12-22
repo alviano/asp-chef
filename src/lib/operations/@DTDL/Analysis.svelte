@@ -29,7 +29,7 @@
 
     let {
         id,
-        options,
+        options = $bindable(),
         index,
         add_to_recipe,
         keybinding
@@ -52,7 +52,7 @@
     {#snippet output()}
         <div >
             {#key inputData}
-                <AnalysisView {id} {inputData} {options} {index} />
+                <AnalysisView {id} {inputData} bind:options {index} />
             {/key}
         </div>
     {/snippet}

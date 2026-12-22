@@ -23,7 +23,7 @@ import {
   let {
     id,
     inputData,
-    options,
+    options = $bindable(),
     index
   } = $props();
 
@@ -33,7 +33,6 @@ import {
     // LLM mode
     let textualDescription = $state.raw('');
     // the DTDL sent to the pipeline, so that it is still shown when the view is recreated (on every bake)
-    // svelte-ignore state_referenced_locally
     let generatedDTDL = $state.raw(options.dtdl ?? '');
     let generatedJSON = null;
     let validationResult = $state.raw(null);

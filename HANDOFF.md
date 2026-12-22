@@ -31,14 +31,21 @@ Read it before changing components.
 - Operations receive a reactive view of their options (`reactive_options` in `src/lib/state.svelte.ts`, used by
   `RecipePanel.svelte`); `Recipe.edit_operation` stores a plain `snapshot`. This removes the
   `binding_property_non_reactive` warnings, and `tests/test.Smoke.ts` now fails on that warning.
-- **Not tested as a whole yet**: committed without a full E2E run (type check 0 errors, lint 0 errors, unit tests and
-  build passed; the DTDL test passed and fails on the old code; 8 operations checked for the warning by hand).
-  First thing to do: run `npm run test`, and look in particular at `tests/test.Smoke.ts`, which may reveal operations
-  that still bind to non-reactive state (for example, options of a component not rendered by `RecipePanel`).
+- Operations declare `options = $bindable()` and `RecipePanel.svelte` passes `bind:options` (getter/setter): without
+  it, every `options.x = ...` in an operation warns `ownership_invalid_mutation` (see `SVELTE5_MIGRATION.md`).
+  `tests/test.Smoke.ts` "Editing options" fails on that warning.
+- `src/app.css`: `overflow: hidden` on `html` and `body`, so that popovers (attached to `<body>`) sticking out of the
+  window don't make the page scrollable (horizontal scrollbar when hovering the operations panel).
+- Markdown: `qrcode/1` links are matched by their `href="qrcode"` attribute, not by `${VITE_DOMAIN}/qrcode`, so QR
+  codes are shown whatever the port of the dev server.
+- CSP: `font-src` also allows `data:` (fonts injected by the browser or an extension were reported as violations).
+- Full E2E run with these changes (except the Markdown/CSP fixes, checked by `tests/test.Markdown.ts` afterwards):
+  280 passed, 2 flaky (`OptionEdits` k parameter, `ParseCSV` empty separator: passed on retry and with `retries: 0`
+  when run alone; the machine was loaded by other browser checks).
 
 ## Next steps (decided or proposed)
 
-1. Run the full E2E suite on `dumbo-svelte-0.6` and fix what it finds.
+1. Commit the work in progress on `dumbo-svelte-0.6` (E2E suite passed, see above).
 2. dumbo-svelte 1.0, still to choose (1.0 needs Tailwind 4 + daisyUI 5; Bootstrap's `.modal` and `.tooltip` hide its
    dialogs and tooltips):
    - use 1.0 only for non-visual parts (keybindings, markdown, compression, svelte-sonner snackbar) and replace
@@ -55,9 +62,12 @@ Read it before changing components.
 
 ## Environment
 
-- Install with `npm install --allow-remote=all` (or `npm ci --allow-remote=all`) under npm 12 or later: `xlsx` comes
-  from the SheetJS CDN on purpose (npm stops at 0.18.5, which has known vulnerabilities). Plain `npm ci` deletes
-  `node_modules` and then fails.
+- Install with `npm install --allow-remote=all` (or `npm ci --allow-remote=all`): `xlsx` comes from the SheetJS CDN
+  on purpose (npm stops at 0.18.5, which has known vulnerabilities). Plain `npm ci` deletes `node_modules` and then
+  fails. Node 24.15 or later is required (`isomorphic-dompurify`); npm 11.16 accepts `--allow-remote=all` too.
+  npm blocks the install scripts of `canvas`, `core-js` and `esbuild`: nothing needs them (esbuild works without).
+- After switching branch, check that `node_modules` matches the lockfile (e.g., `dumbo-svelte` 0.6 on this branch):
+  a stale `node_modules` gives type errors on `$keydown` and `Tooltip`, and runs the tests on the old packages.
 - `npm run test` is the real test suite (Playwright, ~280 tests, ~10 minutes); it installs Chromium first.
   The vitest files (`npm run test:unit`) are secondary.
 - Other checks: `npm run check` (0 errors expected), `npm run lint` (0 errors, ~490 warnings), `npm run build`.

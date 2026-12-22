@@ -56,7 +56,7 @@ atom(|L|) :- weighted_literal_tuple(_,L).
 
   let {
     id,
-    options,
+    options = $bindable(),
     index,
     add_to_recipe,
     keybinding
