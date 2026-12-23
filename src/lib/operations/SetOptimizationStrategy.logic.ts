@@ -1,4 +1,4 @@
-import {Option, type OperationContext} from "$lib/core/operation";
+import {Option, type OperationContext, type Options} from "$lib/core/operation";
 import {type Model} from "$lib/core/atoms";
 
 export const algorithms = {
@@ -38,7 +38,7 @@ export const default_extra_options = {
     shrink_limit: Option(0, "The maximum number of conflicts for core shrinking", "number"),
 };
 
-export async function apply(input: Model[], options: any, context: OperationContext): Promise<Model[]> {
+export async function apply(input: Model[], options: Options<typeof default_extra_options>, context: OperationContext): Promise<Model[]> {
     let value = options.algorithm;
     if (value === 'usc,k') {
         value += ',' + options.k_parameter;

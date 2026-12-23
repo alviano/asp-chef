@@ -91,7 +91,9 @@ export class Recipe {
      * Load the operations: their logic (Name.logic.ts), and the components of the operations without a logic module
      * (they register their operation). The other components are loaded when needed (`load_operation_component`).
      */
-    static async load_operation_components(feedback = (processed, total, file, skip, error) => { /* empty */ }) {
+    static async load_operation_components(
+        feedback: (processed: number, total: number, file: string, skip: boolean, error?: string) => void = () => { /* empty */ },
+    ) {
         const prefix = '/src/lib/operations/'.length;
         // eager: the logic modules are small and all needed at startup (one file instead of more than 100 requests);
         // large libraries are imported by them when an operation runs
@@ -147,7 +149,7 @@ export class Recipe {
                     return [name, Option(value, label, type)];
                 });
                 this._operation_default_extra_options.set(this.operation_type_filename(new_key), Object.fromEntries(options));
-            } catch (error) {
+            } catch {
                 await this._new_remote_javascript_operation(value.prefix, value.url, value.code);
                 err = `Oops! Cannot update ${key}... loaded latest fetched version.`;
             }
@@ -157,7 +159,7 @@ export class Recipe {
         this._update_registered_javascript_store();
 
         for (const [key, value] of [...this._remote_recipe_operations.entries()]) {
-            let err = null;
+            const err = null;
             const new_key = await this.new_remote_recipe_operation(
                 value.name,
                 value.url,
@@ -324,7 +326,7 @@ export class Recipe {
         return `&js-${prefix}/${name}`;
     }
 
-    static make_remote_recipe_operation_name(name: string, prefix = "") : string {
+    static make_remote_recipe_operation_name(name: string) : string {
         return `&r/${name}`;
     }
 
@@ -419,10 +421,6 @@ export class Recipe {
 
     static is_remote_recipe_operation(operation: string) {
         return this._remote_recipe_operations.has(operation);
-    }
-
-    static remappable_predicate_in_remove_recipe_operation(operation: string) {
-        return this._remote_recipe_operations.get
     }
 
     static get_remote_javascript_operation(operation: string) {

@@ -8,8 +8,8 @@
 import type { Model } from '$lib/core/atoms';
 import type { Ingredient } from '$lib/core/recipe_format';
 
-export interface DefaultExtraOption {
-    default: any;
+export interface DefaultExtraOption<T = unknown> {
+    default: T;
     description: string;
     type: string;
 }
@@ -17,13 +17,36 @@ export interface DefaultExtraOption {
 /** Default options of an operation; groups of options can be nested (e.g., `at_terms` in IntrospectionTerms). */
 export type DefaultExtraOptions = { [key: string]: DefaultExtraOption | DefaultExtraOptions };
 
-export function Option(default_value: any, description: string, type: string) {
+/**
+ * An option of an operation, with its default value: the type of the value is inferred from the default, with
+ * literals widened (`''` is a string) and `[]` taken as a list of strings (give the type for other lists:
+ * `Option<[string, string][]>([], ...)`).
+ */
+export function Option<T>(default_value: T, description: string, type: string): DefaultExtraOption<Widen<T>> {
     return {
-        default: default_value,
+        default: default_value as Widen<T>,
         description,
         type,
-    } as DefaultExtraOption;
+    };
 }
+
+// a single literal is widened ('' is a string); a union given as type is kept (Option<RequestCache>('default', ...))
+type Widen<T> = [T] extends [unknown[]] ? ([T[number]] extends [never] ? string[] : IsAny<T[number]> extends true ? string[] : T)
+    : [T] extends [boolean] ? boolean
+    : [T] extends [number] ? (IsUnion<T> extends true ? T : number)
+    : [T] extends [string] ? (IsUnion<T> extends true ? T : string)
+    : T;
+// `[]` is never[] in strict mode, any[] otherwise (the project is not strict)
+type IsAny<T> = 0 extends 1 & T ? true : false;
+type IsUnion<T, U = T> = T extends unknown ? ([U] extends [T] ? false : true) : never;
+
+/**
+ * The options of an operation, from its default extra options: `options: Options<typeof default_extra_options>` in
+ * `apply`. The common options (apply, stop, show...) are handled by the pipeline, not by the operation.
+ */
+export type Options<D> = {
+    [K in keyof D]: D[K] extends DefaultExtraOption<infer T> ? T : D[K] extends DefaultExtraOptions ? Options<D[K]> : never;
+};
 
 /** The default values of options (nested groups of options give nested objects). */
 export function get_defaults(options: DefaultExtraOptions): any {

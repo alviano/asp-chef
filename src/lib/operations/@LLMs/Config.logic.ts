@@ -1,4 +1,4 @@
-import {Option, type OperationContext} from "$lib/core/operation";
+import {Option, type OperationContext, type Options} from "$lib/core/operation";
 import {type Model, parse_atom} from "$lib/core/atoms";
 import { LLMs } from '$lib/operations/@LLMs/llms';
 
@@ -12,7 +12,7 @@ export const default_extra_options = {
     predicate: Option('__llms_config__', "The predicate to use for the configuration facts", "predicate_name")
 };
 
-export async function apply(input: Model[], options: any, context: OperationContext): Promise<Model[]> {
+export async function apply(input: Model[], options: Options<typeof default_extra_options>, _context: OperationContext): Promise<Model[]> {
     const facts = [];
     if (options.server) {
         facts.push(

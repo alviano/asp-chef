@@ -1,4 +1,4 @@
-import {Option, type OperationContext} from "$lib/core/operation";
+import {Option, type OperationContext, type Options} from "$lib/core/operation";
 import {type Model, parse_atom} from "$lib/core/atoms";
 import {Base64} from "js-base64";
 import {LLMs} from "$lib/operations/@LLMs/llms";
@@ -52,12 +52,12 @@ async function call_server(context, server_type, server, api_key, endpoint, mode
     return json;
 }
 
-export async function apply(input: Model[], options: any, context: OperationContext): Promise<Model[]> {
+export async function apply(input: Model[], options: Options<typeof default_extra_options>, context: OperationContext): Promise<Model[]> {
     if (!options.config || !options.config || !options.output || (!options.message && !options.system && !options.user && !options.assistant)) {
         return input;
     }
 
-    let res = [];
+    const res = [];
     for (const part of input) {
         try {
             const res_part = [];

@@ -7,9 +7,9 @@
 
     let table = $state.raw();
 
-    let columns = [];
-    let data = [];
-    let options = {};
+    const columns = [];
+    const data = [];
+    const options = {};
 
     function get_value(term) {
         if (term.functor === 'false' || term.functor === 'False') {

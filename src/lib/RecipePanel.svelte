@@ -282,7 +282,13 @@
                         <Button size="sm"
                                 color="secondary"
                                 outline={!ui.show_ingredient_headers}
-                                onclick={(event) => {/** @type {HTMLElement} */ (event.target).id === "number_of_hidden_headers_badge" ? hidden_headers = true : toggle_show_ingredient_headers()}}>
+                                onclick={(event) => {
+                                    if (/** @type {HTMLElement} */ (event.target).id === "number_of_hidden_headers_badge") {
+                                        hidden_headers = true;
+                                    } else {
+                                        toggle_show_ingredient_headers();
+                                    }
+                                }}>
                             <Icon name="arrow-down-up" />
                             <Badge id="number_of_hidden_headers_badge">{$recipe ? Recipe.number_of_hidden_headers : 0}</Badge>
                         </Button>

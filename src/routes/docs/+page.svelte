@@ -43,7 +43,7 @@
     {#if operations === null}
         <em>Loading operations...</em>
     {:else}
-        {#each operations as operation, index}
+        {#each operations as operation, index (operation)}
             <div class="mb-2">
                 <h2>{operation}</h2>
                 {@html docs[index]}

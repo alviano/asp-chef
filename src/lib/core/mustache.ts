@@ -45,7 +45,7 @@ export class MustacheEngine {
             throw new Error(`#${index}. Parse Error: ${e.message}`);
         }
 
-        let buffer = [];
+        const buffer = [];
         const persistent_atoms = [];
 
         for (const node of ast.body) {

@@ -43,7 +43,7 @@
     function match(atom) {
         try {
             return atom.str.match(new RegExp(options.search, 'i'));
-        } catch (error) {
+        } catch {
             return true;
         }
     }
@@ -75,7 +75,7 @@
                 </InputGroup>
             {/if}
             <div class="m-1" style="overflow-y: auto;">
-                {#each models as model, model_index}
+                {#each models as model, model_index (model_index)}
                     {#if !options.hide_model_index}
                         <h6 class="text-center">Model #{model_index + 1}</h6>
                     {/if}
@@ -96,7 +96,7 @@
                                             </ButtonGroup>
                                         </Popover>
                                     </th>
-                                    {#each argument_indices(model) as arg_index}
+                                    {#each argument_indices(model) as arg_index, item_index (item_index)}
                                         <th>
                                             <Popover block title="Sort by argument #{arg_index + 1}" value="Add a Sort operation before this ingredient.">
                                                 <ButtonGroup class="align-content-center">
@@ -120,12 +120,12 @@
                                     <td>EMPTY</td>
                                 </tr>
                             {:else}
-                                {#each model as atom}
+                                {#each model as atom, item_index (item_index)}
                                     {#if match(atom)}
                                         <tr>
                                             <td><code>{atom.predicate || 'CONSTANT'}</code></td>
                                             {#if atom.terms}
-                                                {#each atom.terms as term}
+                                                {#each atom.terms as term, item_index (item_index)}
                                                     <td><code>{term.str}</code></td>
                                                 {/each}
                                             {:else if atom.string !== undefined || atom.number !== undefined}

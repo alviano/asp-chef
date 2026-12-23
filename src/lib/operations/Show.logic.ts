@@ -1,4 +1,4 @@
-import {Option, type OperationContext} from "$lib/core/operation";
+import {Option, type OperationContext, type Options} from "$lib/core/operation";
 import {type Model, parse_atoms} from "$lib/core/atoms";
 
 export const operation = "Show";
@@ -7,7 +7,7 @@ export const default_extra_options = {
     rules: Option('', "ASP rules to filter or modify the output (e.g., #show p/1)", "string"),
 };
 
-export async function apply(input: Model[], options: any, context: OperationContext): Promise<Model[]> {
+export async function apply(input: Model[], options: Options<typeof default_extra_options>, context: OperationContext): Promise<Model[]> {
     const mapper = atom => atom.str + '.';
     const res = [];
     for (const part of input) {

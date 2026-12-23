@@ -1,4 +1,4 @@
-import {Option, type OperationContext} from "$lib/core/operation";
+import {Option, type OperationContext, type Options} from "$lib/core/operation";
 import {type Model, parse_atom} from "$lib/core/atoms";
 import {Base64} from "js-base64";
 
@@ -23,7 +23,7 @@ export function pack_apply_template(template, predicate_mapping) {
     }
 }
 
-export async function apply(input: Model[], options: any, context: OperationContext): Promise<Model[]> {
+export async function apply(input: Model[], options: Options<typeof default_extra_options>, context: OperationContext): Promise<Model[]> {
     await context.show(input, options);
 
     if (!options.template_name || !options.output_predicate) {

@@ -31,7 +31,7 @@
     } = $props();
 
     let templates = $state.raw([]);
-    let doc = '';
+    const doc = '';
     let predicate_mapping = $state([]);
     let localCustomTemplates = $state(new Map());
 
@@ -152,13 +152,13 @@
         />
     </InputGroup>
     <InputGroup class="overflow-auto pt-1" style="max-height: 10em">
-        {#each templates.filter(template => template.match(new RegExp(options.filter, 'i'))) as template}
+        {#each templates.filter(template => template.match(new RegExp(options.filter, 'i'))) as template, item_index (item_index)}
              <InputGroup class="ps-2">
                  <Input type="radio" bind:group={options.template_name} value={template} label={template} onchange={() => add_predicates_of_template(options.template_name)} />
              </InputGroup>
         {/each}
         {#if localCustomTemplates.size > 0}
-            {#each Array.from(localCustomTemplates.entries()) as [key, template]}
+            {#each Array.from(localCustomTemplates.keys()) as key (key)}
                 <InputGroup class="ps-2">
                     <Input type="radio" bind:group={options.template_name} value={key} label={key} onchange={() => add_predicates_of_template(options.template_name)} />
                 </InputGroup>
@@ -173,7 +173,7 @@
         </Button>
     </InputGroup>
     <InputGroup>
-        {#each predicate_mapping as [predicate, new_name], index}
+        {#each predicate_mapping as [predicate, new_name], index (index)}
             <InputGroup>
                 <InputGroupText></InputGroupText>
                 <Input value={predicate} disabled={true} />

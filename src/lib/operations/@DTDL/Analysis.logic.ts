@@ -1,6 +1,5 @@
-import {Option, type OperationContext} from "$lib/core/operation";
+import {Option, type OperationContext, type Options} from "$lib/core/operation";
 import {type Model} from "$lib/core/atoms";
-import { Base64 } from 'js-base64';
 
 export const operation = '@DTDL/Analysis';
 export const default_extra_options = {
@@ -8,9 +7,8 @@ export const default_extra_options = {
     prefix: Option('', "Prefix to add to all output lines (e.g., for better formatting in the console)", "string"),
 };
 
-export async function apply(input: Model[], options: any, context: OperationContext): Promise<Model[]> {
+export async function apply(input: Model[], options: Options<typeof default_extra_options>, context: OperationContext): Promise<Model[]> {
     await context.show(input);
-    return options.echo
-        ? input
-        : input.map((model) => model.filter((atom) => atom.predicate !== options.predicate));
+    // the content is always removed (the operation has no option `echo`, which was always undefined)
+    return input.map((model) => model.filter((atom) => atom.predicate !== options.predicate));
 }

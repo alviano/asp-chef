@@ -51,7 +51,7 @@
 <Operation {id} {operation} {options} {index} {default_extra_options} {add_to_recipe} {keybinding}>
     <div class="m-3">
         <Label>Excluded predicates</Label>
-        {#each input_predicates as predicate}
+        {#each input_predicates as predicate (predicate)}
             <div role="button" tabindex="0" onclick={() => toggle_predicate(predicate)} onkeydown={() => {}}>
                 <InputGroup>
                     <Input type="switch" checked={options.ignored_predicates.includes(predicate)} />

@@ -13,8 +13,8 @@
         configuration_atom,
         multistage,
         data,
-        on_ok = (data) => {},
-        on_clear = (data) => {}
+        on_ok = (_data) => {},
+        on_clear = (_data) => {}
     } = $props();
 
     let survey_container = $state.raw();

@@ -27,7 +27,7 @@
         try {
             const hash = new URL(recipe_url).hash;
             return `/safe-open${hash}`;
-        } catch (error) {
+        } catch {
             Utils.snackbar("Invalid URL");
         }
     }

@@ -2,9 +2,9 @@
 import { ServiceWorkerMLCEngineHandler } from '@mlc-ai/web-llm';
 
 // 1. Give Web-LLM its native handler. It will intercept standard postMessages.
-let handler: ServiceWorkerMLCEngineHandler | undefined;
+let _handler: ServiceWorkerMLCEngineHandler | undefined;
 try {
-  handler = new ServiceWorkerMLCEngineHandler();
+  _handler = new ServiceWorkerMLCEngineHandler();
 } catch (e) {
   console.error('AI Handler initialization failed:', e);
 }

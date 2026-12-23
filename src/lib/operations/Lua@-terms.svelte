@@ -37,7 +37,7 @@
     </InputGroup>
     <div style="height: {options.height}px; overflow-y: auto" data-testid="Lua-content">
         <CodeMirror bind:value={options.content}
-                    placeholder={`One or more lines...`}
+                    placeholder="One or more lines..."
                     lineWrapping={true}
                     onchange={edit}
         />

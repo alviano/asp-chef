@@ -112,7 +112,7 @@
     </InputGroup>
     {#snippet output()}
         <div  style="height: {options.height}px; overflow-y: auto" data-testid="Documentation-content" bind:this={output_div}>
-            {#each templates.filter(template => template.match(new RegExp(options.filter, 'i'))) as template}
+            {#each templates.filter(template => template.match(new RegExp(options.filter, 'i'))) as template, item_index (item_index)}
                 <div style="margin: 0.5em">
                     <h2>{template}</h2>
                     {@html Utils.render_markdown(Dumbo.core_template_documentation(template))}
@@ -125,7 +125,7 @@
             {/each}
             {#if localCustomTemplates.size > 0}
                 <h1>Custom Templates</h1>
-                {#each Array.from(localCustomTemplates.entries()) as [key, template]}
+                {#each Array.from(localCustomTemplates.entries()) as [key, template] (key)}
                     <div style="margin: 0.5em">
                         <h3>{key}</h3>
                         {@html Utils.render_markdown(template.documentation)}

@@ -28,7 +28,7 @@
 <Operation {id} {operation} {options} {index} {default_extra_options} {add_to_recipe} {keybinding}>
     <div class="m-3">
         <Input type="select" bind:value={options.value} onchange={edit}>
-            {#each Object.keys(values) as key}
+            {#each Object.keys(values) as key (key)}
                 <option value={key}>{key}: {values[key]}</option>
             {/each}
         </Input>

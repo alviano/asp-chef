@@ -1,4 +1,4 @@
-import {Option, type OperationContext} from "$lib/core/operation";
+import {Option, type OperationContext, type Options} from "$lib/core/operation";
 import {type Model} from "$lib/core/atoms";
 
 export const operation = "Restore";
@@ -7,9 +7,9 @@ export const default_extra_options = {
     echo: Option(false, "Include the current input models in the output (concatenated)", "boolean"),
 };
 
-export async function apply(input: Model[], options: any, context: OperationContext): Promise<Model[]> {
+export async function apply(input: Model[], options: Options<typeof default_extra_options>, context: OperationContext): Promise<Model[]> {
     try {
-        let restored = context.store.get(options.store);
+        const restored = context.store.get(options.store);
         return options.echo ?
             input.flatMap(part => restored.map(restored_part => [...part, ...restored_part])) :
             restored;

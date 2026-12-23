@@ -1,4 +1,4 @@
-import {Option, type OperationContext} from "$lib/core/operation";
+import {Option, type OperationContext, type Options} from "$lib/core/operation";
 import {type Model, parse_atoms} from "$lib/core/atoms";
 import {Base64} from "js-base64";
 import {consts} from "$lib/consts";
@@ -12,7 +12,7 @@ export const default_extra_options = {
 
 export const CDN_JSDELIVER_DOMAIN = consts.CDN_JSDELIVER_DOMAIN;
 
-export async function apply(input: Model[], options: any, context: OperationContext): Promise<Model[]> {
+export async function apply(input: Model[], options: Options<typeof default_extra_options>, context: OperationContext): Promise<Model[]> {
     if (options.url === '') {
         return input;
     } else  if (!options.url.startsWith(`${CDN_JSDELIVER_DOMAIN}/`)) {

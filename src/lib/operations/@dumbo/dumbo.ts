@@ -54,7 +54,7 @@ export class Dumbo {
     public static core_template_documentation(template: string) {
         try {
             return this.__core_templates.get(template).documentation;
-        } catch (e) {
+        } catch {
             return "";
         }
     }
@@ -62,7 +62,7 @@ export class Dumbo {
     public static core_template_predicates(template: string) {
         try {
             return this.__core_templates.get(template).predicates;
-        } catch (e) {
+        } catch {
             return [];
         }
     }
@@ -70,7 +70,7 @@ export class Dumbo {
     public static core_template_program(template: string) {
         try {
             return this.__core_templates.get(template).program;
-        } catch (e) {
+        } catch {
             return [];
         }
     }

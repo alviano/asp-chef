@@ -1,4 +1,4 @@
-import {Option, type OperationContext} from "$lib/core/operation";
+import {Option, type OperationContext, type Options} from "$lib/core/operation";
 import {type Model} from "$lib/core/atoms";
 import sortBy from 'lodash/sortBy';
 
@@ -8,7 +8,7 @@ export const default_extra_options = {
     descending: Option(false, "Whether to sort in descending order", "boolean"),
 };
 
-export async function apply(input: Model[], options: any, context: OperationContext): Promise<Model[]> {
+export async function apply(input: Model[], options: Options<typeof default_extra_options>, _context: OperationContext): Promise<Model[]> {
     const comparator = options.sort_index === 0 ?
         [atom => atom.predicate] :
         [atom => {

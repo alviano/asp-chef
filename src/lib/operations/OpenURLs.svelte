@@ -21,7 +21,7 @@
         keybinding
     } = $props();
 
-    let urls = $state([]);
+    const urls = $state([]);
 
     function edit() {
         Recipe.edit_operation(id, index, options);
@@ -56,7 +56,7 @@
     </InputGroup>
     {#snippet output()}
         <div >
-            {#each urls as url}
+            {#each urls as url, item_index (item_index)}
                 <Button block href={url} target="_blank">
                     Open {url.substring(0, 50) + (url.length > 50 ? '...' : '')}
                 </Button>

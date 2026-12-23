@@ -45,7 +45,7 @@
     </InputGroup>
     <div style="height: {options.height}px; overflow-y: auto" data-testid="Confetti-code">
         <CodeMirror bind:value={options.config}
-                    placeholder={`A JSON configuration object...`}
+                    placeholder="A JSON configuration object..."
                     lineWrapping={true}
                     onchange={edit}
         />

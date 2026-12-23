@@ -13,7 +13,6 @@ import AsyncLock from 'async-lock';
 import ClingoWorker from '$lib/clingo.worker?worker';
 import JavascriptWorker from '$lib/javascript.worker?worker';
 import {settings, ui} from "$lib/state.svelte";
-import { Base64 } from 'js-base64';
 import { v4 as uuidv4 } from 'uuid';
 
 
@@ -161,12 +160,12 @@ export class Utils {
             if (settings.clingo_remote_on) {
                 await this.__remote_clingo_terminate();
             }
-        } catch (error) {
+        } catch {
             /* empty */
         }
         try {
             this._clingo_reject(message);
-        } catch (error) {
+        } catch {
             /* empty */
         }
     }
@@ -428,16 +427,16 @@ export class Utils {
         function formatArgs(args) {
             if (args.length === 0) return [];
 
-            let output = [];
-            let styles = [''];
-            let mainString = args[0]; // Base string
+            const output = [];
+            const styles = [''];
+            const mainString = args[0]; // Base string
             let argIndex = 1; // Track argument position
 
             if (typeof mainString !== 'string') {
                 return args.map((arg) => ({ text: JSON.stringify(arg, null, 2), style: '' }));
             }
 
-            let formattedString = mainString.replace(/%([sdfoOc])/gs, (match, specifier) => {
+            const formattedString = mainString.replace(/%([sdfoOc])/gs, (match, specifier) => {
                 if (argIndex >= args.length) return match; // No corresponding argument
 
                 let replacement;
@@ -468,7 +467,7 @@ export class Utils {
                 return replacement;
             });
 
-            let parts = formattedString.split('%c');
+            const parts = formattedString.split('%c');
             let styleIndex = 0;
 
             parts.forEach((part) => {
@@ -516,7 +515,7 @@ export class Utils {
 
     static async download(obj, filename) {
         let dataStr = '';
-        let type = filename.endsWith('.json') ? 'json' : 'yaml';
+        const type = filename.endsWith('.json') ? 'json' : 'yaml';
 
         if (type === 'json') {
             dataStr =

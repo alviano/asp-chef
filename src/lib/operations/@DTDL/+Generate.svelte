@@ -34,7 +34,6 @@ import {
     let textualDescription = $state.raw('');
     // the DTDL sent to the pipeline, so that it is still shown when the view is recreated (on every bake)
     let generatedDTDL = $state.raw(options.dtdl ?? '');
-    let generatedJSON = null;
     let validationResult = $state.raw(null);
     let aspConstraints = $state.raw('');
     let qualityScore = $state.raw(null);
@@ -55,7 +54,7 @@ import {
     // Schema mode
     let jsonSchemaInput = $state.raw('');
 
-    let default_config = {
+    const default_config = {
         model: 'qwen/qwen2.5-coder-7b-instruct',
         temperature: 0,
         stream_usage: false,
@@ -140,7 +139,7 @@ import {
 
         try {
             actual_config.api_key = await LLMs.access_api_key(actual_config.server, Utils.ask);
-        } catch (error) {
+        } catch {
             Utils.snackbar(
                 `[DTDL/Generate] Failed to access API key for server ${actual_config.server}. Please make sure you have set it up correctly.`
             );
@@ -215,7 +214,6 @@ import {
         }
         isProcessing = true;
         generatedDTDL = '';
-        generatedJSON = null;
         validationResult = null;
         aspConstraints = '';
         qualityScore = null;
@@ -231,7 +229,6 @@ import {
 
             // Phase 3: LLM JSON Generation
             const dtdlJSON = await generateDTDLJSON(extractionResult, constraints);
-            generatedJSON = dtdlJSON;
             generatedDTDL = JSON.stringify(dtdlJSON, null, 2);
 
             // Phase 4: Validation
@@ -306,7 +303,7 @@ Extract only what is explicitly mentioned. Do not add extra features.`;
         let extracted;
         try {
             extracted = await Utils.parse_relaxed_json(jsonString);
-        } catch (relaxedError) {
+        } catch {
             try {
                 extracted = JSON.parse(jsonString);
             } catch (parseError) {
@@ -334,7 +331,7 @@ Extract only what is explicitly mentioned. Do not add extra features.`;
             }
             const suggestions = result.Call?.[0]?.Witnesses?.[0]?.Value || [];
             return formatConstraintOutput(suggestions);
-        } catch (error) {
+        } catch {
             return 'No constraints applied';
         }
     }
@@ -507,7 +504,7 @@ ${constraints}`;
         try {
 
             dtdlJSON = await Utils.parse_relaxed_json(jsonString);
-        } catch (relaxedError) {
+        } catch {
 
             try {
                 dtdlJSON = JSON.parse(jsonString);
@@ -602,7 +599,7 @@ completeness_score(Score) :-
                     qualityScore = parseInt(match[1]);
                 }
             }
-        } catch (error) {
+        } catch {
             qualityScore = null;
         }
     }
@@ -641,7 +638,6 @@ completeness_score(Score) :-
 
         isProcessing = true;
         generatedDTDL = '';
-        generatedJSON = null;
         validationResult = null;
 
         try {
@@ -694,7 +690,6 @@ completeness_score(Score) :-
                     templateParams.description || `${templates[selectedTemplate].name} interface`,
                 contents: contents
             };
-            generatedJSON = [dtdl];
             generatedDTDL = JSON.stringify(dtdl, null, 2);
             await validateDTDL(generatedDTDL);
             await checkQuality(generatedDTDL);
@@ -716,7 +711,6 @@ completeness_score(Score) :-
 
         isProcessing = true;
         generatedDTDL = '';
-        generatedJSON = null;
         validationResult = null;
 
         try {
@@ -762,7 +756,6 @@ completeness_score(Score) :-
                 contents: contents
             };
 
-            generatedJSON = [dtdl];
             generatedDTDL = JSON.stringify(dtdl, null, 2);
 
 
@@ -894,7 +887,7 @@ completeness_score(Score) :-
             <div class="mb-3">
                 <small style="color: #6c757d;">Example descriptions:</small>
                 <div class="d-flex flex-wrap gap-2 mt-1">
-                    {#each exampleDescriptions as example}
+                    {#each exampleDescriptions as example, item_index (item_index)}
                         <Button
                             size="sm"
                             color="secondary"
@@ -999,7 +992,7 @@ completeness_score(Score) :-
             <div class="mb-3">
                 <Label>Select Template:</Label>
                 <div class="d-flex gap-2 mb-3">
-                    {#each Object.entries(templates) as [key, template]}
+                    {#each Object.entries(templates) as [key, template] (key)}
                         <Button
                             color={selectedTemplate === key ? 'primary' : 'outline-secondary'}
                             onclick={() => loadTemplate(key)}
@@ -1071,7 +1064,7 @@ completeness_score(Score) :-
                                 Add
                             </Button>
                         </div>
-                        {#each templateParams.telemetries as tel, i}
+                        {#each templateParams.telemetries as tel, i (i)}
                             <div class="row mb-2">
                                 <div class="col-md-3">
                                     <Input
@@ -1143,7 +1136,7 @@ completeness_score(Score) :-
                                 Add
                             </Button>
                         </div>
-                        {#each templateParams.properties as prop, i}
+                        {#each templateParams.properties as prop, i (i)}
                             <div class="row mb-2">
                                 <div class="col-md-3">
                                     <Input
@@ -1224,7 +1217,7 @@ completeness_score(Score) :-
                                 Add
                             </Button>
                         </div>
-                        {#each templateParams.commands as cmd, i}
+                        {#each templateParams.commands as cmd, i (i)}
                             <div class="row mb-2">
                                 <div class="col-md-5">
                                     <Input

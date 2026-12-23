@@ -11,7 +11,7 @@
 </script>
 
 <script>
-    import {Badge, Button, Icon, Input, InputGroup, InputGroupText} from "$lib/ui";
+    import {Button, Icon, Input, InputGroup, InputGroupText} from "$lib/ui";
     import Operation from "$lib/Operation.svelte";
     import {onMount} from "svelte";
     import Popover from "$lib/Popover.svelte";
@@ -38,7 +38,7 @@
     function normalized_recipe_url(recipe_url) {
         try {
             return consts.DOMAIN + '#' + new URL(recipe_url).hash.slice(1);
-        } catch (error) {
+        } catch {
             return '';
         }
     }
@@ -204,7 +204,7 @@
         {/if}
     </InputGroup>
     <InputGroup>
-        {#each predicate_mapping as [predicate, source], index}
+        {#each predicate_mapping as [predicate, source], index (index)}
             <InputGroup>
                 <InputGroupText></InputGroupText>
                 <Input type="text"
@@ -252,7 +252,7 @@
                 <Popover title="Ingredients in the Recipe">
                     {#snippet value()}
                                         <div >
-                            {#each ingredients as ingredient, index}
+                            {#each ingredients as ingredient, index (index)}
                                 <span>
                                     #{index + 1}. {ingredient.operation}
                                     {#if !ingredient.options.apply}
@@ -274,7 +274,7 @@
     {#snippet output()}
         <div >
             {#key ingredients}
-                {#each ingredients as item}
+                {#each ingredients as item, item_index (item_index)}
                     {#if Recipe.is_remote_javascript_operation(item.operation)}
                         <Javascript remote_name={item.operation} id={item.id} options={leave_only_side_output(item.options)} {index} add_to_recipe={undefined} keybinding={undefined} />
                     {:else if Recipe.is_remote_recipe_operation(item.operation)}

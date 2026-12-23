@@ -1,4 +1,4 @@
-import {Option, type OperationContext} from "$lib/core/operation";
+import {Option, type OperationContext, type Options} from "$lib/core/operation";
 import {type Model} from "$lib/core/atoms";
 
 export const values = {
@@ -17,7 +17,7 @@ export const default_extra_options = {
     value: Option('all', "How to transform extended rules in Clingo (e.g., all, none, body)", Object.keys(values).join('|')),
 };
 
-export async function apply(input: Model[], options: any, context: OperationContext): Promise<Model[]> {
+export async function apply(input: Model[], options: Options<typeof default_extra_options>, context: OperationContext): Promise<Model[]> {
     context.config.change_clingo_option('--trans-ext=', options.value);
     return input;
 }

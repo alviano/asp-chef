@@ -7,7 +7,6 @@
 </script>
 
 <script>
-    import {Recipe} from "$lib/recipe";
     import {Button, Icon, Input, InputGroup, InputGroupText} from "$lib/ui";
     import Operation from "$lib/Operation.svelte";
     import {Tooltip} from "dumbo-svelte";
@@ -20,10 +19,6 @@
         add_to_recipe,
         keybinding
     } = $props();
-
-    function edit() {
-        Recipe.edit_operation(id, index, options);
-    }
 
     async function copy_to_clipboard() {
         await navigator.clipboard.writeText(id);

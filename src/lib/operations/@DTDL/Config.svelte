@@ -8,7 +8,6 @@
 </script>
 
 <script>
-    import { DTDL } from '$lib/operations/@DTDL/dtdl';
     import {Recipe} from "$lib/recipe";
     import { Input, InputGroup, InputGroupText, Modal, ModalBody, ModalHeader } from '$lib/ui';
     import Operation from '$lib/Operation.svelte';

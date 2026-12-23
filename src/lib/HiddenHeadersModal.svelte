@@ -19,7 +19,7 @@
 <Modal isOpen={open} {toggle}>
     <ModalHeader {toggle}>Ingredient Header Bars</ModalHeader>
     <ModalBody>
-        {#each $recipe as ingredient, index}
+        {#each $recipe as ingredient, index (ingredient.id)}
             <Button
                     block
                     outline={ingredient.options.hide_header}

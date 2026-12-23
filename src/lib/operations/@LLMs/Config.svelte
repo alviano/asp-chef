@@ -42,7 +42,7 @@
             onchange={edit}
             data-testid="@LLMs/Config-server-type"
         >
-            {#each LLMs.SERVER_TYPES() as type}
+            {#each LLMs.SERVER_TYPES() as type (type)}
                 <option>{type}</option>
             {/each}
         </Input>

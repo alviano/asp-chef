@@ -5,7 +5,6 @@
     import { AIAssistantUtils } from "./ai_assistant";
     import {ui} from "$lib/state.svelte";
 
-
     // the logic of the operation is in LocalAIAssistant.logic.ts
     import * as logic from "./LocalAIAssistant.logic";
     const operation = logic.operation;
@@ -47,6 +46,7 @@
 </script>
 
 <script>
+    import {track} from "$lib/track";
 
     import { onMount, onDestroy, tick, untrack } from "svelte";
     import { Button, Input, InputGroup, InputGroupText, Progress, Collapse } from "$lib/ui";
@@ -79,17 +79,8 @@
     let modelDropdownElement = $state.raw();
     let modelSearch = $state.raw(options?.model ?? "");
 
-    let input_of_operation = [];
-
-    // the input, shown by the logic of the operation
-    $effect(() => Recipe.show_in_view(id, (input) => {
-        input_of_operation = input;
-    }));
-
-
-
-
-
+    // the view does not use the input shown by the logic, but registers (otherwise the input is kept for it)
+    $effect(() => Recipe.show_in_view(id, () => {}));
 
     function editMessage(index) {
         ({ editingIndex, editingContent } = cl.editMessage(index));
@@ -253,7 +244,7 @@
                     try {
                         const registrations = await navigator.serviceWorker.getRegistrations();
 
-                        for (let registration of registrations) {
+                        for (const registration of registrations) {
                             await registration.unregister();
                         }
 
@@ -405,7 +396,7 @@
     }
     let cl = $derived(AIAssistantUtils.common_logic(messages, userInput, isGeneratingLocally, interactionCount, generate_response));
     $effect.pre(() => {
-        options; isModelDropdownOpen;  // dependencies of the legacy `$:` statement
+        track(options, isModelDropdownOpen);  // dependencies of the legacy `$:` statement
         untrack(() => {
             if (options?.model !== modelSearch && !isModelDropdownOpen) {
                 modelSearch = options?.model ?? "";
@@ -419,7 +410,7 @@
         )
         : availableModels);
     $effect.pre(() => {
-        filteredModels;  // dependencies of the legacy `$:` statement
+        track(filteredModels);  // dependencies of the legacy `$:` statement
         untrack(() => {
             if (highlightedModelIndex >= filteredModels.length) {
                 highlightedModelIndex = filteredModels.length - 1;
@@ -564,7 +555,7 @@
                             class="model-autocomplete shadow-sm bg-white rounded-3"
                         >
                             {#if filteredModels.length > 0}
-                                {#each filteredModels as modelName, modelIndex}
+                                {#each filteredModels as modelName, modelIndex (modelIndex)}
                                     <button
                                         type="button"
                                         class="model-autocomplete-item"

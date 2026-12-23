@@ -120,7 +120,7 @@
     />
 </Popover>
 <div {style}>
-    {#each operations as operation, number}
+    {#each operations as operation, number (operation)}
         {#if Recipe.is_remote_javascript_operation(operation)}
             <Javascript id={undefined} options={undefined} {index} add_to_recipe={undefined}
                     keybinding={keybinding(number, filter_focused)} remote_name={operation} />

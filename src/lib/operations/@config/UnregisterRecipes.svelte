@@ -7,6 +7,7 @@
 </script>
 
 <script>
+    import {track} from "$lib/track";
     import {Recipe} from "$lib/recipe";
     import {untrack} from "svelte";
     import {Button, Input, InputGroup, InputGroupText} from "$lib/ui";
@@ -46,7 +47,7 @@
         });
     }
     $effect.pre(() => {
-        filter;  // dependencies of the legacy `$:` statement
+        track(filter);  // dependencies of the legacy `$:` statement
         untrack(() => {
             get_operations();
         });
@@ -63,7 +64,7 @@
     </InputGroup>
     {#snippet output()}
         <div >
-            {#each operations as operation}
+            {#each operations as operation (operation)}
                 <InputGroup>
                     <Input readonly value={operation} />
                     <Button onclick={() => unregister(operation)}>Unregister</Button>

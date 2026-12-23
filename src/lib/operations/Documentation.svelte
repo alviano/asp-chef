@@ -17,14 +17,14 @@
     Recipe.register_operation_type(operation, async (input, options, index, id) => {
         try {
             await listeners.get(id)(input, options);
-        } catch (error) { /* component not mounted, possibly because of headless mode */ }
+        } catch { /* component not mounted, possibly because of headless mode */ }
 
         if (!options.output_predicate) {
             return input;
         }
 
         const new_atoms = [];
-        for (let operation of Recipe.operations(options.filter)) {
+        for (const operation of Recipe.operations(options.filter)) {
             const doc = await Recipe.operation_doc(operation, false, !options.html, options.show_schema);
             const content = Base64.encode(
                 options.html ? `<h2>${operation}</h2>\n${doc}` : `## ${operation}\n\n${doc}`
@@ -106,7 +106,7 @@
     </InputGroup>
     {#snippet output()}
         <div  style="height: {options.height}px; overflow-y: auto" data-testid="Documentation-content" bind:this={output_div}>
-            {#each operations as operation, index}
+            {#each operations as operation, index (operation)}
                 <div style="margin: 0.5em">
                     <h2>{operation}</h2>
                     {@html docs[index]}

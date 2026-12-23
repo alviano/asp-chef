@@ -1,4 +1,4 @@
-import {Option, type OperationContext} from "$lib/core/operation";
+import {Option, type OperationContext, type Options} from "$lib/core/operation";
 import {type Model, parse_atoms} from "$lib/core/atoms";
 import {Dumbo} from "$lib/operations/@dumbo/dumbo";
 import {Base64} from "js-base64";
@@ -11,7 +11,7 @@ export const default_extra_options = {
     bound_multiplier: Option(0, "Number multiplied with lower and upper bounds before rounding to integer (0 for real values between 0 and 1)", "number"),
 };
 
-export async function apply(input: Model[], options: any, context: OperationContext): Promise<Model[]> {
+export async function apply(input: Model[], options: Options<typeof default_extra_options>, context: OperationContext): Promise<Model[]> {
     const res = [];
     for (const part of input) {
         try {

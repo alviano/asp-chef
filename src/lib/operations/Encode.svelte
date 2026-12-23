@@ -58,14 +58,14 @@
                placeholder="language"
                onchange={edit}
         >
-            {#each languages.keys() as language}
+            {#each languages.keys() as language (language)}
                 <option value={language}>{language}</option>
             {/each}
         </Input>
     </InputGroup>
     <div style="height: {options.height}px; overflow-y: auto" data-testid="Encode-content">
         <CodeMirror bind:value={options.content}
-                    placeholder={`One or more lines...`}
+                    placeholder="One or more lines..."
                     lineWrapping={true}
                     extensions={options.language && languages.has(options.language) ? [languages.get(options.language)] : []}
                     onchange={edit}

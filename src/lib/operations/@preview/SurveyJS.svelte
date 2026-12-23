@@ -7,7 +7,6 @@
 </script>
 
 <script>
-    import {Base64} from "js-base64";
     import {Recipe} from "$lib/recipe";
     import {Button, Input, InputGroup, InputGroupText} from "$lib/ui";
     import Operation from "$lib/Operation.svelte";
@@ -119,12 +118,12 @@
     <!--            </ButtonGroup>-->
     <!--        </InputGroup>-->
             <div class="m-1" style="overflow-y: auto;">
-                {#each models as model, model_index}
+                {#each models as model, model_index (model_index)}
                     {#if options.show_model_index}
                         <h6 class="text-center">Model #{model_index + 1}</h6>
                     {/if}
                     {#key model}
-                        {#each model.filter(atom => atom.predicate === options.predicate) as configuration, configuration_index}
+                        {#each model.filter(atom => atom.predicate === options.predicate) as configuration, configuration_index (configuration_index)}
                                 <!--input="{options.data[options.instance_index]?.value}"-->
                             <SurveyJS
                                 part={model}

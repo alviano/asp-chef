@@ -1,4 +1,4 @@
-import {Option, type OperationContext} from "$lib/core/operation";
+import {Option, type OperationContext, type Options} from "$lib/core/operation";
 import {type Model, parse_atoms} from "$lib/core/atoms";
 
 export const operation = "Split";
@@ -6,7 +6,7 @@ export const default_extra_options = {
     predicate: Option('__model__', "Predicate to split models by (models will be grouped by its second term)", "predicate_name"),
 };
 
-export async function apply(input: Model[], options: any, context: OperationContext): Promise<Model[]> {
+export async function apply(input: Model[], options: Options<typeof default_extra_options>, context: OperationContext): Promise<Model[]> {
     const res = [];
     for (let part_index = 0; part_index < input.length; part_index++) {
         const part = input[part_index];

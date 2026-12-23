@@ -219,9 +219,25 @@ Measured as in step 5b (median of 5):
 - `tests/test.Recipe.ts` stays browser-only: implode/explode are buttons of the component; nested recipes are tested
   in Node in `src/lib/node/runner.test.ts`.
 
+## Code quality (`refactor/code-quality`)
+
+Lint warnings 584 → 125, no errors:
+- The options of an operation are typed from its defaults: `apply(input, options: Options<typeof
+  default_extra_options>, context)`. `Option` infers the type of an option from its default (`''` is a string, `[]`
+  a list of strings); give it for other values: `Option<[string, string][]>([], ...)`, `Option<RequestCache>(...)`.
+  Type tests: `core/operation.types.test.ts`. In unit tests, `options_of(default_extra_options, {...})` gives full
+  options. Typing found options read but never declared (JSON Path `number`/`raises`, DTDL Analysis/Debug `echo`):
+  they were always undefined; the code now says what it did.
+- Every `{#each}` has a key: the value for lists unique by construction (predicates, operation names, object keys),
+  the ingredient id for the recipe, the index otherwise (same behavior as before).
+- `_` marks what is unused on purpose (ESLint ignores it); unused imports, variables and dead functions removed
+  (`Recipe.remappable_predicate_in_remove_recipe_operation`, which returned a function instead of calling it).
+- Effects that read values only to depend on them use `track(...)` (`$lib/track.ts`).
+
 ## Open items
 
-- Lint: 0 errors, ~580 warnings.
+- Lint: 0 errors, 125 warnings: 64 `any` in shared code (`dtdl.ts`, `recipe.ts`, `recipe_format.ts`...), 19
+  `{@html}` (Markdown, sanitized), and a few small ones.
 
 ## Known gaps
 

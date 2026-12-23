@@ -1,4 +1,5 @@
 <script>
+    import {track} from "$lib/track";
     import {untrack} from "svelte";
     import { Utils } from "$lib/utils";
     import { AIAssistantUtils } from "./ai_assistant";
@@ -38,14 +39,14 @@
     let chat_box = $state.raw();
 
     $effect.pre(() => {
-        chat_box;  // dependencies of the legacy `$:` statement
+        track(chat_box);  // dependencies of the legacy `$:` statement
         untrack(() => {
             chatContainer = chat_box;
         });
     });
 
     $effect.pre(() => {
-        chat_box; messages;  // dependencies of the legacy `$:` statement
+        track(chat_box, messages);  // dependencies of the legacy `$:` statement
         untrack(() => {
             if (chat_box && messages) {
                 setTimeout(() => {
@@ -129,7 +130,7 @@
         </div>
     {/if}
 
-    {#each messages as msg, i}
+    {#each messages as msg, i (i)}
         <div class="message-container d-flex flex-column">
             {#if msg.content.startsWith('SYSTEM:') && msg.role === 'user'}
                 <div class="alert alert-info border-0 shadow-sm p-3 mb-3" style="font-size: 0.85rem; background: #e0f2fe; color: #0369a1; border-radius: 12px;">
@@ -171,7 +172,7 @@
                             <button class="btn btn-sm btn-primary" onclick={onSaveEdit}>Save</button>
                         </div>
                     {:else}
-                        {#each AIAssistantUtils.parseMessage(msg.content) as part}
+                        {#each AIAssistantUtils.parseMessage(msg.content) as part, item_index (item_index)}
                             {#if part.type === 'thought'}
                                 <div class="thought-section mb-2 p-2 ps-3">
                                     <button class="btn btn-sm btn-link text-decoration-none p-0 text-warning fw-bold d-flex align-items-center" style="font-size: 0.7rem" onclick={() => { msg.showThinking = !msg.showThinking; messages = [...messages]; }}>

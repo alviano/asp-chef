@@ -17,7 +17,7 @@
                 const replace = Utils.uncompress(replacement);
                 data = Recipe.deserialize(recipe);
                 data.input = replace.input;
-            } catch (error) {
+            } catch {
                 data = Recipe.deserialize(location.hash.slice(1));
             }
 

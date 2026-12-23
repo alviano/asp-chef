@@ -1,4 +1,4 @@
-import {Option, type OperationContext} from "$lib/core/operation";
+import {Option, type OperationContext, type Options} from "$lib/core/operation";
 import {type Model, parse_atoms} from "$lib/core/atoms";
 
 export const operation = "Extensional Relation";
@@ -8,7 +8,7 @@ export const default_extra_options = {
     instances: Option('', "Instances of the extensional relation (one per line)", "string"),
 };
 
-export async function apply(input: Model[], options: any, context: OperationContext): Promise<Model[]> {
+export async function apply(input: Model[], options: Options<typeof default_extra_options>, context: OperationContext): Promise<Model[]> {
     const facts = options.instances.split('\n').map(line => `${options.predicate}(${line}).`).join('\n');
     const mapper = atom => atom.str + '.';
     const res = [];

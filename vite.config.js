@@ -32,7 +32,7 @@ const BROWSER_ONLY_TESTS = [
     'test.Recipe.ts',    // implode/explode are buttons of the component (nested recipes: src/lib/node/runner.test.ts)
 ];
 
-const config = defineConfig(({ command, mode }) => {
+const config = defineConfig(({ command }) => {
     const isProduction = command === 'build';
 
     return {

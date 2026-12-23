@@ -1,6 +1,6 @@
 import type { Model } from '$lib/core/atoms';
 import { is_valid_predicate, rename_predicate } from '$lib/core/atoms';
-import { Option, type OperationContext } from '$lib/core/operation';
+import {Option, type OperationContext, type Options} from '$lib/core/operation';
 import { decode_recipe_json } from '$lib/core/recipe_format';
 import { RecipeError } from '$lib/core/pipeline';
 
@@ -17,7 +17,7 @@ export const default_extra_options = {
  * A nested recipe: the ingredients of the recipe at `url` are applied to the input (after renaming predicates as
  * given by `predicate_mapping`). The UI receives the URL and the ingredients (to show them).
  */
-export async function apply(input: Model[], options: any, context: OperationContext): Promise<Model[]> {
+export async function apply(input: Model[], options: Options<typeof default_extra_options>, context: OperationContext): Promise<Model[]> {
     const predicate_mapping = options.predicate_mapping ? new Map(
         options.predicate_mapping
             .filter(([key, value]) => key !== value && is_valid_predicate(key) && is_valid_predicate(value))

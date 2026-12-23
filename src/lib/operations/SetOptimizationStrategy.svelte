@@ -32,7 +32,7 @@
         <InputGroup>
             <InputGroupText style="width: 9em;">Algorithm</InputGroupText>
             <Input type="select" bind:value={options.algorithm} onchange={edit}>
-                {#each Object.keys(algorithms) as key}
+                {#each Object.keys(algorithms) as key (key)}
                     <option value={key}>{key}: {algorithms[key]}</option>
                 {/each}
             </Input>
@@ -48,7 +48,7 @@
             <InputGroup>
                 <InputGroupText style="width: 9em;">Shrinking</InputGroupText>
                 <Input type="select" bind:value={options.shrink_algorithm} onchange={edit}>
-                    {#each Object.keys(shrink_algorithms) as key}
+                    {#each Object.keys(shrink_algorithms) as key (key)}
                         <option value={key}>{key}: {shrink_algorithms[key]}</option>
                     {/each}
                 </Input>

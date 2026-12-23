@@ -1,4 +1,5 @@
 <script>
+    import {track} from "$lib/track";
     import Operations from "$lib/OperationsPanel.svelte";
     import {Alert, Col, Progress, Row} from "$lib/ui";
     import {Recipe} from "$lib/recipe";
@@ -100,7 +101,7 @@
     // functions run untracked (they read state that must not become a dependency). $effect.pre keeps the legacy
     // timing (before the DOM is updated).
     $effect.pre(() => {
-        ui.recipe_input; ui.encode_input;
+        track(ui.recipe_input, ui.encode_input);
         untrack(() => Recipe.invalidate_cached_output(0));
     });
     $effect.pre(() => {
@@ -108,8 +109,8 @@
         untrack(() => delayed_process(...args));
     });
     $effect.pre(() => {
-        ui.show_help; show_operations; show_io_panel;
-        ui.show_ingredient_details; ui.readonly_ingredients; ui.show_ingredient_headers; ui.pause_baking;
+        track(ui.show_help, show_operations, show_io_panel);
+        track(ui.show_ingredient_details, ui.readonly_ingredients, ui.show_ingredient_headers, ui.pause_baking);
         const args = [ui.recipe_input, ui.encode_input, ui.decode_output];
         untrack(() => update_url(...args));
     });
@@ -176,7 +177,7 @@
         $keydown = $keydown.filter(key_value => key_value[0] !== keydown_uuid);
     });
 
-    let loading_operation_components = $state({
+    const loading_operation_components = $state({
         processed: 0,
         total: 0,
         files: [],
@@ -215,7 +216,7 @@
         <p>Please, wait! I'm loading around {loading_operation_components.total} operations... </p>
     </Alert>
     <Progress animated value={loading_operation_components.processed} max={loading_operation_components.total} class="mb-2" />
-    {#each loading_operation_components.files as file}
+    {#each loading_operation_components.files as file, item_index (item_index)}
         <code>Operation {file} ready!</code><br />
     {/each}
 {:then _}
