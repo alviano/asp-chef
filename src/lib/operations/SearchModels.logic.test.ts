@@ -1,15 +1,15 @@
 import {describe, expect, it} from 'vitest';
 import {apply, default_extra_options} from './SearchModels.logic';
 import {get_defaults} from '$lib/core/operation';
-import {models, strings, test_context} from '$lib/core/testing';
+import {models, no_clingo, strings, test_context} from '$lib/core/testing';
 
 const defaults = get_defaults(default_extra_options);
 
 function clingo(answer: (program: string) => string[][]) {
     const programs: string[] = [];
     return {
+        ...no_clingo,
         programs,
-        search_model: async () => { throw new Error('unexpected'); },
         search_models: async (program: string) => {
             programs.push(program);
             return answer(program);

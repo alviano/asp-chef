@@ -1,62 +1,14 @@
 <script module>
-    import {Option, Recipe} from "$lib/recipe";
-    import {Dumbo} from "$lib/operations/@dumbo/dumbo";
-    import {Base64} from "js-base64";
+    // the logic of the operation is in ExpandGlobalVariables.logic.ts
+    import * as logic from "./ExpandGlobalVariables.logic";
 
-    const operation = "@dumbo/Expand Global Variables";
-    export const default_extra_options = {
-        program_predicate: Option('__program__', "Predicate containing the Dumbo program (Base64 JSON)", "predicate_name"),
-        herbrand_base_predicate: Option('', "Predicate containing the Herbrand Base (optional)", "predicate_name"),
-        expand: {},
-    };
-
-    const listeners = new Map();
-
-    Recipe.register_operation_type(operation, async (input, options, index, id) => {
-        const res = [];
-        try {
-            Dumbo.validate_one_model(input);
-            const input_part = [];
-            const program_parts = [];
-            const herbrand_base_parts = [];
-            input[0].forEach(atom => {
-                if (atom.predicate === options.program_predicate) {
-                    program_parts.push(Base64.decode(atom.terms[0].string));
-                    return;
-                }
-                if (atom.predicate === options.herbrand_base_predicate) {
-                    herbrand_base_parts.push(Base64.decode(atom.terms[0].string));
-                }
-                input_part.push(atom);
-            });
-            let program = program_parts.join('\n');
-            let herbrand_base = herbrand_base_parts.join('\n');
-
-            try {
-                await listeners.get(id)(program);
-            } catch (error) { /* component not mounted, possibly because of headless mode */ }
-
-            const expand = {};
-            for (const [rule, variables] of Object.entries(options.expand)) {
-                expand[rule] = Object.entries(variables)
-                    .filter(([variable, expand]) => expand)
-                    .map(([variable, expand]) => variable);
-            }
-            const json = await Dumbo.fetch("expand-global-safe-variables/", {
-                program,
-                herbrand_base,
-                expand,
-            });
-            input_part.push(Dumbo.encode_program(json.program, options.program_predicate));
-            res.push(input_part);
-        } catch (error) {
-            Recipe.set_errors_at_index(index, error, res);
-        }
-        return res;
-    });
+    const operation = logic.operation;
+    export const default_extra_options = logic.default_extra_options;
 </script>
 
 <script>
+    import {Dumbo} from "$lib/operations/@dumbo/dumbo";
+    import {Recipe} from "$lib/recipe";
     import {Button, Input, InputGroup, InputGroupText} from "@sveltestrap/sveltestrap";
     import Operation from "$lib/Operation.svelte";
     import {onDestroy, onMount} from "svelte";
@@ -96,7 +48,7 @@
     }
 
     onMount(() => {
-        listeners.set(id, async (program) => {
+        Recipe.show_in_view(id, async (program) => {
             const json = await Dumbo.fetch("global-safe-variables/", {
                 program
             });
@@ -105,7 +57,7 @@
     });
 
     onDestroy(() => {
-        listeners.set(id, null);
+        Recipe.hide_view(id);
     });
 </script>
 

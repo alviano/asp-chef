@@ -1,44 +1,14 @@
 <script module>
-    import {Option, Recipe} from "$lib/recipe";
-    import {Utils} from "$lib/utils";
-    import {Base64} from "js-base64";
+    // the logic of the operation is in SurveyJS.logic.ts
+    import * as logic from "./SurveyJS.logic";
 
-    const operation = "@preview/SurveyJS";
-    export const default_extra_options = {
-        predicate: Option("__survey__", "Predicate containing the Survey.js configuration", "predicate_name"),
-        output_predicate: Option("__output__", "Predicate to wrap the survey answers in", "predicate_name"),
-        // instance_index: 0,
-        multistage: Option(false, "Reiterated expansion of Mustache queries in survey configuration", "boolean"),
-        echo: Option(false, "Include survey configuration in output", "boolean"),
-        show_model_index: Option(false, "Show model index above survey", "boolean"),
-        data: Option([], "Survey answers data", "json"),
-    };
-
-    const listeners = new Map();
-
-    Recipe.register_operation_type(operation, async (input, options, index, id) => {
-        try {
-            listeners.get(id)(input);
-        } catch (error) { /* component not mounted, possibly because of headless mode */ }
-
-        const filtered = options.echo ? input : input.map(part => part.filter(atom => atom.predicate !== options.predicate));
-
-        if (!options.output_predicate) {
-            return filtered;
-        }
-
-        return filtered.map((part, index) => {
-            if (index < options.data.length && options.data[index] !== null) {
-                const data_length = input[index].filter(atom => atom.predicate === options.predicate).length;
-                const output_atoms = options.data[index].filter((data, data_index) => !!data && data_index < data_length).map(data => Utils.parse_atom(`${options.output_predicate}("${Base64.encode(JSON.stringify(data))}")`));
-                return [...part, ...output_atoms];
-            }
-            return part;
-        });
-    });
+    const operation = logic.operation;
+    export const default_extra_options = logic.default_extra_options;
 </script>
 
 <script>
+    import {Base64} from "js-base64";
+    import {Recipe} from "$lib/recipe";
     import {Button, Input, InputGroup, InputGroupText} from "@sveltestrap/sveltestrap";
     import Operation from "$lib/Operation.svelte";
     import {onDestroy, onMount} from "svelte";
@@ -86,7 +56,7 @@
     }
 
     onMount(() => {
-        listeners.set(id, (input) => {
+        Recipe.show_in_view(id, (input) => {
             models = input;
             // sync_input(input);
             // checkIndex();
@@ -94,7 +64,7 @@
     });
 
     onDestroy(() => {
-        listeners.delete(id);
+        Recipe.hide_view(id);
     });
 </script>
 

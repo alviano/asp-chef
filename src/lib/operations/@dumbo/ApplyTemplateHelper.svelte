@@ -1,46 +1,16 @@
 <script module>
-    import {Option, Recipe} from "$lib/recipe";
-    import {Utils} from "$lib/utils";
-    import {Base64} from "js-base64";
+    // the logic of the operation is in ApplyTemplateHelper.logic.ts
+    import * as logic from "./ApplyTemplateHelper.logic";
 
-    const operation = "@dumbo/Apply Template Helper";
-    export const default_extra_options = {
-        template_name: Option('', "The name of the template to apply", "string"),
-        predicate_mapping: Option([], "List of predicate mappings for the template (list of pairs of predicate names)", "[predicate_name, predicate_name][]"),
-        output_predicate: Option('__program__', "Predicate to wrap the generated program in (Base64)", "predicate_name"),
-        custom_template_input_predicate: Option("", "Predicate providing custom templates", "predicate_name"),
-    };
-
-    const listeners = new Map();
-
-    Recipe.register_operation_type(operation, async (input, options, index, id) => {
-        try {
-            await listeners.get(id)(input, options);
-        } catch (error) { /* component not mounted, possibly because of headless mode */ }
-
-        if (!options.template_name || !options.output_predicate) {
-            return input;
-        }
-
-        return input.map(part => [...part, Utils.parse_atom(`${options.output_predicate}("${Base64.encode(pack_apply_template(options.template_name, options.predicate_mapping))}")`)])
-    });
-
-    function pack_apply_template(template, predicate_mapping) {
-        const mapping = predicate_mapping.filter(value => value[1]).map(value => {
-            const [predicate, arity] = value[0].split('/');
-            return `,\n    (${predicate}(${arity}), ${value[1]})`;
-        })
-        if (mapping.length > 0) {
-            return `__apply_template__("${template}"${mapping.join("")}\n).`;
-        }
-        else {
-            return `__apply_template__("${template}").`;
-        }
-    }
-
+    const operation = logic.operation;
+    export const default_extra_options = logic.default_extra_options;
+    const pack_apply_template = logic.pack_apply_template;
 </script>
 
 <script>
+    import {Base64} from "js-base64";
+    import {Recipe} from "$lib/recipe";
+    import {Utils} from "$lib/utils";
     import {
         Button,
         Icon,
@@ -121,7 +91,7 @@
             predicate_mapping = options.predicate_mapping;
         }
 
-        listeners.set(id, async (input, options) => {
+        Recipe.show_in_view(id, async (input, options) => {
             let program = "";
             for (const part of input) {
                 part.forEach(atom => {
@@ -150,7 +120,7 @@
     });
 
     onDestroy(() => {
-        listeners.delete(id);
+        Recipe.hide_view(id);
     });
 </script>
 

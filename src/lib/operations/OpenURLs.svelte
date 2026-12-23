@@ -1,23 +1,13 @@
 <script module>
-    import {Option, Recipe} from "$lib/recipe";
+    // the logic of the operation is in OpenURLs.logic.ts
+    import * as logic from "./OpenURLs.logic";
 
-    const operation = "Open URLs";
-    export const default_extra_options = {
-        predicate: Option('__url__', "Predicate containing the URLs to open", "predicate_name"),
-    };
-
-    const listeners = new Map();
-
-    Recipe.register_operation_type(operation, async (input, options, index, id) => {
-        try {
-            await listeners.get(id)(input);
-        } catch (error) { /* component not mounted, possibly because of headless mode */ }
-
-        return input;
-    });
+    const operation = logic.operation;
+    export const default_extra_options = logic.default_extra_options;
 </script>
 
 <script>
+    import {Recipe} from "$lib/recipe";
     import {Button, Input, InputGroup, InputGroupText} from "@sveltestrap/sveltestrap";
     import Operation from "$lib/Operation.svelte";
     import {onDestroy, onMount} from "svelte";
@@ -38,7 +28,7 @@
     }
 
     onMount(() => {
-        listeners.set(id, (the_input) => {
+        Recipe.show_in_view(id, (the_input) => {
             urls.length = 0;
             the_input.forEach(part => {
                 part.forEach(atom => {
@@ -51,7 +41,7 @@
     });
 
     onDestroy(() => {
-        listeners.set(id, null);
+        Recipe.hide_view(id);
     });
 </script>
 

@@ -1,0 +1,23 @@
+import {Option, type OperationContext} from "$lib/core/operation";
+import {type Model, parse_atoms} from "$lib/core/atoms";
+
+export const operation = "Show";
+export const default_extra_options = {
+    height: Option(200, "Height of the rules editor", "number"),
+    rules: Option('', "ASP rules to filter or modify the output (e.g., #show p/1)", "string"),
+};
+
+export async function apply(input: Model[], options: any, context: OperationContext): Promise<Model[]> {
+    const mapper = atom => atom.str + '.';
+    const res = [];
+    for (const part of input) {
+        try {
+            const program = part.map(mapper).join('\n') + '\n#show.\n' + options.rules;
+            const model = await context.clingo.search_model(program);
+            res.push(parse_atoms(model));
+        } catch (error) {
+            context.error(error, res);
+        }
+    }
+    return res;
+}

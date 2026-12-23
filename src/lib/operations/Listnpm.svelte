@@ -1,48 +1,16 @@
 <script module>
-    import {Option, Recipe} from "$lib/recipe";
-    import {Utils} from "$lib/utils";
-    import {Base64} from "js-base64";
-    import {consts} from "$lib/consts";
+    // the logic of the operation is in Listnpm.logic.ts
+    import * as logic from "./Listnpm.logic";
 
-    const operation = "List npm";
-    export const default_extra_options = {
-        predicate: Option('__base64__', "Predicate to wrap each fetched npm file path in", "predicate_name"),
-        url: Option('', "URL of the npm package on jsDelivr to list files from", "string"),
-        filter: Option('', "Regex filter for the file paths", "string"),
-    };
-
-    const CDN_JSDELIVER_DOMAIN = consts.CDN_JSDELIVER_DOMAIN;
-
-    Recipe.register_operation_type(operation, async (input, options, index) => {
-        if (options.url === '') {
-            return input;
-        } else  if (!options.url.startsWith(`${CDN_JSDELIVER_DOMAIN}/`)) {
-            Recipe.set_errors_at_index(index, `Error: invalid URL, must point to ${CDN_JSDELIVER_DOMAIN}. Forward input.`);
-            return input;
-        }
-
-        let res = input;
-        try {
-            const response = await fetch(options.url, {
-                cache: Utils.browser_cache_policy,
-            });
-            const text = await response.text();
-            const files = text.split('\n')
-                .map(line => line.trim())
-                .filter(line => line.startsWith('<a rel="nofollow" href="'))
-                .map(line => CDN_JSDELIVER_DOMAIN + line.substring(24).split('">')[0])
-                .filter(url => url.match(new RegExp(options.filter, 'i')));
-            const encoded_content = files.map(file => `${options.predicate}("${Base64.encode(file)}")`);
-            const atoms = Utils.parse_atoms(encoded_content);
-            res = res.map(part => [...part, ...atoms]);
-        } catch (error) {
-            Recipe.set_errors_at_index(index, error, res);
-        }
-        return res;
-    });
+    const operation = logic.operation;
+    export const default_extra_options = logic.default_extra_options;
+    const CDN_JSDELIVER_DOMAIN = logic.CDN_JSDELIVER_DOMAIN;
 </script>
 
 <script>
+    import {consts} from "$lib/consts";
+    import {Recipe} from "$lib/recipe";
+    import {Utils} from "$lib/utils";
     import {Button, Icon, Input, InputGroup, InputGroupText} from "@sveltestrap/sveltestrap";
     import Operation from "$lib/Operation.svelte";
     import {ui} from "$lib/state.svelte";

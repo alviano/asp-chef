@@ -1,27 +1,14 @@
 <script module>
-    import {Option, Recipe} from "$lib/recipe";
-    import {Utils} from "$lib/utils";
+    // the logic of the operation is in SetSATPreprocessing.logic.ts
+    import * as logic from "./SetSATPreprocessing.logic";
 
-    const values = {
-        "1" : "Variable elimination with subsumption (VE)",
-        "2" : "VE with limited blocked clause elimination (BCE)",
-        "3" : "Full BCE followed by VE",
-        "no": "Disable"
-    };
-
-    const operation = "Set SAT Preprocessing";
-    export const default_extra_options = {
-        value: Option('2', "The level of SAT preprocessing to apply in Clingo", Object.keys(values).join('|')),
-    };
-
-    Recipe.register_operation_type(operation, async (input, options) => {
-        Utils.change_clingo_option('--sat-prepro=', options.value);
-        return input;
-    });
-    Recipe.new_uncachable_operation_type(operation);
+    const operation = logic.operation;
+    export const default_extra_options = logic.default_extra_options;
+    const values = logic.values;
 </script>
 
 <script>
+    import {Recipe} from "$lib/recipe";
     import {Input} from "@sveltestrap/sveltestrap";
     import Operation from "$lib/Operation.svelte";
 

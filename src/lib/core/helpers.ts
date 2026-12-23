@@ -1,0 +1,232 @@
+/*
+ * Helpers without UI (moved from utils.ts, where Utils keeps the old names).
+ */
+import { consts } from '$lib/consts';
+import really_relaxed_json from 'really-relaxed-json';
+
+const { toJson } = really_relaxed_json;
+
+export function split_with_limit(str: string, sep: string, limit: number) {
+    const array = str.split(sep);
+    if (array.length > limit) {
+        const tail = array.slice(limit - 1).join(sep);
+        array.splice(limit - 1);
+        array.push(tail);
+    }
+    return array;
+}
+
+export function parse_relaxed_json(str: string) {
+    return JSON.parse(toJson(str));
+}
+
+export function public_url_hack_md(url) {
+    return consts.HACK_MD_DOMAIN + new URL(url).pathname + '/download';
+}
+
+export function public_url_github(url, use_jsDelivr = false) {
+    const the_url = new URL(url);
+    const [_, user, repo, blob, version, file] = split_with_limit(
+        the_url.pathname,
+        '/',
+        6
+    );
+    if (!use_jsDelivr) {
+        return `${consts.GITHUB_API_DOMAIN}/repos/${user}/${repo}/contents/${file || ''}`;
+    } else if (blob === undefined) {
+        return `${consts.CDN_JSDELIVER_DOMAIN}/gh/${user}/${repo}/`;
+    } else {
+        return `${consts.CDN_JSDELIVER_DOMAIN}/gh/${user}/${repo}@${version}/${file}`;
+    }
+}
+
+export function public_url_github_from_jsDelivr(url) {
+    const the_url = new URL(url);
+    const [_, __, user, repo_version, file] = split_with_limit(the_url.pathname, '/', 5);
+    const [repo, version] = repo_version.split('@');
+    return `${consts.GITHUB_DOMAIN}/${user}/${repo}/blob/${version}/${file}`;
+}
+
+export function lua_lib() {
+    return [lua_lib_string(), lua_lib_expression()].join('\n\n');
+}
+
+export function lua_lib_string(prefix = 'string_') {
+        return `
+#script (lua)
+
+local function __unpack(...)
+  local args = {...}
+  for i = 1, select("#", ...) do
+    if args[i].type == clingo.SymbolType.Number then
+      args[i] = args[i].number
+    elseif args[i].type == clingo.SymbolType.String then
+      args[i] = args[i].string
+    elseif args[i].type == clingo.SymbolType.Function and args[i].name == "real" and #args[i].arguments == 1 and args[i].arguments[1].type == clingo.SymbolType.String then
+      args[i] = tonumber(args[i].arguments[1].string)
+    else
+      args[i] = tostring(args[i])
+    end
+  end
+  return table.unpack(args)
+end
+
+
+function ${prefix}join(sep, ...)
+  local args = {__unpack(...)}
+  local res = ""
+  for i = 1, select("#", ...) do
+    if i == 1 then
+      res = res .. args[i]
+    else
+      res = res .. sep.string .. args[i]
+    end
+  end
+  return res
+end
+
+function ${prefix}concat(...)
+  return ${prefix}join(clingo.String(""), ...)
+end
+
+function ${prefix}byte(s, i)
+  return string.byte(s.string, i.number)
+end
+
+function ${prefix}char(...)
+  return string.char(__unpack(...))
+end
+
+function ${prefix}find(s, p, i)
+  return string.find(s.string, p.string, i.number)
+end
+
+function ${prefix}format(fs, ...)
+  return string.format(fs.string, __unpack(...))
+end
+
+function ${prefix}gmatch(s, p)
+  return string.gmatch(s.string, p.string)
+end
+
+function ${prefix}gsub(s, p, r)
+  return string.gsub(s.string, p.string, r.string)
+end
+
+function ${prefix}len(s)
+  return string.len(s.string)
+end
+
+function ${prefix}lower(s)
+  return string.lower(s.string)
+end
+
+function ${prefix}match(s, p, i)
+  return string.match(s.string, p.string, i.number)
+end
+
+function ${prefix}rep(s, n)
+  return string.rep(s.string, n.number)
+end
+
+function ${prefix}reverse(s)
+  return string.reverse(s.string)
+end
+
+function ${prefix}sub(s, i, j)
+  return string.sub(s.string, i.number, j.number)
+end
+
+function ${prefix}upper(s)
+  return string.upper(s.string)
+end
+
+function ${prefix}double_quote(s)
+  return string.format("\\"%s\\"", string.gsub(s.string,"\\"","\\\\\\""))
+end
+
+function ${prefix}tostring(value)
+  return tostring(value)
+end
+
+function ${prefix}tonumber(s, base)
+  base = base or clingo.Number(10)
+  return tonumber(s.string, base.number)
+end
+
+#end.
+        `.trim();
+}
+
+export function lua_lib_expression(prefix = 'expr') {
+        return `
+#script (lua)
+
+local function __unpack(...)
+  local args = {...}
+  for i = 1, select("#", ...) do
+    if args[i].type == clingo.SymbolType.Number then
+      args[i] = args[i].number
+    elseif args[i].type == clingo.SymbolType.String then
+      args[i] = args[i].string
+    elseif args[i].type == clingo.SymbolType.Function and args[i].name == "real" and #args[i].arguments == 1 and args[i].arguments[1].type == clingo.SymbolType.String then
+      args[i] = tonumber(args[i].arguments[1].string)
+    else
+      args[i] = tostring(args[i])
+    end
+  end
+  return table.unpack(args)
+end
+
+local function __expr(expression)
+  local sandbox_env = {
+    tonumber = tonumber,
+    tostring = tostring,
+    math = math,
+    string = string,
+  }
+
+  -- Load the code with the restricted environment
+  local code = "return " .. expression
+  local func, err = load(code, "sandbox_code", "t", sandbox_env)
+  if not func then
+    error(err)
+  end
+
+  local res = func()
+  if type(res) == "number" then
+    if res % 1 == 0 then
+      return res
+    end
+    return clingo.Function("real", {tostring(res)})
+  elseif type(res) == "boolean" then
+    return clingo.Function(tostring(res))
+  end
+  return tostring(res)
+end
+
+
+function ${prefix}(...)
+  return __expr(${prefix}_string(...))
+end
+
+function ${prefix}_string(...)
+  local args = {__unpack(...)}
+  local expression = ""
+  for i = 1, select("#", ...) do
+    expression = expression .. args[i]
+  end
+  return expression
+end
+
+function ${prefix}f(format, ...)
+  return __expr(${prefix}f_string(format, ...))
+end
+
+function ${prefix}f_string(format, ...)
+  return string.format(format.string, __unpack(...))
+end
+
+#end.
+        `.trim();
+}

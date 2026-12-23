@@ -1,28 +1,14 @@
 <script module>
-    import {Option, Recipe} from "$lib/recipe";
-    import {Utils} from "$lib/utils";
+    // the logic of the operation is in Keybinding.logic.ts
+    import * as logic from "./Keybinding.logic";
 
-    const operation = "Keybinding";
-    export const default_extra_options = {
-        key: Option('K', "Key to listen for", "string"),
-        case_sensitive: Option(false, "Whether the key should be treated as case-sensitive", "boolean"),
-        output_predicate: Option("__key__", "Predicate to use for the output atom when the key is pressed", "predicate_name"),
-    };
-
-    const last_event = new Map();
-
-    Recipe.register_operation_type(operation, async (input, options, index, id) => {
-        if (options.output_predicate && last_event.has(id)) {
-            const the_event = last_event.get(id);
-            const atom = `${options.output_predicate}("${the_event[0]}",index(${index + 1}),${the_event[1]})`;
-            return input.map(part => [...part, Utils.parse_atom(atom)]);
-        } else {
-            return input;
-        }
-    });
+    const operation = logic.operation;
+    export const default_extra_options = logic.default_extra_options;
+    const last_event = logic.last_event;
 </script>
 
 <script>
+    import {Recipe} from "$lib/recipe";
     import {Button, Input, InputGroup, InputGroupText} from "@sveltestrap/sveltestrap";
     import Operation from "$lib/Operation.svelte";
     import {onDestroy, onMount} from "svelte";

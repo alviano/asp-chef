@@ -1,28 +1,13 @@
 <script module>
-    import {Option, Recipe} from "$lib/recipe";
-    import {Utils} from "$lib/utils";
+    // the logic of the operation is in Merge.logic.ts
+    import * as logic from "./Merge.logic";
 
-    const operation = "Merge";
-    export const default_extra_options = {
-        predicate: Option('__model__', "Predicate to wrap merged atoms in, identifying the model index", "predicate_name"),
-    };
-
-    Recipe.register_operation_type(operation, async (input, options, index) => {
-        const res = [];
-        for (let part_index = 0; part_index < input.length; part_index++) {
-            const part = input[part_index];
-            try {
-                const model = await Utils.search_model(`${options.predicate}(${part_index + 1}).` + part.map(atom => `${options.predicate}(${part_index + 1}, ${atom.str}).`).join('\n'));
-                res.push(Utils.parse_atoms(model));
-            } catch (error) {
-                Recipe.set_errors_at_index(index, error, res);
-            }
-        }
-        return [res.flatMap(model => model)];
-    });
+    const operation = logic.operation;
+    export const default_extra_options = logic.default_extra_options;
 </script>
 
 <script>
+    import {Recipe} from "$lib/recipe";
     import {Input} from "@sveltestrap/sveltestrap";
     import Operation from "$lib/Operation.svelte";
 

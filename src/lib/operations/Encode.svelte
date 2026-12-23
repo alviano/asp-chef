@@ -1,39 +1,14 @@
 <script module>
-    import {Option, Recipe} from "$lib/recipe";
-    import {Utils} from "$lib/utils";
-    import {Base64} from "js-base64";
-    import { json } from '@codemirror/lang-json';
-    import { python } from '@codemirror/lang-python';
-    import { javascript } from '@codemirror/lang-javascript';
+    // the logic of the operation is in Encode.logic.ts
+    import * as logic from "./Encode.logic";
 
-    const operation = "Encode";
-    export const default_extra_options = {
-        height: Option(200, "Height of the editor", "number"),
-        predicate: Option('__base64__', "Predicate to wrap the encoded content in", "predicate_name"),
-        content: Option('', "Content to encode", "string"),
-        language: Option('', "Language of the content (for syntax highlighting)", "string"),
-    };
-
-    const languages = new Map();
-    languages.set('', null);
-    languages.set('JavaScript', javascript());
-    languages.set('JSON', json());
-    languages.set('Python', python());
-
-    Recipe.register_operation_type(operation, async (input, options, index) => {
-        const content = Base64.encode(options.content);
-        const res = [];
-        try {
-            const encoded_content = Utils.parse_atom(`${options.predicate}("${content}")`);
-            input.forEach(part => res.push([...part, encoded_content]));
-        } catch (error) {
-            Recipe.set_errors_at_index(index, error, res);
-        }
-        return res;
-    });
+    const operation = logic.operation;
+    export const default_extra_options = logic.default_extra_options;
+    const languages = logic.languages;
 </script>
 
 <script>
+    import {Recipe} from "$lib/recipe";
     import {Input, InputGroup, InputGroupText} from "@sveltestrap/sveltestrap";
     import Operation from "$lib/Operation.svelte";
     import CodeMirror from "$lib/CodeMirror.svelte";

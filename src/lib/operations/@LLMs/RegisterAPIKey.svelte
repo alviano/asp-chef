@@ -1,19 +1,14 @@
 <script module>
-    import {Option, Recipe} from "$lib/recipe";
-    import {LLMs} from "$lib/operations/@LLMs/llms";
+    // the logic of the operation is in RegisterAPIKey.logic.ts
+    import * as logic from "./RegisterAPIKey.logic";
 
-    const operation = "@LLMs/Register API Key";
-    export const default_extra_options = {
-        server: Option(LLMs.DEFAULT_SERVER(), "The LLM server URL to register the key for", "string"),
-    };
-
-    Recipe.register_operation_type(operation, async (input, options, index, id) => {
-        return input;
-    });
-
+    const operation = logic.operation;
+    export const default_extra_options = logic.default_extra_options;
 </script>
 
 <script>
+    import {LLMs} from "$lib/operations/@LLMs/llms";
+    import {Recipe} from "$lib/recipe";
     import {Button, Input, InputGroup, InputGroupText} from "@sveltestrap/sveltestrap";
     import Operation from "$lib/Operation.svelte";
     import {Utils} from "$lib/utils";

@@ -1,31 +1,14 @@
 <script module>
-    import {Option, Recipe} from "$lib/recipe";
-    import {Utils} from "$lib/utils";
+    // the logic of the operation is in SetConfiguration.logic.ts
+    import * as logic from "./SetConfiguration.logic";
 
-    const operation = "Set Configuration";
-    export const default_extra_options = {
-        value: Option('auto', "The Clingo configuration to use (e.g., auto, trendy, crafty)", "auto|frumpy|jumpy|tweety|handy|crafty|trendy|many"),
-    };
-
-    const values = {
-        "auto" : "Select configuration based on problem type",
-        "frumpy" : "Use conservative defaults",
-        "jumpy" : "Use aggressive defaults",
-        "tweety" : "Use defaults geared towards asp problems",
-        "handy" : "Use defaults geared towards large problems",
-        "crafty" : "Use defaults geared towards crafted problems",
-        "trendy" : "Use defaults geared towards industrial problems",
-        "many" : "Use default portfolio to configure solver(s)",
-    };
-
-    Recipe.register_operation_type(operation, async (input, options) => {
-        Utils.change_clingo_option('--configuration=', options.value);
-        return input;
-    });
-    Recipe.new_uncachable_operation_type(operation);
+    const operation = logic.operation;
+    export const default_extra_options = logic.default_extra_options;
+    const values = logic.values;
 </script>
 
 <script>
+    import {Recipe} from "$lib/recipe";
     import {Input} from "@sveltestrap/sveltestrap";
     import Operation from "$lib/Operation.svelte";
 

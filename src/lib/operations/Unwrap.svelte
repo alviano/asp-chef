@@ -1,27 +1,13 @@
 <script module>
-    import {Option, Recipe} from "$lib/recipe";
-    import {Utils} from "$lib/utils";
+    // the logic of the operation is in Unwrap.logic.ts
+    import * as logic from "./Unwrap.logic";
 
-    const operation = "Unwrap";
-    export const default_extra_options = {
-        predicate: Option('__atom__', "The predicate to unwrap (the first term will be extracted)", "predicate_name"),
-    };
-
-    Recipe.register_operation_type(operation, async (input, options, index) => {
-        const res = [];
-        for (const part of input) {
-            try {
-                const model = await Utils.search_model(part.map(atom => `${atom.str}.`).join('\n') + `\n#show.\n#show Atom : ${options.predicate}(Atom).`);
-                res.push(Utils.parse_atoms(model));
-            } catch (error) {
-                Recipe.set_errors_at_index(index, error, res);
-            }
-        }
-        return res;
-    });
+    const operation = logic.operation;
+    export const default_extra_options = logic.default_extra_options;
 </script>
 
 <script>
+    import {Recipe} from "$lib/recipe";
     import {Input} from "@sveltestrap/sveltestrap";
     import Operation from "$lib/Operation.svelte";
 

@@ -1,0 +1,29 @@
+import {Option, type OperationContext} from "$lib/core/operation";
+import {type Model, parse_atoms} from "$lib/core/atoms";
+
+export const operation = "Project Argument";
+export const default_extra_options = {
+    index: Option(1, "Index of the argument to project (remove) from each atom", "number"),
+};
+
+export async function apply(input: Model[], options: any, context: OperationContext): Promise<Model[]> {
+    const index = context.index;
+
+    const mapper =
+        atom => {
+            return atom.terms ? `${atom.predicate}(` + atom.terms.filter(
+                (term, index) => index + 1 !== options.index
+            ).map(term => term.str).join(',') + ').' : atom.str + '.'
+        }
+    ;
+    const res = [];
+    for (const part of input) {
+        try {
+            const model = await context.clingo.search_model(part.map(mapper).join('\n'));
+            res.push(parse_atoms(model));
+        } catch (error) {
+            context.error(error, res);
+        }
+    }
+    return res;
+}

@@ -1,27 +1,13 @@
 <script module>
-    import {Option, Recipe} from "$lib/recipe";
-    import {Utils} from "$lib/utils";
+    // the logic of the operation is in Slider.logic.ts
+    import * as logic from "./Slider.logic";
 
-    const operation = "Slider";
-    export const default_extra_options = {
-        output_predicate: Option('__slider__', "Predicate to wrap the slider value in", "predicate_name"),
-        value: Option(1, "The current value of the slider", "number"),
-        min: Option(1, "The minimum value of the slider. If a predicate name is provided, its first term is used.", "number|predicate_name"),
-        max: Option(10, "The maximum value of the slider. If a predicate name is provided, its first term is used.", "number|predicate_name"),
-        label: Option("", "The label to display for the slider", "string"),
-    };
-
-    const listeners = new Map();
-
-    Recipe.register_operation_type(operation, async (input, options, index, id) => {
-        try {
-            listeners.get(id)(input);
-        } catch (error) { /* component not mounted, possibly because of headless mode */ }
-        return input.map(part => [...part, Utils.parse_atom(`${options.output_predicate}(${options.value})`)]);
-    });
+    const operation = logic.operation;
+    export const default_extra_options = logic.default_extra_options;
 </script>
 
 <script>
+    import {Recipe} from "$lib/recipe";
     import {Button, Icon, Input, InputGroup, InputGroupText} from "@sveltestrap/sveltestrap";
     import Operation from "$lib/Operation.svelte";
     import {onDestroy, onMount} from "svelte";
@@ -73,7 +59,7 @@
     }
 
     onMount(() => {
-        listeners.set(id, (input) => {
+        Recipe.show_in_view(id, (input) => {
             if (isNaN(options.min)) {
                 min = Math.min(...input.flatMap(part => part.filter(atom => atom.predicate === options.min).map(atom => atom.terms[0].number)));
             } else {
@@ -88,7 +74,7 @@
     });
 
     onDestroy(() => {
-        listeners.delete(id);
+        Recipe.hide_view(id);
     });
 </script>
 

@@ -1,19 +1,13 @@
 <script module>
-    import {Option, Recipe} from "$lib/recipe";
+    // the logic of the operation is in Filter.logic.ts
+    import * as logic from "./Filter.logic";
 
-    const operation = "Filter";
-    export const default_extra_options = {
-        pattern: Option('', "Regex pattern to filter atoms (case-insensitive)", "string"),
-    };
-
-    Recipe.register_operation_type(operation, async (input, options) => {
-        return input.map(part => {
-            return part.filter(atom => atom.str.match(new RegExp(options.pattern, 'i')) );
-        });
-    });
+    const operation = logic.operation;
+    export const default_extra_options = logic.default_extra_options;
 </script>
 
 <script>
+    import {Recipe} from "$lib/recipe";
     import {Input} from "@sveltestrap/sveltestrap";
     import Operation from "$lib/Operation.svelte";
 

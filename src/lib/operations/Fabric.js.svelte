@@ -1,25 +1,13 @@
 <script module>
-    import {Option, Recipe} from "$lib/recipe";
+    // the logic of the operation is in Fabric.js.logic.ts
+    import * as logic from "./Fabric.js.logic";
 
-    const operation = "Fabric.js";
-    export const default_extra_options = {
-        predicate: Option("__json__", "Predicate containing the Fabric.js configuration (a Base64-encoded JSON)", "predicate_name"),
-        multistage: Option(false, "Reiterated expansion of Mustache queries in configuration", "boolean"),
-        echo: Option(false, "Include configuration in output", "boolean"),
-        show_model_index: Option(false, "Show model index above graphics", "boolean"),
-    };
-
-    const listeners = new Map();
-
-    Recipe.register_operation_type(operation, async (input, options, index, id) => {
-        try {
-            listeners.get(id)(input);
-        } catch (error) { /* component not mounted, possibly because of headless mode */ }
-        return options.echo ? input : input.map(part => part.filter(atom => atom.predicate !== options.predicate));
-    });
+    const operation = logic.operation;
+    export const default_extra_options = logic.default_extra_options;
 </script>
 
 <script>
+    import {Recipe} from "$lib/recipe";
     import {Button, Input, InputGroup, InputGroupText} from "@sveltestrap/sveltestrap";
     import Operation from "$lib/Operation.svelte";
     import {onDestroy, onMount} from "svelte";
@@ -40,13 +28,13 @@
     }
 
     onMount(() => {
-        listeners.set(id, (input) => {
+        Recipe.show_in_view(id, (input) => {
             models = input;
         });
     });
 
     onDestroy(() => {
-        listeners.delete(id);
+        Recipe.hide_view(id);
     });
 </script>
 

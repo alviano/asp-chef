@@ -1,21 +1,9 @@
 <script module>
-    import {Recipe} from "$lib/recipe";
-    import {Utils} from "$lib/utils";
+    // the logic of the operation is in InputUnion.logic.ts
+    import * as logic from "./InputUnion.logic";
 
-    const operation = "Input Union";
-    export const default_extra_options = {
-    };
-
-    Recipe.register_operation_type(operation, async (input) => {
-        try {
-            const program = input.flatMap(part => part)
-                .map(atom => atom.str + '.').join('\n')
-            const consequences = await Utils.search_model(program);
-            return [Utils.parse_atoms(consequences)];
-        } catch (error) {
-            return [[{str: error}]];
-        }
-    });
+    const operation = logic.operation;
+    export const default_extra_options = logic.default_extra_options;
 </script>
 
 <script>

@@ -1,80 +1,13 @@
 <script module>
-    import {Option, Recipe} from "$lib/recipe";
-    import {Utils} from "$lib/utils";
-    import XLSX from "xlsx";
-    import {Base64} from "js-base64";
-    import {consts} from "$lib/consts";
+    // the logic of the operation is in GenerateCSV.logic.ts
+    import * as logic from "./GenerateCSV.logic";
 
-    const operation = "Generate CSV";
-    export const default_extra_options = {
-        input_predicate: Option('__cell__', "Predicate containing the cell facts (row, col, value)", "predicate_name"),
-        echo_input: Option(false, "Include the original input in the output", "boolean"),
-        separator: Option('TAB', "Separator for the CSV content (TAB, COMMA, SPACE, or custom)", "string"),
-        encode_predicate: Option('__base64__', "Predicate to wrap the generated CSV content in", "predicate_name"),
-    };
-
-    function facts2csv(aoa, options) {
-        let separator = options.separator;
-        if (separator === 'TAB') {
-            separator = '\t';
-        } else if (separator === 'SPACE') {
-            separator = ' ';
-        } else if (separator === 'COMMA') {
-            separator = ',';
-        } else if (separator === '') {
-            separator = consts.SYMBOLS.MODELS_SEPARATOR;
-        }
-
-        const the_aoa = [];
-        aoa.forEach((value, key) => {
-            while (the_aoa.length < key[0]) {
-                the_aoa.push(['']);
-            }
-            while (the_aoa[key[0] - 1].length < key[1]) {
-                the_aoa[key[0] - 1].push('');
-            }
-            the_aoa[key[0] - 1][key[1] - 1] = value;
-        });
-
-        const workbook = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(the_aoa));
-
-        const res = XLSX.write(workbook, {
-            type: 'string',
-            bookType: 'csv',
-            FS: separator,
-        });
-        return separator === consts.SYMBOLS.MODELS_SEPARATOR ? res.replaceAll(separator, '') : res;
-    }
-
-    Recipe.register_operation_type(operation, async (input, options, index) => {
-        const mapper = atom => atom.str + '.';
-        const res = [];
-        for (const part of input) {
-            try {
-                const aoa = new Map();
-                const program = part.map(atom => {
-                     if (atom.predicate === options.input_predicate) {
-                        const terms = atom.terms;
-                        if (terms.length !== 3) {
-                            throw Error('Error: expecting 3 arguments, found ' + terms.length);
-                        }
-                        aoa.set([atom.terms[0].number, atom.terms[1].number], atom.terms[2].number || atom.terms[2].string || atom.terms[2].str);
-                        return options.echo_input ? mapper(atom) : '';
-                    }
-                    return mapper(atom);
-                }).join('\n') + '\n' + `${options.encode_predicate}("${Base64.encode(facts2csv(aoa, options))}").`;
-                const model = await Utils.search_model(program);
-                res.push(Utils.parse_atoms(model));
-            } catch (error) {
-                Recipe.set_errors_at_index(index, error, res);
-            }
-        }
-        return res;
-    });
+    const operation = logic.operation;
+    export const default_extra_options = logic.default_extra_options;
 </script>
 
 <script>
+    import {Recipe} from "$lib/recipe";
     import {Button, Input, InputGroup, InputGroupText} from "@sveltestrap/sveltestrap";
     import Operation from "$lib/Operation.svelte";
 

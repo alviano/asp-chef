@@ -7,29 +7,61 @@ import {type Model, parse_atoms} from "$lib/core/atoms";
 export interface TestContext extends OperationContext {
     shown: unknown[];
     errors: unknown[];
+    notifications: string[];
+    clingo_options: [string, string][];
+    stored: Map<string, Model[]>;
 }
 
-const no_clingo: Clingo = {
-    search_model: async () => { throw new Error('clingo is not available in this test'); },
-    search_models: async () => { throw new Error('clingo is not available in this test'); },
+function unavailable(what: string) {
+    return async () => { throw new Error(`${what} is not available in this test`); };
+}
+
+/** A clingo whose methods all fail: tests replace the methods they expect. */
+export const no_clingo: Clingo = {
+    search_model: unavailable('clingo'),
+    search_models: unavailable('clingo'),
+    search_optimal_models: unavailable('clingo'),
+    cautious_consequences: unavailable('clingo'),
+    brave_consequences: unavailable('clingo'),
+    reify_program: unavailable('clingo'),
 };
 
 export function test_context(overrides: Partial<OperationContext> = {}): TestContext {
     const shown: unknown[] = [];
     const errors: unknown[] = [];
+    const notifications: string[] = [];
+    const clingo_options: [string, string][] = [];
+    const stored = new Map<string, Model[]>();
     return {
         index: 0,
         id: 'test-ingredient',
-        show: async (data) => { shown.push(data); },
+        // one entry per call: the data, or the list of data if more than one is shown
+        show: async (...data) => { shown.push(data.length === 1 ? data[0] : data); },
         error: (error, result = null) => {
             errors.push(error);
             result?.push([{str: String(error)}]);
         },
+        notify: (message) => { notifications.push(message); },
         clingo: no_clingo,
-        fetch: async () => { throw new Error('the network is not available in this test'); },
+        config: {
+            clingo_timeout: 5,
+            change_clingo_option: (key, value) => { clingo_options.push([key, value]); },
+            cache_policy: 'default',
+        },
+        fetch: unavailable('the network'),
+        fetch_github_content: unavailable('the network'),
+        expand_mustache_queries: unavailable('clingo (Mustache queries)'),
+        store: {
+            set: (key, models) => { stored.set(key, models); },
+            get: (key) => stored.get(key),
+        },
+        invalidate_cached_output: () => { /* nothing is cached in tests */ },
         ...overrides,
         shown,
         errors,
+        notifications,
+        clingo_options,
+        stored,
     };
 }
 

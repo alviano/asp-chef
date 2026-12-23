@@ -1,32 +1,13 @@
 <script module>
-    import {Option, Recipe} from "$lib/recipe";
-    import {Utils} from "$lib/utils";
+    // the logic of the operation is in Split.logic.ts
+    import * as logic from "./Split.logic";
 
-    const operation = "Split";
-    export const default_extra_options = {
-        predicate: Option('__model__', "Predicate to split models by (models will be grouped by its second term)", "predicate_name"),
-    };
-
-    Recipe.register_operation_type(operation, async (input, options, index) => {
-        const res = [];
-        for (let part_index = 0; part_index < input.length; part_index++) {
-            const part = input[part_index];
-            try {
-                const models = await Utils.search_models(part.map(atom => `${atom.str}.`).join('\n') + `
-{${options.predicate}'(Index) : ${options.predicate}(Index)} = 1.
-#show.
-#show Atom : ${options.predicate}'(Index), ${options.predicate}(Index, Atom).
-                `, 0, false);
-                res.push(...models.map(model => Utils.parse_atoms(model)));
-            } catch (error) {
-                Recipe.set_errors_at_index(index, error, res);
-            }
-        }
-        return res;
-    });
+    const operation = logic.operation;
+    export const default_extra_options = logic.default_extra_options;
 </script>
 
 <script>
+    import {Recipe} from "$lib/recipe";
     import {Input} from "@sveltestrap/sveltestrap";
     import Operation from "$lib/Operation.svelte";
 

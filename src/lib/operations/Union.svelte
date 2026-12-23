@@ -1,38 +1,13 @@
 <script module>
-    import {Option, Recipe} from "$lib/recipe";
-    import {Utils} from "$lib/utils";
-    import {Base64} from "js-base64";
+    // the logic of the operation is in Union.logic.ts
+    import * as logic from "./Union.logic";
 
-    const operation = "Union";
-    export const default_extra_options = {
-        height: Option(200, "Height of the rules editor", "number"),
-        rules: Option('', "ASP rules to use for computing the union", "string"),
-        decode_predicate: Option('__base64__', "Predicate to decode (Base64) from input before adding to the program", "predicate_name"),
-        echo_encoded_content: Option(false, "Whether to include the original encoded atom in the output", "boolean"),
-    };
-
-    Recipe.register_operation_type(operation, async (input, options, index) => {
-        const mapper = atom => atom.str + '.';
-        const res = [];
-        for (const part of input) {
-            try {
-                const program = part.map(atom => {
-                    if (atom.predicate === options.decode_predicate) {
-                        return Base64.decode(atom.terms[0].string) + (options.echo_encoded_content ? '\n' + mapper(atom) : '');
-                    }
-                    return mapper(atom);
-                }).join('\n') + options.rules;
-                const consequences = await Utils.brave_consequences(program);
-                res.push(Utils.parse_atoms(consequences));
-            } catch (error) {
-                Recipe.set_errors_at_index(index, error, res);
-            }
-        }
-        return res;
-    });
+    const operation = logic.operation;
+    export const default_extra_options = logic.default_extra_options;
 </script>
 
 <script>
+    import {Recipe} from "$lib/recipe";
     import {Button, Input, InputGroup, InputGroupText} from "@sveltestrap/sveltestrap";
     import Operation from "$lib/Operation.svelte";
     import CodeMirror from "$lib/CodeMirror.svelte";

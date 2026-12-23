@@ -40,6 +40,20 @@ export function get_defaults(options: DefaultExtraOptions): any {
 export interface Clingo {
     search_model(program: string): Promise<string[]>;
     search_models(program: string, number: number, raises: boolean, include_lua_chef_lib?: boolean): Promise<string[][]>;
+    search_optimal_models(program: string, number: number, raises: boolean, cost_predicate?: string): Promise<string[][]>;
+    cautious_consequences(program: string): Promise<string[]>;
+    brave_consequences(program: string): Promise<string[]>;
+    reify_program(program: string): Promise<string[]>;
+}
+
+/** Settings that operations of the recipe can change for the following operations (reset at every run). */
+export interface Config {
+    /** Timeout of clingo, in seconds. */
+    clingo_timeout: number;
+    /** Add a command-line option to the next clingo runs, e.g. `change_clingo_option('--configuration=', 'jumpy')`. */
+    change_clingo_option(key: string, value: string): void;
+    /** HTTP cache policy of `OperationContext.fetch`. */
+    cache_policy: RequestCache;
 }
 
 export interface OperationContext {
@@ -48,15 +62,30 @@ export interface OperationContext {
     /** Identifier of the ingredient (the UI of the operation is registered under this id). */
     id: string;
     /**
-     * Send data to the UI of the ingredient, if it is shown (e.g., the predicates in input, for the user to select).
+     * Send data to the UI of the ingredient, if it is shown (e.g., the input, for the user to select predicates):
+     * the arguments are passed to the function given to `Recipe.show_in_view`.
      * Nothing happens if there is no UI (e.g., headless mode).
      */
-    show(data: unknown): Promise<void>;
+    show(...data: unknown[]): Promise<void>;
     /** Report an error for the ingredient; if `result` is given, the error is also added to it as a model. */
     error(error: unknown, result?: Model[] | null): void;
+    /** Show a short message to the user (a snackbar in the browser). */
+    notify(message: string, options?: Record<string, unknown>): void;
     clingo: Clingo;
+    config: Config;
     /** `fetch` with the cache policy of the recipe. */
     fetch(url: string, init?: RequestInit): Promise<Response>;
+    /** The content of a GitHub file, Base64-encoded, wrapped in `predicate` if given (an atom), or as a string. */
+    fetch_github_content(url: string, predicate?: string | null, url_is_public?: boolean): Promise<any>;
+    /** Expand the Mustache queries in `message`, evaluated on the atoms of `part` (see the Markdown operation). */
+    expand_mustache_queries(part: Model, message: string, multistage?: boolean): Promise<string>;
+    /** Models saved by Store operations, by key, for Restore operations. */
+    store: {
+        set(key: string, models: Model[]): void;
+        get(key: string): Model[] | undefined;
+    };
+    /** Don't reuse the cached output of this ingredient and of the following ones in the next run. */
+    invalidate_cached_output(): void;
 }
 
 /** What a `Name.logic.ts` module exports. */
@@ -64,4 +93,6 @@ export interface OperationLogic {
     operation: string;
     default_extra_options: DefaultExtraOptions;
     apply(input: Model[], options: any, context: OperationContext): Promise<Model[]>;
+    /** The output of the operation must not be cached (e.g., it changes the Config, or depends on time). */
+    uncachable?: boolean;
 }

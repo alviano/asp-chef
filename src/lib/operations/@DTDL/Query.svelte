@@ -1,27 +1,13 @@
 <script module>
-	import { Option, Recipe } from '$lib/recipe';
+    // the logic of the operation is in Query.logic.ts
+    import * as logic from "./Query.logic";
 
-	const operation = '@DTDL/Query';
-	export const default_extra_options = {
-		predicate: Option("__base64__", "Predicate containing the natural language query (a Base64-encoded string)", "predicate_name"),
-		predicate_config: Option("__llms_config__", "Predicate containing the LLMs configuration (a Base64-encoded string)", "predicate_name"),
-		echo: Option(false, "Whether to keep the query atoms in the output", "boolean")
-	};
-	const listeners = new Map();
-
-	Recipe.register_operation_type(operation, async (input, options, index, id) => {
-		try {
-			await listeners.get(id)(input);
-		} catch (error) {
-			/* component not mounted, possibly because of headless mode */
-		}
-		return options.echo
-			? input
-			: input.map((model) => model.filter((atom) => atom.predicate !== options.predicate));
-	});
+    const operation = logic.operation;
+    export const default_extra_options = logic.default_extra_options;
 </script>
 
 <script>
+    import {Recipe} from "$lib/recipe";
 	import Operation from '$lib/Operation.svelte';
 	import { onMount, onDestroy } from 'svelte';
 	import QueryView from './+Query.svelte';
@@ -37,13 +23,13 @@
 	let inputData = $state.raw([]);
 
 	onMount(() => {
-		listeners.set(id, (input) => {
+		Recipe.show_in_view(id, (input) => {
 			inputData = input;
 		});
 	});
 
 	onDestroy(() => {
-		listeners.set(id, null);
+		Recipe.hide_view(id);
 	});
 </script>
 

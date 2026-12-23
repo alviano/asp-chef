@@ -1,27 +1,13 @@
 <script module>
-    import {Option, Recipe} from "$lib/recipe";
-    import _ from 'lodash';
+    // the logic of the operation is in SortModelsCanonically.logic.ts
+    import * as logic from "./SortModelsCanonically.logic";
 
-    const operation = "Sort Models Canonically";
-    export const default_extra_options = {
-        ignored_predicates: Option([], "List of predicates to ignore when checking for consecutive uniqueness", "predicate_name[]"),
-    };
-
-    const listeners = new Map();
-
-    Recipe.register_operation_type(operation, async (input, options, index, id) => {
-        try {
-            listeners.get(id)(input);
-        } catch (error) { /* component not mounted, possibly because of headless mode */ }
-
-        return _.sortBy(input, model => {
-            return model.filter(atom => !options.ignored_predicates.includes(atom.predicate))
-                .map(atom => atom.str).toString();
-        });
-    });
+    const operation = logic.operation;
+    export const default_extra_options = logic.default_extra_options;
 </script>
 
 <script>
+    import {Recipe} from "$lib/recipe";
     import Operation from "$lib/Operation.svelte";
     import {onDestroy, onMount} from "svelte";
     import {Utils} from "$lib/utils";
@@ -52,13 +38,13 @@
     }
 
     onMount(() => {
-        listeners.set(id, (input) => {
+        Recipe.show_in_view(id, (input) => {
             input_predicates = Utils.predicates(input);
         });
     });
 
     onDestroy(() => {
-        listeners.delete(id);
+        Recipe.hide_view(id);
     });
 </script>
 

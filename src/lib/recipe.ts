@@ -35,7 +35,7 @@ export class Recipe {
     private static aborted = false;
     private static stores = new Map();
     // UI of ingredients that receive data from the logic of their operation (OperationContext.show), by id
-    private static views = new Map<string, (data: unknown) => unknown>();
+    private static views = new Map<string, (...data: unknown[]) => unknown>();
 
     private static get recipe() {
         return get(recipe);
@@ -177,6 +177,9 @@ export class Recipe {
     static register_operation_logic(logic: OperationLogic) {
         this.register_operation_type(logic.operation, (input, options, index, id) =>
             logic.apply(input, options, this.operation_context(index, id)));
+        if (logic.uncachable) {
+            this.new_uncachable_operation_type(logic.operation);
+        }
     }
 
     /** The environment of the logic of an operation, in the browser. */
@@ -184,15 +187,35 @@ export class Recipe {
         return {
             index,
             id,
-            show: async (data) => {
+            show: async (...data) => {
                 const view = this.views.get(id);
-                if (view !== undefined) {
-                    await view(data);
+                try {
+                    await view?.(...data);
+                } catch (error) {
+                    // as before the logic was separated: a failure of the UI does not stop the recipe
+                    console.error(`#${index + 1}. view of the ingredient failed:`, error);
                 }
             },
             error: (error, result = null) => this.set_errors_at_index(index, error as string, result),
+            notify: (message, options) => Utils.snackbar(message, options),
             clingo: Utils,
+            config: {
+                get clingo_timeout() { return Utils.clingo_timeout; },
+                set clingo_timeout(value) { Utils.clingo_timeout = value; },
+                change_clingo_option: (key, value) => Utils.change_clingo_option(key, value),
+                get cache_policy() { return Utils.browser_cache_policy; },
+                set cache_policy(value) { Utils.browser_cache_policy = value; },
+            },
             fetch: (url, init = {}) => fetch(url, {cache: Utils.browser_cache_policy, ...init}),
+            fetch_github_content: (url, predicate = null, url_is_public = false) =>
+                Utils.fetch_github_content(url, predicate, url_is_public),
+            expand_mustache_queries: (part, message, multistage = false) =>
+                Utils.expand_mustache_queries(part, message, index, multistage),
+            store: {
+                set: (key, models) => this.store(key, models),
+                get: (key) => this.restore(key),
+            },
+            invalidate_cached_output: () => this.invalidate_cached_output(index),
         };
     }
 
@@ -200,7 +223,12 @@ export class Recipe {
      * Receive the data that the logic of the operation of ingredient `id` sends to its UI (OperationContext.show).
      * Returns the function to stop receiving it (call it when the component is destroyed).
      */
-    static show_in_view(id: string, view: (data: any) => unknown) {
+    /** Stop receiving the data of ingredient `id` (an alternative to the function returned by `show_in_view`). */
+    static hide_view(id: string) {
+        this.views.delete(id);
+    }
+
+    static show_in_view(id: string, view: (...data: any[]) => unknown) {
         this.views.set(id, view);
         return () => {
             if (this.views.get(id) === view) {

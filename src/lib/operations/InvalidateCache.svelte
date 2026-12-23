@@ -1,16 +1,9 @@
 <script module>
-    import {Recipe} from "$lib/recipe";
+    // the logic of the operation is in InvalidateCache.logic.ts
+    import * as logic from "./InvalidateCache.logic";
 
-    const operation = "Invalidate Cache";
-    export const default_extra_options = {
-    };
-
-    Recipe.register_operation_type(operation, async (input, options, index) => {
-        Recipe.invalidate_cached_output(index);
-        return input;
-    });
-
-    Recipe.new_uncachable_operation_type(operation);
+    const operation = logic.operation;
+    export const default_extra_options = logic.default_extra_options;
 </script>
 
 <script>

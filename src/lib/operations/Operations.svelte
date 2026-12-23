@@ -1,13 +1,9 @@
 <script module>
-    import {Recipe} from "$lib/recipe";
+    // the logic of the operation is in Operations.logic.ts
+    import * as logic from "./Operations.logic";
 
-    const operation = "Operations";
-    export const default_extra_options = {
-    };
-
-    Recipe.register_operation_type(operation, async (input) => {
-        return input;
-    });
+    const operation = logic.operation;
+    export const default_extra_options = logic.default_extra_options;
 </script>
 
 <script>
