@@ -293,6 +293,13 @@ median of 5. Earlier measures used `vite preview`, which serves other HTML (see 
   Missing files under `/_app/` are a 404. `scripts/serve-build.mjs` does the same: keep them aligned.
 - Tests: `tests/test.Failures.ts`, `tests/test.Javascript.ts`.
 
+## Libraries from CDNs (`fix/pin-libraries`)
+
+- The stylesheets of TreeSpider and Tabulator come from the installed packages (they were on unpkg: `@latest`, and an
+  older version than the bundled Tabulator). Still from a CDN, with a fixed version: MiniZinc (22 MB) and
+  tsparticles-confetti. `src/lib/cdn.test.ts` refuses libraries of a CDN without a fixed version.
+- To update MiniZinc, change the version in `MiniZinc.logic.ts` and run `tests/test.MiniZinc.ts`.
+
 ## Known gaps
 
 - In Node: MiniZinc (it imports its solver from a CDN when it runs, which Node refuses; the npm package `minizinc`
