@@ -23,6 +23,12 @@ const config = {
             $lib: './src/lib',
             '$lib/*': './src/lib/*'
         },
+        serviceWorker: {
+            // only @LLMs/Local AI Assistant needs it, and registers it: SvelteKit would download it (6 MB, with
+            // web-llm) for every visitor
+            register: false
+        },
+        // written in a <meta> of the page, where browsers ignore frame-ancestors: that one is a header in netlify.toml
         csp: {
             mode: 'auto',
             directives: {

@@ -21,12 +21,16 @@ async function initRun(wasmUrl?: string) {
 onmessage = async (event) => {
     const message = event.data;
 
-    if (message.type === "run") {
-        if (!run) {
+    // loading is a separate request: it does not count toward the timeout of a run, and its failure is reported
+    if (message.type === "init") {
+        try {
             await initRun();
+            postMessage({type: "ready"});
+        } catch (error) {
+            postMessage({type: "error", error: String(error)});
         }
-        const results = run(...message.args);
-        postMessage(results, undefined);
+    } else if (message.type === "run") {
+        postMessage({type: "result", result: run(...message.args)});
     }
 };
 

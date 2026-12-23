@@ -1,5 +1,6 @@
 <script>
     import TreeSpider from 'treespider';
+    import 'treespider/dist/css/treeSpider.css';
     import {Utils} from "$lib/utils";
     import {Base64} from "js-base64";
     import {onMount} from "svelte";
@@ -39,10 +40,6 @@
         }
     });
 </script>
-
-<svelte:head>
-    <link rel="stylesheet" href="https://unpkg.com/treespider@latest/dist/css/treeSpider.css">
-</svelte:head>
 
 <div class="chart" id={container_id}>
 </div>

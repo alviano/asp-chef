@@ -5,13 +5,22 @@ on:
     branches: [master]
   pull_request:
 
+# a new push to a pull request stops the run of the previous one; every push to master is checked
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # .env is not in the repository: the app builds recipe URLs from VITE_DOMAIN (the dev server used by Playwright)
+  VITE_DOMAIN: http://localhost:5188
+
 jobs:
-  test:
+  checks:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
-    env:
-      # .env is not in the repository: the app builds recipe URLs from VITE_DOMAIN (the dev server used by Playwright)
-      VITE_DOMAIN: http://localhost:5188
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
 
@@ -22,12 +31,9 @@ jobs:
 
       - run: npm ci
 
-      # seconds, before the browser and the build: the logic of operations and the browser tests' recipes, in Node
+      # first, as they take seconds: the logic of operations and the browser tests' recipes, in Node
       - name: Unit tests
         run: npx svelte-kit sync && npx vitest run
-
-      - name: Install Playwright browser
-        run: npx playwright install --with-deps chromium
 
       - name: Lint
         run: npm run lint
@@ -38,12 +44,34 @@ jobs:
       - name: Type check
         run: npm run check
 
+  # the browser tests take most of the time: each job runs a part of them (on its own dev server)
+  e2e:
+    name: e2e (${{ matrix.shard }}/4)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false    # a failure in a part does not hide those in the others
+      matrix:
+        shard: [1, 2, 3, 4]    # when changing their number, change also the name above and --shard below
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps chromium
+
       - name: E2E tests
-        run: npm run test
+        run: npx playwright test --shard=${{ matrix.shard }}/4
 
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: playwright-results
+          name: playwright-results-${{ matrix.shard }}
           path: test-results/
           retention-days: 7

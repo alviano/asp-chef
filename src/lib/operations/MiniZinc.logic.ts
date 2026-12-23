@@ -2,7 +2,8 @@ import {Option, type OperationContext, type Options} from "$lib/core/operation";
 // the Model of minizinc is a MiniZinc model: models of atoms are AtomModel here
 import {type Model as AtomModel, parse_atom} from "$lib/core/atoms";
 import {Base64} from "js-base64";
-const MINIZINC_URL = 'https://cdn.jsdelivr.net/npm/minizinc/dist/minizinc.mjs';
+// a fixed version: a new release must not change (or break) the recipes, nor run in the app, before it is tested here
+const MINIZINC_URL = 'https://cdn.jsdelivr.net/npm/minizinc@4.6.1/dist/minizinc.mjs';
 
 export const operation = "MiniZinc";
 export const default_extra_options = {
