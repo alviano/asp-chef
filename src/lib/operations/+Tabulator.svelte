@@ -1,5 +1,6 @@
 <script>
     import {TabulatorFull as Tabulator} from 'tabulator-tables';
+    import 'tabulator-tables/dist/css/tabulator.min.css';
     import {onMount} from 'svelte';
     import {Utils} from "$lib/utils.js";
     import {Base64} from "js-base64";
@@ -66,7 +67,3 @@
 {/if}
 
 <div bind:this={table}></div>
-
-<style global>
-  @import "https://unpkg.com/tabulator-tables@6.3.0/dist/css/tabulator.min.css";
-</style>
