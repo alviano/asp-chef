@@ -68,7 +68,7 @@ jobs:
       - run: npm ci
 
       - name: Install Playwright browser
-        run: npx playwright install --with-deps chromium
+        run: scripts/install-browser.sh chromium
 
       - name: E2E tests
         run: npx playwright test --shard=${{ matrix.shard }}/4
@@ -101,7 +101,7 @@ jobs:
       - run: npm ci
 
       - name: Install Playwright browser
-        run: npx playwright install --with-deps ${{ matrix.browser }}
+        run: scripts/install-browser.sh ${{ matrix.browser }}
 
       - name: E2E tests
         run: npm run test:browsers -- --project=${{ matrix.browser }} --shard=${{ matrix.shard }}/3
