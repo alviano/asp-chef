@@ -104,8 +104,10 @@ export async function run_recipe_in_node(data: RecipeData, options: NodeRunnerOp
             index,
             id: ingredient.id,
             show: async () => undefined,
-            error: (error) => {
+            // as in the browser: the error is also added to `result`, as a model with one "atom" (the message)
+            error: (error, result = null) => {
                 errors.push(`#${index + 1}. ${ingredient.operation}: ${error instanceof Error ? error.message : error}`);
+                result?.push([{ str: `${error}` } as Model[number]]);
             },
             notify,
             clingo,

@@ -142,6 +142,16 @@ Measured with `scripts/measure-performance.mjs` (production build, `vite preview
 - The Mustache parser is generated on first use. `/headless` no longer loads an unused clingo from a CDN.
 - Left for step 6: markdown-it with highlight.js (0.9 MB, inside dumbo-svelte) and CodeMirror (0.4 MB, the app).
 
+## Browser tests in Node
+
+`npm run test:unit` runs two vitest projects: `unit` (`src/**/*.test.ts`) and `recipes`, the browser tests
+`tests/test.*.ts` run in Node (115 tests, a few seconds). `vite.config.js` maps their imports of `@playwright/test` and
+`./utils.js` to `tests/node/`: there, `TestRecipe` has the methods of `tests/utils.ts`, each one adding an ingredient
+with the options that the browser test sets through the UI, and `output` runs the recipe with the Node runner
+(texts compared as Playwright's `toHaveText` does: whitespace collapsed). When a helper is added to `tests/utils.ts`,
+add it to `tests/node/utils.ts` too. Tests that look at the page stay browser-only (`BROWSER_ONLY_TESTS`).
+The Node runner now adds errors to the output as the browser does (`context.error(error, result)`).
+
 ## Known gaps
 
 - In Node: MiniZinc (it imports its solver from a CDN when it runs, which Node refuses), Javascript operations (`run_javascript`), the clingo timeout,
