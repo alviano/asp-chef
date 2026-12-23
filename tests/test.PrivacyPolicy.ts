@@ -33,4 +33,11 @@ test.describe('Privacy policy', () => {
         await expect(page.getByTestId('OperationsPanel-list')).toBeVisible({ timeout: 15000 });
         expect(await saved(page)).toEqual({ local: null, session: null, cookie: '', caches: [], databases: [] });
     });
+
+    test("the page is formatted", async ({ page }) => {     // it is written in Markdown
+        await page.goto('/privacy-policy');
+        await expect(page.getByRole('heading', { name: 'Privacy Policy', exact: true })).toBeVisible({ timeout: 15000 });
+        await expect(page.locator('li strong', { hasText: /^Cookies$/ })).toHaveCount(1);
+        await expect(page.getByRole('link', { name: 'Privacy Policy Template' })).toBeVisible();
+    });
 });

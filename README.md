@@ -89,6 +89,7 @@ $ npm run test                                 # all tests are run headless
 $ npm run test tests/test.Something.ts         # tests from a single file
 $ npm run test:headed                          # all tests, show the browser
 $ npm run test:headed tests/test.Something.ts  # single file, show the browser
+$ npm run test:browsers                        # Firefox and WebKit, on the production build (first: npx playwright install firefox webkit)
 ```
 
 `tests/test.Smoke.ts` adds every operation to a recipe and fails on uncaught page errors; it is the safety net for operations without dedicated tests.

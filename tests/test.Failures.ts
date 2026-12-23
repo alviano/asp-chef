@@ -78,13 +78,13 @@ test.describe("Failures", () => {
     }
 
     test("the error of a broken link is shown as text, not as HTML (no XSS)", async ({ page }) => {
-        // the error of JSON.parse quotes the (short) text of the link
+        // the error of JSON.parse quotes the (short) text of the link in Chromium; Firefox and WebKit have other messages
         const { deflate } = await import('pako');
         const link = Buffer.from(deflate(btoa('<b>x</b>'))).toString('base64') + '%21';
         for (const route of ['/', '/headless']) {
             await page.goto('about:blank');
             await page.goto(`${route}#${link}`);
-            await expect(page.locator('body')).toContainText('"<b>x</b>" is not valid JSON', { timeout: 15000 });
+            await expect(page.locator('body')).toContainText(/"<b>x<\/b>" is not valid JSON|JSON\.parse: |JSON Parse error: /, { timeout: 15000 });
             await expect(page.locator('b', { hasText: /^x$/ })).toHaveCount(0);
         }
     });

@@ -27,7 +27,7 @@
 <svelte:window {onkeydown} />
 
 {#if isOpen}
-    <dialog open use:portal class="modal">
+    <dialog open {@attach portal} class="modal">
         <div class={['modal-box', SIZES[size] ?? 'max-w-lg', className]}>
             {@render children?.()}
         </div>

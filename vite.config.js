@@ -1,6 +1,7 @@
 import { sveltekit } from '@sveltejs/kit/vite';
 import tailwindcss from '@tailwindcss/vite';
 import { svelteTesting } from '@testing-library/svelte/vite';
+import { mdsvex } from 'mdsvex';
 import { defineConfig } from 'vite';
 import { fileURLToPath } from 'node:url';
 import { pegjs } from './pegjs.vite.js';
@@ -41,7 +42,7 @@ const config = defineConfig(({ command }) => {
     const isProduction = command === 'build';
 
     return {
-        plugins: [pegjs(), tailwindcss(), sveltekit(sveltekit_options), svelteTesting()],
+        plugins: [pegjs(), tailwindcss(), mdsvex({ extensions: ['.md'] }), sveltekit(sveltekit_options), svelteTesting()],
         // SvelteKit 3 has no $lib of its own (for TypeScript it is in tsconfig.json)
         resolve: { alias: { $lib: fileURLToPath(new URL('./src/lib', import.meta.url)) } },
         optimizeDeps: {

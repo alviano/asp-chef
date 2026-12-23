@@ -122,7 +122,7 @@
   </span>
 {/if}
 {#if open}
-  <div use:portal bind:this={box} role="tooltip" class={['popover help-popover', className]}
+  <div {@attach portal} bind:this={box} role="tooltip" class={['popover help-popover', className]}
        style="top: {position.top}px; left: {position.left}px;">
     {#if title}
       <div class="help-popover-header">{@render string_or_snippet(title)}</div>

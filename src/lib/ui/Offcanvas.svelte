@@ -26,7 +26,7 @@
 </script>
 
 {#if isOpen}
-    <div use:portal transition:fly={FLY[placement]} role="dialog" aria-label={header}
+    <div {@attach portal} transition:fly={FLY[placement]} role="dialog" aria-label={header}
          class={['offcanvas fixed z-[1045] flex flex-col bg-base-100 border-base-300 shadow-lg', PLACEMENTS[placement], className]}>
         <!-- header and body with Bootstrap's paddings -->
         <div class="d-flex justify-content-between align-items-center p-3">

@@ -101,4 +101,18 @@ test.describe("Ingredient header", () => {
         await expect_ingredients('Select Predicates', 'Operations', 'Search Models');
         await recipe.output(`a. c.`);
     });
+
+    test("ingredients are moved by dragging their index", async () => {
+        const handle = (index: number) => ingredient(index).getByText(`#${index}.`).first();
+        const [first, second] = [await handle(1).boundingBox(), await handle(2).boundingBox()];
+        const x = second.x + 5;
+        await page.mouse.move(x, second.y + second.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(x, second.y - 10, { steps: 5 });
+        await page.mouse.move(x, first.y + first.height / 2, { steps: 15 });
+        await page.waitForTimeout(500);     // the other ingredient makes room
+        await page.mouse.up();
+        await expect_ingredients('Search Models', 'Select Predicates');
+        await expect_output('a.');
+    });
 });

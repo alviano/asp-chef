@@ -454,7 +454,7 @@
                     <summary class="small text-muted" style="cursor:pointer">Activity log ({log.length})</summary>
                     <div class="mt-1 p-1 border rounded bg-white" style="max-height:120px;overflow-y:auto;font-size:0.75rem;font-family:monospace;">
                         {#each log as entry, item_index (item_index)}
-                            <div class:text-danger={!entry.ok}>
+                            <div class={{'text-danger': !entry.ok}}>
                                 <span class="text-muted">[{entry.ts}]</span>
                                 {entry.msg}
                             </div>
