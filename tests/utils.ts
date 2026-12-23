@@ -431,9 +431,13 @@ export class TestRecipe {
 
     async introspection_terms({
         predicate = '__base64__',
+        at_terms = {} as Record<string, string>,   // e.g. {error: 'fail'}: other names of the @-terms
                  } = {}) {
         return this.ingredient('Introspection Terms', async ingredient => {
             await ingredient.getByTestId('IntrospectionTerms-encode-predicate').fill(predicate);
+            for (const [term, name] of Object.entries(at_terms)) {
+                await ingredient.getByTestId(`IntrospectionTerms-${term}`).fill(name);
+            }
         });
     }
 
@@ -459,11 +463,15 @@ export class TestRecipe {
         });
     }
 
-    async expand_mustache_queries(callback, {
+    async expand_mustache_queries({
         predicate = '__base64__',
+        multi_stage = false,
     } = {}) {
         return this.ingredient('Expand Mustache Queries', async ingredient => {
             await ingredient.getByTestId('ExpandMustacheQueries-predicate').fill(predicate);
+            if (multi_stage) {
+                await ingredient.getByRole('button').filter({ hasText: 'Multi-Stage' }).click();
+            }
         });
     }
 

@@ -42,6 +42,25 @@ output(a,1).
         `);
     });
 
+    test("show directive with a negative condition", async () => {
+        await check(recipe, `
+atom_tuple(0).
+atom_tuple(0,1).
+literal_tuple(0).
+rule(choice(0),normal(0)).
+literal_tuple(1).
+literal_tuple(1,1).
+output(a,1).
+literal_tuple(2).
+literal_tuple(2,-1).
+output(b,2).
+        `, `
+{a}.
+#show a : a.
+#show b : not a.
+        `);
+    });
+
     test("disjunctive rule", async () => {
         await check(recipe, `
 atom_tuple(0).

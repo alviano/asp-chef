@@ -318,8 +318,13 @@ export class TestRecipe {
 
     async introspection_terms({
         predicate = '__base64__',
+        at_terms = {} as Record<string, string>,
     } = {}) {
-        return this.ingredient('Introspection Terms', { encode_predicate: predicate });
+        const defaults = get_defaults(this.loaded.operations.get('Introspection Terms').default_extra_options);
+        return this.ingredient('Introspection Terms', {
+            encode_predicate: predicate,
+            at_terms: {...defaults.at_terms, ...at_terms},
+        });
     }
 
     async lua_string_at_terms({
@@ -337,10 +342,11 @@ export class TestRecipe {
         return this.ingredient('Regex Substitution', { decode_predicate: predicate, pattern, pattern_flags, replacement });
     }
 
-    async expand_mustache_queries(_callback: unknown, {
+    async expand_mustache_queries({
         predicate = '__base64__',
+        multi_stage = false,
     } = {}) {
-        return this.ingredient('Expand Mustache Queries', { predicate });
+        return this.ingredient('Expand Mustache Queries', { predicate, recursively: multi_stage });
     }
 
     async slider({

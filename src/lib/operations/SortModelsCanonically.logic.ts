@@ -4,7 +4,7 @@ import sortBy from 'lodash/sortBy';
 
 export const operation = "Sort Models Canonically";
 export const default_extra_options = {
-    ignored_predicates: Option([], "List of predicates to ignore when checking for consecutive uniqueness", "predicate_name[]"),
+    ignored_predicates: Option([], "List of predicates to ignore when comparing models", "predicate_name[]"),
 };
 
 export async function apply(input: Model[], options: Options<typeof default_extra_options>, context: OperationContext): Promise<Model[]> {

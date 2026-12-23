@@ -14,7 +14,7 @@ export const values = {
 
 export const operation = "Set Transformation of Extended Rules";
 export const default_extra_options = {
-    value: Option('all', "How to transform extended rules in Clingo (e.g., all, none, body)", Object.keys(values).join('|')),
+    value: Option('all', "How to transform extended rules in Clingo (all, choice, card, weight, scc, integ, dynamic, no)", Object.keys(values).join('|')),
 };
 
 export async function apply(input: Model[], options: Options<typeof default_extra_options>, context: OperationContext): Promise<Model[]> {

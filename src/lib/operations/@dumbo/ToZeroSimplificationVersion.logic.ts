@@ -17,7 +17,8 @@ export async function apply(input: Model[], options: Options<typeof default_extr
         try {
             const input_part = [];
             const program = [];
-            const extra_atoms = [...options.extra_atoms];
+            // the atoms given in the option are facts (a(1). b(X,2). ...): the server takes atoms
+            const extra_atoms = options.extra_atoms.split(/\.(?=\s|$)/).map(atom => atom.trim()).filter(atom => atom !== '');
             part.forEach(atom => {
                 if (atom.predicate === options.program_predicate) {
                     program.push(Base64.decode(atom.terms[0].string));

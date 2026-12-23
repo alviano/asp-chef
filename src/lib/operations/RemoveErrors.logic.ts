@@ -3,7 +3,7 @@ import {type Model} from "$lib/core/atoms";
 
 export const operation = "Remove Errors";
 export const default_extra_options = {
-    filter: Option("", "Regex pattern to filter error messages (if matched, error is NOT removed)", "string"),
+    filter: Option("", "Regex pattern (case-insensitive) of the errors to remove (empty: all errors)", "string"),
 };
 
 export async function apply(input: Model[], options: Options<typeof default_extra_options>, _context: OperationContext): Promise<Model[]> {

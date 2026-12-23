@@ -8,7 +8,8 @@ export const default_extra_options = {
     system_prompt: Option(LOCAL_SYSTEM_PROMPT, "System prompt for the local LLM", "string"),
     model: Option("Qwen3-1.7B-q4f16_1-MLC", "The model ID to use", "string"),
     ...common_extra_options(),
-    repetition_penalty: Option(1.1, "Repetition penalty", "number")
+    repetition_penalty: Option(1.1, "Repetition penalty", "number"),
+    top_p: Option(0.95, "Top P (nucleus sampling)", "number"),
 };
 
 /** The input is unchanged: the assistant (in the UI) chats about it. */

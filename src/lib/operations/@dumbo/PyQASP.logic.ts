@@ -5,7 +5,7 @@ import {Base64} from "js-base64";
 
 export const operation = "@dumbo/PyQASP";
 export const default_extra_options = {
-    program_predicate: Option('__program__', "Predicate containing the Casper program (Base64 JSON)", "predicate_name"),
+    program_predicate: Option('__program__', "Predicate containing the program (Base64)", "predicate_name"),
     echo: Option(false, "Whether to include the original program in the output", "boolean"),
     enumerate: Option(false, "Whether to enumerate multiple answer sets (if found)", "boolean"),
 };

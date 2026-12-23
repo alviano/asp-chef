@@ -3,7 +3,7 @@ import {type Model, parse_atoms} from "$lib/core/atoms";
 
 export const operation = "Split";
 export const default_extra_options = {
-    predicate: Option('__model__', "Predicate to split models by (models will be grouped by its second term)", "predicate_name"),
+    predicate: Option('__model__', "Predicate to split models by (one model for each Index in __model__(Index), with the atoms of __model__(Index, Atom))", "predicate_name"),
 };
 
 export async function apply(input: Model[], options: Options<typeof default_extra_options>, context: OperationContext): Promise<Model[]> {

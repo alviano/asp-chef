@@ -62,7 +62,7 @@ function unreify(part, options) {
     if (options.include_show_directives) {
         outputs.forEach((literal_tuple_id, atom) => {
             const literals = literal_tuple[literal_tuple_id];
-            const condition = literals.map(literal => literal > 0 ? get_atom(literal) : `not ${get_atom(-literal)})`).join(', ');
+            const condition = literals.map(literal => literal > 0 ? get_atom(literal) : `not ${get_atom(-literal)}`).join(', ');
             show_directives.push(condition ? `#show ${atom.str} : ${condition}.` : `#show ${atom.str}.`);
         });
     }

@@ -3,7 +3,7 @@ import {type Model} from "$lib/core/atoms";
 
 export const operation = '@DTDL/Debug';
 export const default_extra_options = {
-    predicate: Option("__base64__", "Predicate containing the Markdown content (a Base64-encoded string)", "predicate_name"),
+    predicate: Option("__base64__", "Predicate containing ASP code to add to the program (a Base64-encoded string)", "predicate_name"),
     prefix: Option('', "Prefix to add to all output lines (e.g., for better formatting in the console)", "string"),
 };
 

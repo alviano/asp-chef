@@ -41,7 +41,7 @@ end
 
 function ${options.at_terms.functor}(term)
   if term.name == nil then
-return error({"%s has no name", tostring(term)})
+return ${options.at_terms.error}({"%s has no name", tostring(term)})
   end
   return term.name
 end
@@ -53,9 +53,9 @@ end
 function ${options.at_terms.argument}(term, index)
   index = index.number
   if index == 0 then
-return functor(term)
+return ${options.at_terms.functor}(term)
   elseif #term.arguments < index then
-return error({"%s has no argument at index %d", tostring(term), index})
+return ${options.at_terms.error}({"%s has no argument at index %d", tostring(term), index})
   else
 return term.arguments[index]
   end

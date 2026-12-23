@@ -5,7 +5,7 @@ import {Base64} from "js-base64";
 
 export const operation = "@dumbo/Pasta";
 export const default_extra_options = {
-    program_predicate: Option('__program__', "Predicate containing the Pasta.md program (Base64 JSON)", "predicate_name"),
+    program_predicate: Option('__program__', "Predicate containing the program (Base64)", "predicate_name"),
     echo: Option(false, "Whether to include the original program in the output", "boolean"),
     output_predicate: Option('__bounds__', "Predicate to use for the output bounds", "predicate_name"),
     bound_multiplier: Option(0, "Number multiplied with lower and upper bounds before rounding to integer (0 for real values between 0 and 1)", "number"),
