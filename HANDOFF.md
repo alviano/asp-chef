@@ -104,6 +104,8 @@ each based on the previous one (the branch names below are gone; the commits are
   `lib/ui/bootstrap.css`) are those of Sandstone, darkened to have contrast 4.5:1 with white and beige. Names for screen readers come
   from the title of `Popover` (icon buttons), the text before an `Input` in its `InputGroup`, and the `label` or the
   placeholder of `CodeMirror`; otherwise give an `aria-label`.
+- First visit: `Welcome.svelte` in the empty recipe panel (setting `tour`, saved in the browser) starts `Tour.svelte`, which
+  cooks a small recipe; `/?tour` starts it in a new tab (icon in the navigation bar). Never with a recipe in the link.
 - Dependabot (`.github/dependabot.yml`) proposes the updates every week; after one of Playwright, the Docker image of
   the machine running the browser tests must have the same version.
 - npm package `asp-chef`: it is `build-cli/`, with the `package.json` made by `vite.cli.config.ts`; `npm run check:cli`

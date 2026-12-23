@@ -22,6 +22,7 @@ const recipe = [
 
 for (const [name, path] of Object.entries({
     'home page': `/#${compress({ version: 1, input: ['a.'], recipe })}%21`,
+    'tour': '/?tour',
     'privacy policy': '/privacy-policy',
     'documentation': '/docs',
 })) {
@@ -30,6 +31,10 @@ for (const [name, path] of Object.entries({
         if (name === 'home page') {
             await expect(page.getByTestId('SearchModels-models')).toBeVisible({ timeout: 15000 });
             await expect(page.locator('.cm-content').first()).toBeVisible();
+        } else if (name === 'tour') {
+            await page.getByRole('button', { name: 'Accept and close' }).click();
+            await expect(page.getByTestId('Tour')).toBeVisible({ timeout: 15000 });
+            await page.waitForTimeout(500);     // the banner of the privacy policy leaves with an animation
         } else {
             await expect(page.locator('h1, h2, h3').first()).toBeVisible({ timeout: 15000 });
         }

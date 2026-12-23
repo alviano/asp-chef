@@ -8,6 +8,9 @@
     import {recipe} from "$lib/stores";
     import {settings, ui} from "$lib/state.svelte";
     import RecipePanel from "$lib/RecipePanel.svelte";
+    import Tour from "$lib/Tour.svelte";
+    import {replaceState} from "$app/navigation";
+    import {page} from "$app/state";
     import {onDestroy, onMount, untrack} from "svelte";
     import {load_markdown} from "$lib/markdown.svelte";
     import {Utils} from "$lib/utils";
@@ -149,6 +152,14 @@
         rerun_recipe();
     }
 
+    // the tour shows every panel
+    $effect.pre(() => {
+        if (ui.tour) {
+            show_operations = true;
+            show_io_panel = true;
+        }
+    });
+
     function rerun_recipe() {
         Recipe.invalidate_cached_output(0);
         delayed_process(ui.recipe_input, ui.encode_input, ui.decode_output, ui.pause_baking);
@@ -211,6 +222,10 @@
         loading_operation_components.files = [];
 
         reload_recipe();
+        if (page.url.searchParams.has('tour')) {    // from the navigation bar: in a new tab, without a recipe
+            replaceState(location.pathname + location.hash, {});     // not in the links to the recipe
+            ui.tour = Recipe.number_of_ingredients === 0 && ui.recipe_input === '';
+        }
         // Markdown is not needed to start: load it now, before the user hovers on help or adds a Markdown ingredient
         setTimeout(() => load_markdown(), 0);
         recipe_unsubscribe = recipe.subscribe(async () => {
@@ -272,4 +287,7 @@
             </Col>
         {/if}
     </Row>
+    {#if ui.tour && settings.privacy_policy}
+        <Tour onclose={() => { ui.tour = false; settings.tour = 'done'; }} />
+    {/if}
 {/await}
