@@ -25,7 +25,7 @@ const browser_tests_in_node = {
     },
 };
 const BROWSER_ONLY_TESTS = [
-    'test.ts', 'test.DTDLGenerate.ts', 'test.InputPanel.ts', 'test.OptionEdits.ts', 'test.RunesInterop.ts',
+    'test.ts', 'test.DTDLGenerate.ts', 'test.DTDLInstances.ts', 'test.PrivacyPolicy.ts', 'test.InputPanel.ts', 'test.OptionEdits.ts', 'test.RunesInterop.ts',
     'test.Settings.ts', 'test.Smoke.ts',
     'test.Markdown.ts',  // checks the rendered page
     'test.Table.ts',     // sorting is done in the table, not in the output of the operation

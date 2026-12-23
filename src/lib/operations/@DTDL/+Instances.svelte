@@ -22,6 +22,7 @@
     import { Utils } from '$lib/utils.js';
     import { set_derived_facts } from '$lib/operations/@DTDL/Instances.svelte';
     import { AzureDT } from '$lib/operations/@DTDL/azure_dt';
+    import { ignores_decimals, is_scalar, read_config, rules_program, twins_to_facts } from '$lib/operations/@DTDL/instances';
 
     let {
         id,
@@ -46,25 +47,6 @@
     let rulesError = $state.raw('');
     let rulesRunning = $state.raw(false);
     let rulesFactCount = $state.raw(0);
-
-    function read_config() {
-        const config = { endpoint: '', api_version: '2023-10-31', model_filter: '' };
-        if (!inputData) return config;
-        for (const part of inputData) {
-            for (const atom of part) {
-                if (atom.predicate === options.predicate_config) {
-                    if (!atom.terms || atom.terms.length < 2) continue;
-                    const key = atom.terms[0].functor;
-                    const val = atom.terms[1].string;
-                    if (!key || val === undefined) continue;
-                    if (key === 'endpoint') config.endpoint = val;
-                    else if (key === 'api_version') config.api_version = val;
-                    else if (key === 'model_filter') config.model_filter = val;
-                }
-            }
-        }
-        return config;
-    }
 
     function read_writable_props() {
         const result = {};
@@ -107,12 +89,6 @@
         return result;
     }
 
-    function is_scalar(value) {
-        if (value === null || value === undefined) return false;
-        const t = typeof value;
-        return t === 'string' || t === 'number' || t === 'boolean';
-    }
-
     // Fetch instances from Azure DT
     async function fetchInstances() {
         // MOCK LIVE UPDATE — remove once Azure DT access is available
@@ -125,7 +101,7 @@
         twins = [];
 
         try {
-            const config = read_config();
+            const config = read_config(inputData, options.predicate_config);
             if (!config.endpoint) {
                 throw new Error('Endpoint not configured. Add @DTDL/Config before this component.');
             }
@@ -206,7 +182,7 @@
         isLoading = true;
 
         try {
-            const config = read_config();
+            const config = read_config(inputData, options.predicate_config);
             if (!config.endpoint) throw new Error('Endpoint not configured.');
             if (!selectedTwinId) throw new Error('No twin selected.');
 
@@ -256,33 +232,8 @@
         }
     }
 
-    function esc(s) {
-        return String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
-    }
-
     function get_asp_facts() {
-        const prefix = options.predicate_output || 'dtdl_';
-        const lines = [];
-        for (const twin of twins) {
-            const dtId = twin['$dtId'];
-            const model = twin['$metadata']?.['$model'] || '';
-            lines.push(`${prefix}instance("${esc(dtId)}", "${esc(model)}").`);
-            for (const [key, val] of Object.entries(twin)) {
-                if (key.startsWith('$')) continue;
-                if (!is_scalar(val)) continue;
-                const asp_val = typeof val === 'string' ? `"${esc(val)}"` : val;
-                lines.push(`${prefix}property_value("${esc(dtId)}", "${esc(key)}", ${asp_val}).`);
-            }
-        }
-        for (const rel of relationships) {
-            const src = rel['$sourceId'] || '';
-            const name = rel['$relationshipName'] || '';
-            const tgt = rel['$targetId'] || '';
-            if (src && name && tgt) {
-                lines.push(`${prefix}relationship("${esc(src)}", "${esc(name)}", "${esc(tgt)}").`);
-            }
-        }
-        return lines.join('\n');
+        return twins_to_facts(twins, relationships, options.predicate_output || 'dtdl_');
     }
 
     function scalar_keys(twinsArr) {
@@ -302,7 +253,7 @@
         rulesFactCount = 0;
 
         try {
-            const program = get_asp_facts() + '\n' + rulesText;
+            const program = rules_program(get_asp_facts(), rulesText);
             const result = await Utils.clingo_run(program, 1);
 
             if (result.Result === 'ERROR') {
@@ -1196,7 +1147,7 @@
             <textarea
                 bind:value={rulesText}
                 rows="8"
-                placeholder={'% Write ASP rules here. You can use:\n% dtdl_instance(T, Model) and dtdl_property_value(T, Prop, Val)\n%\n% Example:\n% alert(T, "hot") :- dtdl_property_value(T, "temperature", V), V > 25.'}
+                placeholder={'% Write ASP rules here. You can use:\n% dtdl_instance(T, Model) and dtdl_property_value(T, Prop, Val)\n%\n% Example:\n% alert(T, "hot") :- dtdl_property_value(T, "temperature", V), @expr(V, " > 25") = true.'}
                 style="width:100%; font-family:monospace; font-size:0.82em; border:1px solid #ced4da; border-radius:4px; padding:0.5em; resize:vertical;"
             ></textarea>
 
@@ -1221,6 +1172,13 @@
                     >
                 {/if}
             </div>
+
+            {#if ignores_decimals(get_asp_facts(), rulesText)}
+                <Alert color="warning" class="mt-2 mb-0" style="font-size:0.82em;">
+                    Some values are decimals, as <code>real("21.5")</code>: compare them with
+                    <code>{'@expr(V, " > 25") = true'}</code>, because <code>{'V > 25'}</code> is true for all of them.
+                </Alert>
+            {/if}
 
             {#if rulesError}
                 <Alert color="danger" class="mt-2 py-2" style="font-size:0.82em;"

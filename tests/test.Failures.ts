@@ -98,6 +98,18 @@ test.describe("Failures", () => {
         await expect(page.getByTestId('Headless-output')).toHaveText('a.', { timeout: 25000 });
     });
 
+    test("clingo is loaded once, also if the recipe runs while it is loading", async ({ page }) => {
+        let requests = 0;
+        await page.context().route(CLINGO_WASM, async route => {
+            requests++;
+            await new Promise(resolve => setTimeout(resolve, 3000));
+            await route.continue();
+        });
+        await page.goto(`/headless#${link_of('b.')}`);
+        await expect(page.getByTestId('Headless-output')).toHaveText('b.', { timeout: 15000 });
+        expect(requests).toBe(1);
+    });
+
     test("clingo that cannot be loaded is reported, and loaded by the next run", async ({ page }) => {
         await page.context().route(CLINGO_WASM, route => route.abort());
         const recipe = await TestRecipe.create(page);

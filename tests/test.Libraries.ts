@@ -9,9 +9,7 @@ test.describe("Libraries", () => {
     test.beforeEach(async ({ page }) => {
         external = [];
         await page.route(url => url.hostname !== 'localhost', route => {
-            if (!route.request().url().startsWith('https://fonts.googleapis.com/')) {   // TreeSpider asks for its font
-                external.push(route.request().url());
-            }
+            external.push(route.request().url());
             return route.abort();
         });
         recipe = await TestRecipe.create(page);
@@ -27,6 +25,9 @@ test.describe("Libraries", () => {
             {id: "2", parentId: "1", name: "Child", role: "C", location: "Y"}], tree_type: "cellar", width: "100%"}`);
         await expect(page.getByText('Child').first()).toBeVisible({ timeout: 15000 });
         expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--ts-root-el-bg-image'))).not.toBe('');
+        // its font is served by the app: no connection to Google (<link rel="preconnect"> is not a request)
+        await expect(page.locator('link[href*="fonts.g"]')).toHaveCount(0);
+        expect(await page.evaluate(async () => (await document.fonts.load('16px Lato')).length)).toBeGreaterThan(0);
         expect(external).toEqual([]);
     });
 

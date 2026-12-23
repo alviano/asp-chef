@@ -280,6 +280,7 @@ Now translate this query:`;
 			);
 			actual_config.server = default_config.baseURL;
 		}
+		actual_config.api_key = '';    // not the key of the previous server, if this one has none
 		try {
 			actual_config.api_key = await LLMs.access_api_key(actual_config.server, Utils.ask);
 		} catch {

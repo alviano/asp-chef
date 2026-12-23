@@ -6,6 +6,7 @@
 
     // clingo runs in the web worker of Utils, as in the app (a copy loaded from a CDN was never used)
     async function load_operations_and_clingo() {
+        Utils.preload_clingo();     // together with the operations: process waits for it
         await Recipe.load_operation_components();
     }
 

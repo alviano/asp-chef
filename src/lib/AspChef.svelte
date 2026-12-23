@@ -222,6 +222,7 @@
 
     // started here, not in {#await}: the loader reads and writes loading_operation_components, which would make
     // the {#await} block depend on it and restart the loading at each update
+    Utils.preload_clingo();     // together with the operations: the first run of the recipe waits for it
     const loading = load_operation_components();
 
 </script>

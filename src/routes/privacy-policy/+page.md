@@ -1,6 +1,15 @@
 <script>
     import { Row, Button } from "$lib/ui";
     import { Utils } from "$lib/utils";
+    import { erase_saved_data } from "$lib/saved_data";
+
+    async function remove_all_cookies() {
+        if (await Utils.ask("Everything ASP Chef saved in this browser will be erased: settings, registered operations, " +
+                "API keys and tokens. This cannot be undone. Recipes are in their links, and are not lost.")) {
+            await erase_saved_data();
+            location.assign("/");
+        }
+    }
 </script>
 
 # Privacy Policy
@@ -122,10 +131,10 @@ We use both Session and Persistent Cookies for the purposes set out below:
 
 
 
-If you want to remove all our cookies from this browser, please click on the next button. 
+If you want to remove all our cookies from this browser, please click on the next button. Everything ASP Chef saved in this browser is erased, including settings, API keys and tokens.
 
 <Row class="mb-3">
-  <Button color="danger" on:click="{() => Utils.remove_all_cookies()}">Remove all cookies</Button>
+  <Button color="danger" onclick={remove_all_cookies}>Remove all cookies</Button>
 </Row>
 
 
