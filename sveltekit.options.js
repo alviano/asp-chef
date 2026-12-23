@@ -1,0 +1,60 @@
+// Options of SvelteKit and Svelte (vite.config.js), also used by ESLint
+import adapter from '@sveltejs/adapter-static';
+import { mdsvex } from "mdsvex";
+import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
+
+/** @type {Parameters<typeof import('@sveltejs/kit/vite').sveltekit>[0]} */
+const options = {
+    // Consult https://kit.svelte.dev/docs/integrations#preprocessors
+    // for more information about preprocessors
+    preprocess: [
+        vitePreprocess(),
+        mdsvex({
+            extensions: ['.md']
+        })
+    ],
+
+    // a static site (no server functions): the app runs in the browser (ssr = false), every page is served by the
+    // fallback page, as netlify.toml says
+    adapter: adapter({
+        fallback: 'index.html'
+    }),
+    serviceWorker: {
+        // only @LLMs/Local AI Assistant needs it, and registers it: SvelteKit would download it (6 MB, with
+        // web-llm) for every visitor
+        register: false
+    },
+    // written in a <meta> of the page, where browsers ignore frame-ancestors: that one is a header in netlify.toml
+    csp: {
+        mode: 'auto',
+        directives: /** @type {any} */ ({     // '*' is valid, but not in the types of SvelteKit
+            'default-src': ['self'],
+            'connect-src': ['*', 'data:'],
+            'script-src': ['*', 'unsafe-eval'],
+            'script-src-attr': ['*', 'unsafe-inline'],
+            'worker-src': ['self', 'blob:'],
+            'style-src': ['*', 'unsafe-inline'],
+            'style-src-elem': ['*', 'unsafe-inline'],
+            'img-src': ['*', 'data:', 'blob:'],
+            'font-src': ['*', 'data:'],
+            'object-src': ['none'],
+            'frame-src': ['none'],
+            'frame-ancestors': ['none'],
+            'base-uri': ['none']
+        })
+    },
+    // the app does not use `updated` of $app/state: no request every hour to look for new versions
+    version: { pollInterval: 0 },
+
+    compilerOptions: {
+        // Runes mode for the project, so that legacy syntax is a compile error; libraries choose their own mode
+        runes: ({ filename }) => {
+            const path = filename.split(/[/\\]/).join('/');
+            return path.includes('node_modules/') ? undefined : true;
+        }
+    },
+
+    extensions: ['.svelte', '.md']
+};
+
+export default options;

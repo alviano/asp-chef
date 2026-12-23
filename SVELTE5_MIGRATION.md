@@ -3,7 +3,7 @@
 The project was migrated from the legacy Svelte syntax (`export let`, `$:`, `on:click`, `<slot>`, stores) to runes.
 This file collects the rules learned while migrating, which also apply to new components.
 
-Status: every component is in runes mode, and `svelte.config.js` forces it (`compilerOptions.runes`), so legacy
+Status: every component is in runes mode, and `sveltekit.options.js` forces it (`compilerOptions.runes`), so legacy
 syntax is a compile error. `Filter.svelte` and `Output.svelte` are small examples of operations.
 
 ## Using `migrate()` from `svelte/compiler`
