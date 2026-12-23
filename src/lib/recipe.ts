@@ -36,6 +36,9 @@ export class Recipe {
     private static _remote_recipe_operations = new Map();
     private static last_serialization = null;
     private static cached_output = [];
+    // the smallest index invalidated since the current run started (e.g., an ingredient was edited): from there on, the
+    // run computes outputs of the old recipe, which must not be cached
+    private static stale_from = Infinity;
     private static aborted = false;
     private static stores = new Map();
     // UI of ingredients that receive data from the logic of their operation (OperationContext.show), by id
@@ -50,14 +53,17 @@ export class Recipe {
     }
 
     static operations(filter: string) {
-        const res = [];
         this._sort_operation_keys();
-        for (const key of this._operation_keys) {
-            if (String(key).match(new RegExp(filter, 'i'))) {
-                res.push(key);
-            }
+        let matches: (key: string) => boolean;
+        try {
+            const regex = new RegExp(filter, 'i');
+            matches = (key) => regex.test(key);
+        } catch {
+            // not a regular expression (e.g., "(" while typing): plain text
+            const text = filter.toLowerCase();
+            matches = (key) => key.toLowerCase().includes(text);
         }
-        return res;
+        return this._operation_keys.filter(matches);
     }
 
     /** The component of an operation, if it is already loaded (see `load_operation_component`). */
@@ -79,9 +85,12 @@ export class Recipe {
         return this._operation_components.get(key);
     }
 
-    /** Load the components of the ingredients of the recipe (and wait until they are mounted). */
+    /**
+     * Load the components of the ingredients of the recipe (and wait until they are mounted). A component that cannot
+     * be loaded does not stop the recipe, which needs only the logic: its ingredient shows the error (LazyOperation).
+     */
     static async load_components_of_recipe() {
-        await Promise.all(this.recipe.map(ingredient => Promise.all([
+        await Promise.allSettled(this.recipe.map(ingredient => Promise.all([
             this.load_operation_component(ingredient.operation),
             this.load_operation_component(`@deprecated/${ingredient.operation}`),
         ])));
@@ -260,7 +269,7 @@ export class Recipe {
                 set: (key, models) => this.store(key, models),
                 get: (key) => this.restore(key),
             },
-            invalidate_cached_output: () => this.invalidate_cached_output(index),
+            invalidate_cached_output: () => this.clear_cached_output(index),
             run_javascript: (code, input, options) => Utils.worker_run(code, input, options),
             api_key: (server) => LLMs.access_api_key(server, Utils.ask),
             expand_short_link: (url) => this.expand_if_short_link(url),
@@ -484,11 +493,12 @@ export class Recipe {
             throw Error('Cannot deserialize. Incomplete string. Must terminate with a bang!');
         }
         const json = decode_recipe_json(serialized_data);  // also migrates old recipes
-        this.last_serialization = serialized_data;
-        recipe.set(json.recipe);
         if (!json.encode_input) {
             json.input = json.input ? json.input.join(consts.SYMBOLS.MODELS_SEPARATOR) : "";
         }
+        // nothing changes if the link is broken (the lines above throw)
+        this.last_serialization = serialized_data;
+        recipe.set(json.recipe);
         return {
             input: json.input,
             encode_input: json.encode_input || false,
@@ -618,7 +628,13 @@ export class Recipe {
         await Utils.worker_terminate();
     }
 
+    /** The recipe (or its input) changed from `index` on: outputs are computed again, also those of the current run. */
     static invalidate_cached_output(index: number) {
+        this.stale_from = Math.min(this.stale_from, index);
+        this.clear_cached_output(index);
+    }
+
+    private static clear_cached_output(index: number) {
         while (index < this.cached_output.length) {
             this.set_errors_at_index(index, undefined);
             this.cached_output[index++] = undefined;
@@ -627,6 +643,7 @@ export class Recipe {
 
     static async process(input: string, encode_input: boolean): Promise<Model[]> {
         this.aborted = false;
+        this.stale_from = Infinity;
         Utils.reset_config();
         const ids = new Set(this.recipe.map(ingredient => ingredient.id));
         for (const id of [...this.pending_views.keys()].filter(id => !ids.has(id))) {
@@ -648,7 +665,11 @@ export class Recipe {
                             this.cached_output[index + 1] = undefined;
                         }
                     },
-                    computed: (index, _ingredient, output) => { this.cached_output[index] = output; },
+                    computed: (index, _ingredient, output) => {
+                        if (index < this.stale_from) {
+                            this.cached_output[index] = output;
+                        }
+                    },
                 },
             });
         } catch (error) {

@@ -1,0 +1,145 @@
+import {expect, test} from '@playwright/test';
+import {compress} from 'dumbo-svelte/compress';
+import {TestRecipe, with_d_test_elements} from "./utils.js";
+
+/*
+ * What the app does when something fails (a file that cannot be loaded, a server that is down, a broken link), or
+ * when the recipe changes while it is running.
+ */
+
+function link_of(input: string, recipe: unknown[] = []) {
+    return compress({ version: 1, input: [input], recipe }) + '%21';
+}
+
+async function expect_output(page, output: string | RegExp, timeout = 15000) {
+    await with_d_test_elements(page.getByTestId("OutputPanel-textarea"), async location => {
+        await expect(location.locator('.d-test')).toHaveText(output, { timeout });
+    });
+}
+
+test.describe("Failures", () => {
+    // the tests are independent, and some wait for timeouts: they run in parallel
+    test.describe.configure({ mode: 'parallel' });
+
+    test("an ingredient edited while it is running is computed again", async ({ page }) => {
+        const requests: string[] = [];
+        await page.route('https://cdn.jsdelivr.net/**', async route => {
+            const file = route.request().url().split('/').pop();
+            requests.push(file);
+            await new Promise(resolve => setTimeout(resolve, file === 'A.txt' ? 3000 : 0));
+            await route.fulfill({ body: file, headers: { 'access-control-allow-origin': '*' } });
+        });
+        const recipe = await TestRecipe.create(page);
+        await recipe.input('a.');
+        await recipe.ingredient('npm', async ingredient => {
+            await ingredient.getByTestId('npm-url').fill('https://cdn.jsdelivr.net/A.txt');
+            await expect.poll(() => requests).toEqual(['A.txt']);
+            await ingredient.getByTestId('npm-url').fill('https://cdn.jsdelivr.net/B.txt');
+        });
+        await expect_output(page, `a. __base64__("${btoa('B.txt')}").`);
+        expect(requests).toEqual(['A.txt', 'B.txt']);
+    });
+
+    test("the recipe runs also if the interface of an ingredient cannot be loaded", async ({ page }) => {
+        const recipe = await TestRecipe.create(page);
+        await recipe.input('a.');
+        await recipe.complete_baking();
+        // what a static host answers for the files of a previous version of the app
+        await page.route(/\/(operations\/Union\.svelte|_app\/immutable\/(chunks|nodes)\/)/, route =>
+            route.fulfill({ contentType: 'text/html', body: '<html></html>' }));
+        await page.getByTestId('OperationsPanel-list').getByRole('button', { name: 'Union', exact: true }).click();
+        await expect(page.getByTestId('LazyOperation-error')).toContainText('Cannot load the interface of Union');
+        await recipe.complete_baking();
+        await recipe.input('b.');
+        await expect_output(page, 'b.');
+    });
+
+    for (const [name, link] of [
+        ['corrupted', 'garbage%21'],
+        ['truncated', link_of('a.').slice(0, -10)],
+        ['malformed', compress({ version: 1, input: ['a.'], recipe: 'x' }) + '%21'],
+    ]) {
+        test(`a ${name} link is reported, and the app works`, async ({ page }) => {
+            await page.goto(`/#${link}`);
+            await expect(page.getByText('Cannot open the recipe of this link')).toBeVisible({ timeout: 15000 });
+            await page.getByRole('button').filter({ hasText: 'Accept and close' }).click();
+            await page.getByTestId('OperationsDetail-search').fill('TEST-3faf3fb6-5c02-451a-be19-2a55708d5194');
+            await page.getByTestId('OperationsDetail-search').fill('');
+            await page.getByTestId("InputPanel-textarea").getByRole('textbox').fill('b.');
+            await expect_output(page, 'b.');
+        });
+
+        test(`/headless reports a ${name} link`, async ({ page }) => {
+            await page.goto(`/headless#${link}`);
+            await expect(page.getByTestId('Headless-error')).toContainText('Cannot run the recipe of this link', { timeout: 15000 });
+        });
+    }
+
+    test("the error of a broken link is shown as text, not as HTML (no XSS)", async ({ page }) => {
+        // the error of JSON.parse quotes the (short) text of the link
+        const { deflate } = await import('pako');
+        const link = Buffer.from(deflate(btoa('<b>x</b>'))).toString('base64') + '%21';
+        for (const route of ['/', '/headless']) {
+            await page.goto('about:blank');
+            await page.goto(`${route}#${link}`);
+            await expect(page.locator('body')).toContainText('"<b>x</b>" is not valid JSON', { timeout: 15000 });
+            await expect(page.locator('b', { hasText: /^x$/ })).toHaveCount(0);
+        }
+    });
+
+    test("loading clingo does not count toward the timeout", async ({ page }) => {
+        await page.context().route('**/clingo.wasm', async route => {
+            await new Promise(resolve => setTimeout(resolve, 6500));    // the timeout is 5 seconds
+            await route.continue();
+        });
+        await page.goto(`/headless#${link_of('a.')}`);
+        await expect(page.getByTestId('Headless-output')).toHaveText('a.', { timeout: 25000 });
+    });
+
+    test("clingo that cannot be loaded is reported, and loaded by the next run", async ({ page }) => {
+        await page.context().route('**/clingo.wasm', route => route.abort());
+        const recipe = await TestRecipe.create(page);
+        await recipe.input('a.');
+        await expect_output(page, /Cannot load clingo/);
+        await page.context().unroute('**/clingo.wasm');
+        await recipe.input('b.');
+        await expect_output(page, 'b.');
+    });
+
+    test("a program that takes too long is stopped, and clingo works again", async ({ page }) => {
+        const recipe = await TestRecipe.create(page);
+        await recipe.input('a.');
+        await recipe.search_models('{x(1..60)}. :- #sum{X,X : x(X)} != 911. :- #count{X : x(X)} != 31. p(X,Y,Z,W) :- X=1..300, Y=1..300, Z=1..300, W=1..300.');
+        await expect_output(page, /TIMEOUT 5 seconds/, 25000);
+        await page.getByTestId('SearchModels-rules').getByRole('textbox').fill('c.');
+        await expect_output(page, 'a. c.');
+    });
+
+    test("a remote clingo server that is down is reported", async ({ page }) => {
+        await page.addInitScript(() => {
+            localStorage.setItem('clingo-remote-on', 'true');
+            localStorage.setItem('server-url', 'http://localhost:1');
+        });
+        await page.goto(`/headless#${link_of('a.')}`);
+        await expect(page.getByTestId('Headless-output')).toContainText('The remote clingo server http://localhost:1 failed', { timeout: 15000 });
+    });
+
+    test("the filter of operations accepts any text", async ({ page }) => {
+        const errors: string[] = [];
+        page.on('pageerror', error => {
+            if (!/ServiceWorker/.test(error.message)) {     // not available in the dev server
+                errors.push(error.message);
+            }
+        });
+        await TestRecipe.create(page);
+        const buttons = page.getByTestId('OperationsPanel-list').getByRole('button');
+        const search = page.getByTestId('OperationsDetail-search');
+        await search.fill('^search m');     // a regular expression
+        await expect(buttons).toHaveText([/Search Models/]);
+        await search.fill('(');             // not a regular expression
+        await expect(buttons).toHaveCount(0);
+        await search.fill('');
+        await expect(buttons.filter({ hasText: 'Search Models' })).toHaveCount(1);
+        expect(errors).toEqual([]);
+    });
+});

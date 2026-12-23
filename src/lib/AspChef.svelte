@@ -78,11 +78,17 @@
                 return;
             }
             processing = true;
-            // components are loaded lazily: their views must be mounted to receive data (e.g., Image Capture)
-            await Recipe.load_components_of_recipe();
-            output_value = await Recipe.process(recipe_input, encode_input);
-            process_timeout = null;
-            processing = false;
+            try {
+                // components are loaded lazily: their views must be mounted to receive data (e.g., Image Capture)
+                await Recipe.load_components_of_recipe();
+                if (id !== delayed_process_counter) {
+                    return;  // something changed while loading: a new run is waiting for this one
+                }
+                output_value = await Recipe.process(recipe_input, encode_input);
+            } finally {
+                process_timeout = null;
+                processing = false;
+            }
         }, settings.baking_delay);
     }
 
@@ -117,7 +123,17 @@
 
     function reload_recipe() {
         if (location.hash.length > 1) {
-            const data = Recipe.deserialize(location.hash.slice(1));
+            let data = null;
+            try {
+                data = Recipe.deserialize(location.hash.slice(1));
+            } catch (error) {
+                // the current recipe is kept (an empty one, when the app starts)
+                Utils.snackbar("Cannot open the recipe of this link: the link is broken or incomplete.", {
+                    body: String(error),  // as text: the link comes from anyone
+                    color: "error",
+                    autohide: false,
+                });
+            }
             if (data !== null) {
                 ui.recipe_input = data.input;
                 Recipe.set_encode_input(data.encode_input);

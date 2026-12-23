@@ -42,5 +42,7 @@
     Processing...
     {:then output}
         <pre data-testid="Headless-output">{output}</pre>
+    {:catch error}
+        <pre data-testid="Headless-error">Cannot run the recipe of this link: {String(error)}</pre>
     {/await}
 {/await}
