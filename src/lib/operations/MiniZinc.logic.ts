@@ -46,6 +46,16 @@ function process_output(output_predicate, variable, value) {
     ];
 }
 
+// the name of a variable: a string ("n") or a constant (n)
+function variable_name(term) {
+    return term.string ?? term.str;
+}
+
+const INPUT_FORMAT = 'declare each variable with __input__("name", value), __input__("name", array), ' +
+    '__input__("name", array2d) or __input__("name", set), then give its values: __input__("name", 10); ' +
+    '__input__("name", index, 10); __input__("name", row, column, 10); __input__("name", element) or ' +
+    '__input__("name", from, to)';
+
 function process_input_value(term) {
     return term.functor === "float" ? Number.parseFloat(term.terms[0].string) : term.number;
 }
@@ -82,47 +92,52 @@ export async function apply(input: AtomModel[], options: Options<typeof default_
             const input_variable_value = {};
             input_atoms.filter(atom => {
                 if (atom.terms.length === 2 && ["value", "array", "array2d", "set"].includes(atom.terms[1].functor)) {
-                    input_variable_type[atom.terms[0].string] = atom.terms[1].str;
-                    if (atom.terms[1].functor !== "value") {
-                        input_variable_value[atom.terms[0].string] = [];
+                    input_variable_type[variable_name(atom.terms[0])] = atom.terms[1].str;
+                    if (atom.terms[1].functor === "set") {
+                        input_variable_value[variable_name(atom.terms[0])] = {set: []};  // the JSON of a set
+                    } else if (atom.terms[1].functor !== "value") {
+                        input_variable_value[variable_name(atom.terms[0])] = [];
                     }
                     return false;
                 }
                 return true;
             }).forEach(atom => {
-                if (input_variable_type[atom.terms[0].string] === "value") {
-                    if (atom.terms.length !== 2) {
-                        throw Error("TODO");
+                const name = atom.terms.length > 0 ? variable_name(atom.terms[0]) : undefined;
+                const type = input_variable_type[name];
+                const arity = {value: [2], array: [3], array2d: [4], set: [2, 3]}[type];
+                if (arity === undefined) {
+                    throw Error(`unexpected ${atom.str}: ${name === undefined ? 'no variable' : `the type of variable ${name} is not declared`} (${INPUT_FORMAT})`);
+                }
+                if (!arity.includes(atom.terms.length)) {
+                    throw Error(`unexpected ${atom.str} for variable ${name} of type ${type} (${INPUT_FORMAT})`);
+                }
+                if (type === "value") {
+                    input_variable_value[name] = process_input_value(atom.terms[1]);
+                } else if (type === "array") {
+                    input_variable_value[name][atom.terms[1].number - 1] = process_input_value(atom.terms[2]);
+                } else if (type === "array2d") {
+                    if (input_variable_value[name][atom.terms[1].number - 1] === undefined) {
+                        input_variable_value[name][atom.terms[1].number - 1] = [];
                     }
-                    input_variable_value[atom.terms[0].string] = process_input_value(atom.terms[1]);
-                } else if (input_variable_type[atom.terms[0].string] === "array") {
-                    input_variable_value[atom.terms[0].string][atom.terms[1].number - 1] = process_input_value(atom.terms[2]);
-                } else if (input_variable_type[atom.terms[0].string] === "array2d") {
-                    if (input_variable_value[atom.terms[0].string][atom.terms[1].number - 1] === undefined) {
-                        input_variable_value[atom.terms[0].string][atom.terms[1].number - 1] = [];
-                    }
-                    input_variable_value[atom.terms[0].string][atom.terms[1].number - 1][atom.terms[2].number - 1] = process_input_value(atom.terms[3]);
-                } else if (input_variable_type[atom.terms[0].string] === "set") {
-                    if (atom.terms.length === 2) {
-                        input_variable_value[atom.terms[0].string].push([process_input_value(atom.terms[1])]);
-                    } else {
-                        input_variable_value[atom.terms[0].string].push([
-                            process_input_value(atom.terms[1]),
-                            process_input_value(atom.terms[2]),
-                        ]);
-                    }
+                    input_variable_value[name][atom.terms[1].number - 1][atom.terms[2].number - 1] = process_input_value(atom.terms[3]);
+                } else if (atom.terms.length === 2) {
+                    input_variable_value[name].set.push(process_input_value(atom.terms[1]));
                 } else {
-                    throw Error(`Unkown type: ${input_variable_type[atom.terms[0].string]} in ${atom}`)
+                    input_variable_value[name].set.push([  // an interval
+                        process_input_value(atom.terms[1]),
+                        process_input_value(atom.terms[2]),
+                    ]);
                 }
             });
             if (Object.keys(input_variable_value).length > 0) {
                 minizinc_model.addJson(input_variable_value);
             }
 
+            const timeout = context.config.clingo_timeout;
             const solve = minizinc_model.solve({
                 options: {
                     solver: 'gecode',
-                    'time-limit': context.config.clingo_timeout,
+                    'time-limit': timeout * 1000,  // milliseconds (not enforced in the browser: see below)
                     'num-solutions': options.number,
                     'intermediate': false,
                     'no-optimize': true,
@@ -134,7 +149,19 @@ export async function apply(input: AtomModel[], options: Options<typeof default_
                         .flatMap(([key, value]) => process_output(options.output_predicate, key, value))
                 ));
             });
-            await solve;
+            // the solver runs in a worker of MiniZinc, terminated after the timeout (as for clingo)
+            let timed_out = false;
+            const timer = setTimeout(() => {
+                timed_out = true;
+                solve.cancel();
+            }, timeout * 1000);
+            try {
+                await solve;
+            } catch (error) {
+                throw timed_out ? new Error(`TIMEOUT ${timeout} seconds (it can be increased with a Set Timeout ingredient)`) : error;
+            } finally {
+                clearTimeout(timer);
+            }
         } catch (error) {
             context.error(error.message || error, res);
         }

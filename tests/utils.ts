@@ -145,6 +145,15 @@ export class TestRecipe {
         });
     }
 
+    async minizinc(model: string, {
+        number = 1,
+    } = {}) {
+        return this.ingredient('MiniZinc', async ingredient => {
+            await ingredient.getByTestId('MiniZinc-model').getByRole('textbox').fill(model.trim());
+            await ingredient.getByTestId('MiniZinc-number').fill(`${number}`);
+        });
+    }
+
     async search_models(rules: string, {
         number = 1,
         click_raise_error = false,
