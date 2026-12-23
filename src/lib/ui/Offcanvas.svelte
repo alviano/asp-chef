@@ -27,13 +27,14 @@
 
 {#if isOpen}
     <div use:portal transition:fly={FLY[placement]} role="dialog" aria-label={header}
-         class={['offcanvas fixed z-[1045] bg-base-100 border-base-300 shadow-lg p-3', PLACEMENTS[placement], className]}>
-        <div class="d-flex justify-content-between align-items-center mb-2">
+         class={['offcanvas fixed z-[1045] flex flex-col bg-base-100 border-base-300 shadow-lg', PLACEMENTS[placement], className]}>
+        <!-- header and body with Bootstrap's paddings -->
+        <div class="d-flex justify-content-between align-items-center p-3">
             <h5 class="mb-0">{header}</h5>
             {#if toggle}
                 <button type="button" class="btn-close" aria-label="Close" onclick={toggle}><i class="bi bi-x-lg"></i></button>
             {/if}
         </div>
-        <div>{@render children?.()}</div>
+        <div class="grow overflow-y-auto p-3">{@render children?.()}</div>
     </div>
 {/if}

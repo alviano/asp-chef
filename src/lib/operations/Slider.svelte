@@ -139,7 +139,7 @@
                 </InputGroup>
             {/if}
             <div class="m-3">
-                <Tooltip value="{options.value} (range {min}..{max})" placement="top">
+                <Tooltip value="{options.value} (range {min}..{max})" placement="top" class="d-block">
                     <Input type="range"
                            min={min}
                            max={max}

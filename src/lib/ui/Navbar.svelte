@@ -7,4 +7,7 @@
     const {dark: _dark, expand: _expand, ...attributes} = $derived(rest);
 </script>
 
-<nav class={['navbar', color === 'dark' && 'bg-dark', className]} {...attributes}>{@render children?.()}</nav>
+<!-- as sveltestrap: the content in a fluid container (Bootstrap's paddings) -->
+<nav class={['navbar', color === 'dark' && 'bg-dark', className]} {...attributes}>
+    <div class="container-fluid navbar-content">{@render children?.()}</div>
+</nav>

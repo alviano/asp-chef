@@ -32,7 +32,7 @@
 {:else if type === 'textarea'}
     <textarea bind:this={inner} bind:value class={['textarea', className]} {...rest}></textarea>
 {:else if type === 'range'}
-    <input bind:this={inner} type="range" bind:value class={['range range-sm form-range', className]} {...rest} />
+    <input bind:this={inner} type="range" bind:value class={['form-range', className]} {...rest} />
 {:else if type === 'switch' || type === 'checkbox'}
     <label class="d-inline-flex align-items-center gap-2">
         <input bind:this={inner} type="checkbox" bind:checked

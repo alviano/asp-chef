@@ -35,9 +35,10 @@
   --color-warning-content: #ffffff;
   --color-error: #d9534f;
   --color-error-content: #ffffff;
-  --radius-selector: 0;
-  --radius-field: 0;
-  --radius-box: 0;
+  /* with a unit: daisyUI computes with them (e.g., clamp(1px, var(--radius-field) / 8, 2px) for the tooltip tail) */
+  --radius-selector: 0rem;
+  --radius-field: 0rem;
+  --radius-box: 0rem;
   --size-selector: 0.25rem;
   --size-field: 0.25rem;
   --border: 1px;
