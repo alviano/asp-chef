@@ -12,11 +12,26 @@
   VITE_DOMAIN = 'https://asp-chef.alviano.net'
   VITE_PURIFY_LOG_ERRORS = 'false'
 
+# a missing file of the app (e.g., of a previous deploy, asked by a page opened before it) is an error, not the page
+# below: the app reports it, and HTML is not taken for a script
+[[redirects]]
+  from = "/_app/*"
+  to = "/index.html"
+  status = 404
+
 # a static site: every path that is not a file is a page of the app, served by its fallback page
 [[redirects]]
   from = "/*"
   to = "/index.html"
   status = 200
+
+# other sites cannot show the app in a frame (clickjacking: the app stores API keys and tokens). It is a header
+# because browsers ignore frame-ancestors in the <meta> with the rest of the policy (svelte.config.js)
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Content-Security-Policy = "frame-ancestors 'none'"
+    X-Frame-Options = "DENY"
 
 # files with a hash in their name never change
 [[headers]]

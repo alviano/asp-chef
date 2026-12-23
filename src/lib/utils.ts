@@ -38,7 +38,8 @@ export class Utils {
     private static _clingo_worker: Worker | null = null;
     private static _clingo_ready: Promise<void> | null = null;
     private static _browser_cache_policy: RequestCache = 'default';
-    private static _worker = null;
+    private static _worker: Worker | null = null;
+    private static _worker_reject: ((error: Error) => void) | null = null;
 
     private static _BROWSER_CACHE_POLICY_VALUES = BROWSER_CACHE_POLICY_VALUES;
 
@@ -86,46 +87,36 @@ export class Utils {
         });
     }
 
+    /** Stop the JavaScript code that is running, if any: its `worker_run` fails. */
     static worker_terminate() {
-        if (this._worker !== null) {
-            this._worker.terminate();
-            this._worker = null;
-        }
+        this._worker?.terminate();
+        this._worker = null;
+        this._worker_reject?.(new Error('Terminated'));
+        this._worker_reject = null;
     }
 
+    /** Run JavaScript code in a web worker (one at a time: code still running is stopped). */
     static async worker_run(code: string, input, options) {
         this.worker_terminate();
-
-        this._worker = new JavascriptWorker();
+        const worker = new JavascriptWorker();
+        this._worker = worker;
         let res;
-        let err;
-        this._worker.onmessage = (event) => {
-            res = event.data.res;
-            err = event.data.err;
-            this.worker_terminate();
-        };
-        this._worker.onerror = (event) => {
-            res = input;
-            err = event.message;
-            this.worker_terminate();
-        };
-
-        this._worker.postMessage({
-            code,
-            input,
-            options
-        });
-
-        while (this._worker !== null) {
-            await Utils.delay(100);
+        try {
+            res = await new Promise<any>((resolve, reject) => {
+                this._worker_reject = reject;
+                worker.onmessage = ({ data }) => data.err ? reject(new Error(data.err)) : resolve(data.res);
+                worker.onerror = (event) => reject(new Error(event.message || 'the web worker failed'));
+                worker.postMessage({ code, input, options });
+            });
+        } finally {
+            worker.terminate();
+            if (this._worker === worker) {
+                this._worker = null;
+                this._worker_reject = null;
+            }
         }
-
         if (res === undefined) {
-            err = 'Terminated';
-        }
-
-        if (err) {
-            throw new Error(err);
+            throw new Error('The code returned nothing (is a return statement missing?)');
         }
         return options !== 'DESCRIBE'
             ? res.map((part) => part.map((atom) => Utils.parse_atom(atom.str)))

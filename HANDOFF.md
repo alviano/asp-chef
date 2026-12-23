@@ -281,6 +281,18 @@ median of 5. Earlier measures used `vite preview`, which serves other HTML (see 
   startup: 136 requests less, which competed with the scripts.
 - Vitest: stylesheets of packages are processed by Vite (`server.deps.inline`), Node can't import them.
 
+## Failures and headers (`fix/run-and-load-errors`, `fix/loading-and-headers`)
+
+- Outputs computed by a run are cached only for the ingredients before the first one changed during the run
+  (`Recipe.stale_from`). `Recipe.invalidate_cached_output` says that the recipe changed; an operation clears the
+  cache from itself on with `context.invalidate_cached_output`.
+- clingo is loaded by a message of its own (`init`), outside the timeout; failures of loading, of the worker and of the
+  remote server are reported as such. JavaScript operations no longer wait for a polling interval (100 ms each).
+- The service worker (6 MB, web-llm) is registered only by @LLMs/Local AI Assistant (`serviceWorker.register: false`).
+- `frame-ancestors` is a header in `netlify.toml`: in the `<meta>` written by the static adapter, browsers ignore it.
+  Missing files under `/_app/` are a 404. `scripts/serve-build.mjs` does the same: keep them aligned.
+- Tests: `tests/test.Failures.ts`, `tests/test.Javascript.ts`.
+
 ## Known gaps
 
 - In Node: MiniZinc (it imports its solver from a CDN when it runs, which Node refuses; the npm package `minizinc`

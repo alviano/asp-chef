@@ -1,4 +1,5 @@
-// Serves build/ as Netlify does (netlify.toml): files as they are, index.html for every other path.
+// Serves build/ as Netlify does (netlify.toml): files as they are, index.html for every other path (with
+// status 404 for missing files of the app), no frames.
 //
 //   npm run build && node scripts/serve-build.mjs [port]          (default port: 5199)
 //
@@ -17,14 +18,21 @@ const types = {
 };
 
 createServer(async (request, response) => {
-    let file = join(root, normalize(decodeURIComponent(new URL(request.url, 'http://localhost').pathname)));
+    const path = normalize(decodeURIComponent(new URL(request.url, 'http://localhost').pathname));
+    let file = join(root, path);
+    let status = 200;
     try {
         if (!file.startsWith(root) || (await stat(file)).isDirectory()) {
             throw new Error('not a file');
         }
     } catch {
         file = join(root, 'index.html');
+        status = path.startsWith('/_app/') ? 404 : 200;
     }
-    response.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream' });
+    response.writeHead(status, {
+        'content-type': types[extname(file)] ?? 'application/octet-stream',
+        'content-security-policy': "frame-ancestors 'none'",
+        'x-frame-options': 'DENY',
+    });
     response.end(await readFile(file));
 }).listen(port, () => console.log(`build/ on http://localhost:${port}`));
