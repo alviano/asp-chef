@@ -9,7 +9,7 @@
 <script>
     import {Recipe} from "$lib/recipe";
     import Operation from "$lib/Operation.svelte";
-    import {Input, InputGroup, Label} from "@sveltestrap/sveltestrap";
+    import {Input, InputGroup, Label} from "$lib/ui";
     import {onDestroy, onMount} from "svelte";
     import {Utils} from "$lib/utils";
 

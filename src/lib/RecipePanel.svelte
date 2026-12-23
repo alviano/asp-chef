@@ -4,7 +4,7 @@
     import {dndzone} from "svelte-dnd-action";
     import {recipe} from "$lib/stores";
     import {reactive_options, settings, ui} from "$lib/state.svelte";
-    import {Badge, Button, ButtonGroup, Card, CardBody, CardHeader, CardTitle, Icon, Input, InputGroup} from "@sveltestrap/sveltestrap";
+    import {Badge, Button, ButtonGroup, Card, CardBody, CardHeader, CardTitle, Icon, Input, InputGroup} from "$lib/ui";
     import {keydown} from "dumbo-svelte";
     import Popover from "$lib/Popover.svelte";
     import {Utils} from "$lib/utils";
@@ -32,13 +32,13 @@
 
     function _reload_recipe() {
         reload_recipe();
-        Utils.snackbar("Recipe reloaded!", { position: "is-top-left" });
+        Utils.snackbar("Recipe reloaded!", { position: "top-left" });
     }
 
     async function copy_to_clipboard() {
         const url = Recipe.as_url();
         await navigator.clipboard.writeText(url);
-        Utils.snackbar("URL ready to be pasted!", { position: "is-top-left" });
+        Utils.snackbar("URL ready to be pasted!", { position: "top-left" });
     }
 
     async function copy_short_url() {
@@ -48,9 +48,9 @@
                 try {
                     const url = await Recipe.shorten_link(Recipe.as_url().replace("http://localhost:5188", "https://asp-chef.alviano.net"));
                     await navigator.clipboard.writeText(url);
-                    Utils.snackbar("Short URL ready to be pasted!", { position: "is-top-left" });
+                    Utils.snackbar("Short URL ready to be pasted!", { position: "top-left" });
                 } catch (error) {
-                    Utils.snackbar(error, { position: "is-top-left" });
+                    Utils.snackbar(error, { position: "top-left" });
                 }
             },
         });
@@ -78,7 +78,7 @@
         ui.pause_baking = !ui.pause_baking;
         ui.errors_at_index.length = 0;
         Recipe.invalidate_cached_output(0);
-        Utils.snackbar("Baking " + (ui.pause_baking ? "disabled" : "enabled"), { position: "is-top-left" });
+        Utils.snackbar("Baking " + (ui.pause_baking ? "disabled" : "enabled"), { position: "top-left" });
     }
 
     function remove_all() {

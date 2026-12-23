@@ -11,7 +11,7 @@
     import {onMount} from "svelte";
     import {Utils} from "$lib/utils";
     import {Recipe} from "$lib/recipe";
-    import {Input, InputGroup, Label} from "@sveltestrap/sveltestrap";
+    import {Input, InputGroup, Label} from "$lib/ui";
 
     let {
         id,

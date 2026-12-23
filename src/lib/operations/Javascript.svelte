@@ -10,7 +10,7 @@
 <script>
     import {Recipe} from "$lib/recipe";
     import {Utils} from "$lib/utils";
-    import {Button, Input, InputGroup, InputGroupText} from "@sveltestrap/sveltestrap";
+    import {Button, Input, InputGroup, InputGroupText} from "$lib/ui";
     import Operation from "$lib/Operation.svelte";
     import CodeMirror from "$lib/CodeMirror.svelte";
     import {onDestroy, onMount} from "svelte";

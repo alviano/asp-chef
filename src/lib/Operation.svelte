@@ -1,6 +1,6 @@
 <script lang="ts">
     import type {Snippet} from "svelte";
-    import {Button, Card, CardBody} from "@sveltestrap/sveltestrap";
+    import {Button, Card, CardBody} from "$lib/ui";
     import IngredientHeader from "$lib/IngredientHeader.svelte";
     import {type DefaultExtraOptions, Recipe} from "$lib/recipe";
     import Popover from "$lib/Popover.svelte";
@@ -78,7 +78,7 @@
                 {/if}
             </div>
         {/snippet}
-        <Button block outline style="border-radius: 0; text-align: left; text-transform: revert;"
+        <Button block outline class="justify-start" style="border-radius: 0; text-align: left; text-transform: revert;"
                 onclick={() => Recipe.add_operation(operation, {...options}, index)}>
             {operation}
             {#if keybinding !== undefined}

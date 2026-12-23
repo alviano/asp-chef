@@ -477,8 +477,8 @@ export class Utils extends BaseUtils {
             Utils.snackbar(`${type.toUpperCase()} - #${ui.processing_index + 1}`, {
                 body: logEntry.outerHTML,
                 html_body: true,
-                position: 'is-bottom-left',
-                color: type === 'warn' ? 'warning' : type === 'error' ? 'danger' : 'info'
+                position: 'bottom-left',
+                color: type === 'warn' ? 'warning' : type === 'error' ? 'error' : 'info'
             });
         }
 

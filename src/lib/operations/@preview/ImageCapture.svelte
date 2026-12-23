@@ -9,7 +9,7 @@
 <script>
     import {Recipe} from "$lib/recipe";
     import {Utils} from "$lib/utils";
-    import {Button, ButtonGroup, Input, InputGroup, InputGroupText} from "@sveltestrap/sveltestrap";
+    import {Button, ButtonGroup, Input, InputGroup, InputGroupText} from "$lib/ui";
     import Operation from "$lib/Operation.svelte";
     import {onDestroy, onMount, tick} from "svelte";
     import html2canvas from "html2canvas";

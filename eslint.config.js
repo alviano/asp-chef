@@ -82,7 +82,7 @@ export default [
             ],
             'no-restricted-imports': ['error', {
                 patterns: [
-                    {group: ['*.svelte', 'svelte', 'svelte/*', '@sveltestrap/*', 'dumbo-svelte', '@codemirror/*'], message: 'Logic must not depend on the UI.'},
+                    {group: ['*.svelte', 'svelte', 'svelte/*', '$lib/ui', '$lib/ui/*', 'dumbo-svelte', '@codemirror/*'], message: 'Logic must not depend on the UI.'},
                     {group: ['$lib/recipe', '$lib/utils', '$lib/stores', '$lib/state.svelte', '$lib/*.svelte'], message: 'Logic must get the environment from its OperationContext.'},
                     {group: ['*?worker'], message: 'Logic must use OperationContext.clingo.'},
                 ],

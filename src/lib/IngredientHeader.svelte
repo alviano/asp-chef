@@ -1,5 +1,5 @@
 <script>
-    import {Badge, Button, ButtonGroup, CardHeader, CardTitle, Icon} from "@sveltestrap/sveltestrap";
+    import {Badge, Button, ButtonGroup, CardHeader, CardTitle, Icon} from "$lib/ui";
     import {recipe} from "$lib/stores";
     import {ui} from "$lib/state.svelte";
     import Popover from "$lib/Popover.svelte";

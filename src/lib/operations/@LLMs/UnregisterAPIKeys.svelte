@@ -9,7 +9,7 @@
 <script>
     import {LLMs} from "$lib/operations/@LLMs/llms";
     import {Utils} from "$lib/utils";
-    import {Button, Input, InputGroup} from "@sveltestrap/sveltestrap";
+    import {Button, Input, InputGroup} from "$lib/ui";
     import Operation from "$lib/Operation.svelte";
 
     let {

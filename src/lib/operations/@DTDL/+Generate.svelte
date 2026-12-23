@@ -18,7 +18,7 @@ import {
         NavItem,
         NavLink,
         Spinner
-    } from '@sveltestrap/sveltestrap';
+    } from '$lib/ui';
     import { onMount } from 'svelte';
   let {
     id,

@@ -1,6 +1,6 @@
 <script>
     import {Recipe} from "$lib/recipe";
-    import {Input} from "@sveltestrap/sveltestrap";
+    import {Input} from "$lib/ui";
     import {onMount, tick, untrack} from "svelte";
     import {Utils} from "$lib/utils";
 

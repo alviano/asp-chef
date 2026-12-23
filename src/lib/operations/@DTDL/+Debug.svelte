@@ -7,7 +7,7 @@
         ModalBody,
         ModalFooter,
         ModalHeader
-    } from '@sveltestrap/sveltestrap';
+    } from '$lib/ui';
     import { onMount, untrack } from 'svelte';
     import { Base64 } from 'js-base64';
     import { Utils } from '$lib/utils.js';

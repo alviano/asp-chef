@@ -9,7 +9,7 @@
 <script>
     import {Base64} from "js-base64";
     import {Recipe} from "$lib/recipe";
-    import {Button, Input, InputGroup, InputGroupText} from "@sveltestrap/sveltestrap";
+    import {Button, Input, InputGroup, InputGroupText} from "$lib/ui";
     import Operation from "$lib/Operation.svelte";
     import {onDestroy, onMount} from "svelte";
     import SurveyJS from "./+SurveyJS.svelte";

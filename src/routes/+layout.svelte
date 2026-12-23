@@ -1,6 +1,6 @@
 <script>
   import '../app.css';
-  import { Button, Container, Offcanvas, Row } from "@sveltestrap/sveltestrap";
+  import { Button, Container, Offcanvas, Row } from "$lib/ui";
   import { Keybindings } from 'dumbo-svelte';
   import {settings} from "$lib/state.svelte";
   /**

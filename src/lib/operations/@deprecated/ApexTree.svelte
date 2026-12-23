@@ -8,7 +8,7 @@
 
 <script>
     import Operation from "$lib/Operation.svelte";
-    import {InputGroupText} from "@sveltestrap/sveltestrap";
+    import {InputGroupText} from "$lib/ui";
 
     let {
         id,

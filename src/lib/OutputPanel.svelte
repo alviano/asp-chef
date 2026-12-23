@@ -1,6 +1,6 @@
 <script>
     import CodeMirror from "$lib/CodeMirror.svelte";
-    import {Badge, Button, Card, CardBody, CardHeader, CardTitle, Icon} from "@sveltestrap/sveltestrap";
+    import {Badge, Button, Card, CardBody, CardHeader, CardTitle, Icon} from "$lib/ui";
     import {AutoHideBadge} from "dumbo-svelte";
     import Popover from "$lib/Popover.svelte";
     import {Utils} from "$lib/utils";

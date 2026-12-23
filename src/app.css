@@ -1,4 +1,60 @@
-@import url('https://fonts.googleapis.com/css2?family=Paytone+One&family=Rock+Salt&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Paytone+One&family=Rock+Salt&family=Roboto:wght@400;500;700&display=swap');
+@import 'tailwindcss';
+
+/* dumbo-svelte 1.0 is styled with daisyUI: Tailwind must see its classes (it skips node_modules) */
+@source '../node_modules/dumbo-svelte/dist';
+
+/* the Bootstrap versions of card, table, navbar, collapse, progress, alert and stat are in lib/ui/bootstrap.css */
+@plugin 'daisyui' {
+  themes: false;
+  exclude: card, table, navbar, collapse, progress, alert, stat;
+}
+
+/* the look of ASP Chef so far: Bootswatch Sandstone (on Bootstrap 5), with square corners */
+@plugin 'daisyui/theme' {
+  name: 'sandstone';
+  default: true;
+  color-scheme: light;
+  --color-base-100: #ffffff;
+  --color-base-200: #f8f5f0;
+  --color-base-300: #dfd7ca;
+  --color-base-content: #3e3f3a;
+  --color-primary: #325d88;
+  --color-primary-content: #ffffff;
+  --color-secondary: #8e8c84;
+  --color-secondary-content: #ffffff;
+  --color-accent: #f8f5f0;
+  --color-accent-content: #3e3f3a;
+  --color-neutral: #3e3f3a;
+  --color-neutral-content: #ffffff;
+  --color-info: #29abe0;
+  --color-info-content: #ffffff;
+  --color-success: #93c54b;
+  --color-success-content: #ffffff;
+  --color-warning: #f47c3c;
+  --color-warning-content: #ffffff;
+  --color-error: #d9534f;
+  --color-error-content: #ffffff;
+  --radius-selector: 0;
+  --radius-field: 0;
+  --radius-box: 0;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
+@theme {
+  --font-sans: Roboto, -apple-system, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+  --color-danger: #d9534f;
+  --color-light: #f8f5f0;
+  --color-dark: #3e3f3a;
+  --color-muted: #8e8c84;
+}
+
+@import './lib/ui/bootstrap.css';
 
 h1,
 h2,
@@ -13,10 +69,6 @@ h6 {
   display: none;
 }
 
-.popover, .tooltip {
-  pointer-events: none;
-}
-
 /*
   Every page scrolls inside its own panels, never as a whole. Popovers are attached to <body>: one that sticks out of
   the window (e.g., the help of an operation near the bottom of the operations panel) must not make the page scrollable.
@@ -25,14 +77,6 @@ h6 {
   html, body {
     overflow: hidden;
   }
-}
-
-input, textarea {
-  font-family: monospace;
-}
-
-.alert, .btn, .btn-sm, .card, .form-control, .input-group-text, .progress {
-  border-radius: 0 !important;
 }
 
 blockquote {

@@ -33,7 +33,7 @@
         recipe_url = await Recipe.expand_if_short_link(recipe_url);
         if (recipe_url !== options.url) {
             Utils.snackbar(`Fetched recipe ${recipe_url.substring(0, 25)}...`, {
-                position: "is-top-left",
+                position: "top-left",
             });
         }
         if (recipe_url.indexOf('#') === -1) {
@@ -64,7 +64,7 @@
 </script>
 
 <script>
-    import {Badge, Button, Icon, Input, InputGroup, InputGroupText} from "@sveltestrap/sveltestrap";
+    import {Badge, Button, Icon, Input, InputGroup, InputGroupText} from "$lib/ui";
     import Operation from "$lib/Operation.svelte";
     import {onDestroy, onMount} from "svelte";
     import Popover from "$lib/Popover.svelte";

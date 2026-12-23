@@ -10,7 +10,7 @@
         ModalBody,
         ModalFooter,
         ModalHeader
-    } from "@sveltestrap/sveltestrap";
+    } from "$lib/ui";
     import {settings} from "$lib/state.svelte";
     import {consts} from "$lib/consts";
 
