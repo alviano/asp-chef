@@ -255,7 +255,8 @@ async function fetch_github_content_internal(env: GitHubEnvironment, url, predic
     const headers: Record<string, string> = {
         Accept: 'application/vnd.github.raw+json'
     };
-    if (env.github_api_token) {
+    // only to GitHub: public URLs can be on any site (e.g., the code given to @config/Register Javascript)
+    if (env.github_api_token && new URL(url).origin === consts.GITHUB_API_DOMAIN) {
         headers['Authorization'] = `Bearer ${env.github_api_token}`;
     }
     const response = await env.fetch(url, {headers});

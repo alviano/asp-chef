@@ -94,11 +94,15 @@ export class Utils {
         this._worker_reject = null;
     }
 
-    /** Run JavaScript code in a web worker (one at a time: code still running is stopped). */
-    static async worker_run(code: string, input, options) {
+    /**
+     * Run JavaScript code in a web worker (one at a time: code still running is stopped), for at most `timeout` seconds.
+     * The default is for code that describes itself ('DESCRIBE'), which may first import libraries from a CDN.
+     */
+    static async worker_run(code: string, input, options, timeout = 30) {
         this.worker_terminate();
         const worker = new JavascriptWorker();
         this._worker = worker;
+        let timeout_ref: ReturnType<typeof setTimeout>;
         let res;
         try {
             res = await new Promise<any>((resolve, reject) => {
@@ -106,8 +110,12 @@ export class Utils {
                 worker.onmessage = ({ data }) => data.err ? reject(new Error(data.err)) : resolve(data.res);
                 worker.onerror = (event) => reject(new Error(event.message || 'the web worker failed'));
                 worker.postMessage({ code, input, options });
+                timeout_ref = setTimeout(() => reject(new Error(
+                    `TIMEOUT ${timeout} seconds` + (options !== 'DESCRIBE' ? ' (it can be increased with a Set Timeout ingredient)' : '')
+                )), timeout * 1000);
             });
         } finally {
+            clearTimeout(timeout_ref);
             worker.terminate();
             if (this._worker === worker) {
                 this._worker = null;

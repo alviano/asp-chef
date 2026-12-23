@@ -148,21 +148,22 @@ export class Recipe {
 
         for (const [key, value] of [...this._remote_javascript_operations.entries()]) {
             let err = null;
+            let new_key = key;
             try {
-                const new_key = await this.new_remote_javascript_operation(value.prefix, value.url, false);
+                new_key = await this.new_remote_javascript_operation(value.prefix, value.url, false);
                 if (new_key !== key) {
                     this._remote_javascript_operations.delete(key);
                 }
-                const describe = await Utils.worker_run(value.code, [], 'DESCRIBE');
-                const options = describe.options.map(option => {
-                    const [label, type, name, value] = Utils.split_with_limit(option, '|', 4);
-                    return [name, Option(value, label, type)];
-                });
-                this._operation_default_extra_options.set(this.operation_type_filename(new_key), Object.fromEntries(options));
             } catch {
-                await this._new_remote_javascript_operation(value.prefix, value.url, value.code);
+                // as it was described when it was registered: code that fails now must not stop the app
+                this._add_remote_javascript_operation(value);
                 err = `Oops! Cannot update ${key}... loaded latest fetched version.`;
             }
+            const options = (this._remote_javascript_operations.get(new_key).options ?? []).map(option => {
+                const [label, type, name, value] = Utils.split_with_limit(option, '|', 4);
+                return [name, Option(value, label, type)];
+            });
+            this._operation_default_extra_options.set(this.operation_type_filename(new_key), Object.fromEntries(options));
             processed++;
             feedback(processed, total, key, false, err);
         }
@@ -270,7 +271,7 @@ export class Recipe {
                 get: (key) => this.restore(key),
             },
             invalidate_cached_output: () => this.clear_cached_output(index),
-            run_javascript: (code, input, options) => Utils.worker_run(code, input, options),
+            run_javascript: (code, input, options) => Utils.worker_run(code, input, options, Utils.clingo_timeout),
             api_key: (server) => LLMs.access_api_key(server, Utils.ask),
             expand_short_link: (url) => this.expand_if_short_link(url),
             // the ingredients of a nested recipe report their errors at this index (no cache)
@@ -347,15 +348,14 @@ export class Recipe {
 
     private static async _new_remote_javascript_operation(prefix: string, url: string, code: string) {
         const {name, doc, options} = await Utils.worker_run(code, [], "DESCRIBE");
+        return this._add_remote_javascript_operation({prefix, name, url, code, doc, options});
+    }
+
+    private static _add_remote_javascript_operation(remote: {prefix: string, name: string, url: string, code: string,
+                                                             doc: string, options: string[]}) {
+        const {prefix, name, doc} = remote;
         const operation = this.make_remote_javascript_operation_name(prefix, name);
-        this._remote_javascript_operations.set(operation, {
-            prefix,
-            name,
-            url,
-            code,
-            doc,
-            options,
-        });
+        this._remote_javascript_operations.set(operation, {...remote});
         this._operation_components.set(this.operation_type_filename(operation), operation);
         this._operation_types.set(operation, this._operation_types.get("Javascript"));
         this._operation_doc.set(operation, doc);
@@ -607,7 +607,7 @@ export class Recipe {
     static set_errors_at_index(index: number, errors: string, result: object[] = null) {
         ui.errors_at_index[index] = errors;
         if (result !== null) {
-            result.push([{str: errors}])
+            result.push([{str: String(errors)}]);   // text, as every atom (it can be an Error)
         }
     }
 

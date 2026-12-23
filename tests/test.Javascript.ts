@@ -34,4 +34,40 @@ test.describe("Javascript", () => {
         const output = await run(page, 'return [[() => 1]];');
         await expect(output).toContainText('could not be cloned', { timeout: 15000 });
     });
+
+    test("code that takes too long is stopped, and the recipe goes on", async ({ page }) => {
+        const output = await run(page, 'while (true) {}', 'return input.map(part => [...part, { str: "b" }]);');
+        await expect(output).toContainText('TIMEOUT 5 seconds (it can be increased with a Set Timeout ingredient)', { timeout: 20000 });
+        await expect(output).not.toContainText('is not a function');    // the error is text for the next ingredient
+    });
+
+    test("Set Timeout changes the time limit, and Remove Errors drops its error", async ({ page }) => {
+        const js = (id: string, code: string) => ({ id, operation: 'Javascript', options: { ...COMMON_OPTIONS, height: 500, code, options: {} } });
+        const recipe = [
+            { id: 'timeout', operation: 'Set Timeout', options: { ...COMMON_OPTIONS, seconds: 1 } },
+            js('endless', 'while (true) {}'),
+            { id: 'remove', operation: 'Remove Errors', options: { ...COMMON_OPTIONS, filter: '' } },
+            js('last', 'return input.map(part => [...part, { str: "b" }]);'),
+        ];
+        await page.goto(`/headless#${compress({ version: 1, input: ['a.'], recipe })}%21`);
+        await expect(page.getByTestId('Headless-output')).toHaveText('a. b.', { timeout: 15000 });
+    });
+
+    test("the app starts also if a registered operation cannot be updated", async ({ page }) => {
+        // the token of GitHub is not sent to other sites
+        const authorizations: (string | undefined)[] = [];
+        await page.route('https://code.example/**', route => {
+            authorizations.push(route.request().headers()['authorization']);
+            return route.fulfill({ body: 'throw new Error("broken")', headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' } });
+        });
+        await page.addInitScript(() => {
+            localStorage.setItem('github-api-token', 'secret');
+            localStorage.setItem('registered-javascript', JSON.stringify({ '&js-user/Mine': {
+                prefix: 'user', name: 'Mine', url: 'https://code.example/mine.js', code: 'throw new Error("broken")', doc: 'My doc', options: ['X|text|x|1'],
+            } }));
+        });
+        await page.goto('/');
+        await expect(page.getByTestId('OperationsPanel-list').getByRole('button', { name: '&js-user/Mine' })).toBeVisible({ timeout: 15000 });
+        expect(authorizations).toEqual([undefined]);
+    });
 });
