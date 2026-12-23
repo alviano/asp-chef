@@ -51,7 +51,7 @@ Let me report it below:
 }
 ```
 
-If we provide the above content in an **Encode** ingredient with predicate `__chart__`, and after that we add a **ApexCharts** ingredient, we obtain an *area chart*.
+If we provide the above content in an **Encode** ingredient with predicate `__chart__`, and after that we add an **ApexCharts** ingredient, we obtain an *area chart*.
 However, it can be more interesting to take data from the input model.
 Let's say we have the following input:
 ```asp

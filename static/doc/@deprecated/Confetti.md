@@ -6,7 +6,7 @@ Use the **Confetti.js** operation.
 
 The **@deprecated/Confetti** operation shows a particles animation.
 
-One call to the `confetti()` function if a configuration object (in JSON) is provided, and for each instance of the specified predicate (if any).
+The `confetti()` function is called once with the configuration object (in JSON) given in the ingredient, if any, and once for each instance of the specified predicate (if any), whose argument is a Base64-encoded configuration object.
 
 Go to https://confetti.js.org/more.html to find inspiration!
 

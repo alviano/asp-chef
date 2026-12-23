@@ -3,7 +3,7 @@ The **Billboard.js** operation shows input models in charts powered by the billb
 Charts are obtained from instances of `__chart__/1` (which can be echoed in the output).
 
 The term of each `__chart__/1` instance is a Base64-encoded string, possibly including mustache queries.
-It will be interpreted as a (relaxed) JSON object, and used to configure the C3.js object.
+It will be interpreted as a (relaxed) JSON object, and used to configure the billboard.js chart.
 
 The input is echoed in output.
 It's possible to show/hide the index of the model above each chart.
@@ -12,7 +12,7 @@ Check https://naver.github.io/billboard.js/demo/ for possible values and for tak
 
 §§§§
 
-An easy way to go is to start with an example from the C3.js website.
+An easy way to go is to start with an example from the billboard.js website.
 For example, let's consider a *combination chart*:
 https://naver.github.io/billboard.js/demo/#Chart.CombinationChart
 
@@ -70,15 +70,9 @@ Modify the **Encode** ingredient as follows:
   data: {
     columns: [
         {{= {{f"[
-            "data${SERIES}", {{= show(VALUE,INDEX) : data(${SERIES},VALUE,INDEX) }}
+            "data${SERIES}", {{= show(VALUE,INDEX) : data(${SERIES},INDEX,VALUE) }}
           ]"}} : data(SERIES,_,_)
         }}
-        ["data2", 200, 130, 90, 240, 130, 220],
-        ["data3", 300, 200, 160, 400, 250, 250],
-        ["data4", 200, 130, 90, 240, 130, 220],
-        ["data5", 130, 120, 150, 140, 160, 150],
-        ["data6", 90, 70, 20, 50, 60, 120],
-        ["data7", 283, 170, 275, 143, 220, 255]
     ],
     type: "bar", // for ESM specify as: bar()
     types: {

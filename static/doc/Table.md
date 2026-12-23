@@ -14,6 +14,8 @@ This operation provides a quick and clean tabular view of your ASP models.
 *   **Model Index**: Toggle the display of the model number above each table.
 *   **Sort Buttons**: When enabled, provides buttons to add a **Sort** operation to your recipe based on the selected column.
 
+The three elements are shown by default, and can be hidden with the buttons of **UI Elements**. The search string is stored in the recipe.
+
 #### Predicates and Arguments
 
 The table automatically detects the arity (number of arguments) of your predicates and creates corresponding columns:

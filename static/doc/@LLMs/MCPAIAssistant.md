@@ -22,7 +22,7 @@ The **MCP AI Assistant** should typically be placed at the end of the logic chai
 [Static Logic] → [Fixed Data] → [MCP AI Assistant (Context=0)]
 ```
 
-In this setup, an LLM connecting via MCP can see and modify all ingredients preceding the server, but cannot see or modify anything that follows it.
+In this setup, an LLM connecting via MCP can see and modify all ingredients preceding the ingredient, but cannot see or modify anything that follows it.
 
 #### Command Execution (Tool Reference)
 
@@ -35,11 +35,12 @@ The operation exposes a comprehensive set of tools to the remote server. When a 
 | `add_operation` | Inserts a new ingredient at a specific index. |
 | `edit_operation` | Updates the options/rules of an existing ingredient. |
 | `remove_operations` | Deletes one or more ingredients from the recipe. |
+| `remove_all_operations` | Deletes all ingredients within the exposed context. |
 | `swap_operations` | Reorders two ingredients. |
 | `duplicate_operation` | Clones an existing ingredient at its current position. |
 | `fix_operation` | Changes the type/name of an existing operation. |
-| `set_global_option` | Toggles UI states like `pause_baking` or `show_help`. |
-| `toggle_*` | Boolean toggles for `apply`, `stop`, `show`, `readonly`, etc. |
+| `set_global_option` | Sets UI states: `pause_baking`, `readonly_ingredients`, `show_ingredient_headers`, `show_ingredient_details`, `show_help`. |
+| `toggle_apply_operation`, `toggle_stop_at_operation`, `toggle_show_operation`, `toggle_readonly_operation`, `toggle_hide_header_operation` | Boolean toggles of an ingredient (apply, stop, show, readonly, hide header). |
 
 #### Synchronization Protocol
 
@@ -73,7 +74,7 @@ To use this operation, you need an MCP Server that understands the ASP Chef sync
 
 [**ASP Chef MCP Server (GitHub)**](https://github.com/pit0500/asp-chef-mcp-server)
 
-**Example Claude Desktop Configuration:**
+**Example Claude Desktop Configuration** (`localhost` and `8100` are the default host and port):
 
 ```json
 {
@@ -84,11 +85,11 @@ To use this operation, you need an MCP Server that understands the ASP Chef sync
         "--directory",
         "/path/to/asp-chef-mcp-server/src/asp_chef_mcp_server",
         "run",
-        "server.py"
+        "server.py",
         "--host",
-        "localhost", // default
+        "localhost",
         "--port",
-        "8100" // default
+        "8100"
       ]
     }
   }

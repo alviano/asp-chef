@@ -1,8 +1,10 @@
-The **Reify Program** operation extends each model in input with the given rules, and _reify_ the resulting programs.
+The **Reify Program** operation extends each model in input with the given rules, and _reifies_ the resulting programs.
 
 Reification is obtained by running `clingo` with `--output=reify`.
 
-A unary predicate is decoded as part of the program (default `__base64__/1`).
+A unary predicate is decoded as part of the program (default `__base64__/1`); the encoded atom is not part of the program, unless **Echo** is enabled.
+
+Input atoms can be added as facts (the default) or as constraints of the form `:- not atom.` (**Use constraints** button).
 
 §§§§
 

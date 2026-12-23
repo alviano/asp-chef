@@ -4,7 +4,7 @@ If the specified index is 0, atoms are sorted by predicate. Otherwise, atoms are
 
 The order can be ascending (the default) or descending.
 
-Note that a stable sort algorithm is used. Ordering of ties can be specified by adding another {operation} operation (first criteria come after in the recipe).
+Note that a stable sort algorithm is used (also for the descending order). Ordering of ties can be specified by adding another **Sort by Predicate or Argument** operation (first criteria come after in the recipe).
 
 §§§§
 

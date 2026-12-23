@@ -14,9 +14,11 @@ If you have three models:
 The **Input Intersection** will produce a single model:
 - Result: `{ a. }`
 
+If the computation fails, the error is not reported as an error of the ingredient: the output is a single model containing the error message (in place of the atoms).
+
 #### Use Case: Model Consensus
 
-This is particularly useful when you have multiple solutions from an ASP solver (for example, after a **Search Models** operation with "All models" selected) and you want to see which facts are "true in all solutions" (cautious consequences).
+This is particularly useful when you have multiple solutions from an ASP solver (for example, after a **Search Models** operation with the number of models set to 0, i.e., all models) and you want to see which facts are "true in all solutions" (cautious consequences).
 
 #### Comparison with Intersection Operation
 

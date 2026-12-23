@@ -1,6 +1,6 @@
 The **Fabric.js** operation shows input models in canvas powered by the Fabric.js framework.
 
-Canvas are obtained from instances of `__json__/1` (which can be echoed in the output).
+Canvases are obtained from instances of `__json__/1` (which can be echoed in the output).
 
 The term of each `__json__/1` instance is a Base64-encoded string, possibly including mustache queries.
 It will be interpreted as a (relaxed) JSON object, and used to configure the Fabric.js object.
@@ -18,19 +18,19 @@ The JSON object must contain an array of `objects`, and may include a few other 
 - `style`, to specify CSS properties for the canvas element (e.g., `border: 1px dashed green` to add a border);
 - `debug` with value `true`, to log the canvas object in the console. 
 
-Regarding the `objects`, we refer the old documentation of Fabric.js:
+Regarding the `objects`, we refer to the old documentation of Fabric.js:
 https://fabricjs.com/docs/old-docs/fabric-intro-part-1/
 
 The `type` of the object is the name of the class.
 Almost all object types can specify `left` and `top` values.
 Many object types support the `width` and `height` values, as well as the `angle` value (to rotate the object).
-Other properties are specific of some object types, as for example the `radius` value for `circle`.
+Other properties are specific to some object types, as for example the `radius` value for `circle`.
 Colors can be specified in `fill` and `stroke` properties;
 `strokeWidth` can be specified as well.
 
 `Text` is a solo object, but it can be combined with other objects in a `group` to obtain text inside/above shapes.
 
-An easy way to go is to start with a small example, activate debugging, and having a look at the available properties for the included objects.
+An easy way to go is to start with a small example, activate debugging, and have a look at the available properties for the included objects.
 
 As a concrete example, let's consider an instance and associated solution of the **Skyscrapers** puzzle (https://www.puzzle-skyscrapers.com/):
 ```asp
@@ -267,7 +267,7 @@ Let's add an **Encode** ingredient with the following content for the `__json__`
   dimensions: {
     height: 350,
     width: 500,
-  }
+  },
   height: 400,
   style: 'border: 1px dashed green;',
 }

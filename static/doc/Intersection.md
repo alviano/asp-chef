@@ -17,7 +17,7 @@ It then finds ALL stable models of the combined program and extracts only the at
 
 Suppose we have an input model `{ a., b. }` and the following rules:
 ```asp
-{ c. }.
+{ c }.
 d :- a.
 ```
 This program would have two possible stable models:

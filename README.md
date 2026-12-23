@@ -7,7 +7,7 @@ ASP Chef is inspired by [CyberChef](https://gchq.github.io/CyberChef/#input=UVZO
 
 Below is a demo video:
 
-[![IMAGE ALT TEXT HERE](https://img.youtube.com/vi/QRnCGe4ad-Y/3.jpg)](https://www.youtube.com/watch?v=QRnCGe4ad-Y)
+[![Demo video of ASP Chef on YouTube](https://img.youtube.com/vi/QRnCGe4ad-Y/3.jpg)](https://www.youtube.com/watch?v=QRnCGe4ad-Y)
 
 ## Prerequisites
 
@@ -33,7 +33,7 @@ Upon termination, the output of the last step of the recipe is shown in the __I/
 
 The recipe and its input are encoded in the URL, which can be used to restore the recipe and its input for future usage.
 As the list of operations grows, and the operations are extended and modified, it is possible that a previously crafted recipe becomes incompatible with the current deployed version of ASP Chef.
-While it is possible that in the future a mechanism to preserve retro-compatibility will be implemented, it must be noted that at the moment the main goal of ASP Chef is to ease the fast prototyping of ASP pipelines rather than their long terming usage. 
+While it is possible that in the future a mechanism to preserve retro-compatibility will be implemented, it must be noted that at the moment the main goal of ASP Chef is to ease the fast prototyping of ASP pipelines rather than their long-term usage. 
 
 ## Examples
 
@@ -69,7 +69,7 @@ An ASP Chef recipe solving the problem and including a graphical representation 
 
 ### Setup
 
-Checkout the repository and run
+Check out the repository and run
 ```bash
 $ npm install             # install dependencies
 ```
@@ -100,31 +100,60 @@ $ npm run test:headed tests/test.Something.ts  # single file, show the browser
 
 Unit tests (vitest, `src/**/*.test.ts`) and type checking run with
 ```bash
-$ npx vitest run
+$ npx vitest run   # or npm run test:unit (watch mode)
 $ npm run check
 $ npm run lint     # ESLint; existing violations are warnings, new ones are errors (see eslint.config.js)
 ```
 
+Build the app with
+```bash
+$ npm run build    # a static site in build/ (adapter-static), served as plain files
+$ npm run preview  # serve the build locally
+```
+
+### Command line
+
+Recipes can also be run in Node, without a browser:
+```bash
+$ npm run build:cli                                     # output in build-cli/
+$ node build-cli/asp-chef.js '<recipe link>' -i input.lp  # --help for all options
+```
+The recipe is given as a link copied from the app (also a short link).
+Main options: `-i, --input <file>` (`-` for the standard input; it replaces the input in the link), `-e, --encode-input` (the input is text, Base64-encoded), `-j, --json` (output as JSON), `-s, --server-url <url>` (the server for @dumbo and @opa operations), `-t, --timeout <secs>` (timeout of each run of clingo; default 5, as in the app), `--allow-javascript` (run the code of Javascript operations; it is not confined as in the browser, so allow it only for recipes you trust), `-v, --verbose`.
+The environment variables `GITHUB_API_TOKEN` and `ASP_CHEF_API_KEYS` (JSON: `{"<server URL>": "<key>"}`) provide credentials.
+The exit status is 0 if the recipe ran without errors, 2 if some ingredient reported errors, 1 if the recipe could not run.
+The build needs the `node_modules` of the repository at run time.
+Operations that only show data do nothing in Node, and a few operations are not available (e.g., MiniZinc); use `-v` to list them.
+
 ### Adding new operations
 
-Create a component in `src/lib/operations`.
-Feel free to start with a copy of an already existing operation and customize to your needs.
+An operation is made of three files in `src/lib/operations`, named as the operation itself, spaces excluded (e.g., `Search Models` → `SearchModels`):
+- `Name.logic.ts`, the logic, free of UI (it also runs in Node);
+- `Name.svelte`, the UI of the ingredient;
+- `static/doc/Name.md`, the documentation.
 
+Feel free to start with a copy of an already existing operation (e.g., `Nop`) and customize to your needs.
 The operation must be associated with a unique name.
-The file implementing the operation must be named as the operation itself, spaces excluded.
-Files defining auxiliary components not-being operations must have name starting with `+`. 
-**It is strongly suggested to create a subdirectory `@yourname` to store your operations.**
+Files defining auxiliary components that are not operations must have a name starting with `+`.
+**It is strongly suggested to create a subdirectory `@yourname` to store your operations** (and `static/doc/@yourname` for their documentation).
 This way, the operation can be identified as `@yourname/Your Operation`.
+Operations are registered automatically: every `*.logic.ts` module in `src/lib/operations` is loaded at startup.
 
+The logic module exports:
+- `operation`, the name of the operation;
+- `default_extra_options`, the options of the operation, each built with `Option(default, description, type)` (from `$lib/core/operation`);
+- `apply(input, options, context)`, which receives an array of models (`Model[]`, see `$lib/core/atoms`) and returns an array of models. The `context` (an `OperationContext`) gives access to clingo (`context.clingo.search_model(...)`), `context.fetch`, `context.error(error, result)` to report errors, `context.show(...)` to send data to the UI of the ingredient (e.g., the input, to show it), and more;
+- optionally, `uncachable = true` if the output must not be cached.
 
-The operation must define its default options and register itself in the `Recipe` class.
-When instantiated as an ingredient, the operation will receive in input an array of models, and it is expected to produce in output an array of models.
-If the operation must show something depending on the input it will receive, listeners must be used (see the __Output operation__).
+The module script of `Name.svelte` imports the logic (`import * as logic from "./Name.logic"`) and exports `default_extra_options = logic.default_extra_options`.
+The component instantiates the generic `<Operation>` component with the content to show when the operation is added as an ingredient.
+If the ingredient must show something depending on its input, it receives what the logic sends with `context.show(...)` by registering a function with `Recipe.show_in_view(id, ...)` in `onMount` (see the __Output__ operation).
 
-The DOM content of the operation should just instantiate the generic `<Operation>` component with a minimal description to be shown as a _popover_ and the content to show when the operation is added as an ingredient.
+The documentation `static/doc/Name.md` is split by `§§§§`: the text before is a minimal explanation shown in the _popover_ of the operation, the text after gives the details.
 
+To test the logic, add `Name.logic.test.ts` next to it (vitest; `$lib/core/testing` provides a context for tests).
 To ease test automation it is strongly suggested to add `data-testid` attributes to I/O elements of interest.
-To actually test an operation add a file in `tests/test.OperationName.ts` with the relevant testcases.
+To test the operation in the browser add a file in `tests/test.OperationName.ts` with the relevant testcases.
 Again, to ease the testing of combinations of different operations implement a method in `tests/utils.ts` to add the operation as an ingredient with the provided options.  
 
 
@@ -195,7 +224,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-constant_pattern = re.compile('^constant\((?P<name>\w+),(?P<value>\d+)\)$')
+constant_pattern = re.compile(r'^constant\((?P<name>\w+),(?P<value>\d+)\)$')
 
 
 @app.post("/")
@@ -232,7 +261,6 @@ import tempfile
 
 from clingraph.orm import Factbase
 from clingraph.graphviz import compute_graphs, render
-from IPython.display import Image
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 

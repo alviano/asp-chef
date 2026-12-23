@@ -16,6 +16,8 @@ Use this operation when you want ASP-Chef to trigger image generation in ComfyUI
 - The decoded JSON must be a ComfyUI workflow exported in **API version** (direct workflow JSON, or wrapped under `workflow`).
 - The decoded JSON can include a `server` key to use a different ComfyUI URL.
 - If `server` is not provided, ASP-chef uses `http://localhost:8188`.
+- The decoded JSON can contain mustache queries, expanded on the current model before submitting the workflow (repeatedly, if **Multi-Stage** is enabled; off by default).
+- The configuration atom is removed from the output, unless **Echo** is enabled (off by default); all other atoms are kept.
 
 #### Image collection
 

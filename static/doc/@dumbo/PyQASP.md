@@ -21,7 +21,7 @@ We have the following defenses:
 **Assumption:** hackers want to remain stealthy.
 No hacker can successfully coordinate a massive brute force, a complex SQLi, and a phishing campaign simultaneously without the SOC (Security Operations Center) instantly blacklisting the entire subnet.
 
-**Question:** Which set of defenses make the web server secure?
+**Question:** Which set of defenses makes the web server secure?
 
 We can encode the above scenario as follows:
 ```asp

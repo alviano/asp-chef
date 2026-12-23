@@ -7,7 +7,8 @@ It will be interpreted as a (relaxed) JSON object, and used to configure the Veg
 In addition to the values accepted by the *Vega JSON Specification*, it is possible to specify
 - `baseURL`: the base URL for fetched data (JSON, images, etc.); default value: `https://vega.github.io/vega/`
 
-The input is echoed in output.
+The input is echoed in output, except for the `__chart__` atoms (they are echoed too if **Echo** is enabled).
+Mustache queries can be expanded repeatedly (**Multi-Stage** option, off by default).
 It's possible to show/hide the index of the model above each chart.
 
 Check https://vega.github.io/vega/examples/ for possible values and for taking inspiration!
@@ -188,18 +189,6 @@ Modify the **Encode** ingredient as follows:
                 value: ${Value},
             }"}} : data(Category, Position, Value) 
         }}
-          {"category":"A", "position":0, "value":0.1},
-        {"category":"A", "position":1, "value":0.6},
-        {"category":"A", "position":2, "value":0.9},
-        {"category":"A", "position":3, "value":0.4},
-        {"category":"B", "position":0, "value":0.7},
-        {"category":"B", "position":1, "value":0.2},
-        {"category":"B", "position":2, "value":1.1},
-        {"category":"B", "position":3, "value":0.8},
-        {"category":"C", "position":0, "value":0.6},
-        {"category":"C", "position":1, "value":0.1},
-        {"category":"C", "position":2, "value":0.2},
-        {"category":"C", "position":3, "value":0.7}
       ]
     }
   ],

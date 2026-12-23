@@ -19,8 +19,9 @@ Ensure your HackMD note is set to "Public" or "Freely" (anyone can read) so that
 #### Usage Scenario: Shared Logic
 
 1.  **HackMD**: Provide the URL to a note containing shared ASP rules.
-2.  **Decode Input**: Transform the fetched Base64 content into facts.
-3.  **Search Models**: Use those facts as the logic program.
+2.  **Search Models**: The rules are decoded from `__base64__` (the default decode predicate of **Search Models**) and used as part of the logic program.
+
+(Use **Decode Input** instead if the note contains facts that should replace the input models.)
 
 This is a great way to collaborate on logic rules in real-time with others using HackMD's collaborative editor.
 

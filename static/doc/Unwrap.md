@@ -1,4 +1,4 @@
-The __Unwrap__ operation reverse the Wrap operation.
+The __Unwrap__ operation reverses the Wrap operation.
 
 Each atom in input of the form
 ```asp
@@ -10,6 +10,8 @@ ATOM.
 ```
 
 The name of the unary predicate `__atom__` can be specified in the recipe.
+
+All other atoms are dropped.
 
 §§§§
 
@@ -37,5 +39,5 @@ person(john, 25).
 
 Suppose you have results wrapped in `temp_result(...)` from an intermediate step:
 1.  Set the **Predicate** to `temp_result`.
-2.  The **Unwrap** operation will extract all terms contained within `temp_result` and place them at the top level of the model.
+2.  The **Unwrap** operation will extract all terms contained within unary atoms of `temp_result` and place them at the top level of the model (atoms of other predicates, including non-unary atoms of `temp_result`, are dropped).
 

@@ -30,5 +30,5 @@ count(N) :- #max{ I : __index__(I, _) } = N.
 
 #### Model Search Integration
 
-The operation performs an internal search to generate the new atoms, ensuring that the resulting set of facts is a valid ASP model.
+The operation does not run the solver: it just wraps each atom in a new fact (parsing the result), so the original atoms are replaced by the `__index__` facts in the output.
 

@@ -1,6 +1,6 @@
 The **Server** operation asks a remote or local server to process the input.
 
-Input and output must be arrays of models. Additional options can be sent to the server; it is up to the server to interpret such options. For example, a server may implement the _Search Models_ operation and accept options like a predicate to decode, the number of models to compute and so on.
+Each model in input is sent to the server, which must reply with an array of models. Additional options can be sent to the server; it is up to the server to interpret such options. For example, a server may implement the _Search Models_ operation and accept options like a predicate to decode, the number of models to compute and so on.
 
 Note that the result is cached (as for many other operations). In order to fetch new data even if the input didn't change, add an _Invalidate Cache_ operation.
 
@@ -10,9 +10,12 @@ This operation allows you to delegate the processing of your ASP models to an ex
 
 #### Communication Protocol
 
-The operation sends an HTTP POST request to the specified **URL**.
-- **Body**: A JSON object containing the current `input` (array of models) and the `options` configured in the ingredient.
-- **Response**: The server is expected to return a JSON array of models (or a single model, which will be wrapped in an array).
+The operation sends an HTTP POST request to the specified **URL** for each model in input.
+- **Body**: A JSON object with the following properties:
+  - `input_part`: the atoms of the model (an array of strings);
+  - `decoded_input`: the decoded content of the atoms of the decode predicate (default `__base64__`), an array of strings; these atoms are not included in `input_part`, unless **Echo** is enabled;
+  - `options`: the options configured in the ingredient (a string).
+- **Response**: The server is expected to return a JSON object with a property `models`, an array of models, each model being an array of atoms (strings). The models replace the input model.
 
 #### Use Cases: Offloading Computation
 

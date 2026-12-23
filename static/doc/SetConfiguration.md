@@ -10,6 +10,8 @@ Possible values:
 - `trendy`: Use defaults geared towards industrial problems
 - `many`: Use default portfolio to configure solver(s)
 
+Default value: `auto`
+
 §§§§
 
 This operation allows you to tune Clingo's internal heuristics and solving parameters using pre-defined portfolios.

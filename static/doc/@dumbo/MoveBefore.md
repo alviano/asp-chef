@@ -4,18 +4,29 @@ One or more _atom patterns_ can be specified. (Each atom pattern is terminated b
 
 §§§§
 
-This operation allows for the programmatic reordering of ingredients within a recipe.
+This operation reorders the rules of an ASP program; it does not change the recipe.
 
 #### How it works
 
-The **Move Before** ingredient moves a specific operation immediately before another target operation. This is particularly useful in meta-programming scenarios where the order of ingredients must be altered dynamically to ensure the correct execution of the transformation pipeline.
+For each input model, the program is decoded from the (Base64-encoded) atoms of predicate `__program__` (the predicate can be changed in the **Program** field), and sent to the Dumbo server together with the **Patterns**.
+The server moves the rules matching any of the patterns before the other rules, and returns the reordered program.
+The atoms of `__program__` are replaced by the new program (Base64-encoded); the other atoms of the model are forwarded unchanged.
+
+#### Example
+
+With the patterns
+
+```
+edge(X,Y).
+```
+
+the rules defining `edge/2` are moved at the beginning of the program.
 
 #### Use Cases
 
-*   **Pipeline Optimization**: Ensuring a filtering operation is executed before a computationally intensive one.
-*   **Dynamic Workflows**: Adapting the recipe structure based on the presence of certain facts or configurations in the input models.
-*   **Dependency Management**: Ensuring a "Store" or "Config" operation is correctly positioned before its data is requested by a "Restore" or dependent operation.
+*   **Readability**: Putting the definitions of the main predicates at the beginning of a long or generated program (e.g., after template expansion).
+*   **Preparation for other operations**: Some processing steps (and humans) work better if the rules of interest come first.
 
 #### Technical Note
 
-The operation identifies ingredients by their IDs or operation names and acts on the internal structure of the current recipe.
+The operation requires a Dumbo server: the request is sent to `<server URL>/dumbo/move-before/`, where the server URL is the one in the **Server** field of the **Options** dialog of ASP Chef (`http://localhost:8000` by default).

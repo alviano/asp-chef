@@ -28,4 +28,4 @@ fruit_color(grape, purple).
 - Each line in the editor represents one record.
 - You don't need to wrap strings in quotes unless they contain special characters or spaces.
 - You can provide any number of arguments, separated by commas.
-- Because the operation performs a model search internally to combine the new facts with the existing ones, this can be used to resolve any potential conflicts if you have constraints in your rules.
+- The new facts are combined with the existing ones by running the solver on facts only: duplicated facts are merged, and a syntax error in a line is reported as an error of the ingredient.

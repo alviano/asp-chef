@@ -6,7 +6,7 @@ You can use **Search Models** or other ingredients to process such facts (for ex
 
 A prefix for the predicates representing the digital twin(s) can be specified.  
 
-Refer https://github.com/Azure/opendigitaltwins-dtdl/blob/master/DTDL/v4/DTDL.v4.md for details of DTDL.
+Refer to https://github.com/Azure/opendigitaltwins-dtdl/blob/master/DTDL/v4/DTDL.v4.md for details of DTDL.
 
 §§§§
 

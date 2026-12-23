@@ -1,13 +1,13 @@
 The **List GitHub** operation takes a URL pointing to a public directory on GitHub and fetches the list of its files (possibly via jsDelivr).
 
-**Important!** The URL must be in the format `https://github.com/user/repo/tree/version/directory/` (ending by slash). Use **Set HTTP Cache Policy** to configure the cache policy. Note that the GitHub API has a rate limit, while jsDelivr may take some time to update.
+**Important!** The URL must be in the format `https://github.com/user/repo/tree/version/directory/` (ending with a slash). Use **Set HTTP Cache Policy** to configure the cache policy. Note that the GitHub API has a rate limit, while jsDelivr may take some time to update.
 
 URLs can be filtered by a case-insensitive regular expression. For example, use `\.js` to select javascript files.
 
 Each URL in output is base64 encoded and wrapped by predicate `__base64__`.
 
 The name of the unary predicate `__base64__` can be specified in the recipe.
-If the wildcard `*` is used as URL, URLs are actually taken from the `__base64__` atoms.
+If the wildcard `*` is used as URL, URLs are actually taken (Base64-encoded) from the `__base64__` atoms.
 
 The encoded content can be consumed by operations such as **@config/Register Javascript**.
 
@@ -20,6 +20,11 @@ This operation allows you to dynamically discover and process files stored in a 
 The operation fetches the content of a GitHub directory and extracts all file paths.
 - **Base64 Encoding**: Each discovered file's full URL is Base64-encoded.
 - **Wrapping**: The encoded URL is wrapped in a predicate (default: `__base64__`).
+
+#### GitHub API Token
+
+Requests to the GitHub API are authenticated with the **GitHub API Token** given in the **Options** dialog of ASP Chef, if any (set it only on trusted browsers).
+This raises the rate limit of the GitHub API; if the GitHub API fails, the listing is obtained via jsDelivr.
 
 #### Filtering Results
 

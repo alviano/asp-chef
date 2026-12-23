@@ -10,7 +10,7 @@ This operation ensures that only unique models pass through to subsequent ingred
 
 #### How it works
 
-The operation keeps a history of all models seen so far in the current input part. For each new model, it checks if an identical model exists in its history:
+The operation keeps a history of all models seen so far in the input. For each new model, it checks if an identical model exists in its history:
 - Model 1: `{ a., b. }` (Kept)
 - Model 2: `{ c., d. }` (Kept)
 - Model 3: `{ a., b. }` (Discarded)
@@ -21,11 +21,11 @@ Crucially, ASP models are sets of atoms, but they are often internally stored as
 
 #### Ignoring Predicates
 
-By specifying **Ignore Predicates**, you can determine uniqueness based only on external facts, ignoring internal headers or configuration atoms:
+By specifying **Excluded predicates**, you can determine uniqueness based only on external facts, ignoring internal headers or configuration atoms:
 - Model 1: `{ a., cost(10) }`
 - Model 2: `{ a., cost(20) }`
 
-If you add `cost` to the ignore list, Model 2 will be discarded because it’s "redundant" (both models have `{ a. }`).
+If you add `cost` to the excluded predicates, Model 2 will be discarded because it’s "redundant" (both models have `{ a. }`).
 
 #### Comparison with Unique Consecutive
 

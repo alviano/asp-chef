@@ -11,10 +11,13 @@ Three types of errors are currently detected:
 - **missing_required_property**: an interface is missing a required property definition.
 
 Each error includes a description and a suggested action.
-A **Suggest Fix** button is available next to each error: it uses an LLM (via OpenRouter) to generate a fix suggestion.
-An OpenRouter API key must be provided in the Api Key field to use this feature.
+A **Suggest Fix** button is available next to each error: it uses an LLM (via OpenRouter by default) to generate a fix suggestion.
+The API key must be registered with **@LLMs/Register API Key** (for server `https://openrouter.ai/api/v1`, unless another server is configured).
+Optionally, server, model and temperature can be set by an **@LLMs/Config** ingredient placed before this operation (predicate `__llms_config__`); otherwise, model `qwen/qwen2.5-coder-7b-instruct` with temperature 0 is used.
 
 The debug results and the LLM suggestions can be downloaded in JSON or YAML format.
+
+The atoms of `__base64__` are removed from the output; the other atoms are forwarded to the next ingredient.
 
 §§§§
 

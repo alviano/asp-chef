@@ -7,8 +7,8 @@ This operation is used to isolate a single model from a sequence of models, allo
 #### Choosing a Model
 
 Input to this operation is a stream of models (e.g., from **Search Models** or **Optimize**).
-- **Index**: Specify which model to pick (1 for the first, 2 for the second, and so on).
-- **Last**: If you want the very last model in the stream (useful after an **Optimize** run to get the best found solution), you can use a combination of **Reverse Models** followed by **Select Model** with index 1.
+- **Index**: Specify which model to pick (1 for the first, 2 for the second, and so on). An error is reported if the index is greater than the number of models in input.
+- **Last**: If you want the very last model in the stream, you can use a combination of **Reverse Models** followed by **Select Model** with index 1.
 
 #### Use Cases
 

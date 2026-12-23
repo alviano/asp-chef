@@ -27,11 +27,16 @@ __apply_template__("@dumbo/all simple directed paths", (node, vertex), (link, ed
 Note that `max_length/1` doesn't need to be renamed, and therefore is not mentioned in the above atom.
 As a result, we obtain a program producing all paths in the predicates `path/1` and `in_path/2`.
 
-In more details, let's add the facts encoding the graph to the **Input** panel.
+In more detail, let's add the facts encoding the graph to the **Input** panel.
 After that, let's use a **Search Models** ingredient with the following content:
 ```asp
 max_length(N) :- N = #count{X : vertex(X)}.
 __apply_template__("@dumbo/all simple directed paths", (node, vertex), (link, edge)).
 ```
 We can now encode the model with **Encode Input** and use **@dumbo/Expand Templates** (linking the two ingredients with the same predicate, e.g., `__program__`) to obtain a larger program to compute all paths in the graph.
-Finally, we can use **Search Models** (again, linking it to the previous ingredients decoding predicate `__program__`) to actually obtain all paths in the graph.
+Finally, we can use **Search Models** (again, linking it to the previous ingredient, decoding predicate `__program__`) to actually obtain all paths in the graph.
+#### Templates Library
+
+The **Templates Library** field (empty by default) names a predicate whose atoms contain Base64-encoded programs defining custom templates (for example, a library of templates encoded with **Encode**).
+These templates are prepended to the program before the expansion, so that the program can apply them; the atoms of the library are forwarded to the next ingredient.
+The other atoms of each model are forwarded as well, while those of `__program__` (the predicate is set in the **Program** field) are replaced by the expanded program.

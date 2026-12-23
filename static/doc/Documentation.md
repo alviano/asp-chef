@@ -30,3 +30,7 @@ The `filter` option accepts a regular expression. Use it to limit the output to 
 
 The documentation can be retrieved as raw Markdown (default) or as rendered HTML (by setting the `html` option to true). When using `output_predicate`, the content will be encoded accordingly.
 
+
+#### Schema
+
+The **Schema** button (option `show_schema`, off by default) appends to the documentation of each operation its default extra options (the options specific to the operation, with their default values and descriptions), as a JSON block. This is useful to let an LLM know how to configure an ingredient.

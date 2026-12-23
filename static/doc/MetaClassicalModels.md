@@ -16,7 +16,7 @@ This operation provides the rules for computing **Classical Models** (also known
 
 Standard ASP solving finds stable models, which handle negation-as-failure and circularity in a specific way (minimality of truth). Classical models, on the other hand, treat rules as standard logical implications.
 
-For example, in the program `a :- not b. b :- not a.`, both semantics agree on two models: `{a}` and `{b}`.
+For example, the program `a :- not b. b :- not a.` has two stable models, `{a}` and `{b}`, while its classical models are `{a}`, `{b}`, and `{a, b}`.
 However, for `a :- a.`, the stable model is `{}` (empty), while classical logic allows both `{}` and `{a}`.
 
 #### How to use

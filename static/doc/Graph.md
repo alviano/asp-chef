@@ -42,13 +42,13 @@ __graph__(defaults, node_radius(15), node_color(gray), directed).
 
 ### Interaction and Layout
 
-*   **Search**: Use the "Search term" option in the ingredient to highlight matching nodes.
+*   **Search**: Type a search term in the search box of the ingredient to highlight matching nodes; the colors of highlighted nodes are set in the ingredient (background `yellow` and text `red` by default).
 *   **Draggable/Undraggable**: Individual nodes can be pinned using `fx(X)` and `fy(Y)` properties combined with `undraggable`.
 *   **Layout Persistence**: You can copy the current node positions to your clipboard (as a set of ASP atoms) by dragging the graph or using specific UI controls, allowing you to "save" a manual layout into your program.
 
 #### Tip: Creating Graphs from your Data
 
-Often, you have your own predicates (like `edge(U, V)`) and you want to visualize them. Use a simple ASP rule in an **Encode** ingredient before the **Graph** ingredient:
+Often, you have your own predicates (like `edge(U, V)`) and you want to visualize them. Use simple ASP rules in a **Search Models** ingredient before the **Graph** ingredient:
 ```asp
 __graph__(link(U, V), directed) :- edge(U, V).
 __graph__(node(U), label(U)) :- edge(U, _).

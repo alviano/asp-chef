@@ -1,6 +1,6 @@
 The **Remove Errors** operation discards input parts being errors.
 
-The errors to be discarded can be specified by means of a regular expression.
+The errors to be discarded can be specified by means of a regular expression (case-insensitive); if it is empty (the default), all errors are discarded.
 
 §§§§
 
@@ -12,9 +12,9 @@ Many operations (like **Search Models**, **GitHub**, or **JSON Path**) can gener
 
 #### Filtering with Regex
 
-You can use a **Regular Expression** to selectively discard only certain types of errors while letting others pass through:
-- `.*`: Discard **all** errors.
-- `Timeout`: Discard only timeout errors.
+You can use a **Regular Expression** to selectively discard only certain types of errors while letting others pass through (the match is case-insensitive):
+- empty (the default) or `.*`: Discard **all** errors.
+- `timeout`: Discard only timeout errors.
 - `404`: Discard only "Not Found" errors from network requests.
 
 #### Use Case: Optional Data Sources

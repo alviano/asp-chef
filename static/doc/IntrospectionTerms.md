@@ -16,10 +16,13 @@ ASP solvers like Clingo allow for custom @-terms defined in Lua or Python. This 
 #### Defined Functions
 
 The generated Lua code includes several useful @-functions:
-- **`@argument(term, index)`**: Gets the argument at the given index (1-based) of a functor term.
+- **`@argument(term, index)`**: Gets the argument at the given index (1-based) of a functor term (index 0 gives the functor, as `@functor`).
 - **`@arity(term)`**: Returns the arity (number of arguments) of a term.
-- **`@functor(term)`**: Gets the name (functor) of the term.
-- **`@error_message(error_atom)`**: Returns a human-readable error message from a specialized error atom.
+- **`@functor(term)`**: Gets the name (functor) of the term, as a string.
+- **`@error(details)`**: Builds an error term `error(FORMAT, ARGS...)`; it is returned by the other @-terms when they cannot process their arguments (e.g., `@argument(a, 1)`).
+- **`@error_message(error_term)`**: Returns a human-readable error message (a string) from an error term.
+
+The names of all these @-terms can be changed in the ingredient.
 
 #### Example: Processing Wrapped Atoms
 
@@ -33,5 +36,5 @@ first_arg(@argument(X, 1)) :- wrap(X).
 
 1.  Add the **Introspection Terms** ingredient.
 2.  Add a **Search Models** ingredient.
-3.  In the **Search Models** program, use the decoded Base64 content (via a Decode operation if necessary) and then use the `@-terms` in your logic.
+3.  In the **Search Models** ingredient, set the decode predicate to `__at_term__` (or to the predicate chosen in **Introspection Terms**), so that the Lua script is added to the program, and use the `@-terms` in your rules.
 

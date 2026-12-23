@@ -5,7 +5,7 @@ The **ApexTree** operation shows input models in trees powered by the ApexTree f
 Trees are obtained from instances of `__tree__/1` (which can be echoed in the output).
 
 The term of each `__tree__/1` instance is a Base64-encoded string, possibly including mustache queries (very likely using the `tree` atom).
-It will be interpreted as a (relaxed) JSON object, and used to configure the ApexCharts object.
+It will be interpreted as a (relaxed) JSON object, and used to configure the ApexTree object.
 
 The input is echoed in output.
 It's possible to show/hide the index of the model above each chart.
@@ -16,13 +16,13 @@ Check https://apexcharts.com/apextree/demos/ for possible values and for taking 
 
 ---
 
-__How to use this operation in a local installations__
+__How to use this operation in a local installation__
 
 Check that the licence of ApexTree (https://apexcharts.com/pricing/) is compatible with your usage.
 
 Run `npm add apextree`.
 
-Replace the content of `src/lib/operations/@deprecated/ApexTree` with the following code:
+Replace the content of `src/lib/operations/@deprecated/ApexTree.svelte` with the following code:
 ```javascript
 <script context="module">
     import {Recipe} from "$lib/recipe";
@@ -99,7 +99,7 @@ Replace the content of `src/lib/operations/@deprecated/ApexTree` with the follow
 </Operation>
 ```
 
-Add the file `src/lib/operations/@deprecated/+ApexTree` with the following content:
+Add the file `src/lib/operations/@deprecated/+ApexTree.svelte` with the following content:
 ```javascript
 <script>
     import {Utils} from "$lib/utils";
@@ -154,7 +154,7 @@ You are ready to go!
 
 
 An easy way to go is to start with an example from the ApexTree website.
-For example, let's consider an the *Dynamic view change* example:
+For example, let's consider the *Dynamic view change* example:
 https://apexcharts.com/apextree/demos/dynamic-view-change/
 
 We have to adapt the `data` and `options` objects, and include them in a single object.
@@ -239,7 +239,7 @@ Let me report it below:
 }
 ```
 Note that the tree is represented by a Javascript object, reflecting the recursive structure of the tree.
-If we provide the above content in an **Encode** ingredient with predicate `__tree__`, and after that we add a **ApexTree** ingredient, we obtain a nice visualization.
+If we provide the above content in an **Encode** ingredient with predicate `__tree__`, and after that we add an **ApexTree** ingredient, we obtain a nice visualization.
 
 However, it can be more interesting to take data from the input model.
 The main difficulty is to adapt the relational format of ASP facts to the recursive representation used by **ApexTree**.

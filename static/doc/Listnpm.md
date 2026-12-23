@@ -1,6 +1,6 @@
 The **List npm** operation takes a URL pointing to a public directory on npm and fetches the list of its files (via jsDelivr).
 
-**Important!** The URL must be in the format `https://cdn.jsdelivr.net/npm/package@version/directory/` (ending by slash). Use **Set HTTP Cache Policy** to configure the cache policy.
+**Important!** The URL must be in the format `https://cdn.jsdelivr.net/npm/package@version/directory/` (ending with a slash). Use **Set HTTP Cache Policy** to configure the cache policy.
 
 URLs can be filtered by a case-insensitive regular expression. For example, use `\.js` to select JavaScript files.
 

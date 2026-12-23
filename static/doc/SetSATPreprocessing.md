@@ -6,6 +6,8 @@ Possible values:
 - `3`: Full BCE followed by VE
 - `no`: Disable
 
+Default value: `2`
+
 §§§§
 
 This operation allows you to tune Clingo's internal SAT-based preprocessing techniques, which can significantly impact solving performance for certain classes of problems.

@@ -4,7 +4,7 @@ The **GitHub** operation takes a URL pointing to a public file on GitHub and fet
 
 The content is Base64 encoded and wrapped by the specified predicate (defaulting to `__base64__`).
 
-The name of the unary predicate can be specified in the recipe. If the wildcard `*` is used as URL, URLs are actually taken from the `__base64__` atoms.
+The name of the unary predicate can be specified in the recipe. If the wildcard `*` is used as URL, URLs are actually taken (Base64-encoded) from the `__base64__` atoms.
 
 The encoded content can be consumed by operations such as **Markdown** and **Search Models**.
 
@@ -14,11 +14,11 @@ This operation allows you to pull external data or code directly from GitHub rep
 
 #### Dynamic URLs with Wildcards
 
-By setting the **URL** option to `*`, you can dynamically fetch files based on the input facts. When using the wildcard, the operation looks for atoms of the same name as the **Predicate** option (default: `__base64__`).
+By setting the **URL** option to `*`, you can dynamically fetch files based on the input facts. When using the wildcard, the operation looks for atoms of the same name as the **Predicate** option (default: `__base64__`), whose argument is the Base64-encoded URL (URLs of jsDelivr pointing to GitHub files are also accepted).
 
-Example input:
+Example input (the encoding of `https://github.com/example/repo/blob/main/data.json`):
 ```asp
-__base64__("https://github.com/example/repo/blob/main/data.json").
+__base64__("aHR0cHM6Ly9naXRodWIuY29tL2V4YW1wbGUvcmVwby9ibG9iL21haW4vZGF0YS5qc29u").
 ```
 
 The operation will replace that atom with:
@@ -26,9 +26,12 @@ The operation will replace that atom with:
 __base64__("...base64 content of data.json...").
 ```
 
+If a URL (the one in the **URL** option, or one taken from the input with the wildcard) does not point to GitHub, an error is reported and the input is forwarded unchanged.
+If the **URL** option is empty, the input is forwarded unchanged.
+
 #### Rate Limiting and Caching
 
-GitHub's API enforces rate limits on unauthenticated requests. To avoid hits, ASP-chef often uses `cdn.jsdelivr.net` for faster and more reliable access.
+GitHub's API enforces rate limits on unauthenticated requests. To avoid hitting them, ASP-chef often uses `cdn.jsdelivr.net` for faster and more reliable access.
 
 You can control how long the fetched content is cached in your browser using the **Set HTTP Cache Policy** operation earlier in your recipe.
 

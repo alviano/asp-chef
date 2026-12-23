@@ -1,6 +1,5 @@
-The **C Three.js** operation shows input models in charts powered by the C3.js framework.
 **Warning!**
-Deprecated operation (it fallbacks to a possibly-old version of **Billboard.js**).
+Deprecated operation (it falls back to a possibly-old version of **Billboard.js**).
 Use the new **Billboard.js** operation.
 
 ----

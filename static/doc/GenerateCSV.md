@@ -1,8 +1,8 @@
-The **Generate CSV** operation maps constants to facts.
+The **Generate CSV** operation maps facts to a CSV content.
 
-Each constant value `v` in row `r` and column `c` is mapped to fact `__cell__(r,c,v).`
+Each fact `__cell__(r,c,v)` provides the value `v` of the cell in row `r` and column `c`; the resulting CSV content is Base64-encoded in predicate `__base64__`.
 
-The name of the ternary predicate `__cell__` can be specified in the recipe.
+The names of the predicates can be specified in the recipe.
 
 §§§§
 
@@ -19,9 +19,9 @@ It then organizes these values into a grid and generates a CSV string.
 
 #### Configuration
 
-*   **Separator:** Choose between `TAB`, `SPACE`, or a custom character (like `,` or `;`).
+*   **Separator:** Choose between `TAB` (the default), `COMMA`, `SPACE`, or a custom character (like `;`).
 *   **Encode Predicate:** The resulting CSV string is Base64-encoded and wrapped in this predicate (default: `__base64__`).
-*   **Echo Input:** If true, all original facts in the model are kept; otherwise, only the newly generated Base64 fact is in the output model.
+*   **Echo Input:** If true (default false), the `__cell__` facts are kept in the output model; otherwise, they are removed. The other facts of the model are always kept, and the newly generated Base64 fact is added.
 
 #### Example
 

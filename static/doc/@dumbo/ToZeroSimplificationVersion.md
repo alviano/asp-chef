@@ -1,8 +1,8 @@
-The **@dumbo/To Zero Simplification Version** operation rewrites the program stored in `__program__` into an equivalent version that inhibit grounding simplifications.
+The **@dumbo/To Zero Simplification Version** operation rewrites the program stored in `__program__` into an equivalent version that inhibits grounding simplifications.
 
-Atoms with predicate `__false__` are injected in the input program, which is assumed to not already mentions the `__false__` predicate.
+Atoms with predicate `__false__` are injected in the input program, which is assumed not to mention already the `__false__` predicate.
 
-Atoms that are expected to be part of the Herbrand base of the program can be given (from a predicate or in the format facts).
+Atoms that are expected to be part of the Herbrand base of the program can be given (from a predicate or as facts).
 
 §§§§
 
@@ -21,8 +21,9 @@ The operation rewrites each rule by injecting a special predicate `__false__` (w
 
 #### Options
 
-*   **Herbrand Base**: You can provide a set of atoms that you want to ensure are included in the grounded program. This helps the rewriter know which terms must be "protected" from simplification.
-*   **Program Predicate**: The name of the predicate containing the Base64-encoded program to transform (default: `__program__`).
+*   **Program**: The name of the predicate containing the Base64-encoded program to transform (default: `__program__`). Its atoms are replaced by the rewritten program (Base64-encoded); the other atoms are forwarded unchanged.
+*   **Extra atoms** (predicate): A predicate (empty by default) whose atoms have as argument an atom that you want to ensure is included in the grounded program (e.g., `extra(p(1))`). This helps the rewriter know which atoms must be "protected" from simplification. These atoms are removed from the output, unless **Echo** is enabled (off by default).
+*   **Extra atoms** (text): More extra atoms, written as facts (one atom per fact, e.g., `p(1). q(a,b).`); empty by default.
 
 #### Use Case: Explaining Incoherence
 

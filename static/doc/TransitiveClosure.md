@@ -4,6 +4,8 @@ The content is Base64 encoded and wrapped by the specified predicate (defaulting
 
 The name of the unary predicate can be specified in the recipe.
 
+The default names of the input and closure predicates (`input_predicate` and `closure_predicate`) are placeholders, to be replaced with the names of the predicates of interest.
+
 §§§§
 
 This operation is a convenience tool for common reachability and hierarchy problems in ASP.
@@ -12,10 +14,10 @@ This operation is a convenience tool for common reachability and hierarchy probl
 
 The operation automatically generates standard recursive ASP rules to compute the transitive closure of a given relation.
 
-If you specify `edge` as the **Predicate** and `path` as the **Closure Predicate**, it will generate:
+If you specify `edge` as the **Input Predicate** and `path` as the **Closure Predicate**, it will generate:
 ```asp
 path(X, Y) :- edge(X, Y).
-path(X, Z) :- edge(X, Y), path(Y, Z).
+path(X, Z) :- path(X, Y); edge(Y, Z).
 ```
 The result is then Base64-encoded so it can be used in a subsequent **Search Models** or **Intersection** operation.
 
@@ -29,6 +31,6 @@ Instead of writing these recurring rule patterns manually, you can use the **Tra
 
 #### Customizing the Rules
 
-- **Predicate**: The existing relation name (the "base" of the closure).
+- **Input Predicate**: The existing relation name (the "base" of the closure).
 - **Closure Predicate**: The name of the resulting transitive relation.
-- **Encode Predicate**: The fact that will wrap the generated rules (e.g., `__program__`).
+- **Encode Predicate**: The fact that will wrap the generated rules (default `__base64__`).

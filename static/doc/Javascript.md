@@ -81,10 +81,12 @@ if (options === "DESCRIBE") {
   };
 }
 // Normal execution
-const mult = options.multiplier;
+const mult = Number(options.Multiplier);
 // ...
 ```
-The ingredient will show a number input for "Multiplier" with a default value of 1, whose value is stored in the `multiplier` option.
+The ingredient will show a number input labeled "Multiplier" (with placeholder "multiplier") and a default value of 1.
+The value is stored under the `OPTION_NAME`, so it is read as `options.Multiplier`; note that values are stored as strings (hence `Number(...)` above), except for `bool` options, which are toggled by a button.
+If `TYPE` is not among the supported ones, a text input is shown.
 
 #### Advanced Usage: External Libraries
 

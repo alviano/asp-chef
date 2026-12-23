@@ -1,7 +1,8 @@
 The **Confetti.js** operation shows a particles animation.
 
-For each instance of the specified predicate, function `confetti()` is called using the Base64-encoded configuration object (a relaxed JSON). 
+For each instance of the specified predicate (default `__confetti__`), function `confetti()` is called using the Base64-encoded configuration object (a relaxed JSON, possibly including mustache queries; enable **Multi-Stage** to reiterate their expansion).
 
+The instances of the predicate are removed from the output, unless **Echo** is enabled; the other atoms are forwarded unchanged.
 
 Go to https://confetti.js.org/more.html to find inspiration!
 

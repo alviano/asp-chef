@@ -15,8 +15,12 @@ The output includes:
 - validation feedback;
 - quality or constraint notes when available.
 
-Generated content can be downloaded as JSON.
-LLM mode requires an OpenRouter-compatible API key provided through `__llms_config__`.
+Generated content can be downloaded as JSON, or sent to the pipeline with **Send to Pipeline**: the DTDL is saved in the recipe (option `dtdl`, empty by default) and added to every model in output, Base64-encoded in predicate `__base64__` (option `predicate`), so that it can be processed by **@DTDL/Parse**.
+If no DTDL was sent, the input is forwarded unchanged.
+
+LLM mode requires an OpenRouter-compatible API key registered with **@LLMs/Register API Key** (for server `https://openrouter.ai/api/v1`, unless another server is configured).
+Server, model and temperature can be set by an **@LLMs/Config** ingredient placed before this operation (predicate `__llms_config__`).
+The options `predicate_config` and `echo` are currently not used.
 
 §§§§
 

@@ -42,7 +42,8 @@ You can then use a **JSON Path Plus** or **Search Models** ingredient to reason 
 
 #### Features
 
-*   **Multi-Stage Expansion**: If enabled, mustache queries within the survey configuration are expanded using facts from the input model. This allows for dynamic surveys that adapt to previous results.
+*   **Mustache Queries**: Mustache queries within the survey configuration are expanded using facts from the input model. This allows for dynamic surveys that adapt to previous results. If **Multi-Stage** is enabled (off by default), the expansion is repeated as long as queries are produced.
+*   **Echo**: The `__survey__` atoms are removed from the output, unless **Echo** is enabled (off by default).
 *   **Model Index**: Option to show which model the survey instance belongs to when multiple configurations are present.
 *   **Persistent Data**: The survey answers are stored within the recipe state, allowing them to participate in the data flow of subsequent ingredients.
 

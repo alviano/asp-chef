@@ -10,14 +10,14 @@ This operation is useful for de-duplicating consecutive identical models, often 
 
 #### Why Use Unique Consecutive?
 
-If you have a large list of models (e.g., from an **Optimize** operation that returns many results during its run) and you only care about changes between consecutive models:
+If you have a large list of models (e.g., from an iterative process that produces the same model several times in a row) and you only care about changes between consecutive models:
 - Model 1: `{ a., b. }`
 - Model 2: `{ a., b. }` (Discarded)
 - Model 3: `{ a., c. }` (Kept)
 
 #### Ignoring Predicates
 
-By specifying a list of **Ignore Predicates** (e.g., `__base64__`, `__costs__`), you can compare models based on their meaningful domain facts while ignoring internal markers or metadata.
+By specifying a list of **Excluded predicates** (e.g., `__base64__`, `__costs__`), you can compare models based on their meaningful domain facts while ignoring internal markers or metadata.
 
 #### Differences with Unique Operation
 

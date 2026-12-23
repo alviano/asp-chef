@@ -2,7 +2,7 @@ The **Set Timeout** operation sets the timeout for subsequent calls to clingo.
 
 An error is generated if the timeout is reached. Note that some extra time is required to recover the system, and refreshing the page is also required in some cases.
 
-Default value: `30 seconds`
+Default value of the option: `30 seconds` (without a **Set Timeout** ingredient, the timeout is `5 seconds`)
 
 §§§§
 
@@ -18,7 +18,7 @@ The operation sets a global limit for any *subsequent* operations that invoke th
 
 If the solver does not return a result within the specified number of seconds:
 1.  The solving process is forcibly terminated.
-2.  An `Error: Timeout` is reported in the recipe.
+2.  An error `TIMEOUT N seconds (it can be increased with a Set Timeout ingredient)` is reported in the recipe.
 3.  The input models are usually forwarded with the error attached to prevent total recipe failure.
 
 #### Use Case: Iterative Development

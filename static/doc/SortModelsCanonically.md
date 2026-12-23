@@ -8,7 +8,8 @@ This operation reorders the sequence of models itself, rather than the atoms wit
 
 #### How it works
 
-The operation converts each model into a canonical string representation (by internally sorting its atoms and concatenating them) and then sorts the list of models alphabetically based on these strings.
+The operation converts each model into a string representation (by concatenating its atoms, in their current order) and then sorts the list of models alphabetically based on these strings.
+Atoms are not sorted within each model: to obtain a canonical representation, use **Sort Canonical** before this operation.
 
 #### Ignoring Predicates
 

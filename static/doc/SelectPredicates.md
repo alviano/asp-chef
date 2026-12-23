@@ -10,6 +10,8 @@ The operation presents a list of all unique predicate names found in the current
 - **Checked**: Atoms with this predicate name are kept.
 - **Unchecked**: Atoms with this predicate name are discarded.
 
+Predicates that appear in the input for the first time start unchecked (excluded). Predicates no longer occurring in the input can be forgotten (trash icon), and a predicate can be added by name. Atoms without a predicate (e.g., numbers and strings) are matched by the name `CONSTANTS`.
+
 #### Use Case: Model Cleaning
 
 As recipes grow complex, models often become cluttered with intermediate facts, internal marker predicates (like `__base64__` or `__index__`), or debugging information. Use **Select Predicates** to "harvest" only the domain-relevant facts before passing them to a visualization ingredient like **Table** or **Graph**.

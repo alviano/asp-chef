@@ -2,7 +2,7 @@ The **Sort Canonical** operation sorts elements of each model according to their
 
 §§§§
 
-This operation is essential for normalizing models. In ASP, a model is logically a set of atoms where order doesn't matter. however, in ASP-chef, models are often handled as lists.
+This operation is essential for normalizing models. In ASP, a model is logically a set of atoms where order doesn't matter. However, in ASP-chef, models are often handled as lists.
 
 #### Why Use Sort Canonical?
 

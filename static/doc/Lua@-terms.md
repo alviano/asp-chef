@@ -25,11 +25,11 @@ The operation takes the Lua code you provide in the editor and wraps it in a `#s
 In the **Content** editor, you can define standard Lua functions:
 ```lua
 function my_add(a, b)
-    return a + b
+    return a.number + b.number
 end
 
 function my_greet(name)
-    return "Hello, " .. tostring(name)
+    return "Hello, " .. name.string
 end
 ```
 
@@ -44,8 +44,8 @@ greeting(@my_greet("World")).
 #### Advanced Logic Integration
 
 Lua functions can be used to perform complex calculations, string manipulations, or procedural logic that is difficult to express in pure ASP.
-- **Input Types**: ASP integers, strings, and constants are automatically mapped to Lua numbers and strings.
-- **Return Types**: Lua return values are converted back to corresponding ASP terms.
+- **Input Types**: Arguments are clingo symbols: use `x.number` for integers, `x.string` for strings, and `x.name` and `x.arguments` for constants and functions (`tostring(x)` gives the ASP representation of any symbol).
+- **Return Types**: Lua numbers and strings are converted back to ASP integers and strings; symbols can also be returned (e.g., built with `clingo.Function`, after `clingo = require("clingo")`).
 
 #### Workflow: Library Injection
 

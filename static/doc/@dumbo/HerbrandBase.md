@@ -17,7 +17,8 @@ In Answer Set Programming, the Herbrand Base represents the "universe" of all po
 
 The operation takes the program stored in the `__program__` predicate (Base64-encoded) and performs a grounding pass (similar to what `clingo` does before solving) to identify all possible ground atoms.
 - **Filtering**: Atoms with the special `__false__` predicate are automatically excluded, as they are typically used as technical markers (e.g., by the **To Zero Simplification Version** operation).
-- **Storage**: The resulting set of atoms is added to the model using the `__herbrand_base__` predicate (or a customized name).
+- **Storage**: The resulting set of atoms is added to the model, as a Base64-encoded program of facts, in the `__herbrand_base__` predicate (or a customized name).
+- **Echo**: The atoms of `__program__` are removed from the output, unless the echo of the program is enabled (option `echo_program`, off by default); the other atoms are forwarded unchanged.
 
 #### Use Case: Baseline for Explanations
 

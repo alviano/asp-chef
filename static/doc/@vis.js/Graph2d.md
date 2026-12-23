@@ -5,7 +5,8 @@ Charts are obtained from instances of `__vis__/1` (which can be echoed in the ou
 The term of each `__vis__/1` instance is a Base64-encoded string, possibly including mustache queries.
 It will be interpreted as a (relaxed) JSON object, and used to configure the Vis.js object.
 
-The input is echoed in output.
+The input is echoed in output, except for the `__vis__` atoms (they are echoed too if **Echo** is enabled).
+Mustache queries can be expanded repeatedly (**Multi-Stage** option, off by default).
 It's possible to show/hide the index of the model above each chart.
 
 Check https://visjs.org/ for possible values and for taking inspiration!

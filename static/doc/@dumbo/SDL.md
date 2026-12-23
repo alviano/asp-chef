@@ -113,4 +113,4 @@ reached(node(Y)) :- reached(node(X)), incycle(node(X), node(Y)).
 Because the **SDL** operation acts purely as a rewriting step, it does not solve the model itself. To execute the compiled code, you should immediately follow this ingredient with a solver operation tailored to your compilation target:
 
 * For the **ASP** target: Follow with a **Search Models** or **Optimize** ingredient.
-* For the **MiniZinc** target: Follow with **MiniZinc** ingredient.
+* For the **MiniZinc** target: Follow with a **MiniZinc** ingredient.

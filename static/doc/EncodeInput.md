@@ -21,10 +21,10 @@ When working with operations like **Search Models** that expect a program as a B
 Example workflow:
 1.  **Extract Facts**: From an external source.
 2.  **Filter**: Keep only some predicates.
-3.  **Encode Input**: Wrap the filtered facts into `__program__`.
-4.  **Search Models**: Use `__program__` as the logic program to solve.
+3.  **Encode Input**: Wrap the filtered facts into `__base64__` (the default predicate).
+4.  **Search Models**: Decode `__base64__` (its default decode predicate) and use the facts as part of the logic program to solve.
 
-#### Eco/Suppress Input
+#### Echo/Suppress Input
 
 - If `echo_input` is **false** (default), the output will be a single model containing only the Base64 atom.
 - If `echo_input` is **true**, the Base64 atom is appended to each existing model in the input.

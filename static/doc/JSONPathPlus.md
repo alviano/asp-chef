@@ -27,8 +27,8 @@ This operation is a powerful tool for extracting data from JSON documents and tr
 
 #### JSON to ASP Mapping
 
-The operation parses JSON objects and maps them to facts based on the specified **Predicate** and **Query**.
-- **Values**: Primitive types (numbers, booleans, strings) are converted to ASP terms.
+The operation parses JSON objects and maps them to facts based on the specified **Query** and **Output predicate**.
+- **Values**: Primitive types are converted to ASP terms: integers to integers, other numbers and strings to double-quoted strings, booleans to the constants `true` and `false` (and `null` to the constant `null`).
 - **Arrays**: Are expanded as positional arguments of a predicate.
 - **Objects**: Are mapped to functional terms, where keys are the functors.
 
@@ -42,11 +42,11 @@ The operation parses JSON objects and maps them to facts based on the specified 
 
 #### Dynamic Fact Generation
 
-You can specify multiple queries, each with its own associated predicate name. For each match found by a query, a new fact is added to the model.
+The ingredient has one **Query** and one **Output predicate** (default `__json__`). For each match found by the query, a new fact is added to the model; to extract data with different queries, use several **JSON Path Plus** ingredients (enabling the echo of the encoded content in all but the last one).
 
 #### Multi-Model Processing
 
-If the input contains multiple Base64-encoded JSON documents (in different atoms), the operation applies the queries to each document separately, ensuring that the resulting facts are added to the correct models.
+If the input contains multiple Base64-encoded JSON documents (in different atoms), the operation applies the query to each document separately; the resulting facts are added to the model containing the document.
 
 #### Use Case: API Integration
 

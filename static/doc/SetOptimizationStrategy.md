@@ -1,15 +1,18 @@
 The **Set Optimization Strategy** operation sets the optimization strategy of clingo.
 
-Model-guided and code-guided algorithms are available.
+Model-guided (`bb,lin`, `bb,hier`, `bb,inc`, `bb,dec`) and core-guided (`usc,oll`, `usc,one`, `usc,k`, `usc,pmres`) algorithms are available (default: `usc,k`).
 
-Algorithm `k` comes with a parameter for setting the size of the cardinality constraints added by the unsatisfiable core analysis. Value `0` means _dynamic_.
+Algorithm `k` comes with a parameter for setting the size of the cardinality constraints added by the unsatisfiable core analysis. Value `0` (the default) means _dynamic_.
 
-The number of conflicts in the shrinking can be limited (value `0` for no limit).
+The following options apply only to core-guided (`usc`) algorithms.
+
+Cores can be shrunk with one of the following algorithms: `lin` (forward linear search unsat), `inv` (inverse linear search not unsat), `bin` (binary search), `rgs` (repeated geometric sequence until unsat; the default), `exp` (exponential search until unsat), `min` (linear search for subset minimal core).
+The number of conflicts in the shrinking can be limited (value `0`, the default, for no limit).
 
 Additional options:
-- `disjoint`: Disjoint-core preprocessing
-- `succinct`: No redundant (symmetry) constraints
-- `stratify`: Stratification heuristic for handling weights
+- `disjoint`: Disjoint-core preprocessing (default: on)
+- `succinct`: No redundant (symmetry) constraints (default: off)
+- `stratify`: Stratification heuristic for handling weights (default: on)
 
 §§§§
 

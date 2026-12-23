@@ -13,6 +13,8 @@ Given two or more models in input:
 The **Input Union** operation will produce a single model:
 - Result: `{ a., b., c. }`
 
+If the computation fails, the error is not reported as an error of the ingredient: the output is a single model containing the error message (in place of the atoms).
+
 #### Use Case: Model Combination
 
 Use this operation when you want to combine results from different parts of a recipe or different solver runs (for example, after a **Search Models** that produced multiple models) to analyze or process them as a single set of facts.

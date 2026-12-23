@@ -1,6 +1,6 @@
 The **Extract Facts** operation processes Base64-encoded content and applies a simple regular expression to extract facts.
 
-Due to the used regular expression, atom terms are expected to not include any closed parenthesis.
+Due to the used regular expression, atom terms are expected to not include any closing parenthesis.
 Predicates of arity 0 are not extracted.
 Facts are not necessarily terminated by `.`.
 

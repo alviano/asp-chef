@@ -3,16 +3,17 @@ The **Tabulator** operation shows input models in tables powered by the Tabulato
 Tables are obtained from instances of `__tab__/1` (which can be echoed in the output).
 
 The term of each `__tab__/1` instance is a Base64-encoded string, possibly including mustache queries.
-It will be interpreted as a (relaxed) JSON object, and used to configure the ApexCharts object.
+It will be interpreted as a (relaxed) JSON object, and used to configure the Tabulator object.
+Mustache queries can be expanded repeatedly (**Multi-Stage** option, off by default).
 
-The input is echoed in output.
+The input is echoed in output (`__tab__` atoms only if **Echo** is enabled).
 It's possible to show/hide the index of the model above each table.
 
 Check https://tabulator.info/ for possible values and for taking inspiration!
 
 §§§§
 
-An easy way to go is to start with an example from the ApexCharts website.
+An easy way to go is to start with an example from the Tabulator website.
 For example, let's consider the *quickstart* example:
 https://tabulator.info/docs/6.3/quickstart
 
@@ -75,10 +76,10 @@ Within the configuration object, it is possible to specify a `download` list of 
 ```javascript
 {
     color: "success|secondary|...    default: secondary",
-    label: "something to show in the button;  default to data.format",
+    label: "something to show in the button;  defaults to data.format",
     format: "csv|json|xlsx|pdf|html",
-    filename: "default to data.format",
-    options: "an objsect providing options (e.g., the delimiter in CSV) for the selected format"
+    filename: "defaults to data.format",
+    options: "an object providing options (e.g., the delimiter in CSV) for the selected format"
 }
 ```
 ASP Chef will show buttons above the table, according to the provided configuration.

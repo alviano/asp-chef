@@ -29,6 +29,9 @@ We can encode the above scenario as follows:
 0.2::hw_fail(s1).
 0.1::drop(c1).
 
+% topology
+connected(s1, c1).
+
 % rules defining a missed reading
 missed_reading(Sensor) :- hw_fail(Sensor).
 missed_reading(Sensor) :- drop(Channel), connected(Sensor, Channel).
@@ -60,6 +63,9 @@ the program in the **Encode** ingredient can become
 {{= {{f"0.2::hw_fail(${Sensor})."}} : sensor(Sensor) }}
 {{= {{f"0.1::drop(${Channel})."}} : channel(Channel) }}
 
+% topology from input
+{{= {{f"connected(${Sensor}, ${Channel})."}} : connected(Sensor, Channel) }}
+
 % rules defining a missed reading
 missed_reading(Sensor) :- hw_fail(Sensor).
 missed_reading(Sensor) :- drop(Channel), connected(Sensor, Channel).
@@ -70,5 +76,5 @@ missed_reading(Sensor) :- drop(Channel), connected(Sensor, Channel).
 Adding **Expand Mustache Queries** with *Multi-Stage* active before **@dumbo/Pasta** would result in the probability bounds calculated dynamically based on the provided input graph. If the `bound_multiplier` is left to its default `0`, the output will yield real values between 0 and 1 without retaining the original encoded program:
 
 ```asp
-__bounds__(real("0.2"),real("0.2")).
+__bounds__(real("0.28"),real("0.28")).
 ```

@@ -4,6 +4,8 @@ The content is Base64 encoded and wrapped by the specified predicate (defaulting
 
 The name of the unary predicate can be specified in the recipe.
 
+The default names of the input and closure predicates (`input_predicate` and `closure_predicate`) are placeholders, to be replaced with the names of the predicates of interest.
+
 §§§§
 
 This operation is a convenience tool for defining undirected relationships from directed ones.
@@ -17,7 +19,7 @@ If you specify `friend` as the **Input Predicate** and `is_friend` as the **Clos
 is_friend(X, Y) :- friend(X, Y).
 is_friend(Y, X) :- friend(X, Y).
 ```
-The result is Base64-encoded and wrapped in the **Encode Predicate** (e.g., `__program__`), making it ready for a subsequent solver operation.
+The result is Base64-encoded and wrapped in the **Encode Predicate** (default `__base64__`), making it ready for a subsequent solver operation.
 
 #### Use Case: Undirected Graphs
 

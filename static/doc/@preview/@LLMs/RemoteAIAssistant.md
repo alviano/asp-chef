@@ -12,14 +12,16 @@ The **Remote AI Assistant** provides a sophisticated chat interface that communi
 
 To get your Remote Sous-Chef online, configure the following settings:
 
-* **Model ID:** Specify the exact model identifier (e.g., `llama3-70b-8192` for Groq or `gpt-4o` for OpenAI).
+* **Model ID:** Specify the exact model identifier (e.g., `openai/gpt-oss-120b`, the default, for Groq or `gpt-4o` for OpenAI).
 * **Settings ⚙️ Panel:**
-    * **Server Type:** Choose from supported providers: **Groq**, **OpenAI**, **Ollama**, or **OpenRouter**.
-    * **Server URL:** The base API URL (e.g., `https://api.groq.com/openai/v1`).
-    * **Endpoint:** The specific API path, usually `chat/completions`.
-    * **Temperature:** Controls response randomness (0-100% scale). Higher values are more creative.
-    * **Max Tokens:** The maximum number of tokens in the generated response.
-    * **Context Ingredients:** Specify how many previous operations in your recipe should be sent to the AI as context.
+    * **Server Type:** Choose from supported providers: **Groq** (default), **OpenAI**, **Ollama**, or **OpenRouter**.
+    * **Server URL:** The base API URL (default: `https://api.groq.com/openai/v1`).
+    * **Endpoint:** The specific API path (default: `chat/completions`).
+    * **Temperature:** Controls response randomness (0-100% scale, default 0.7). Higher values are more creative.
+    * **Max Tokens:** The maximum number of tokens in the generated response (default 1024).
+    * **Context Ingredients:** Specify how many previous operations in your recipe should be sent to the AI as context (default 0, that is, all).
+    * **Height:** The height of the chat container (default 600 pixels).
+    * **System Prompt:** The instructions given to the model (a default prompt describing ASP Chef and the protocol below is provided).
 
 ###### API Key Management
 Remote services require an API key to be registered first.
@@ -40,10 +42,16 @@ The assistant can "see" the ingredients (operations) higher up in your recipe.
     * Suggest improvements based on the current pipeline state.
 
 Note that the input of the recipe is not automatically included in the context.
-If your request mention the input, the assistant can use the `SYSTEM: INPUT: from-to` command to obtain a snippet.
+If your request mentions the input, the assistant can request a snippet of it (lines `from` to `to`) with a tool call (see below).
 
 ##### Autonomous Documentation (Internal Tools)
-The assistant is **instructed** with a specialized **Documentation Protocol**. If it encounters an operation or option it doesn't recognize (i.e., not in its "training" or previous messages), it can autonomously request technical documentation from ASP Chef using the command: `SYSTEM: DOC: <OperationName>`.
+The assistant is **instructed** with a specialized **Documentation Protocol**. If it encounters an operation or option it doesn't recognize (i.e., not in its "training" or previous messages), it can autonomously request technical documentation from ASP Chef using a tool call.
+A tool call is a reply made only of one of the following commands (the default system prompt instructs the model to use the JSON form):
+* `{"system_call":{"type":"doc","operations":["<Op1>","<Op2>"]}}`, or `@@ASP_CHEF_TOOL DOC <Op1>, <Op2>`: the documentation of the given operations;
+* `{"system_call":{"type":"input","start":1,"end":80}}`, or `@@ASP_CHEF_TOOL INPUT 1-80`: the lines of the recipe input in the given range;
+* `{"system_call":{"type":"operations_list"}}`, or `@@ASP_CHEF_TOOL OPERATIONS LIST`: the list of available operations.
+
+ASP Chef answers with a message starting with `SYSTEM:` (shown in a collapsible box), and the model continues.
 * It can request multiple documentations at once.
 * It will process these requests and incorporate the new knowledge into its final answer.
 * To prevent infinite loops, the assistant will ask for confirmation after 3 consecutive autonomous research steps.

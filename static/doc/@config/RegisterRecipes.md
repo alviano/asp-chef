@@ -34,5 +34,5 @@ This operation performs a complex sub-task defined in a separate recipe.
 
 #### Usage
 
-Once registered (and after a refresh), your recipe will appear in the operations sidebar with the and optional prefix. When you add it to a recipe, it behaves like any other operation, but internally it executes the linked recipe.
+Once registered (and after a refresh), your recipe will appear in the operations sidebar with the given prefix (default `user`). When you add it to a recipe, it behaves like any other operation, but internally it executes the linked recipe.
 

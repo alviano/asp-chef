@@ -2,7 +2,7 @@ The **Show** operation replaces each model according to the specified `#show` di
 
 Each model in input is used as the input of a program given in the recipe.
 
-A program can be specified in general, but the target should be the set of `#show` directives.
+A program can be specified in general, but the target should be the set of `#show` directives: the program is prefixed with `#show.`, so atoms not mentioned by `#show` directives are not in the output (with no `#show` directives at all, the output models are empty).
 
 §§§§
 
@@ -10,12 +10,12 @@ This operation is a specialized version of **Search Models** focused on projecti
 
 #### Purpose of Show
 
-In ASP, if a program contains no `#show` directives, the solver outputs all true atoms. As soon as you add one `#show`, the solver outputs *only* the specific atoms you've indicated. The **Show** ingredient uses this behavior to let you "clean up" your models before final visualization or processing.
+In ASP, if a program contains no `#show` directives, the solver outputs all true atoms. As soon as you add one `#show`, the solver outputs *only* the specific atoms you've indicated. The **Show** ingredient adds an empty `#show.` directive to the program, so only the atoms indicated by your `#show` directives are in the output, and uses this behavior to let you "clean up" your models before final visualization or processing.
 
 #### How it works
 
-The operation takes the current model as facts and appends the `#show` statements (or rules) you provide in the editor.
-It then runs a solver with `Models` set to 1 (calculating brave consequences if multiple models were possible, but typically used for deterministic projection).
+The operation takes the current model as facts and appends `#show.` and the `#show` statements (or rules) you provide in the editor.
+It then runs the solver and replaces the model with the first model found (the operation is typically used for deterministic projection; an error is reported if there is no model).
 
 #### Examples
 

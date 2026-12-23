@@ -4,19 +4,23 @@ The **@dumbo/Expand Global Variables** operation can be used to expand _global s
 
 §§§§
 
-This operation performs the substitution of global variables within models or recipe configurations.
+This operation rewrites an ASP program by replacing _global safe variables_ of its rules with the values they can take, so that the rules are partially grounded.
 
 #### How it works
 
-**Expand Global Variables** scans the content of models for placeholders defined as global variables and replaces them with their current values defined in the session context or by previous configuration operations.
+The program is decoded from the (Base64-encoded) atoms of predicate `__program__` (field **Program**) and shown by the ingredient, which asks the Dumbo server for the global safe variables of each rule.
+Rules with such variables are listed (**Rule #1**, **Rule #2**, ...) with a button for each variable: click a button to select (or unselect) the variable for expansion.
+The button **Clear expanded variables** unselects all variables.
+
+The program and the selected variables are sent to the endpoint `expand-global-safe-variables/` of the Dumbo server (the server URL is set in the **Server** field of the **Options** dialog of ASP Chef).
+The atoms of `__program__` are replaced by the rewritten program (Base64-encoded); the other atoms are forwarded unchanged.
+
+#### Herbrand Base
+
+The field **Herbrand base** (empty by default) can name a predicate containing a Base64-encoded Herbrand base (e.g., produced by **@dumbo/Herbrand Base**), which is sent to the server together with the program.
+The atoms of this predicate are forwarded to the next ingredient.
 
 #### Use Cases
 
-*   **Centralized Configuration**: Defining constants like `DB_URL` or `API_VERSION` once and propagating them throughout the recipe.
-*   **LLM Prompting**: Injecting global parameters into complex prompts before they are sent to the completion server.
-*   **Modularity**: Allowing recipes imported as sub-components to adapt to the context of the main recipe using shared variables.
-
-#### Difference with Mustache
-
-Unlike Mustache expansion (used in **Markdown**), global variables are typically resolved at a higher level and can affect not only the visualization but also the operational parameters of other ingredients.
-
+*   **Grounding control**: Expanding a variable that ranges over few values splits a rule into simpler rules, which may help the grounder or the solver.
+*   **Inspection**: Looking at the instantiations of a rule for some of its variables.

@@ -20,7 +20,7 @@ Many visualization operations (like **Billboard.js**, **Chart.js**, **TreeSpider
 ```
 
 ##### 2. Logic Programs for Search
-Operations like **Search Models** require a Base64-encoded ASP program. Use **Encode** with the predicate `__program__` and write your rules:
+Operations like **Search Models** require a Base64-encoded ASP program. Use **Encode** with the predicate `__base64__` (the default decode predicate of **Search Models**; any predicate works, if the same is used in both ingredients) and write your rules:
 ```asp
 reachable(X, Y) :- edge(X, Y).
 reachable(X, Z) :- edge(X, Y), reachable(Y, Z).

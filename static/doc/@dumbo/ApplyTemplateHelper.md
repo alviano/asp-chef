@@ -1,9 +1,9 @@
 The **@dumbo/Apply Template Helper** operation provides an assistant to apply core templates (@dumbo/*).
 
-The predicates of the selected template can be renamed using the UI of the ingredient, and the fact to apply the template is Base64-encoded the specified output predicate.
+The predicates of the selected template can be renamed using the UI of the ingredient, and the fact to apply the template is Base64-encoded in the specified output predicate (`__program__` by default).
 
 The output of this operation can be later used by **@dumbo/Expand Templates** or other ingredients.
-Alternatively, the output can be copied in the clipboard and pasted in an **Encode** ingredient (to be subsequently expanded using **@dumbo/Expand Template**).
+Alternatively, the output can be copied in the clipboard and pasted in an **Encode** ingredient (to be subsequently expanded using **@dumbo/Expand Templates**).
 
 §§§§
 
@@ -15,7 +15,15 @@ Applying a template usually requires writing a specific "trigger" fact that iden
 
 1.  **Select a Template**: Choose from the available `@dumbo` templates (e.g., graph algorithms, data transformations).
 2.  **Rename Predicates**: The UI lists the "internal" predicates used by the template. You can map them to the predicates already used in your recipe.
-3.  **Generate Activation**: The ingredient produces a Base64-encoded fact (default: `__base64__`) that represents this configuration.
+3.  **Generate Activation**: The ingredient produces a Base64-encoded fact (default predicate: `__program__`), added to every input model that represents this configuration.
+
+Nothing is added if no template is selected or the output predicate is empty.
+
+#### Custom Templates
+
+The **Templates Library** field (empty by default) names a predicate whose atoms contain Base64-encoded programs defining custom templates.
+The templates defined there are listed together with the core templates, so that they can be selected and their predicates renamed.
+Use the same predicate in the **Templates Library** field of **@dumbo/Expand Templates**.
 
 #### Integration Workflow
 

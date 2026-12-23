@@ -6,17 +6,23 @@ The following options are available:
 
 - **predicate_config**: predicate from which to read the ADT configuration (default: `__dtdl_azure_config__`).
 - **predicate_dtdl**: predicate containing Base64-encoded DTDL facts produced by **@DTDL/Parse** (default: `__base64__`). Used to identify writable properties.
-- **predicate_output**: prefix for output predicates (default: `dtdl_`).
+- **predicate_output**: prefix for the predicates of the twin facts (default: `dtdl_`).
+- **label_predicates**: comma-separated predicates of the input (e.g., `alert/2, anomaly/1`; default empty) whose atoms mentioning a twin ID are shown as badges of that twin (the first string argument after the ID is used as label).
+- **rules**: ASP rules written in the **Rules** tab (default empty), saved with the recipe.
 
-The panel has three tabs:
+The panel has four tabs:
 
 - **Instances**: table view of all fetched twins, showing `$dtId`, model, and scalar property values.
 - **Edit**: form to select a twin and edit its scalar properties. Read-only properties (not declared `writable: true` in the DTDL model) are shown with a lock icon and cannot be modified. Changes are pushed to Azure DT via JSON Patch on clicking **Push to Azure**.
-- **Raw ASP**: the ASP facts that would be emitted for the current set of twins.
+- **Rules**: ASP rules reasoning over the twin facts; press **Run Rules** to compute the derived facts (shown as badges of the twins).
+- **Raw ASP**: the ASP facts describing the current set of twins.
 
-The input is passed through unchanged. The operation does not automatically fetch twins — press **Refresh** to load or reload twins from Azure Digital Twins.
+The operation does not automatically fetch twins — press **Refresh** to load or reload twins from Azure Digital Twins.
 
-The output predicates have the following structure:
+The input is passed through unchanged; if **Run Rules** derived some facts, they are appended as an extra model (the output is the input models followed by a model with the derived facts).
+Only the derived facts are emitted: the twin facts (those whose predicate starts with the prefix `dtdl_`) are not.
+
+The twin facts have the following structure:
 
 ```asp
 dtdl_instance("twinId", "dtmi:example:Model;1").
@@ -36,10 +42,13 @@ Typical pipeline:
 
 Use **@DTDL/Parse** before **@DTDL/Instances** to enable writable-property detection. Without it, all scalar properties will be shown as editable.
 
-After pressing **Refresh**, the `dtdl_instance/2` and `dtdl_property_value/3` facts become available to downstream ingredients. Use **Search Models** or other ingredients to process them with ASP rules.
+After pressing **Refresh**, the `dtdl_instance/2` and `dtdl_property_value/3` facts can be processed by the rules in the **Rules** tab.
 
-For example, to find all twins of a specific model:
+For example, to find all twins of a specific model and the hot ones:
 
 ```asp
 target(T) :- dtdl_instance(T, "dtmi:com:example:Thermostat;1").
+alert(T, "hot") :- dtdl_property_value(T, "temperature", V), V > 25.
 ```
+
+After pressing **Run Rules**, the derived `target/1` and `alert/2` facts are emitted in an extra model, to be processed by downstream ingredients.
