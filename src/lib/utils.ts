@@ -570,8 +570,8 @@ export class Utils {
             dataStr =
                 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(obj, null, 2));
         } else {
-            const yaml = await import('js-yaml');  // loaded on use
-            const yamlData = yaml.dump(obj);
+            const { dump } = await import('js-yaml');  // loaded on use
+            const yamlData = dump(obj);
             dataStr = 'data:text/yaml;charset=utf-8,' + encodeURIComponent(yamlData);
         }
 

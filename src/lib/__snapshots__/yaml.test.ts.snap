@@ -1,0 +1,23 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`ingredients as YAML > have their options, without the common ones 1`] = `
+"- operation: "@LLMs/Config"
+  options:
+    rules: |-
+      a :- b.
+      {c}.
+    at: "@x"
+    number: 1
+    text: "1"
+    "yes": "yes"
+    bool: true
+    empty: ""
+    none: null
+    colon: "a: b"
+    quote: say "hi"
+    list:
+      - x
+      - "y": 1
+    long: word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word
+"
+`;

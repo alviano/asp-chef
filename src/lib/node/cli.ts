@@ -1,5 +1,5 @@
 /*
- * Run a recipe of ASP Chef from the command line. Build with `npm run build:cli`, then:
+ * Run a recipe of ASP Chef from the command line (npm package `asp-chef`). Build with `npm run build:cli`, then:
  *
  *   node build-cli/asp-chef.js <recipe link> [--input <file>|-] [--json]
  */
@@ -8,6 +8,8 @@ import { parseArgs } from 'node:util';
 import { decode_recipe_url } from '$lib/core/recipe_format';
 import { format_decoded_models, format_models } from '$lib/core/pipeline';
 import { load_operations, node_clingo_run, run_recipe_in_node } from '$lib/node/runner';
+
+declare const __CLI_VERSION__: string;     // vite.cli.config.ts
 
 const USAGE = `Usage: asp-chef <recipe link> [options]
 
@@ -23,6 +25,7 @@ Options:
                          not confined as in the browser; allow it only for recipes you trust
   -v, --verbose          report the operations that cannot run in Node
   -h, --help             print this help
+  --version              print the version
 
 Environment:
   GITHUB_API_TOKEN       token for the GitHub API (short links, files on GitHub)
@@ -54,8 +57,13 @@ async function main(): Promise<number> {
             'allow-javascript': { type: 'boolean' },
             verbose: { type: 'boolean', short: 'v' },
             help: { type: 'boolean', short: 'h' },
+            version: { type: 'boolean' },
         },
     });
+    if (values.version) {
+        console.log(__CLI_VERSION__);
+        return 0;
+    }
     if (values.help || positionals.length !== 1) {
         (values.help ? console.log : console.error)(USAGE);
         return values.help ? 0 : 1;

@@ -108,16 +108,20 @@ $ npm run preview  # serve the build locally
 
 ### Command line
 
-Recipes can also be run in Node, without a browser:
+Recipes can also be run in Node, without a browser, with the npm package `asp-chef`:
+```bash
+$ npx asp-chef '<recipe link>' -i input.lp               # --help for all options
+```
+or from the sources:
 ```bash
 $ npm run build:cli                                     # output in build-cli/
-$ node build-cli/asp-chef.js '<recipe link>' -i input.lp  # --help for all options
+$ node build-cli/asp-chef.js '<recipe link>' -i input.lp
 ```
 The recipe is given as a link copied from the app (also a short link).
 Main options: `-i, --input <file>` (`-` for the standard input; it replaces the input in the link), `-e, --encode-input` (the input is text, Base64-encoded), `-j, --json` (output as JSON), `-s, --server-url <url>` (the server for @dumbo and @opa operations), `-t, --timeout <secs>` (timeout of each run of clingo; default 5, as in the app), `--allow-javascript` (run the code of Javascript operations; it is not confined as in the browser, so allow it only for recipes you trust), `-v, --verbose`.
 The environment variables `GITHUB_API_TOKEN` and `ASP_CHEF_API_KEYS` (JSON: `{"<server URL>": "<key>"}`) provide credentials.
 The exit status is 0 if the recipe ran without errors, 2 if some ingredient reported errors, 1 if the recipe could not run.
-The build needs the `node_modules` of the repository at run time.
+`build-cli/` is also what is published on npm (its `package.json` is made by `vite.cli.config.ts`): pushing a tag as `v1.25.0`, equal to the version in `package.json`, publishes it and creates a GitHub Release. `npm run check:cli` checks the package as users install it.
 Operations that only show data do nothing in Node, and a few operations are not available (e.g., MiniZinc); use `-v` to list them.
 
 ### Adding new operations

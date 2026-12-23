@@ -3,11 +3,12 @@ name: CI
 on:
   push:
     branches: [master]
+    tags: ['v*']    # publishes the command line on npm (job publish)
   pull_request:
 
-# a new push to a pull request stops the run of the previous one; every push to master is checked
+# a new push to a pull request stops the run of the previous one; every push to master (and tag) is checked
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.sha }}
+  group: ci-${{ github.event.pull_request.number || format('{0}-{1}', github.ref_name, github.sha) }}
   cancel-in-progress: true
 
 permissions:
@@ -44,6 +45,9 @@ jobs:
       - name: Type check
         run: npm run check
 
+      - name: Command line (packed, installed and run)
+        run: npm run check:cli
+
   # the browser tests take most of the time: each job runs a part of them (on its own dev server)
   e2e:
     name: e2e (${{ matrix.shard }}/4)
@@ -75,3 +79,43 @@ jobs:
           name: playwright-results-${{ matrix.shard }}
           path: test-results/
           retention-days: 7
+
+  # the command line, as the npm package `asp-chef`. After changing the version in package.json (merged to master):
+  #   git tag v1.25.0 && git push origin v1.25.0
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [checks, e2e]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: npm
+    permissions:
+      contents: write    # creates the GitHub Release
+      id-token: write    # trusted publishing: npm trusts this workflow, no token to store
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+
+      - run: npm install -g npm@latest    # trusted publishing needs npm >= 11.5.1
+
+      - name: Check that the tag matches package.json
+        run: |
+          version=$(node -p 'require("./package.json").version')
+          if [ "${GITHUB_REF_NAME}" != "v${version}" ]; then
+            echo "::error::tag ${GITHUB_REF_NAME} does not match package.json version ${version}"
+            exit 1
+          fi
+
+      - run: npm ci
+
+      - run: npm run build:cli
+
+      - run: npm publish ./build-cli
+
+      - name: Create the GitHub Release
+        run: gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

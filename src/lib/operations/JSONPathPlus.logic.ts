@@ -31,7 +31,7 @@ export async function apply(input: Model[], options: Options<typeof default_extr
             const program = part.map(atom => {
                 if (atom.predicate === options.decode_predicate) {
                     const data = JSON.parse(Base64.decode(atom.terms[0].string));
-                    const answer = JSONPath({path: options.query, json: data});
+                    const answer = JSONPath({path: options.query, json: data}) as unknown[];
                     return answer.map(object_mapper).map(term => `${options.output_predicate}(${term}).`).join('\n') +
                         (options.echo_encoded_content ? '\n' + mapper(atom) : '');
                 }
