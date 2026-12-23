@@ -27,14 +27,15 @@ async function fetch_urls(context, url, filter, predicate) {
         };
     }
     let response = await context.fetch(public_url_github(url), request_options);
-    let json = await response.json();
+    const json = await response.json();
     if (response.status === 200) {
         files = Array.from(json as {html_url: string}[])
             .map(entry => entry.html_url)
             .filter(url => url.match(new RegExp(filter, 'i')));
     } else {  // second attempt via jsDelivr
         errors.push(json.message || json);
-        response = await context.fetch(public_url_github(url, true), {
+        // the list of a folder: its address must end with /
+        response = await context.fetch(public_url_github(url, true).replace(/\/*$/, '/'), {
             cache: context.config.cache_policy,
         });
         if (response.status === 200) {
@@ -45,8 +46,7 @@ async function fetch_urls(context, url, filter, predicate) {
                 .map(line => CDN_JSDELIVER_DOMAIN + line.substring(24).split('">')[0])
                 .filter(url => url.match(new RegExp(filter, 'i')));
         } else {
-            json = await response.json();
-            errors.push(json.message || json);
+            errors.push(`jsDelivr returned ${response.status}`);
             throw new Error(errors.join('\n'));
         }
     }

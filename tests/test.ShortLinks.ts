@@ -23,3 +23,20 @@ for (const path of ['/s', '/s/index']) {
         expect(requests[0]).toMatch(/\/index\.url/);
     });
 }
+
+test("Short links are opened also when the API of GitHub refuses (too many requests)", async ({ page }) => {
+    const link = compress({ version: 1, input: ['from_another_address.'], recipe: [] }) + '%21';
+    const hosts: string[] = [];
+    await page.route(/\.url(\?|$)/, async route => {
+        const { hostname } = new URL(route.request().url());
+        hosts.push(hostname);
+        await route.fulfill({
+            status: hostname === 'api.github.com' ? 403 : 200,
+            body: hostname === 'api.github.com' ? '{"message": "API rate limit exceeded"}' : `https://asp-chef.alviano.net/#${link}`,
+            headers: { 'access-control-allow-origin': '*' },
+        });
+    });
+    await page.goto('/s/index');
+    await expect(page.getByTestId('InputPanel-textarea')).toContainText('from_another_address.', { timeout: 15000 });
+    expect(hosts).toEqual(['api.github.com', 'raw.githubusercontent.com']);
+});

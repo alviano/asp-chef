@@ -24,6 +24,7 @@ export const consts = {
   HACK_MD_DOMAIN: "https://hackmd.io",
   GITHUB_DOMAIN: "https://github.com",
   GITHUB_API_DOMAIN: "https://api.github.com",
+  GITHUB_RAW_DOMAIN: "https://raw.githubusercontent.com",
   SHORT_LINKS_DEFAULT_DOMAIN: "https://asp-chef.alviano.net",
   SHORT_LINKS_DEFAULT_USERNAME: "alviano",
   SHORT_LINKS_DEFAULT_REPOSITORY: "asp-chef-short-links",

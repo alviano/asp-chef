@@ -8,7 +8,7 @@
 import { deflate, inflate } from 'pako';
 import { Base64 } from 'js-base64';
 import { consts } from '$lib/consts';
-import { split_with_limit } from '$lib/core/helpers';
+import { fetch_github, split_with_limit } from '$lib/core/helpers';
 
 /** JSON to a compact Base64 string. */
 export function compress(object: unknown): string {
@@ -153,11 +153,12 @@ export async function expand_short_link(recipe_url: string, env: ShortLinkEnviro
     if (env.github_api_token) {
         headers["Authorization"] = `Bearer ${env.github_api_token}`;
     }
-    const response = await env.fetch(url, {headers});
+    const response = await fetch_github(env, url, {headers});
     if (response.status !== 200) {
         // the url embeds the user/repo from the link: it is not echoed, as the error may be shown in a page
         throw new Error(`Cannot load the short link (GitHub returned ${response.status})` +
-            (env.github_api_token ? "\nIs the GitHub token valid?" : ""));
+            (env.github_api_token ? "\nIs the GitHub token valid?" :
+                [403, 429].includes(response.status) ? "\nToo many requests from your network: try again in one hour, or set a GitHub token" : ""));
     }
     const contentType = response.headers.get("content-type") || '';
     let content;
