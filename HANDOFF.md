@@ -1,7 +1,8 @@
 # Handoff: separating the logic of operations from their UI
 
-Notes for continuing this work on another machine or in another Claude Code session.
-Give this file to the new session ("read HANDOFF.md and continue"). Delete it once the work is merged.
+Status: **done**. All steps are merged into `master` (`ceb89aa`, pushed on 2026-12-23) and their branches are
+deleted. This file stays as a record of how the code is organized now, and of what is still open (see "Open items").
+Give it to a new Claude Code session that continues from here ("read HANDOFF.md").
 
 ## History
 
@@ -12,7 +13,7 @@ learned during the migration: read it before changing components.
 ## Plan (decided by the owner)
 
 Separate the logic of each operation from its UI first, then adopt dumbo-svelte 1.0 on top. One branch per step,
-each based on the previous one:
+each based on the previous one (the branch names below are gone; the commits are in `master`'s history):
 
 1. `refactor/operation-logic`: infrastructure, and 5 pilot operations with unit tests.
 2. Migrate the other operations: `refactor/operation-logic-2` (111 operations, with a script) and
@@ -23,12 +24,10 @@ each based on the previous one:
    "Step 4" below.
 5. Versioned recipe format, with migrations, so that old links keep working. `refactor/recipe-format`, see
    "Step 5" below.
-5b. Efficiency (asked by the owner before step 6): `refactor/efficiency`, see "Step 5b" below.
-   Steps 1–5b (and the browser tests in Node) are merged into `master` (`4573c84`, pushed).
+5b. Efficiency (asked by the owner before step 6): `refactor/efficiency`, see "Step 5b" below. With it, the browser
+   tests also run in Node (see "Browser tests in Node"). Steps 1–5b merged into `master` as `4573c84`.
 6. dumbo-svelte 1.0, the whole app on Tailwind 4 + daisyUI 5, keeping the Sandstone look:
-   `refactor/dumbo-svelte-1` (current), see "Step 6" below.
-
-Open question for the owner: Parse CSV now keeps `50%` as the string `"50%"` (was `real("0.5")`).
+   `refactor/dumbo-svelte-1`, see "Step 6" below. Merged into `master` as `ceb89aa`.
 
 ## Step 1: what is in place
 
@@ -173,6 +172,14 @@ with the options that the browser test sets through the UI, and `output` runs th
 add it to `tests/node/utils.ts` too. Tests that look at the page stay browser-only (`BROWSER_ONLY_TESTS`).
 The Node runner now adds errors to the output as the browser does (`context.error(error, result)`).
 
+## Open items
+
+- Open question for the owner: Parse CSV now keeps `50%` as the string `"50%"` (was `real("0.5")`).
+- Startup: markdown-it with highlight.js (0.9 MB, inside dumbo-svelte) and CodeMirror (0.4 MB) still load at
+  startup; they could be loaded on use, as the large libraries of step 5b.
+- `tests/test.DTDLGenerate.ts` is flaky (passes on retry).
+- Lint: 0 errors, ~580 warnings.
+
 ## Known gaps
 
 - In Node: MiniZinc (it imports its solver from a CDN when it runs, which Node refuses), Javascript operations (`run_javascript`), the clingo timeout,
@@ -188,11 +195,14 @@ The Node runner now adds errors to the output as the browser does (`context.erro
   on purpose (npm stops at 0.18.5, which has known vulnerabilities). Plain `npm ci` deletes `node_modules` and then
   fails. Node 24.15 or later is required (`isomorphic-dompurify`); npm 11.16 accepts `--allow-remote=all` too.
   npm blocks the install scripts of `canvas`, `core-js` and `esbuild`: nothing needs them (esbuild works without).
-- After switching branch, check that `node_modules` matches the lockfile (e.g., `dumbo-svelte` 0.6 on this branch):
-  a stale `node_modules` gives type errors on `$keydown` and `Tooltip`, and runs the tests on the old packages.
-- `npm run test` is the real test suite (Playwright, ~280 tests, ~10 minutes); it installs Chromium first.
-  The vitest files (`npm run test:unit`) are secondary.
-- Other checks: `npm run check` (0 errors expected), `npm run lint` (0 errors, ~490 warnings), `npm run build`.
+- After switching branch, check that `node_modules` matches the lockfile (e.g., `dumbo-svelte` 1.0 with Tailwind and
+  daisyUI): a stale `node_modules` gives type errors, and runs the tests on the old packages. A dev server started
+  before a change of dependencies or of `vite.config.js` serves a broken page: restart it (and, if needed, delete
+  `node_modules/.vite`).
+- `npm run test` is the full test suite (Playwright, ~280 tests, ~8 minutes); it installs Chromium first.
+  `npm run test:unit` (vitest, ~150 tests, seconds) runs the unit tests and the browser tests that can run in Node:
+  run it first.
+- Other checks: `npm run check` (0 errors expected), `npm run lint` (0 errors, ~580 warnings), `npm run build`.
 - The dev server runs on port 5188 (`npm run dev`), and Playwright reuses a server already on that port. If the IDE
   runs its own dev server there, run the tests on another port with a separate config
   (`VITE_DOMAIN=http://localhost:5199 npx vite dev --port 5199 --strictPort` as `webServer`, `baseURL` on 5199,
@@ -204,8 +214,7 @@ The Node runner now adds errors to the output as the browser does (`context.erro
 
 ## Working agreements with the owner
 
-- Commit only when asked; one branch per step, based on the previous one.
-- `master` has a fix the refactor branches don't have (`7f93fbe`: Node 24 on Netlify, `VITE_DOMAIN` in CI): merge
-  `master` into the last branch before merging it back.
+- Commit only when asked; push only when asked (`netlify.toml` has a production context: a push to `master` may deploy).
+- Work on a branch; when a change has steps, one branch per step, based on the previous one.
 - Never commit `static/js_ATTEMPT_TO_CHANGE_CLINGO/` (an untracked experiment of the owner).
 - Don't stop a dev server you didn't start.
