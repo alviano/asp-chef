@@ -35,7 +35,8 @@ export class Utils {
     private static _clingo_reject = null;
     private static _clingo_lock = new AsyncLock();
     private static _clingo_options = new Map();
-    private static _clingo_worker = null;
+    private static _clingo_worker: Worker | null = null;
+    private static _clingo_ready: Promise<void> | null = null;
     private static _browser_cache_policy: RequestCache = 'default';
     private static _worker = null;
 
@@ -154,20 +155,46 @@ export class Utils {
     }
 
     static async clingo_terminate(message = 'Error: terminated.') {
-        try {
-            this._clingo_worker.terminate();
-            this._clingo_worker = new ClingoWorker();
-            if (settings.clingo_remote_on) {
+        this._clingo_discard_worker();
+        const reject = this._clingo_reject;
+        this._clingo_reject = null;
+        if (reject !== null && settings.clingo_remote_on) {
+            try {
                 await this.__remote_clingo_terminate();
+            } catch {
+                /* the server is not reachable: nothing to terminate */
             }
-        } catch {
-            /* empty */
         }
+        reject?.(message);
+    }
+
+    private static _clingo_discard_worker() {
+        this._clingo_worker?.terminate();
+        this._clingo_worker = null;
+        this._clingo_ready = null;
+    }
+
+    /** The worker of clingo, with clingo loaded (by the first run, or by the first one after a termination). */
+    private static async _clingo_loaded_worker(): Promise<Worker> {
+        if (this._clingo_worker === null) {
+            const worker = new ClingoWorker();
+            this._clingo_worker = worker;
+            this._clingo_ready = new Promise<void>((resolve, reject) => {
+                worker.onmessage = ({ data }) => data.type === 'ready' ? resolve() : reject(data.error);
+                worker.onerror = (event) => reject(event.message || 'the web worker failed');
+                worker.postMessage({ type: 'init' });
+            });
+        }
+        const worker = this._clingo_worker;
         try {
-            this._clingo_reject(message);
-        } catch {
-            /* empty */
+            await this._clingo_ready;
+        } catch (error) {
+            if (this._clingo_worker === worker) {
+                this._clingo_discard_worker();  // the next run tries again
+            }
+            throw new Error(`Cannot load clingo (${error}). Check your connection and reload the page.`, { cause: error });
         }
+        return worker;
     }
 
     static async __remote_clingo(endpoint, data = {}) {
@@ -200,41 +227,57 @@ export class Utils {
 
     static async clingo_run(program: string, number = 1, options = [], timeout = null) {
         const the_timeout = timeout !== null ? timeout : this._clingo_timeout;
-        return await this._clingo_lock.acquire('clingo', async () => {
-            if (this._clingo_worker === null) {
-                this._clingo_worker = new ClingoWorker();
-            }
-            return new Promise((resolve, reject) => {
-                this._clingo_reject = reject;
-                const timeout_ref = setTimeout(async () => {
-                    await this.clingo_terminate(
-                        `Error: TIMEOUT ${the_timeout} seconds (it can be increased with a Set Timeout ingredient)`
-                    );
-                }, the_timeout * 1000);
-                const the_options = [
-                    ...options,
-                    ...Array.from(this._clingo_options, ([key, value]) => `${key}${value}`)
-                ];
-                if (settings.clingo_remote_on) {
-                    this.__remote_clingo_run(program, number, the_options, the_timeout).then(
-                        (data) => {
-                            clearTimeout(timeout_ref);
-                            delete data.Input;
-                            resolve(data);
-                        }
-                    );
-                } else {
-                    this._clingo_worker.onmessage = ({ data }) => {
-                        clearTimeout(timeout_ref);
-                        resolve(data);
-                    };
-                    this._clingo_worker.postMessage({
-                        type: 'run',
-                        args: [program, number, the_options]
-                    });
-                }
+        return await this._clingo_lock.acquire('clingo', () => new Promise((resolve, reject) => {
+            this._clingo_reject = reject;  // also while clingo is loading
+            const the_options = [
+                ...options,
+                ...Array.from(this._clingo_options, ([key, value]) => `${key}${value}`)
+            ];
+            const run = settings.clingo_remote_on ?
+                this._clingo_run_on_server(program, number, the_options, the_timeout) :
+                this._clingo_run_in_worker(program, number, the_options, the_timeout);
+            run.then(resolve, reject);
+        }).finally(() => {
+            this._clingo_reject = null;
+        }));
+    }
+
+    private static _start_clingo_timeout(seconds: number) {
+        return setTimeout(() => this.clingo_terminate(
+            `Error: TIMEOUT ${seconds} seconds (it can be increased with a Set Timeout ingredient)`
+        ), seconds * 1000);
+    }
+
+    private static async _clingo_run_on_server(program: string, number: number, options: string[], timeout: number) {
+        const timeout_ref = this._start_clingo_timeout(timeout);
+        try {
+            const data = await this.__remote_clingo_run(program, number, options, timeout);
+            delete data.Input;
+            return data;
+        } catch (error) {
+            throw new Error(`The remote clingo server ${settings.server_url} failed (${error}). ` +
+                'Is it running? Remote clingo can be disabled in the header of the recipe.', { cause: error });
+        } finally {
+            clearTimeout(timeout_ref);
+        }
+    }
+
+    private static async _clingo_run_in_worker(program: string, number: number, options: string[], timeout: number) {
+        const worker = await this._clingo_loaded_worker();
+        // the timeout starts when clingo is loaded
+        const timeout_ref = this._start_clingo_timeout(timeout);
+        try {
+            return await new Promise((resolve, reject) => {
+                worker.onmessage = ({ data }) => resolve(data.result);
+                worker.onerror = (event) => {
+                    this._clingo_discard_worker();
+                    reject(new Error(`clingo failed (${event.message || 'the web worker failed'})`));
+                };
+                worker.postMessage({ type: 'run', args: [program, number, options] });
             });
-        });
+        } finally {
+            clearTimeout(timeout_ref);
+        }
     }
 
     // the calls to clingo live in $lib/core/clingo (no UI), on top of clingo_run
@@ -420,7 +463,7 @@ export class Utils {
             return true;
         };
         window.onunhandledrejection = function (event) {
-            console.error('Unhandled Promise Rejection:', event.reason);
+            console.error('Unhandled Promise Rejection: %s', event.reason);
         };
 
 

@@ -82,7 +82,11 @@ export function decode_recipe_json(serialized_data: string): any {
     if (!serialized_data.endsWith('!')) {
         throw Error('Cannot deserialize. Incomplete string. Must terminate with a bang!');
     }
-    return migrate_recipe_json(uncompress(serialized_data.slice(0, -1)));
+    const json = migrate_recipe_json(uncompress(serialized_data.slice(0, -1)));
+    if (json.recipe !== undefined && !Array.isArray(json.recipe)) {
+        throw new Error('Invalid recipe (its ingredients must be a list)');
+    }
+    return {...json, recipe: json.recipe ?? []};
 }
 
 /** A serialized recipe (`<recipe>!`, possibly URI-encoded) to its data. */
