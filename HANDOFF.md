@@ -300,6 +300,11 @@ median of 5. Earlier measures used `vite preview`, which serves other HTML (see 
   tsparticles-confetti. `src/lib/cdn.test.ts` refuses libraries of a CDN without a fixed version.
 - To update MiniZinc, change the version in `MiniZinc.logic.ts` and run `tests/test.MiniZinc.ts`.
 
+## CI (`ci/split-tests`)
+
+- Two kinds of jobs, in parallel: `checks` (unit tests, lint, build, type check) and `e2e`, the browser tests in 4 parts
+  (`playwright test --shard=n/4`), each on its own runner. Before, one job took 12 minutes, 10 of them for these tests.
+
 ## Known gaps
 
 - In Node: MiniZinc (it imports its solver from a CDN when it runs, which Node refuses; the npm package `minizinc`
