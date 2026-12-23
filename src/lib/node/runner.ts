@@ -3,6 +3,7 @@
  * Used by the command-line runner (cli.ts) and by tests. Needs Vite to be built or run (import.meta.glob, $lib).
  */
 import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Worker } from 'node:worker_threads';
 import { v4 as uuidv4 } from 'uuid';
@@ -16,7 +17,7 @@ import { expand_short_link, type Ingredient, type RecipeData } from '$lib/core/r
 
 /** Where clingo.wasm is (by default, the one of the clingo-wasm package, as in the browser). */
 function default_wasm_path() {
-    return createRequire(import.meta.url).resolve('clingo-wasm/dist/clingo.wasm');
+    return join(dirname(createRequire(import.meta.url).resolve('clingo-wasm/package.json')), 'dist', 'clingo.wasm');
 }
 
 /** Run clingo, stopping it after `timeout` seconds (none if not given). */

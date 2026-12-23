@@ -78,11 +78,6 @@ npm 12 refuses dependencies from URLs by default, so with npm 12 or later add `-
 Without it, `npm ci` deletes `node_modules` before failing.
 The Chromium build used by E2E tests is installed automatically by `npm run test` (it matches the installed Playwright version).
 
-Link `clingo.wasm` as a static file with
-```bash
-$ mkdir -p static/dist; ln -s ../../node_modules/clingo-wasm/dist/clingo.wasm static/dist/
-```
-
 Start the development server on port 5188 with
 ```bash
 $ npm run dev

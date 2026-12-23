@@ -9,8 +9,20 @@ export type ClingoOutput = any;
 /** Run clingo on `program`, computing `number` models (0 for all), with additional command-line options. */
 export type ClingoRun = (program: string, number?: number, options?: string[]) => Promise<ClingoOutput>;
 
+/** The output without the witnesses that are only bounds of the cost (clingo 5.7+, with some optimization strategies). */
+function only_models(result: ClingoOutput): ClingoOutput {
+    for (const call of result.Call ?? []) {
+        call.Witnesses = call.Witnesses?.filter((witness) => witness.Value !== undefined);
+    }
+    return result;
+}
+
 export class ClingoCalls implements Clingo {
-    constructor(private run: ClingoRun) {}
+    private run: ClingoRun;
+
+    constructor(run: ClingoRun) {
+        this.run = async (...args) => only_models(await run(...args));
+    }
 
     async search_model(program: string) {
         const result = await this.run(program);

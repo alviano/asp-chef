@@ -72,7 +72,7 @@
         "billboard.js": "^3.18.0",
         "bootstrap-icons": "^1.13.2",
         "chart.js": "^4.5.1",
-        "clingo-wasm": "^0.1.1",
+        "clingo-wasm": "^0.6.0",
         "daisyui": "^5.8.3",
         "dumbo-svelte": "^1.0.0",
         "fabric": "^7.1.0",
