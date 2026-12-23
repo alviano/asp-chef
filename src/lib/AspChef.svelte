@@ -11,7 +11,6 @@
     import {onDestroy, onMount, untrack} from "svelte";
     import {load_markdown} from "$lib/markdown.svelte";
     import {Utils} from "$lib/utils";
-    import AsyncLock from "async-lock";
     import {keydown} from "dumbo-svelte";
     import {v4 as uuidv4} from 'uuid';
     import {consts} from "$lib/consts";
@@ -39,18 +38,14 @@
         });
     }
 
-    const lock = new AsyncLock();
     let delayed_process_counter = 0;
+    let first_run = true;   // of the recipe in the link: nobody is typing, no need to wait
     async function delayed_process(recipe_input, encode_input, decode_output, pause_baking) {
         if (recipe_unsubscribe === null) {
             return;
         }
 
-        let id;
-        lock.acquire('process', async () => {
-            delayed_process_counter++;
-            id = delayed_process_counter;
-        });
+        const id = ++delayed_process_counter;     // at once: the loop below compares it with the last one
         if (process_timeout !== null) {
             clearTimeout(process_timeout);
         }
@@ -78,18 +73,22 @@
                 return;
             }
             processing = true;
+            first_run = false;
             try {
                 // components are loaded lazily: their views must be mounted to receive data (e.g., Image Capture)
                 await Recipe.load_components_of_recipe();
                 if (id !== delayed_process_counter) {
                     return;  // something changed while loading: a new run is waiting for this one
                 }
-                output_value = await Recipe.process(recipe_input, encode_input);
+                const output = await Recipe.process(recipe_input, encode_input);
+                if (id === delayed_process_counter) {
+                    output_value = output;
+                }   // otherwise it was stopped by a change: its output is partial, or the error of the stopped clingo
             } finally {
                 process_timeout = null;
                 processing = false;
             }
-        }, settings.baking_delay);
+        }, first_run ? 0 : settings.baking_delay);
     }
 
     let recipe_unsubscribe = null;
@@ -232,7 +231,7 @@
         <h5 class="alert-heading">ASP Chef is loading!</h5>
         <p>Please, wait! I'm loading around {loading_operation_components.total} operations... </p>
     </Alert>
-    <Progress animated value={loading_operation_components.processed} max={loading_operation_components.total} class="mb-2" />
+    <Progress label="Loading" animated value={loading_operation_components.processed} max={loading_operation_components.total} class="mb-2" />
     {#each loading_operation_components.files as file, item_index (item_index)}
         <code>Operation {file} ready!</code><br />
     {/each}
@@ -259,10 +258,10 @@
                 <div bind:this={progress_panel_div} data-testid="AspChef-baking-bar">
                     <span class="d-test">{processing ? "Baking..." : "Ready!"}</span>
                     <Progress class="mb-0" multi style="font-family: monospace; font-weight: bold;">
-                        <Progress bar animated color={processing ? "danger" : "warning"} value={process_timeout !== null ? 100 : 0}>
+                        <Progress label="Baking" bar animated color={processing ? "danger" : "warning"} value={process_timeout !== null ? 100 : 0}>
                             <span style="color: white;">{processing ? "Baking..." : "Heating the oven..."}</span>
                         </Progress>
-                        <Progress bar color="success" value={process_timeout !== null ? 0 : 100}>
+                        <Progress label="Ready" bar color="success" value={process_timeout !== null ? 0 : 100}>
                             <span style="color: white;">Ready!</span>
                         </Progress>
                     </Progress>

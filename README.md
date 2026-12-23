@@ -123,7 +123,7 @@ Main options: `-i, --input <file>` (`-` for the standard input; it replaces the 
 The environment variables `GITHUB_API_TOKEN` and `ASP_CHEF_API_KEYS` (JSON: `{"<server URL>": "<key>"}`) provide credentials.
 The exit status is 0 if the recipe ran without errors, 2 if some ingredient reported errors, 1 if the recipe could not run.
 `build-cli/` is also what is published on npm (its `package.json` is made by `vite.cli.config.ts`): pushing a tag as `v1.25.0`, equal to the version in `package.json`, publishes it and creates a GitHub Release. `npm run check:cli` checks the package as users install it.
-Operations that only show data do nothing in Node, and a few operations are not available (e.g., MiniZinc); use `-v` to list them.
+Operations that only show data do nothing in Node, and those that need a user or a page (e.g., Image Capture) have no answer; Documentation is not available. MiniZinc runs in WebAssembly, as in the browser.
 
 ### Adding new operations
 

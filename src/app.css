@@ -20,19 +20,19 @@
   --color-base-content: #3e3f3a;
   --color-primary: #325d88;
   --color-primary-content: #ffffff;
-  --color-secondary: #8e8c84;
+  --color-secondary: #6e6d65;
   --color-secondary-content: #ffffff;
   --color-accent: #f8f5f0;
   --color-accent-content: #3e3f3a;
   --color-neutral: #3e3f3a;
   --color-neutral-content: #ffffff;
-  --color-info: #29abe0;
+  --color-info: #16749b;
   --color-info-content: #ffffff;
-  --color-success: #93c54b;
+  --color-success: #557626;
   --color-success-content: #ffffff;
-  --color-warning: #f47c3c;
+  --color-warning: #bb480b;
   --color-warning-content: #ffffff;
-  --color-error: #d9534f;
+  --color-error: #cc312c;
   --color-error-content: #ffffff;
   /* with a unit: daisyUI computes with them (e.g., clamp(1px, var(--radius-field) / 8, 2px) for the tooltip tail) */
   --radius-selector: 0rem;
@@ -48,10 +48,10 @@
 @theme {
   --font-sans: Roboto, -apple-system, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
   --font-mono: SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
-  --color-danger: #d9534f;
+  --color-danger: #cc312c;
   --color-light: #f8f5f0;
   --color-dark: #3e3f3a;
-  --color-muted: #8e8c84;
+  --color-muted: #6e6d65;
 }
 
 @import './lib/ui/bootstrap.css';
@@ -165,4 +165,22 @@ pre.scroll div:has(button:first-child) {
     visibility: hidden;
   }
 
+}
+
+/*
+  Colors with enough contrast (WCAG AA, 4.5:1) for what comes from libraries: the placeholders, and the text of the
+  notifications (here with `body`, to win over the styles that svelte-sonner adds to the page).
+*/
+body .cm-editor .cm-placeholder,
+body .input::placeholder,
+body .input input::placeholder,
+body .textarea::placeholder {
+  color: #666;
+}
+
+body [data-sonner-toaster][data-sonner-theme='light'] {
+  --success-text: hsl(140, 100%, 22%);
+  --info-text: hsl(210, 92%, 38%);
+  --warning-text: hsl(31, 92%, 30%);
+  --error-text: hsl(360, 100%, 38%);
 }

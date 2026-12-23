@@ -61,7 +61,7 @@ function process_input_value(term) {
     return term.functor === "float" ? Number.parseFloat(term.terms[0].string) : term.number;
 }
 
-// MiniZinc comes from a CDN: loaded when the operation first runs, not when the app starts. Its workers are started
+// In the browser, MiniZinc comes from a CDN (in Node, from its package, of the same version: src/lib/node/minizinc.ts): loaded when the operation first runs, not when the app starts. Its workers are started
 // (and their WebAssembly loaded) before the first run, so that the loading does not count toward the timeout.
 let minizinc: Promise<any> | undefined;
 
@@ -77,7 +77,7 @@ function load_minizinc() {
 }
 
 export async function apply(input: AtomModel[], options: Options<typeof default_extra_options>, context: OperationContext): Promise<AtomModel[]> {
-    const { Model } = await load_minizinc();
+    const { Model } = await (context.load_minizinc ?? load_minizinc)();
     const res = [];
     for (const part of input) {
         const ignored_atoms = [];

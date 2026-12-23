@@ -64,7 +64,7 @@ each based on the previous one (the branch names below are gone; the commits are
 ## Step 2: what is in place
 
 - 130 operations have their logic in `Name.logic.ts`. Not migrated (they register their callback in the `.svelte` as
-  before, which still works): `Timer` (re-runs the recipe by editing it), `Documentation` (reads the registry of
+  before, which still works): `Documentation` (reads the registry of
   operations), `Recipe` (nested recipes: needs a pipeline runner in core, step 4), and the previews
   `@preview/@LLMs/LocalAIAssistant`, `@preview/@LLMs/RemoteAIAssistant` (they register from their component).
 - The context also has: `notify`, more `clingo` calls, `config` (clingo timeout and options, cache policy,
@@ -96,6 +96,16 @@ each based on the previous one (the branch names below are gone; the commits are
 
 ## Step 4: what is in place
 
+- MiniZinc in Node: `src/lib/node/minizinc.ts` runs the browser build of the package `minizinc` in threads, through a
+  small `Worker`. Its version in `package.json` (exact) and in the CDN address of `MiniZinc.logic.ts` must be the same.
+- The command prints only the output on the standard output (`print` of `cli.ts`); `console.log` goes to the standard error.
+- The first run of a recipe in the app does not wait for the baking delay; the output of a run stopped by a change is ignored.
+- Accessibility: `tests/test.Accessibility.ts` runs axe on the main pages. The colors of the theme (`app.css`,
+  `lib/ui/bootstrap.css`) are those of Sandstone, darkened to have contrast 4.5:1 with white and beige. Names for screen readers come
+  from the title of `Popover` (icon buttons), the text before an `Input` in its `InputGroup`, and the `label` or the
+  placeholder of `CodeMirror`; otherwise give an `aria-label`.
+- Dependabot (`.github/dependabot.yml`) proposes the updates every week; after one of Playwright, the Docker image of
+  the machine running the browser tests must have the same version.
 - npm package `asp-chef`: it is `build-cli/`, with the `package.json` made by `vite.cli.config.ts`; `npm run check:cli`
   installs and runs it. A tag `vX.Y.Z` equal to the version in `package.json` publishes it (job `publish` of `ci.yml`,
   npm trusted publishing). ApexCharts stays at 5: check the license of later versions before updating it.

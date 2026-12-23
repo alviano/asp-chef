@@ -11,7 +11,7 @@
     import {onMount} from "svelte";
     import {Utils} from "$lib/utils";
     import {Recipe} from "$lib/recipe";
-    import {Input, InputGroup, Label} from "$lib/ui";
+    import {Input, Label} from "$lib/ui";
 
     let {
         id,
@@ -50,11 +50,9 @@
     <div class="m-3">
         <Label>Excluded predicates</Label>
         {#each input_predicates as predicate (predicate)}
-            <div role="button" tabindex="0" onclick={() => toggle_predicate(predicate)} onkeydown={() => {}}>
-                <InputGroup>
-                    <Input type="switch" checked={options.ignored_predicates.includes(predicate)} />
-                    <Label>{predicate}</Label>
-                </InputGroup>
+            <div>
+                <Input type="switch" label={predicate} checked={options.ignored_predicates.includes(predicate)}
+                       onchange={() => toggle_predicate(predicate)} />
             </div>
         {/each}
     </div>

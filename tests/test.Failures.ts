@@ -129,6 +129,21 @@ test.describe("Failures", () => {
         await expect_output(page, 'a. c.');
     });
 
+    test("a run stopped by a change of the recipe does not show an error", async ({ page }) => {
+        const recipe = await TestRecipe.create(page);
+        await recipe.input('a.');
+        await recipe.search_models('{x(1..60)}. :- #sum{X,X : x(X)} != 911. :- #count{X : x(X)} != 31. p(X,Y,Z,W) :- X=1..300, Y=1..300, Z=1..300, W=1..300.');
+        await page.waitForTimeout(2000);    // clingo is running
+        await page.evaluate(() => {         // everything shown in the output from now on
+            const panel = document.querySelector('[data-testid="OutputPanel-textarea"]');
+            (window as any).shown = '';
+            new MutationObserver(() => { (window as any).shown += (panel as HTMLElement).innerText + '\n'; }).observe(panel, { subtree: true, childList: true, characterData: true });
+        });
+        await page.getByTestId('SearchModels-rules').getByRole('textbox').fill('c.');
+        await expect(page.getByTestId('OutputPanel-textarea')).toContainText('c.', { timeout: 15000 });
+        expect(await page.evaluate(() => (window as any).shown)).not.toMatch(/terminated|Error/);
+    });
+
     test("an error in Lua code is reported, and clingo works again", async ({ page }) => {
         const recipe = await TestRecipe.create(page);
         await recipe.input('a.');

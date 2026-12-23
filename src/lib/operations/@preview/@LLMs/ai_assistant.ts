@@ -70,7 +70,7 @@ export const AIAssistantUtils = {
                     return `The user is asking for the documentation of the ASP-Chef operation named "${operations.join(', ')}".`;
                 }
             }
-        } catch {}
+        } catch { /* not JSON: it can be in the other format */ }
 
         if (/^@@ASP_CHEF_TOOL\s+OPERATIONS\s+LIST\s*$/i.test(trimmed)) {
             return 'The user is asking to see the complete list of available ASP-Chef operations.';
@@ -150,7 +150,7 @@ export const AIAssistantUtils = {
 
                 return { type: 'doc', operations };
             }
-        } catch {}
+        } catch { /* not JSON: it can be in the other format */ }
 
         if (/^@@ASP_CHEF_TOOL\s+OPERATIONS\s+LIST\s*$/i.test(cleanedContent)) {
             return { type: 'operations_list' };

@@ -1,0 +1,31 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+    # one pull request per week for all minor and patch updates; majors get their own
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      # typescript-eslint supports TypeScript < 6.1 only
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major', 'version-update:semver-minor']
+      # later versions have another license (HANDOFF.md)
+      - dependency-name: apexcharts
+        update-types: ['version-update:semver-major']
+      # the version of Node in use, not the latest
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
+      # to be updated by hand, together with the CDN address in MiniZinc.logic.ts
+      - dependency-name: minizinc
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ['*']

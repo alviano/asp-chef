@@ -34,6 +34,10 @@ Environment:
 Exit status: 0 if the recipe ran without errors, 2 if some ingredient reported errors (the output is printed),
 1 if the recipe could not run.`;
 
+// the standard output is for the output of the recipe: what libraries and JavaScript ingredients log goes elsewhere
+const print = (text: string) => { process.stdout.write(`${text}\n`); };
+console.log = console.info = console.debug = console.error;
+
 async function read_input(file: string): Promise<string> {
     if (file !== '-') {
         return readFile(file, 'utf8');
@@ -61,11 +65,11 @@ async function main(): Promise<number> {
         },
     });
     if (values.version) {
-        console.log(__CLI_VERSION__);
+        print(__CLI_VERSION__);
         return 0;
     }
     if (values.help || positionals.length !== 1) {
-        (values.help ? console.log : console.error)(USAGE);
+        (values.help ? print : console.error)(USAGE);
         return values.help ? 0 : 1;
     }
 
@@ -107,9 +111,9 @@ async function main(): Promise<number> {
         console.error(error);
     }
     if (values.json) {
-        console.log(JSON.stringify(report.output.map(model => model.map(atom => atom.str))));
+        print(JSON.stringify(report.output.map(model => model.map(atom => atom.str))));
     } else {
-        console.log(data.decode_output ? format_decoded_models(report.output) : format_models(report.output));
+        print(data.decode_output ? format_decoded_models(report.output) : format_models(report.output));
     }
     return report.errors.length > 0 ? 2 : 0;
 }

@@ -80,6 +80,16 @@
     }
   });
 
+  // an icon button has no text for screen readers: its name is the title of the popover
+  $effect(() => {
+    const element = id ? document.getElementById(id) : target;
+    const name = typeof title === 'string' && title ? title : typeof value === 'string' ? value : '';
+    const buttons = element?.matches('button, a') ? [element] : [...element?.querySelectorAll('button, a') ?? []];
+    if (name && buttons.length === 1 && !buttons[0].textContent.trim()) {
+      buttons[0].setAttribute('aria-label', name);
+    }
+  });
+
   // the target: listen to hover, focus or click
   $effect(() => {
     const element = id ? document.getElementById(id) : target;

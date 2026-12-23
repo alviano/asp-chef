@@ -319,7 +319,7 @@ export class TestRecipe {
     async sort_models_canonically(...predicates: string[]) {
         return this.ingredient('Sort Models Canonically', async ingredient => {
             for (const predicate of predicates) {
-                await ingredient.locator('div.input-group').filter({ hasText: predicate }).click();
+                await ingredient.getByRole('checkbox', { name: predicate, exact: true }).click();
             }
         });
     }
@@ -331,7 +331,7 @@ export class TestRecipe {
     async unique(...predicates: string[]) {
         return this.ingredient('Unique', async ingredient => {
             for (const predicate of predicates) {
-                await ingredient.locator('div.input-group').filter({ hasText: predicate }).click();
+                await ingredient.getByRole('checkbox', { name: predicate, exact: true }).click();
             }
         });
     }
@@ -339,7 +339,7 @@ export class TestRecipe {
     async remove_empty_models(...predicates: string[]) {
         return this.ingredient('Remove Empty Models', async ingredient => {
             for (const predicate of predicates) {
-                await ingredient.locator('div.input-group').filter({ hasText: predicate }).click();
+                await ingredient.getByRole('checkbox', { name: predicate, exact: true }).click();
             }
         });
     }

@@ -12,7 +12,7 @@ let config: InstanceType<MarkdownModule['DOMPurifyConfig']> | null = null;
 /** Load the Markdown module (once); resolves to it. */
 export function load_markdown(): Promise<MarkdownModule> {
     // the theme of the code blocks (highlight.js) is loaded with the module
-    loading ??= Promise.all([import('dumbo-svelte/markdown'), import('highlight.js/styles/atom-one-light.min.css')])
+    loading ??= Promise.all([import('dumbo-svelte/markdown'), import('highlight.js/styles/a11y-light.min.css')])
         .then(([module]) => {
             config = new module.DOMPurifyConfig(consts);
             markdown = module;

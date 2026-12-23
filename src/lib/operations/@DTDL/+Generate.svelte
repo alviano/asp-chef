@@ -27,6 +27,7 @@ import {
     index
   } = $props();
 
+    // while processing, the result is not shown: the outcome of its validation, above it, would move its buttons
     let isProcessing = $state.raw(false);
     let activeTab = $state.raw('llm');
 
@@ -886,7 +887,7 @@ completeness_score(Score) :-
             </div>
 
             <div class="mb-3">
-                <small style="color: #6c757d;">Example descriptions:</small>
+                <small style="color: #666;">Example descriptions:</small>
                 <div class="d-flex flex-wrap gap-2 mt-1">
                     {#each exampleDescriptions as example, item_index (item_index)}
                         <Button
@@ -970,7 +971,7 @@ completeness_score(Score) :-
                 {/if}
             {/if}
 
-            {#if generatedDTDL}
+            {#if generatedDTDL && !isProcessing}
                 <Card class="mt-3">
                     <CardBody>
                         <CardTitle>Generated DTDL:</CardTitle>
@@ -1004,7 +1005,7 @@ completeness_score(Score) :-
                     {/each}
                 </div>
                 {#if selectedTemplate}
-                    <small style="color: #6c757d;">{templates[selectedTemplate].description}</small>
+                    <small style="color: #666;">{templates[selectedTemplate].description}</small>
                 {/if}
             </div>
 
@@ -1296,7 +1297,7 @@ completeness_score(Score) :-
                 {/if}
             {/if}
 
-            {#if generatedDTDL}
+            {#if generatedDTDL && !isProcessing}
                 <Card class="mt-3">
                     <CardBody>
                         <CardTitle>Generated DTDL:</CardTitle>
@@ -1403,7 +1404,7 @@ completeness_score(Score) :-
                 {/if}
             {/if}
 
-            {#if generatedDTDL}
+            {#if generatedDTDL && !isProcessing}
                 <Card class="mt-3">
                     <CardBody>
                         <CardTitle>Generated DTDL:</CardTitle>
@@ -1437,7 +1438,7 @@ completeness_score(Score) :-
 
     .generate-container :global(.text-muted),
     .generate-container :global(small) {
-        color: #6c757d !important;
+        color: #666 !important;
     }
 
     .generate-container :global(.btn-outline-secondary) {

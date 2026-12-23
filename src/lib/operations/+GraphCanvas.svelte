@@ -53,7 +53,7 @@
         search_text_color = "red"
     } = $props();
 
-    let defaults = {
+    const defaults = $derived({
         node_radius: 20,
         node_color: "lightgray",
         node_text_color: "black",
@@ -65,10 +65,8 @@
         link_text_color:  "white",
         link_opacity:  1,
         undirected: false,
-    };
-    defaults = {...defaults, ...graph.defaults}
-
-
+        ...graph.defaults
+    });
 
     let canvas = $state();
 

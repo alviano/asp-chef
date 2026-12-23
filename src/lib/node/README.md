@@ -17,7 +17,9 @@ the shell. The output is printed as in the app, or as JSON with `--json`.
 
 ## What does not run
 
-Operations that only show data do nothing. A few operations are not available (e.g., MiniZinc): `--verbose` lists them.
+Operations that only show data do nothing. Not available: Documentation, and the operations that
+need a user or a page (e.g., Image Capture). `@dumbo` and `@opa` operations need their server (`--server-url`).
+`Timer` gives the time once. MiniZinc runs too, in WebAssembly.
 
 JavaScript operations run only with `--allow-javascript`: their code is not confined as in the browser, and can access your
 files and the network. Allow it only for recipes you trust.

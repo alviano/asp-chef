@@ -40,7 +40,7 @@
 <Operation {id} {operation} {options} {index} {default_extra_options} {add_to_recipe} {keybinding}>
     {#snippet output()}
         <div class="m-3" >
-            <Input type="range"
+            <Input type="range" aria-label="Model"
                    min={1}
                    max={number_of_models}
                    bind:value={options.model_index}

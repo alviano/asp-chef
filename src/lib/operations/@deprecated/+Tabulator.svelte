@@ -44,47 +44,47 @@
         return term.string || term.number || term.str;
     }
 
-    model.forEach(atom => {
-        if (atom.terms.length !== 1) {
-            Utils.snackbar(`Unexpected predicate ${atom.predicate}/${atom.terms.length} in Tabulator`);
-            return;
-        }
-        atom = atom.terms[0];
-        if (atom.functor === "config") {
-            atom.terms.forEach(term => {
-                if (term.functor !== undefined && term.functor !== 'columns' && term.functor !== 'data' && term.terms && term.terms.length === 1) {
-                    options[term.functor] = get_value(term.terms[0]);
-                } else {
-                    Utils.snackbar(`Tabulator: Cannot interpret ${term.str}`)
-                }
-            });
-        } else if (atom.functor === "column" || atom.functor === "col") {
-            const index = atom.terms[0].number;
-            while (columns.length < index) {
-                columns.push({});
-            }
-            columns[index - 1] = {
-                field: `${index}`,
-                title: `Column ${index}`,
-            };
-            atom.terms.forEach((term, idx) => {
-                if (idx === 0) {
-                    return;
-                }
-                if (term.functor !== undefined && term.functor !== "field" && term.terms && term.terms.length === 1) {
-                    columns[index - 1][term.functor] = get_value(term.terms[0]);
-                } else {
-                    Utils.snackbar(`Tabulator: Cannot interpret ${term.str}`)
-                }
-            });
-        } else if (atom.functor === "") {
-            data.push(Object.fromEntries([...atom.terms.map((term, index) => [`${index + 1}`, get_value(term)])]));
-        } else {
-            Utils.snackbar(`Unexpected term ${atom.predicate}/${atom.terms.length} in Tabulator`);
-        }
-    });
-
     onMount(() => {
+        model.forEach(atom => {
+            if (atom.terms.length !== 1) {
+                Utils.snackbar(`Unexpected predicate ${atom.predicate}/${atom.terms.length} in Tabulator`);
+                return;
+            }
+            atom = atom.terms[0];
+            if (atom.functor === "config") {
+                atom.terms.forEach(term => {
+                    if (term.functor !== undefined && term.functor !== 'columns' && term.functor !== 'data' && term.terms && term.terms.length === 1) {
+                        options[term.functor] = get_value(term.terms[0]);
+                    } else {
+                        Utils.snackbar(`Tabulator: Cannot interpret ${term.str}`)
+                    }
+                });
+            } else if (atom.functor === "column" || atom.functor === "col") {
+                const index = atom.terms[0].number;
+                while (columns.length < index) {
+                    columns.push({});
+                }
+                columns[index - 1] = {
+                    field: `${index}`,
+                    title: `Column ${index}`,
+                };
+                atom.terms.forEach((term, idx) => {
+                    if (idx === 0) {
+                        return;
+                    }
+                    if (term.functor !== undefined && term.functor !== "field" && term.terms && term.terms.length === 1) {
+                        columns[index - 1][term.functor] = get_value(term.terms[0]);
+                    } else {
+                        Utils.snackbar(`Tabulator: Cannot interpret ${term.str}`)
+                    }
+                });
+            } else if (atom.functor === "") {
+                data.push(Object.fromEntries([...atom.terms.map((term, index) => [`${index + 1}`, get_value(term)])]));
+            } else {
+                Utils.snackbar(`Unexpected term ${atom.predicate}/${atom.terms.length} in Tabulator`);
+            }
+        });
+
         new Tabulator(table, {
             columns,
             data,

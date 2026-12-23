@@ -41,11 +41,11 @@
   }
 
   a {
-    color: #93c54b;
+    color: #557626;
     text-decoration: underline;
   }
   a:hover {
-    color: #769e3c;
+    color: #415721;
   }
 
   b, strong { font-weight: bolder; }
@@ -62,7 +62,7 @@
   }
   code {
     font-size: 0.875em;
-    color: #e83e8c;
+    color: #d0196d;
     overflow-wrap: break-word;
   }
   pre {
@@ -162,11 +162,11 @@
     color: #fff;
   }
   .alert-primary { background-color: #325d88; }
-  .alert-secondary { background-color: #8e8c84; }
-  .alert-success { background-color: #93c54b; }
-  .alert-info { background-color: #29abe0; }
-  .alert-warning { background-color: #f47c3c; }
-  .alert-danger { background-color: #d9534f; }
+  .alert-secondary { background-color: #6e6d65; }
+  .alert-success { background-color: #557626; }
+  .alert-info { background-color: #16749b; }
+  .alert-warning { background-color: #bb480b; }
+  .alert-danger { background-color: #cc312c; }
   .alert-light { background-color: #f8f5f0; color: #3e3f3a; }
   .alert-dark { background-color: #3e3f3a; }
   .alert-heading { color: inherit; }
@@ -358,7 +358,7 @@
   .nav-link {
     display: block;
     padding: 0.5rem 0.9rem;
-    color: #93c54b;
+    color: #557626;
     text-decoration: none;
   }
   /* Sandstone: the links of tabs, pills and navbars are small and uppercase (not the navbar itself: the logo) */
@@ -379,7 +379,7 @@
   }
   .nav-tabs .nav-link {
     margin-bottom: -1px;
-    color: #8e8c84;
+    color: #6e6d65;
     border: 1px solid transparent;
   }
   .nav-tabs .nav-link.active {
@@ -737,8 +737,8 @@
   .fw-normal { font-weight: 400 !important; }
   .fst-italic { font-style: italic !important; }
   .font-monospace { font-family: var(--font-mono) !important; }
-  .text-muted { color: #8e8c84 !important; }
-  .text-danger { color: #d9534f !important; }
+  .text-muted { color: #6e6d65 !important; }
+  .text-danger { color: #cc312c !important; }
   .text-dark { color: #3e3f3a !important; }
   .text-light { color: #f8f5f0 !important; }
   .text-decoration-none { text-decoration: none !important; }
@@ -749,8 +749,8 @@
   .lh-1 { line-height: 1 !important; }
 
   .bg-light { background-color: #f8f5f0 !important; }
-  .bg-dark { background-color: #8e8c84 !important; }  /* Sandstone */
-  .bg-danger { background-color: #d9534f !important; }
+  .bg-dark { background-color: #6e6d65 !important; }  /* Sandstone */
+  .bg-danger { background-color: #cc312c !important; }
   .bg-transparent { background-color: transparent !important; }
 
   .w-25 { width: 25% !important; }

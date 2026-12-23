@@ -13,6 +13,7 @@ import { fetch_github_content } from '$lib/core/helpers';
 import { expand_mustache_queries } from '$lib/core/mustache';
 import type { OperationContext, OperationLogic } from '$lib/core/operation';
 import { logic_apply, type Operations, run_ingredients, run_recipe } from '$lib/core/pipeline';
+import { load_minizinc } from '$lib/node/minizinc';
 import { expand_short_link, type Ingredient, type RecipeData } from '$lib/core/recipe_format';
 
 /** Where clingo.wasm is (by default, the one of the clingo-wasm package, as in the browser). */
@@ -236,6 +237,7 @@ export async function run_recipe_in_node(data: RecipeData, options: NodeRunnerOp
                 }
                 return node_javascript_run(code, input, javascript_options, config.clingo_timeout);
             },
+            load_minizinc,
             api_key: async (server) => {
                 const key = options.api_keys?.[server];
                 if (key === undefined) {

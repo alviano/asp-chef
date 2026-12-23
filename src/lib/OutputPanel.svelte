@@ -51,7 +51,7 @@
     <CardBody class="p-0">
         <AutoHideBadge color="warning">readonly</AutoHideBadge>
         <div data-testid="OutputPanel-textarea">
-            <CodeMirror bind:value={text_value} readonly placeholder="NO MODELS" lineWrapping={true} />
+            <CodeMirror label="Output" bind:value={text_value} readonly placeholder="NO MODELS" lineWrapping={true} />
             <pre class="d-test">{text_value}</pre>
         </div>
     </CardBody>

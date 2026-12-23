@@ -87,10 +87,10 @@
                                         <Popover block title="Sort by predicate" value="Add a Sort operation before this ingredient.">
                                             <ButtonGroup class="align-content-center">
                                             <InputGroupText>Predicate</InputGroupText>
-                                                    <Button size="sm" onclick={() => add_sort(0, true)} data-testid="Table-sort-desc-0">
+                                                    <Button size="sm" onclick={() => add_sort(0, true)} aria-label="Sort by predicate, descending" data-testid="Table-sort-desc-0">
                                                         <Icon name="arrow-up" />
                                                     </Button>
-                                                <Button size="sm" onclick={() => add_sort(0, false)} data-testid="Table-sort-asc-0">
+                                                <Button size="sm" onclick={() => add_sort(0, false)} aria-label="Sort by predicate, ascending" data-testid="Table-sort-asc-0">
                                                     <Icon name="arrow-down" />
                                                 </Button>
                                             </ButtonGroup>
@@ -101,10 +101,10 @@
                                             <Popover block title="Sort by argument #{arg_index + 1}" value="Add a Sort operation before this ingredient.">
                                                 <ButtonGroup class="align-content-center">
                                                     <InputGroupText>Arg#{arg_index + 1}</InputGroupText>
-                                                    <Button size="sm" onclick={() => add_sort(arg_index + 1, true)} data-testid="Table-sort-desc-{arg_index + 1}">
+                                                    <Button size="sm" onclick={() => add_sort(arg_index + 1, true)} aria-label="Sort by argument {arg_index + 1}, descending" data-testid="Table-sort-desc-{arg_index + 1}">
                                                         <Icon name="arrow-up" />
                                                     </Button>
-                                                    <Button size="sm" onclick={() => add_sort(arg_index + 1, false)} data-testid="Table-sort-asc-{arg_index + 1}">
+                                                    <Button size="sm" onclick={() => add_sort(arg_index + 1, false)} aria-label="Sort by argument {arg_index + 1}, ascending" data-testid="Table-sort-asc-{arg_index + 1}">
                                                         <Icon name="arrow-down" />
                                                     </Button>
                                                 </ButtonGroup>

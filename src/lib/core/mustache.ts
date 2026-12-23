@@ -42,7 +42,7 @@ export class MustacheEngine {
         try {
             ast = MUSTACHE_PARSER.parse(message);
         } catch (e) {
-            throw new Error(`#${index}. Parse Error: ${e.message}`);
+            throw new Error(`#${index}. Parse Error: ${e.message}`, { cause: e });
         }
 
         const buffer = [];
@@ -108,7 +108,7 @@ export class MustacheEngine {
                     args.push(`, ${part.name}`);
                     break;
 
-                case 'FString':
+                case 'FString': {
                     format_string += '%s';
 
                     const raw_source = this.__reconstruct_fstring(part);
@@ -116,6 +116,7 @@ export class MustacheEngine {
 
                     args.push(`, "${safe_arg}"`);
                     break;
+                }
             }
         }
 
@@ -147,7 +148,7 @@ export class MustacheEngine {
             show = '';
 
         switch (node.type) {
-            case 'Expression':
+            case 'Expression': {
                 const terms = this.__reconstruct_code(node.terms).trim();
 
                 if (node.code && node.code.length > 0) {
@@ -157,6 +158,7 @@ export class MustacheEngine {
                     show = `#show ${terms}.`;
                 }
                 break;
+            }
 
             case 'Persistent':
                 show = `#show ${code_str.trim()}.`;
@@ -223,18 +225,18 @@ export class MustacheEngine {
                 }
             } else if (atom.predicate === 'sort') {
                 if (atom.terms.length === 0) {
-                    this.notify(`Wrong number of terms in \#${index}: ${atom.str}`);
+                    this.notify(`Wrong number of terms in #${index}: ${atom.str}`);
                 } else if (
                     atom.terms.filter((term) => term.number === undefined || term.number === 0)
                         .length > 0
                 ) {
-                    this.notify(`Wrong term in \#${index}. Markdown: ${atom.str}`);
+                    this.notify(`Wrong term in #${index}. Markdown: ${atom.str}`);
                 } else {
                     sort.push(atom.terms.map((term) => term.number));
                 }
             } else {
                 this.notify(
-                    `Unknown predicate in \#${index}: ${atom.predicate} - Should you try (TERM,)?`
+                    `Unknown predicate in #${index}: ${atom.predicate} - Should you try (TERM,)?`
                 );
             }
         });
@@ -277,7 +279,7 @@ export class MustacheEngine {
                     return term;
                 }
             }
-            this.notify(`Invalid atom in \#${index}: ${atom.str}`);
+            this.notify(`Invalid atom in #${index}: ${atom.str}`);
             return atom;
         });
 
@@ -288,7 +290,7 @@ export class MustacheEngine {
                 return true;
             }
             if (atom.terms.length === 0) {
-                this.notify(`Invalid atom in \#${index}: ${atom.str}`);
+                this.notify(`Invalid atom in #${index}: ${atom.str}`);
                 return false;
             }
 
@@ -328,7 +330,7 @@ export class MustacheEngine {
                 } else if (term.functor === 'separator' && term.terms.length === 1) {
                     tree.separator = term.terms[0].string;
                 } else {
-                    this.notify(`Invalid atom in \#${index}: ${atom.str}`);
+                    this.notify(`Invalid atom in #${index}: ${atom.str}`);
                     return false;
                 }
             }
@@ -341,7 +343,7 @@ export class MustacheEngine {
                 return true;
             }
             if (atom.terms.length < 2) {
-                this.notify(`Invalid atom in \#${index}: ${atom.str}`);
+                this.notify(`Invalid atom in #${index}: ${atom.str}`);
                 return false;
             }
 

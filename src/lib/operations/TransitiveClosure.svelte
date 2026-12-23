@@ -52,7 +52,7 @@
                oninput={edit}
                data-testid="TransitiveClosure-input-predicate"
         />
-        <Button onclick={() => toggle_show_predicate_list()}>
+        <Button aria-label="List of predicates" onclick={() => toggle_show_predicate_list()}>
             <Icon name="list-ul" />
         </Button>
     </InputGroup>

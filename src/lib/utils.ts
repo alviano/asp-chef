@@ -451,12 +451,11 @@ export class Utils {
 
     static capture_log() {
         // if already called, return immediately
-        // @ts-ignore
-        if (console.uuid === originalConsole.uuid) {
+        const the_console = console as Console & { uuid?: string };    // marked when its functions are replaced
+        if (the_console.uuid === originalConsole.uuid) {
             return;
         }
-        // @ts-ignore
-        console.uuid = originalConsole.uuid;
+        the_console.uuid = originalConsole.uuid;
 
         window.onerror = function (message, source, lineno, colno, error) {
             console.error(`Global Error Caught: ${message}`, {
@@ -563,7 +562,7 @@ export class Utils {
     }
 
     static async download(obj, filename) {
-        let dataStr = '';
+        let dataStr: string;
         const type = filename.endsWith('.json') ? 'json' : 'yaml';
 
         if (type === 'json') {

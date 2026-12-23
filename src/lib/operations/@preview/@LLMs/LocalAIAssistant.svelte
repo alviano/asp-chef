@@ -445,10 +445,6 @@
         overflow: visible;
     }
 
-    .model-autocomplete-input {
-        height: 100%;
-    }
-
     .model-autocomplete {
         position: absolute;
         top: calc(100% + 4px);
@@ -543,7 +539,7 @@
                         onkeydown={handleModelInputKeydown}
                         onblur={handleModelBlur}
                         disabled={$kitchenState.isBusy || $kitchenState.isLoading}
-                        class="border-start-0 border-end-0 rounded-0 model-autocomplete-input"
+                        class="border-start-0 border-end-0 rounded-0"
                         placeholder="Select model..."
                         autocomplete="off"
                         spellcheck="false"
@@ -601,51 +597,51 @@
             <div class="p-3 mb-3 border rounded-3 bg-white shadow-inner" style="border-style: dashed !important; border-color: #cbd5e0 !important;">
                 <div class="row g-3">
                     <div class="col-6">
-                        <label class="small fw-bold text-muted d-flex justify-content-between mb-1">
+                        <label for="{id}-temperature" class="small fw-bold text-muted d-flex justify-content-between mb-1">
                             <span>HEAT (TEMP)</span>
                             <span>{options.temperature}</span>
                         </label>
-                        <input type="range" class="form-range" min="0" max="2" step="0.1" bind:value={options.temperature} onchange={edit} />
+                        <input id="{id}-temperature" type="range" class="form-range" min="0" max="2" step="0.1" bind:value={options.temperature} onchange={edit} />
                     </div>
 
                     <div class="col-6">
-                        <label class="small fw-bold text-muted d-flex justify-content-between mb-1">
+                        <label for="{id}-top_p" class="small fw-bold text-muted d-flex justify-content-between mb-1">
                             <span>PRECISION (TOP P)</span>
                             <span>{options.top_p}</span>
                         </label>
-                        <input type="range" class="form-range" min="0" max="1" step="0.05" bind:value={options.top_p} onchange={edit} />
+                        <input id="{id}-top_p" type="range" class="form-range" min="0" max="1" step="0.05" bind:value={options.top_p} onchange={edit} />
                     </div>
 
                     <div class="col-6 mt-2">
-                        <label class="small fw-bold text-muted d-flex justify-content-between mb-1">
+                        <label for="{id}-max_tokens" class="small fw-bold text-muted d-flex justify-content-between mb-1">
                             <span>MAX OUTPUT</span>
                             <span>{options.max_tokens}</span>
                         </label>
-                        <input type="range" class="form-range" min="64" max="4096" step="64" bind:value={options.max_tokens} onchange={edit} />
+                        <input id="{id}-max_tokens" type="range" class="form-range" min="64" max="4096" step="64" bind:value={options.max_tokens} onchange={edit} />
                     </div>
 
                     <div class="col-6 mt-2">
-                        <label class="small fw-bold text-muted d-flex justify-content-between mb-1">
+                        <label for="{id}-repetition_penalty" class="small fw-bold text-muted d-flex justify-content-between mb-1">
                             <span>REPETITION</span>
                             <span>{options.repetition_penalty}</span>
                         </label>
-                        <input type="range" class="form-range" min="1.0" max="2.0" step="0.01" bind:value={options.repetition_penalty} onchange={edit} />
+                        <input id="{id}-repetition_penalty" type="range" class="form-range" min="1.0" max="2.0" step="0.01" bind:value={options.repetition_penalty} onchange={edit} />
                     </div>
 
                     <div class="col-12 mt-2">
-                        <label class="small fw-bold text-muted d-flex justify-content-between mb-1">
+                        <label for="{id}-context_ingredients" class="small fw-bold text-muted d-flex justify-content-between mb-1">
                             <span>CONTEXT INGREDIENTS (steps above this one - 0 for all)</span>
                             <span>{options.context_ingredients}</span>
                         </label>
-                        <input type="range" class="form-range" min="0" max={index} step="1" bind:value={options.context_ingredients} onchange={edit} />
+                        <input id="{id}-context_ingredients" type="range" class="form-range" min="0" max={index} step="1" bind:value={options.context_ingredients} onchange={edit} />
                     </div>
 
                     <div class="col-12 mt-2">
-                        <label class="small fw-bold text-muted d-flex justify-content-between mb-1">
+                        <label for="{id}-height" class="small fw-bold text-muted d-flex justify-content-between mb-1">
                             <span>HEIGHT (PX)</span>
                             <span>{options.height}</span>
                         </label>
-                        <input type="range" class="form-range" min="200" max="1000" step="50" bind:value={options.height} onchange={edit} />
+                        <input id="{id}-height" type="range" class="form-range" min="200" max="1000" step="50" bind:value={options.height} onchange={edit} />
                     </div>
 
                     <div class="col-12 mt-2">

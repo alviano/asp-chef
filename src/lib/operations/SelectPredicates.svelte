@@ -77,7 +77,7 @@
                     data-testid="SelectPredicates-{predicate}">
                     <Icon name={options.predicates.includes(predicate) ? 'eye' : 'eye-slash'} />
                 </Button>
-                <Input disabled={true} value={predicate} />
+                <Input aria-label="Predicate" disabled={true} value={predicate} />
                 {#if !program_predicates.has(predicate)}
                     <Button onclick={(event) => { event.preventDefault(); remove_predicate(predicate); }}
                         title="Forget this predicate (not occurring in the program)">

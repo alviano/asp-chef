@@ -119,6 +119,13 @@ export interface OperationContext {
     invalidate_cached_output(): void;
     /** Run JavaScript code (of a Javascript operation) on the input, isolated from the page (a web worker). */
     run_javascript(code: string, input: Model[], options: any): Promise<Model[]>;
+    /**
+     * Run the recipe again from this ingredient every `seconds` (null: no longer), as Timer does. Missing where a
+     * recipe runs once (the command line).
+     */
+    rerun_every?(seconds: number | null): void;
+    /** The module `minizinc`, ready to run; if missing, it is loaded from its CDN. */
+    load_minizinc?(): Promise<any>;
     /** The API key for a server (e.g., of an LLM); in the browser, the user is asked before a stored key is used. */
     api_key(server: string): Promise<string>;
     /** The full URL of a recipe, if `url` is a short link (fetched from GitHub); `url` otherwise. */

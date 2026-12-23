@@ -271,6 +271,7 @@ export class Recipe {
                 get: (key) => this.restore(key),
             },
             invalidate_cached_output: () => this.clear_cached_output(index),
+            rerun_every: (seconds) => this.rerun_every(id, seconds),
             run_javascript: (code, input, options) => Utils.worker_run(code, input, options, Utils.clingo_timeout),
             api_key: (server) => LLMs.access_api_key(server, Utils.ask),
             expand_short_link: (url) => this.expand_if_short_link(url),
@@ -280,6 +281,30 @@ export class Recipe {
                 hooks: {computed: (_index, _ingredient, output) => progress?.(output)},
             }, () => index),
         };
+    }
+
+    private static readonly timers = new Map<string, { interval: ReturnType<typeof setInterval>, seconds: number }>();
+
+    /** Run the recipe again from ingredient `id` every `seconds`, until it is removed (null: stop). */
+    private static rerun_every(id: string, seconds: number | null) {
+        const timer = this.timers.get(id);
+        if (timer?.seconds === seconds) {
+            return;
+        }
+        clearInterval(timer?.interval);
+        this.timers.delete(id);
+        if (seconds !== null) {
+            const interval = setInterval(() => {
+                const index = this.recipe.findIndex(ingredient => ingredient.id === id);
+                if (index === -1) {
+                    clearInterval(interval);
+                    this.timers.delete(id);
+                } else {    // with its current options: the user may have just changed them
+                    this.edit_operation(id, index, this.recipe[index].options);
+                }
+            }, seconds * 1000);
+            this.timers.set(id, { interval, seconds });
+        }
     }
 
     /** Stop receiving the data of ingredient `id` (an alternative to the function returned by `show_in_view`). */
