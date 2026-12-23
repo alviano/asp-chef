@@ -139,7 +139,7 @@ import {
         }
 
         try {
-            actual_config.api_key = await LLMs.access_api_key(actual_config.server);
+            actual_config.api_key = await LLMs.access_api_key(actual_config.server, Utils.ask);
         } catch (error) {
             Utils.snackbar(
                 `[DTDL/Generate] Failed to access API key for server ${actual_config.server}. Please make sure you have set it up correctly.`

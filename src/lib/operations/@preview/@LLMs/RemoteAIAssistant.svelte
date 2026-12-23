@@ -93,7 +93,7 @@
         messages = [...messages, { role: "assistant", content: "", showThinking: false }];
 
         try {
-            const api_key = await LLMs.access_api_key(options.server);
+            const api_key = await LLMs.access_api_key(options.server, Utils.ask);
 
             const props = {};
             LLMs.add_temperature(options.server_type, options.temperature, props);

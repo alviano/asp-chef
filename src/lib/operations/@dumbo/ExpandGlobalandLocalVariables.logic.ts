@@ -21,7 +21,7 @@ export async function apply(input: Model[], options: any, context: OperationCont
                 }
                 input_part.push(atom);
             });
-            const json = await Dumbo.fetch("expand-global-and-local-variables/", {
+            const json = await Dumbo.fetch(context, "expand-global-and-local-variables/", {
                 program: program.join('\n'),
             });
             input_part.push(Dumbo.encode_program(json.program, options.program_predicate));

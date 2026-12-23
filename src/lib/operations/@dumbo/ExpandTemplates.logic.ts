@@ -25,7 +25,7 @@ export async function apply(input: Model[], options: any, context: OperationCont
                 }
                 input_part.push(atom);
             });
-            const json = await Dumbo.fetch("template/expand-program/", {
+            const json = await Dumbo.fetch(context, "template/expand-program/", {
                 program: templates.join('\n') + '\n' + program.join('\n'),
             });
             input_part.push(Dumbo.encode_program(json.program, options.program_predicate));

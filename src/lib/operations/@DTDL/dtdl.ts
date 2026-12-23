@@ -1,6 +1,6 @@
 import Ajv from 'ajv';
 import addFormats from 'ajv-formats';
-import { Utils } from '$lib/utils';
+import { parse_relaxed_json } from '$lib/core/helpers';
 
 export class DTDL {
     public static escapeString(str: string) {
@@ -292,7 +292,7 @@ export class DTDL {
     }
 
     public static async parser(dtdlInput: string, prefix: string) {
-        const dtdl = Utils.parse_relaxed_json(dtdlInput);
+        const dtdl = parse_relaxed_json(dtdlInput);
         await DTDL.validateDtdl(dtdl);
 
         const res = [];

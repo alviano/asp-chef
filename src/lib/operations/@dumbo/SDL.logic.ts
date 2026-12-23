@@ -22,7 +22,7 @@ export async function apply(input: Model[], options: any, context: OperationCont
                 }
                 input_part.push(atom);
             });
-            const json = await Dumbo.fetch("sdl/", {
+            const json = await Dumbo.fetch(context, "sdl/", {
                 program: program.join('\n'),
                 minizinc: !!options.minizinc,
             });

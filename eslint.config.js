@@ -9,7 +9,7 @@ import svelteConfig from './svelte.config.js';
 export default [
     {
         ignores: [
-            'build/', '.svelte-kit/', '.netlify/', 'node_modules/', 'static/', 'test-results/', 'extras/',
+            'build/', 'build-cli/', '.svelte-kit/', '.netlify/', 'node_modules/', 'static/', 'test-results/', 'extras/',
             'src/lib/clingo.module.ts'  // adapted from clingo-wasm, keep it close to upstream
         ]
     },
@@ -68,8 +68,11 @@ export default [
         }
     },
     {
-        // the logic of operations runs without UI (unit tests, and later Node): see src/lib/core/operation.ts
-        files: ['src/lib/core/**/*.ts', 'src/lib/operations/**/*.logic.ts'],
+        // the logic of operations runs without UI (unit tests, Node): see src/lib/core/operation.ts
+        files: ['src/lib/core/**/*.ts', 'src/lib/node/**/*.ts', 'src/lib/operations/**/*.logic.ts',
+            // helpers imported by the logic of operations
+            'src/lib/operations/@dumbo/dumbo.ts', 'src/lib/operations/@opa/opa.ts', 'src/lib/operations/@DTDL/dtdl.ts',
+            'src/lib/operations/@LLMs/llms.ts'],
         ignores: ['**/*.test.ts'],
         rules: {
             'no-restricted-globals': ['error',

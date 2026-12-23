@@ -17,9 +17,10 @@ each based on the previous one:
 1. `refactor/operation-logic`: infrastructure, and 5 pilot operations with unit tests.
 2. Migrate the other operations: `refactor/operation-logic-2` (111 operations, with a script) and
    `refactor/operation-logic-3` (14 more by hand, parallel loading, Encode). See "Step 2" below.
-3. Lazy loading of the UI: the pipeline (and `/headless`) needs only `*.logic.ts`. `refactor/lazy-ui` (current), see
+3. Lazy loading of the UI: the pipeline (and `/headless`) needs only `*.logic.ts`. `refactor/lazy-ui`, see
    "Step 3" below.
-4. Node/CLI runner: recipe URL + input → output, with clingo-wasm in Node.
+4. Node/CLI runner: recipe URL + input → output, with clingo-wasm in Node. `refactor/node-runner` (current), see
+   "Step 4" below.
 5. Versioned recipe format, with migrations, so that old links keep working.
 6. Then dumbo-svelte 1.0 (needs Tailwind 4 + daisyUI 5; Bootstrap's `.modal` and `.tooltip` hide its dialogs and
    tooltips): either only its non-visual parts, with small Bootstrap replacements for `Tooltip`, `AutoHideBadge`,
@@ -92,14 +93,32 @@ Open question for the owner: Parse CSV now keeps `50%` as the string `"50%"` (wa
   recipes), data shown to an ingredient whose view is not mounted yet is kept and given to the view when it registers
   (`show_in_view`, after the next update of the page).
 
-## Known gaps (for step 4, the Node runner)
+## Step 4: what is in place
 
-- 14 logic modules import helper modules that still use the UI side: `@dumbo/dumbo.ts` and `@opa/opa.ts`
-  (`settings.server_url`, `Utils.browser_cache_policy`, `Utils.parse_atom`), `@LLMs/llms.ts` (`Utils.confirm`
-  before using a stored API key), `@DTDL/dtdl.ts` (`Utils.parse_relaxed_json`, now in core). They work in the
-  browser; for Node, the server URL and API keys must come from the context.
-- `expand_mustache_queries` and `fetch_github_content` are still implemented in `Utils` (the context delegates to
-  them): the Mustache engine must move to core for Node.
+- Command line: `npm run build:cli` (Vite, `vite.cli.config.ts`, output in `build-cli/`, ignored by git), then
+  `node build-cli/asp-chef.js <recipe link> [-i <file>|-] [-e] [--json] [-s <server url>] [-v]` (`--help`). It needs
+  the `node_modules` of the repository at run time (dependencies are not bundled). Exit status 2 when ingredients
+  report errors.
+- `src/lib/node/runner.ts`: `node_clingo_run` (the same Emscripten module as the web worker, `clingo.module.ts`, with
+  the wasm of clingo-wasm), `load_operations` (a logic module that fails is reported, not fatal), `run_recipe_in_node`
+  (the context in Node). Tests: `src/lib/node/runner.test.ts` (real operations, real clingo).
+- Moved to core, with `Utils` delegating (same names for the components): `core/clingo.ts` (the clingo calls, on top of a
+  function running clingo), `core/mustache.ts` (the Mustache engine and its grammar, unchanged),
+  `core/recipe_format.ts` (`compress`/`uncompress`, as in dumbo-svelte; decoding links, short links),
+  `core/pipeline.ts` (`run_recipe`, output formats), `fetch_github_content` in `core/helpers.ts`.
+- The helpers of operations are UI-free: `Dumbo.fetch` and `Opa.fetch` take the context (`config.server_url`, new);
+  `LLMs.access_api_key` takes a confirm function (`Utils.ask` in components), and the logic uses `context.api_key`.
+  ESLint applies the logic rules to them and to `src/lib/node`.
+- New dependency: `pako` (was already installed, by dumbo-svelte).
+
+## Known gaps
+
+- In Node: MiniZinc (imports its solver from a CDN), Javascript operations (`run_javascript`), the clingo timeout,
+  the remote clingo server. Operations that only show data do nothing (no UI), as in `/headless`.
+- `Recipe.process` in the browser does not use `core/pipeline.ts` yet (it has the cache of outputs, and the
+  processing index for the UI).
+- Not migrated (see step 2): Timer, Documentation, Recipe (nested recipes), the 2 preview AI assistants. A recipe
+  with a nested recipe fails in Node with "Unknown operation".
 
 ## Environment
 

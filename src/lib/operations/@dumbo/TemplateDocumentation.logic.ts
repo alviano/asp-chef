@@ -19,7 +19,7 @@ export async function apply(input: Model[], options: any, context: OperationCont
         return input;
     }
 
-    const templates = await Dumbo.fetch_core_templates();
+    const templates = await Dumbo.fetch_core_templates(context);
     const new_atoms = [];
     for (let template of templates.filter(template => template.match(new RegExp(options.filter, 'i')))) {
         const doc = Dumbo.core_template_documentation(template);

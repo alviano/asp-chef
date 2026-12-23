@@ -31,7 +31,7 @@ export async function apply(input: Model[], options: any, context: OperationCont
                 }
                 input_part.push(atom);
             });
-            const json = await Dumbo.fetch("to-zero-simplification-version/", {
+            const json = await Dumbo.fetch(context, "to-zero-simplification-version/", {
                 program: program.join('\n'),
                 extra_atoms,
             });

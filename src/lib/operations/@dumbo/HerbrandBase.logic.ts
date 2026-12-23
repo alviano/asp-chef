@@ -25,7 +25,7 @@ export async function apply(input: Model[], options: any, context: OperationCont
                 }
                 input_part.push(atom);
             });
-            const json = await Dumbo.fetch("herbrand-base/", {
+            const json = await Dumbo.fetch(context, "herbrand-base/", {
                 program: program.join('\n'),
             });
             input_part.push(Dumbo.encode_program(json.herbrand_base, options.herbrand_base_predicate));

@@ -1,6 +1,7 @@
-import {Utils} from "$lib/utils";
+// no UI: used by the logic of operations (also in Node); the server comes from the context
 import {Base64} from "js-base64";
-import {settings} from "$lib/state.svelte";
+import {parse_atom} from "$lib/core/atoms";
+import type {ServerAccess} from "$lib/core/operation";
 
 export class Dumbo {
     private static __core_templates = null;
@@ -17,14 +18,13 @@ export class Dumbo {
 
     public static encode_program(program, predicate, prefix = "") {
         const encoded_term = Base64.encode(program);
-        return Utils.parse_atom(`${predicate}(${prefix}"${encoded_term}")`);
+        return parse_atom(`${predicate}(${prefix}"${encoded_term}")`);
     }
 
-    public static async fetch(url, data) {
-        const response = await fetch(`${settings.server_url}/dumbo/${url}`, {
+    public static async fetch(server: ServerAccess, url, data) {
+        const response = await server.fetch(`${server.config.server_url}/dumbo/${url}`, {
             method: "POST",
             mode: "cors",
-            cache: Utils.browser_cache_policy,
             credentials: "same-origin",
             headers: new Headers([["Content-Type", "application/json"]]),
             body: JSON.stringify(data),
@@ -36,12 +36,12 @@ export class Dumbo {
         return json;
     }
 
-    public static async fetch_core_templates() {
+    public static async fetch_core_templates(server: ServerAccess) {
         if (this.__core_templates === null) {
             const templates = new Map();
-            const names = await Dumbo.fetch('template/core-template/', {});
+            const names = await Dumbo.fetch(server, 'template/core-template/', {});
             for (const name of names) {
-                const template = await Dumbo.fetch("template/core-template/", {name: name});
+                const template = await Dumbo.fetch(server, "template/core-template/", {name: name});
                 const predicates = template.predicates.map(pred => `\`${pred}\``).join(', ');
                 template.documentation = `__Predicates:__ ${predicates}\n\n` + template.documentation.replaceAll('\n', '\n\n').replaceAll('\\n', '\n');
                 templates.set(name, template);

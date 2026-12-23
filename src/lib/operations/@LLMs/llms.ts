@@ -1,4 +1,5 @@
-import { Utils } from '$lib/utils';
+/* eslint-disable no-restricted-globals -- API keys are stored in the browser (only the UI calls these functions) */
+// no UI: the confirmation to use a stored API key is asked by the caller (e.g., with a dialog)
 
 export class LLMs {
     public static STORAGE_API_KEYS_KEY() {
@@ -45,7 +46,7 @@ export class LLMs {
         sessionStorage.setItem(LLMs.STORAGE_API_KEYS_KEY(), JSON.stringify(keys));
     }
 
-    public static access_api_key(server) {
+    public static access_api_key(server, confirm: (message: string) => Promise<boolean>): Promise<string> {
         return new Promise((resolve, reject) => {
             const enabled_api_keys = this.api_keys_in_session_storage();
             if (Object.keys(enabled_api_keys).includes(server)) {
@@ -53,13 +54,11 @@ export class LLMs {
             } else {
                 const api_keys = this.api_keys_in_local_storage();
                 if (Object.keys(api_keys).includes(server)) {
-                    Utils.confirm({
-                        message: `Enable API key for ${server} (in this session)?`,
-                        onconfirm: () => {
+                    confirm(`Enable API key for ${server} (in this session)?`).then(confirmed => {
+                        if (confirmed) {
                             this.add_api_key_in_session_storage(server, api_keys[server]);
                             resolve(api_keys[server]);
-                        },
-                        oncancel: () => {
+                        } else {
                             reject('Access to API key forbidden!');
                         }
                     });

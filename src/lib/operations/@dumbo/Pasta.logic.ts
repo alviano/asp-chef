@@ -26,7 +26,7 @@ export async function apply(input: Model[], options: any, context: OperationCont
                 }
                 input_part.push(atom);
             });
-            const json = await Dumbo.fetch("pasta/", {
+            const json = await Dumbo.fetch(context, "pasta/", {
                 uuid: context.config.remote_uuid,
                 program: program.join('\n'),
                 output_predicate: options.output_predicate,

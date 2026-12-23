@@ -49,7 +49,7 @@
 
     onMount(() => {
         Recipe.show_in_view(id, async (program) => {
-            const json = await Dumbo.fetch("global-safe-variables/", {
+            const json = await Dumbo.fetch(Recipe.operation_context(index, id), "global-safe-variables/", {
                 program
             });
             rules = json.rules;

@@ -236,7 +236,7 @@
             actual_config.server = default_config.baseURL;
         }
         try {
-            actual_config.api_key = await LLMs.access_api_key(actual_config.server);
+            actual_config.api_key = await LLMs.access_api_key(actual_config.server, Utils.ask);
             if (!actual_config.api_key) {
                 Utils.snackbar(
                     `[DTDL/Debug] No API key found for ${actual_config.server}. Register one with @LLMs/Register API Key.`

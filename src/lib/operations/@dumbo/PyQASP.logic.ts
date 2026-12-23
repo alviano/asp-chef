@@ -25,7 +25,7 @@ export async function apply(input: Model[], options: any, context: OperationCont
                 }
                 input_part.push(atom);
             });
-            const json = await Dumbo.fetch("pyqasp/", {
+            const json = await Dumbo.fetch(context, "pyqasp/", {
                 uuid: context.config.remote_uuid,
                 program: program.join('\n'),
                 enumerate: options.enumerate,

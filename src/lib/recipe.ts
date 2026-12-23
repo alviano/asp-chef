@@ -9,6 +9,8 @@ import {Base64} from "js-base64";
 import { dump } from 'js-yaml';
 
 import {type Model, process_input} from "$lib/core/atoms";
+import {expand_short_link} from "$lib/core/recipe_format";
+import {LLMs} from "$lib/operations/@LLMs/llms";
 import {get_defaults, Option, type OperationContext, type OperationLogic} from "$lib/core/operation";
 
 // moved to $lib/core (no UI), re-exported for existing code
@@ -242,6 +244,7 @@ export class Recipe {
                 set cache_policy(value) { Utils.browser_cache_policy = value; },
                 get remote_uuid() { return settings.clingo_remote_uuid; },
                 get github_api_token() { return localStorage.getItem('github-api-token'); },
+                get server_url() { return settings.server_url; },
             },
             fetch: (url, init = {}) => fetch(url, {cache: Utils.browser_cache_policy, ...init}),
             fetch_github_content: (url, predicate = null, url_is_public = false) =>
@@ -254,6 +257,7 @@ export class Recipe {
             },
             invalidate_cached_output: () => this.invalidate_cached_output(index),
             run_javascript: (code, input, options) => Utils.worker_run(code, input, options),
+            api_key: (server) => LLMs.access_api_key(server, Utils.ask),
         };
     }
 
@@ -487,55 +491,8 @@ export class Recipe {
     }
 
     static async expand_if_short_link(recipe_url: string, include_domain = true) : Promise<string> {
-        const the_recipe_url = new URL(recipe_url);
-        const parts = Utils.split_with_limit(the_recipe_url.pathname, "/", 3);
-        if (parts.length === 3 && parts[1] === "s") {
-            const path = decodeURIComponent(parts[2]).replace(/\+/g, ' ');
-
-            let input = null;
-            let user_repo = `${consts.SHORT_LINKS_DEFAULT_USERNAME}/${consts.SHORT_LINKS_DEFAULT_REPOSITORY}`;
-            let hash = the_recipe_url.hash;
-            if (hash) {
-                hash = hash.substring(1);
-                const input__user_repo = Utils.split_with_limit(hash, ";", 2);
-                if (input__user_repo.length === 2) {
-                    input = input__user_repo[0];
-                    user_repo = input__user_repo[1] || user_repo;
-                } else {
-                    user_repo = hash;
-                }
-            }
-
-            const url = `${consts.GITHUB_API_DOMAIN}/repos/${user_repo}/contents/${path}.url`;
-            const options = {
-                headers: {
-                    Accept: "application/vnd.github.raw+json",
-                }
-            };
-            if (settings.github_api_token) {
-                options.headers["Authorization"] = `Bearer ${settings.github_api_token}`;
-            }
-            const response = await fetch(url, options);
-            if (response.status !== 200) {
-                throw new Error(`Cannot load ${url}` + (settings.github_api_token ? "\nIs the GitHub token valid?" : ""));
-            }
-            const contentType = response.headers.get("content-type");
-            let content;
-            if (contentType.startsWith("application/json")) {
-                const json = await response.json();
-                content = Base64.decode(json.content)
-            } else {
-                content = await response.text();
-            }
-            const expanded_url = new URL(content);
-            if (input) {
-                return `${include_domain ? consts.DOMAIN : ''}/open#${input};${expanded_url.hash.substring(1)}`;
-            } else {
-                return `${include_domain ? consts.DOMAIN : ''}/${expanded_url.hash}`;
-            }
-        } else {
-            return recipe_url;
-        }
+        return expand_short_link(recipe_url, {fetch, github_api_token: settings.github_api_token},
+            include_domain ? consts.DOMAIN : '');
     }
 
     static async shorten_link(recipe_url: string) : Promise<string> {

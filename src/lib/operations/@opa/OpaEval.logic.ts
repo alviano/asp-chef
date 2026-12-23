@@ -38,7 +38,7 @@ export async function apply(input: Model[], options: any, context: OperationCont
                 throw new Error('Policy name must be a non-empty string');
             }
 
-            const accepted_inputs = await Opa.fetch('opa-eval/', {
+            const accepted_inputs = await Opa.fetch(context, 'opa-eval/', {
                 uuid: context.config.remote_uuid,
                 policy,
                 json,

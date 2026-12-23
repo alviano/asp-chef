@@ -115,7 +115,7 @@ export async function apply(input: Model[], options: any, context: OperationCont
             if (server_type && server && model && messages) {
                 validate_server_type(server_type);
 
-                const api_key = await LLMs.access_api_key(server);
+                const api_key = await context.api_key(server);
                 if (api_key) {
                     for (let message_index = 0; message_index < messages.length; message_index++) {
                         const message = messages[message_index].content;

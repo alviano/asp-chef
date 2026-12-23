@@ -35,7 +35,7 @@
     onMount(async () => {
         if (id !== undefined) {
             try {
-                templates = await Dumbo.fetch_core_templates();
+                templates = await Dumbo.fetch_core_templates(Recipe.operation_context(index, id));
             } catch (error) {
                 Utils.snackbar(`Cannot fetch core templates from the server: ${error.message}`);
             }
@@ -53,7 +53,7 @@
             try {
                 localCustomTemplates = new Map();
                 if (program.length > 0) {
-                    const response = await Dumbo.fetch('template/parse-custom-template/', { program: program.join('\n') });
+                    const response = await Dumbo.fetch(Recipe.operation_context(index, id), 'template/parse-custom-template/', { program: program.join('\n') });
                     for (const [name, template] of Object.entries(response)) {
                         const predicates = template.predicates.map(pred => `\`${pred}\``).join(', ');
                         template.documentation = `__Predicates:__ ${predicates}\n\n` + template.documentation.replaceAll('\n', '\n\n').replaceAll('\\n', '\n');

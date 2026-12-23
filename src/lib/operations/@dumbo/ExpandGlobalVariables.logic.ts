@@ -38,7 +38,7 @@ export async function apply(input: Model[], options: any, context: OperationCont
                 .filter(([variable, expand]) => expand)
                 .map(([variable, expand]) => variable);
         }
-        const json = await Dumbo.fetch("expand-global-safe-variables/", {
+        const json = await Dumbo.fetch(context, "expand-global-safe-variables/", {
             program,
             herbrand_base,
             expand,

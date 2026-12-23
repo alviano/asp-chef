@@ -58,6 +58,8 @@ export interface Config {
     readonly remote_uuid: string;
     /** Token for the GitHub API, if the user gave one (raises the rate limit). */
     readonly github_api_token: string | null;
+    /** Base URL of the server of ASP Chef (for @dumbo and @opa operations). */
+    readonly server_url: string;
 }
 
 export interface OperationContext {
@@ -93,6 +95,8 @@ export interface OperationContext {
     invalidate_cached_output(): void;
     /** Run JavaScript code (of a Javascript operation) on the input, isolated from the page (a web worker). */
     run_javascript(code: string, input: Model[], options: any): Promise<Model[]>;
+    /** The API key for a server (e.g., of an LLM); in the browser, the user is asked before a stored key is used. */
+    api_key(server: string): Promise<string>;
 }
 
 /** What a `Name.logic.ts` module exports. */
@@ -103,3 +107,6 @@ export interface OperationLogic {
     /** The output of the operation must not be cached (e.g., it changes the Config, or depends on time). */
     uncachable?: boolean;
 }
+
+/** What helpers calling the server of ASP Chef need (an OperationContext has it). */
+export type ServerAccess = Pick<OperationContext, 'fetch'> & { config: Pick<Config, 'server_url'> };

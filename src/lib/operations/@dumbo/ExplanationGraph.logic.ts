@@ -37,7 +37,7 @@ export async function apply(input: Model[], options: any, context: OperationCont
                 }
                 input_part.push(atom);
             });
-            const json = await Dumbo.fetch("explanation-graph/", {
+            const json = await Dumbo.fetch(context, "explanation-graph/", {
                 program: program.join('\n'),
                 answer_set,
                 herbrand_base: herbrand_base.join('\n'),

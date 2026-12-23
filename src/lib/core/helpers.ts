@@ -3,6 +3,8 @@
  */
 import { consts } from '$lib/consts';
 import really_relaxed_json from 'really-relaxed-json';
+import { Base64 } from 'js-base64';
+import { parse_atom } from '$lib/core/atoms';
 
 const { toJson } = really_relaxed_json;
 
@@ -240,3 +242,57 @@ export const BROWSER_CACHE_POLICY_VALUES: Record<string, string> = {
     'force-cache': 'Use cache if available',
     'only-if-cached': 'Use cache if available, otherwise error'
 };
+
+/** What `fetch_github_content` needs. */
+export interface GitHubEnvironment {
+    fetch: (url: string, init?: RequestInit) => Promise<Response>;
+    github_api_token?: string | null;
+}
+
+async function fetch_github_content_internal(env: GitHubEnvironment, url, predicate, errors) {
+    const headers: Record<string, string> = {
+        Accept: 'application/vnd.github.raw+json'
+    };
+    if (env.github_api_token) {
+        headers['Authorization'] = `Bearer ${env.github_api_token}`;
+    }
+    const response = await env.fetch(url, {headers});
+    if (response.status !== 200) {
+        const json = await response.json();
+        errors.push(json.message || json);
+        return;
+    }
+    const contentType = response.headers.get('content-type') || '';
+    let content;
+    if (contentType.startsWith('application/json')) {
+        const json = await response.json();
+        content = json.content.replace(/[\n\r]/g, '');
+    } else {
+        const text = await response.text();
+        content = Base64.encode(text);
+    }
+    if (predicate) {
+        return parse_atom(`${predicate}("${content}")`);
+    } else {
+        return content;
+    }
+}
+
+/**
+ * The content of a file on GitHub, Base64-encoded (as the term of an atom of `predicate`, if given).
+ * Tries twice (as before: the second attempt often succeeds).
+ */
+export async function fetch_github_content(env: GitHubEnvironment, url: string, predicate: string | null = null,
+                                           url_is_public = false) {
+    const the_url = url_is_public ? url : public_url_github(url);
+    const errors = [];
+    let res = await fetch_github_content_internal(env, the_url, predicate, errors);
+    if (res !== undefined) {
+        return res;
+    }
+    res = await fetch_github_content_internal(env, the_url, predicate, errors);
+    if (res !== undefined) {
+        return res;
+    }
+    throw new Error(errors.join('\n'));
+}
