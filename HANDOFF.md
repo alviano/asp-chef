@@ -260,6 +260,27 @@ Lint warnings 584 → 125, no errors:
   `/privacy-policy`, an unknown path (the app's 404 page). `vite preview` serves the build too (without the Netlify
   rules: unknown paths are a 404 of the server).
 
+## Loading (`refactor/loading`)
+
+Measured with `scripts/measure-performance.mjs` on `build/` served as Netlify does (`scripts/serve-build.mjs`),
+median of 5. Earlier measures used `vite preview`, which serves other HTML (see the script): compare with these.
+
+| | before | after |
+|---|---|---|
+| startup (operations listed) | 0.65 s | 0.30 s |
+| `/headless`, Fortress recipe | 1.21 s | 0.45 s |
+| `/headless`, Aquarium recipe | 0.68 s | 0.33 s |
+| large recipe (Fortress) in the app | 0.25 s | 0.24 s |
+
+- No stylesheets from CDNs: the app waited for them (scripts wait for the stylesheets before them), about 0.3 s.
+  Fonts (`@fontsource/*`: Roboto, Paytone One, Rock Salt) and Bootstrap Icons (now 1.13: `bi-robot` and
+  `bi-database-fill-gear` were blank with 1.5) are imported by `+layout.svelte`; their files are fetched when used.
+  KaTeX's stylesheet is imported by the Markdown operation (the copy of KaTeX that renders the math), the theme of
+  highlight.js with the Markdown module. Font Awesome is gone (one icon, now `bi-robot`).
+- The documentation of an operation (`static/doc/*.md`) is fetched on first use (`Recipe.operation_doc`), not at
+  startup: 136 requests less, which competed with the scripts.
+- Vitest: stylesheets of packages are processed by Vite (`server.deps.inline`), Node can't import them.
+
 ## Known gaps
 
 - In Node: MiniZinc (it imports its solver from a CDN when it runs, which Node refuses; the npm package `minizinc`

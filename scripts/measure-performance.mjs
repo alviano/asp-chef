@@ -1,6 +1,6 @@
 // Startup and processing times of ASP Chef, on a production build:
 //
-//   npx vite build && npx vite preview --port 5199 --strictPort &
+//   npm run build && node scripts/serve-build.mjs &                (build/ served as Netlify does)
 //   node scripts/measure-performance.mjs            (BASE=http://localhost:5199, RUNS=5)
 //
 // The recipes are the Fortress and Aquarium links of tests/test.README.ts.

@@ -43,6 +43,8 @@ const config = defineConfig(({ command }) => {
             exclude: isProduction ? ['swipl-wasm'] : [],
         },
         test: {
+            // stylesheets of packages (e.g., the theme of highlight.js) are processed by Vite, not given to Node
+            server: { deps: { inline: [/\.css$/] } },
             projects: [
                 {
                     extends: true,

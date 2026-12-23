@@ -1,0 +1,30 @@
+// Serves build/ as Netlify does (netlify.toml): files as they are, index.html for every other path.
+//
+//   npm run build && node scripts/serve-build.mjs [port]          (default port: 5199)
+//
+// Measure the app here, not on `vite preview`: preview renders each page with SvelteKit's server, whose HTML also
+// links the stylesheets of every component loaded on use (about 20 files, 300 KB of them for SurveyJS).
+import { createServer } from 'node:http';
+import { readFile, stat } from 'node:fs/promises';
+import { extname, join, normalize } from 'node:path';
+
+const root = new URL('../build/', import.meta.url).pathname;
+const port = Number(process.argv[2] || 5199);
+const types = {
+    '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css',
+    '.json': 'application/json', '.md': 'text/markdown', '.wasm': 'application/wasm', '.png': 'image/png',
+    '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff': 'font/woff', '.woff2': 'font/woff2', '.ttf': 'font/ttf',
+};
+
+createServer(async (request, response) => {
+    let file = join(root, normalize(decodeURIComponent(new URL(request.url, 'http://localhost').pathname)));
+    try {
+        if (!file.startsWith(root) || (await stat(file)).isDirectory()) {
+            throw new Error('not a file');
+        }
+    } catch {
+        file = join(root, 'index.html');
+    }
+    response.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream' });
+    response.end(await readFile(file));
+}).listen(port, () => console.log(`build/ on http://localhost:${port}`));
