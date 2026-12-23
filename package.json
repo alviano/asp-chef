@@ -1,6 +1,6 @@
 {
     "name": "asp-chef",
-    "version": "1.25.0",
+    "version": "1.25.1",
     "private": true,
     "scripts": {
         "dev": "vite dev --port 5188",
@@ -11,6 +11,7 @@
         "pretest": "playwright install chromium",
         "test": "playwright test",
         "pretest:headed": "playwright install chromium",
+        "test:browsers": "playwright test -c playwright.browsers.config.ts",
         "test:headed": "playwright test --headed",
         "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
         "check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
@@ -20,7 +21,7 @@
     },
     "devDependencies": {
         "@eslint/js": "^10.0.1",
-        "@playwright/test": "^1.58.2",
+        "@playwright/test": "^1.66.1",
         "@sveltejs/adapter-static": "^4.0.2",
         "@sveltejs/kit": "^3.7.0",
         "@sveltejs/vite-plugin-svelte": "^7.4.0",
@@ -42,7 +43,7 @@
         "eslint-plugin-svelte": "^3.24.1",
         "globals": "^17.15.1",
         "jsdom": "^31.3.0",
-        "mdsvex": "^0.12.6",
+        "mdsvex": "^1.2.0",
         "prettier": "^3.8.1",
         "prettier-plugin-svelte": "^4.0.1",
         "svelte": "^5.63.0",
@@ -103,7 +104,7 @@
         "uuid": "^14.0.0",
         "vega": "^6.4.3",
         "vis-graph3d": "^7.0.2",
-        "vis-network": "^10.0.2",
+        "vis-network": "^10.3.7",
         "vis-timeline": "^8.4.0",
         "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
     },

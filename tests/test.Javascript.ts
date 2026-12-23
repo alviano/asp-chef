@@ -32,7 +32,7 @@ test.describe("Javascript", () => {
 
     test("a result that cannot be sent by the web worker is reported", async ({ page }) => {
         const output = await run(page, 'return [[() => 1]];');
-        await expect(output).toContainText('could not be cloned', { timeout: 15000 });
+        await expect(output).toContainText(/could not be cloned|can not be cloned/, { timeout: 15000 });
     });
 
     test("code that takes too long is stopped, and the recipe goes on", async ({ page }) => {

@@ -94,10 +94,10 @@ test.describe("Routes and loading of recipes", () => {
     });
 
     test("/safe-open shows the error of a broken link as text, not as HTML (no XSS)", async () => {
-        // the error of JSON.parse quotes the (short) text of the link
+        // the error of JSON.parse quotes the (short) text of the link in Chromium; Firefox and WebKit have other messages
         const link = Base64.fromUint8Array(deflate(Base64.encode('<b>x</b>'))) + '%21';
         await page.goto(`/safe-open#${link}`);
-        await expect(page.locator('body')).toContainText('"<b>x</b>" is not valid JSON');
+        await expect(page.locator('body')).toContainText(/"<b>x<\/b>" is not valid JSON|JSON\.parse: |JSON Parse error: /);
         await expect(page.locator('b')).toHaveCount(0);
     });
 

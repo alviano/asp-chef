@@ -1,6 +1,5 @@
 // Options of SvelteKit and Svelte (vite.config.js), also used by ESLint
 import adapter from '@sveltejs/adapter-static';
-import { mdsvex } from "mdsvex";
 import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
 
 /** @type {Parameters<typeof import('@sveltejs/kit/vite').sveltekit>[0]} */
@@ -8,10 +7,7 @@ const options = {
     // Consult https://kit.svelte.dev/docs/integrations#preprocessors
     // for more information about preprocessors
     preprocess: [
-        vitePreprocess(),
-        mdsvex({
-            extensions: ['.md']
-        })
+        vitePreprocess()
     ],
 
     // a static site (no server functions): the app runs in the browser (ssr = false), every page is served by the

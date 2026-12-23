@@ -338,6 +338,8 @@ median of 5. Earlier measures used `vite preview`, which serves other HTML (see 
   daisyUI): a stale `node_modules` gives type errors, and runs the tests on the old packages. A dev server started
   before a change of dependencies or of `vite.config.js` serves a broken page: restart it (and, if needed, delete
   `node_modules/.vite`).
+- `npm run test:browsers` runs it in Firefox and WebKit on the production build (`playwright.browsers.config.ts`, job
+  `browsers` of CI). Error messages of the browser differ: do not test Chromium's words only.
 - `npm run test` is the full test suite (Playwright, ~280 tests, ~8 minutes); it installs Chromium first.
   `npm run test:unit` (vitest, ~150 tests, seconds) runs the unit tests and the browser tests that can run in Node:
   run it first.

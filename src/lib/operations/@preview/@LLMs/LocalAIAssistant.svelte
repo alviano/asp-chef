@@ -558,9 +558,10 @@
                                 {#each filteredModels as modelName, modelIndex (modelIndex)}
                                     <button
                                         type="button"
-                                        class="model-autocomplete-item"
-                                        class:active-model={modelName === options.model}
-                                        class:highlighted={modelIndex === highlightedModelIndex}
+                                        class={['model-autocomplete-item', {
+                                            'active-model': modelName === options.model,
+                                            highlighted: modelIndex === highlightedModelIndex,
+                                        }]}
                                         onmousedown={(event) => { event.preventDefault(); selectModel(modelName); }}
                                     >
                                         <span class="model-autocomplete-item-name">{modelName}</span>

@@ -837,15 +837,14 @@
                         </thead>
                         <tbody>
                             {#each filteredTwins as twin, item_index (item_index)}
-                                {@const allLabels = [
+                                {const allLabels = $derived([
                                     ...upstream_labels_for(twin['$dtId']),
                                     ...rules_labels_for(twin['$dtId'])
-                                ]}
-                                {@const rowBg =
-                                    allLabels.length > 0
+                                ])}
+                                {const rowBg = $derived(allLabels.length > 0
                                         ? badge_color(allLabels[0].label, allLabels[0].source) +
                                           '22'
-                                        : ''}
+                                        : '')}
                                 <tr
                                     style={rowBg
                                         ? `background:${rowBg}; cursor:pointer;`
@@ -881,7 +880,7 @@
                     </Table>
                 {:else}
                     {#each modelGroups as [model, groupTwins] (model)}
-                        {@const groupColumns = scalar_keys(groupTwins)}
+                        {const groupColumns = $derived(scalar_keys(groupTwins))}
                         <details open style="margin-bottom: 0.75em;">
                             <summary
                                 style="font-weight: bold; cursor: pointer; margin-bottom: 0.4em;"
@@ -936,17 +935,16 @@
                                 </thead>
                                 <tbody>
                                     {#each groupTwins as twin, item_index (item_index)}
-                                        {@const allLabels = [
+                                        {const allLabels = $derived([
                                             ...upstream_labels_for(twin['$dtId']),
                                             ...rules_labels_for(twin['$dtId'])
-                                        ]}
-                                        {@const rowBg =
-                                            allLabels.length > 0
+                                        ])}
+                                        {const rowBg = $derived(allLabels.length > 0
                                                 ? badge_color(
                                                       allLabels[0].label,
                                                       allLabels[0].source
                                                   ) + '22'
-                                                : ''}
+                                                : '')}
                                         <tr
                                             style={rowBg
                                                 ? `background:${rowBg}; cursor:pointer;`
@@ -986,7 +984,7 @@
             </div>
 
             {#if detailTwinId}
-                {@const detailTwin = twins.find((t) => t['$dtId'] === detailTwinId)}
+                {const detailTwin = $derived(twins.find((t) => t['$dtId'] === detailTwinId))}
                 {#if detailTwin}
                     <div
                         style="border:1px solid #dee2e6; border-radius:4px; padding:0.75em; margin-top:0.5em; background:white; font-size:0.82em;"

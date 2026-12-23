@@ -2,6 +2,7 @@
     import {Recipe} from "$lib/recipe";
     import {flip} from "svelte/animate";
     import {dndzone} from "svelte-dnd-action";
+    import {fromAction} from "svelte/attachments";
     import {recipe} from "$lib/stores";
     import {reactive_options, settings, ui} from "$lib/state.svelte";
     import {Badge, Button, ButtonGroup, Card, CardBody, CardHeader, CardTitle, Icon, Input, InputGroup} from "$lib/ui";
@@ -336,6 +337,7 @@
                         {#snippet value()}
                             <div>
                                 <p>Copy the recipe URL in the clipboard.</p>
+                                <p>The recipe also runs in a terminal, with Node: <code>npx asp-chef '&lt;recipe URL&gt;'</code></p>
                                 <p>Keybinding: <code>C</code></p>
                             </div>
                         {/snippet}
@@ -360,9 +362,9 @@
         </CardTitle>
     </CardHeader>
     <CardBody class="p-0" style="background-color: lightgray;">
-        <section style="padding-bottom: 20em;" use:dndzone="{{items, dragDisabled, flipDurationMs}}" onconsider={handleDndConsider} onfinalize={handleDndFinalize}>
+        <section style="padding-bottom: 20em;" {@attach fromAction(dndzone, () => ({items, dragDisabled, flipDurationMs}))} onconsider={handleDndConsider} onfinalize={handleDndFinalize}>
             {#each items as item, index (item.id)}
-                <div animate:flip="{{duration: flipDurationMs}}" class:mt-1={ui.show_ingredient_headers && !item.options.hide_header}>
+                <div animate:flip="{{duration: flipDurationMs}}" class={{'mt-1': ui.show_ingredient_headers && !item.options.hide_header}}>
                     {#if Recipe.is_remote_javascript_operation(item.operation)}
                         <Javascript remote_name={item.operation} id={item.id} bind:options={() => reactive_options(item.options), (options) => Recipe.edit_operation(item.id, index, options)} {index} add_to_recipe={undefined} keybinding={undefined} />
                     {:else if Recipe.is_remote_recipe_operation(item.operation)}

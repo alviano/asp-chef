@@ -80,11 +80,44 @@ jobs:
           path: test-results/
           retention-days: 7
 
+  # the same tests in the other browsers, on the production build (Safari's engine is WebKit)
+  browsers:
+    name: ${{ matrix.browser }} (${{ matrix.shard }}/3)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [firefox, webkit]
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps ${{ matrix.browser }}
+
+      - name: E2E tests
+        run: npm run test:browsers -- --project=${{ matrix.browser }} --shard=${{ matrix.shard }}/3
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-results-${{ matrix.browser }}-${{ matrix.shard }}
+          path: test-results/
+          retention-days: 7
+
   # the command line, as the npm package `asp-chef`. After changing the version in package.json (merged to master):
   #   git tag v1.25.0 && git push origin v1.25.0
   publish:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [checks, e2e]
+    needs: [checks, e2e, browsers]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: npm
@@ -99,8 +132,6 @@ jobs:
           node-version: 24
           registry-url: https://registry.npmjs.org
 
-      - run: npm install -g npm@latest    # trusted publishing needs npm >= 11.5.1
-
       - name: Check that the tag matches package.json
         run: |
           version=$(node -p 'require("./package.json").version')
@@ -112,6 +143,9 @@ jobs:
       - run: npm ci
 
       - run: npm run build:cli
+
+      # trusted publishing needs npm >= 11.5.1; after npm ci, as npm 12 refuses xlsx (its package is at a URL)
+      - run: npm install -g npm@latest
 
       - run: npm publish ./build-cli
 

@@ -172,9 +172,8 @@
         </div>
     {:else}
         <div
-            class="status-banner mb-2 p-2 text-center fw-bold"
-            class:status-valid={analysisData.issues.items.length === 0}
-            class:status-warning={analysisData.issues.items.length > 0}
+            class={['status-banner mb-2 p-2 text-center fw-bold',
+                analysisData.issues.items.length === 0 ? 'status-valid' : 'status-warning']}
         >
             {#if analysisData.issues.items.length === 0}
                 VALID — No design issues found
@@ -237,9 +236,7 @@
                             <td><code>{shortId(comm.to)}</code></td>
                             <td class="text-center">
                                 <span
-                                    class="badge"
-                                    class:bg-success={comm.hops === 1}
-                                    class:bg-warning={comm.hops > 1}>{comm.hops}</span
+                                    class={['badge', {'bg-success': comm.hops === 1, 'bg-warning': comm.hops > 1}]}>{comm.hops}</span
                                 >
                             </td>
                         </tr>
