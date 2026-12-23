@@ -172,9 +172,21 @@ with the options that the browser test sets through the UI, and `output` runs th
 add it to `tests/node/utils.ts` too. Tests that look at the page stay browser-only (`BROWSER_ONLY_TESTS`).
 The Node runner now adds errors to the output as the browser does (`context.error(error, result)`).
 
+## After the refactoring: one recipe engine (`refactor/shared-engine`)
+
+- `core/pipeline.ts` runs recipes everywhere: `run_recipe` (input text) and `run_ingredients` (models), with an
+  `apply` function and optional hooks (`aborted`, `starting`, `cached_output`, `computing`, `computed`). Errors that
+  stop a recipe are `RecipeError`s, with `where` (`Input`, `#2. Search Models`) and the original error as `cause`.
+- The browser (`Recipe.process`, also used by `/headless`) passes its cache of outputs, the processing index and
+  aborting as hooks, and turns a `RecipeError` into the "Unrecoverable Error in ..." model, as before. Node uses
+  `logic_apply(operations, context)`.
+- Nested recipes (`Recipe.logic.ts`) run their ingredients with the engine too (`context.run_ingredients`; short
+  links with `context.expand_short_link`), so they also work in Node. The component gets the URL and the
+  ingredients with `show_in_view`.
+- Parse CSV maps percentages to numbers again (`50%` is `real("0.5")`, decided by the owner).
+
 ## Open items
 
-- Open question for the owner: Parse CSV now keeps `50%` as the string `"50%"` (was `real("0.5")`).
 - Startup: markdown-it with highlight.js (0.9 MB, inside dumbo-svelte) and CodeMirror (0.4 MB) still load at
   startup; they could be loaded on use, as the large libraries of step 5b.
 - `tests/test.DTDLGenerate.ts` is flaky (passes on retry).
@@ -184,10 +196,7 @@ The Node runner now adds errors to the output as the browser does (`context.erro
 
 - In Node: MiniZinc (it imports its solver from a CDN when it runs, which Node refuses), Javascript operations (`run_javascript`), the clingo timeout,
   the remote clingo server. Operations that only show data do nothing (no UI), as in `/headless`.
-- `Recipe.process` in the browser does not use `core/pipeline.ts` yet (it has the cache of outputs, and the
-  processing index for the UI).
-- Not migrated (see step 2): Timer, Documentation, Recipe (nested recipes), the 2 preview AI assistants. A recipe
-  with a nested recipe fails in Node with "Unknown operation".
+- Not migrated (see step 2): Timer, Documentation, the 2 preview AI assistants (partly).
 
 ## Environment
 

@@ -289,6 +289,12 @@ export class TestRecipe {
         return this.ingredient('Generate CSV', { input_predicate, echo_input: echo, encode_predicate, separator });
     }
 
+    async recipe({
+        url = '',
+    } = {}) {
+        return this.ingredient('Recipe', { url });
+    }
+
     async encode_input({
         predicate = '__base64__',
         echo = false,

@@ -11,8 +11,8 @@ import { ClingoCalls, type ClingoRun } from '$lib/core/clingo';
 import { fetch_github_content } from '$lib/core/helpers';
 import { expand_mustache_queries } from '$lib/core/mustache';
 import type { OperationContext, OperationLogic } from '$lib/core/operation';
-import { type Operations, run_recipe } from '$lib/core/pipeline';
-import type { RecipeData } from '$lib/core/recipe_format';
+import { logic_apply, type Operations, run_ingredients, run_recipe } from '$lib/core/pipeline';
+import { expand_short_link, type Ingredient, type RecipeData } from '$lib/core/recipe_format';
 
 /** Where clingo.wasm is (by default, the one of the clingo-wasm package, as in the browser). */
 function default_wasm_path() {
@@ -97,10 +97,7 @@ export async function run_recipe_in_node(data: RecipeData, options: NodeRunnerOp
     };
     const notify = (message: string) => { notifications.push(message); };
 
-    const output = await run_recipe(data.recipe, data.input, data.encode_input, {
-        operations: options.operations,
-        clingo,
-        context: (index, ingredient): OperationContext => ({
+    const context = (index: number, ingredient: Ingredient): OperationContext => ({
             index,
             id: ingredient.id,
             show: async () => undefined,
@@ -133,8 +130,15 @@ export async function run_recipe_in_node(data: RecipeData, options: NodeRunnerOp
                 }
                 return key;
             },
-        }),
-    });
+            expand_short_link: (url) => expand_short_link(url, { fetch: node_fetch, github_api_token: config.github_api_token }),
+            // the ingredients of a nested recipe report their errors at this index
+            run_ingredients: (ingredients, input, progress) => run_ingredients(ingredients, input, {
+                apply: (_index, nested, models) => apply(index, nested, models),
+                hooks: { computed: (_index, _ingredient, output) => progress?.(output) },
+            }, () => index),
+        });
+    const apply = logic_apply(options.operations, context);
+    const output = await run_recipe(data.recipe, data.input, data.encode_input, { clingo, apply });
     return { output, errors, notifications };
 }
 

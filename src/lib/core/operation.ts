@@ -6,6 +6,7 @@
  * that it can run in unit tests and, later, outside the browser.
  */
 import type { Model } from '$lib/core/atoms';
+import type { Ingredient } from '$lib/core/recipe_format';
 
 export interface DefaultExtraOption {
     default: any;
@@ -97,6 +98,13 @@ export interface OperationContext {
     run_javascript(code: string, input: Model[], options: any): Promise<Model[]>;
     /** The API key for a server (e.g., of an LLM); in the browser, the user is asked before a stored key is used. */
     api_key(server: string): Promise<string>;
+    /** The full URL of a recipe, if `url` is a short link (fetched from GitHub); `url` otherwise. */
+    expand_short_link(url: string): Promise<string>;
+    /**
+     * Apply `ingredients` to `input`, as a recipe does (a nested recipe): errors of their operations are reported for
+     * this ingredient. `progress` receives the output of each applied ingredient.
+     */
+    run_ingredients(ingredients: Ingredient[], input: Model[], progress?: (output: Model[]) => void): Promise<Model[]>;
 }
 
 /** What a `Name.logic.ts` module exports. */

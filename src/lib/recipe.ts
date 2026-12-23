@@ -12,6 +12,7 @@ import {type Model, process_input} from "$lib/core/atoms";
 import {decode_recipe_json, encode_recipe_json, expand_short_link} from "$lib/core/recipe_format";
 import {LLMs} from "$lib/operations/@LLMs/llms";
 import {get_defaults, Option, type OperationContext, type OperationLogic} from "$lib/core/operation";
+import {RecipeError, run_ingredients, run_recipe} from "$lib/core/pipeline";
 
 // moved to $lib/core (no UI), re-exported for existing code
 export type {Atom, Model} from "$lib/core/atoms";
@@ -261,6 +262,12 @@ export class Recipe {
             invalidate_cached_output: () => this.invalidate_cached_output(index),
             run_javascript: (code, input, options) => Utils.worker_run(code, input, options),
             api_key: (server) => LLMs.access_api_key(server, Utils.ask),
+            expand_short_link: (url) => this.expand_if_short_link(url),
+            // the ingredients of a nested recipe report their errors at this index (no cache)
+            run_ingredients: (ingredients, input, progress) => run_ingredients(ingredients, input, {
+                apply: (_index, ingredient, models) => this.apply_operation_type(index, ingredient, models),
+                hooks: {computed: (_index, _ingredient, output) => progress?.(output)},
+            }, () => index),
         };
     }
 
@@ -621,34 +628,30 @@ export class Recipe {
         for (const id of [...this.pending_views.keys()].filter(id => !ids.has(id))) {
             this.pending_views.delete(id);  // removed ingredients
         }
-        let where = 'Input';
         ui.processing_index = -1;
         try {
-            let result = await this.process_input(input, encode_input);
-            for (const [index, ingredient] of this.recipe.entries()) {
-                if (this.aborted) {
-                    break;
-                }
-                where = `#${index + 1}. ${ingredient.operation}`;
-                ui.processing_index = index;
-                if (!this.uncachable_operations_types.has(ingredient.operation) && this.cached_output[index] !== undefined) {
-                    result = ingredient.options.apply ? this.cached_output[index] : result;
-                } else {
-                    this.set_errors_at_index(index, undefined);
-                    if (ingredient.options.apply) {
-                        this.cached_output[index + 1] = undefined;
-                        this.cached_output[index] = result = await Recipe.apply_operation_type(index, ingredient, result);
-                    }
-                }
-                if (ingredient.options.stop) {
-                    break;
-                }
-            }
-            return result;
+            return await run_recipe(this.recipe, input, encode_input, {
+                clingo: Utils,
+                apply: (index, ingredient, models) => this.apply_operation_type(index, ingredient, models),
+                hooks: {
+                    aborted: () => this.aborted,
+                    starting: (index) => { ui.processing_index = index; },
+                    cached_output: (index, ingredient) => this.uncachable_operations_types.has(ingredient.operation) ?
+                        undefined : this.cached_output[index],
+                    computing: (index, ingredient) => {
+                        this.set_errors_at_index(index, undefined);
+                        if (ingredient.options.apply) {
+                            this.cached_output[index + 1] = undefined;
+                        }
+                    },
+                    computed: (index, _ingredient, output) => { this.cached_output[index] = output; },
+                },
+            });
         } catch (error) {
+            const where = error instanceof RecipeError ? error.where : 'Input';
             return [[
                 { str: `Unrecoverable Error in ${where}` },
-                { str: error },
+                { str: error instanceof RecipeError ? error.cause : error },
             ]];
         } finally {
             ui.processing_index = this.recipe.length;

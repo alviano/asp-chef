@@ -3,7 +3,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { Base64 } from 'js-base64';
 import { get_defaults } from '$lib/core/operation';
-import { compress, decode_recipe_hash, type Ingredient, type RecipeData } from '$lib/core/recipe_format';
+import { compress, decode_recipe_hash, encode_recipe_json, type Ingredient, type RecipeData } from '$lib/core/recipe_format';
 import { format_decoded_models, format_models } from '$lib/core/pipeline';
 import { type LoadedOperations, load_operations, node_clingo_run, run_recipe_in_node } from '$lib/node/runner';
 import type { ClingoRun } from '$lib/core/clingo';
@@ -72,6 +72,25 @@ describe('Node runner', () => {
     it('fails on unknown operations', async () => {
         await expect(run([{id: 'x', operation: 'No Such Operation', options: {apply: true}}])).rejects
             .toThrow('Unknown operation: No Such Operation');
+    });
+
+    it('runs nested recipes, with renamed predicates', async () => {
+        const nested = 'https://asp-chef.alviano.net/#' + encode_recipe_json({
+            recipe: [ingredient('Search Models', {rules: 'out(X) :- in(X).'}), ingredient('Select Predicates', {predicates: ['out']})],
+        });
+        const report = await run([ingredient('Recipe', {url: nested, predicate_mapping: [['in', 'a']]})], 'a(1). a(2).');
+        expect(report.errors).toEqual([]);
+        expect(format_models(report.output)).toBe('out(1).\nout(2).');
+    });
+
+    it('stops a nested recipe at its errors, keeping the output so far', async () => {
+        const nested = 'https://asp-chef.alviano.net/#' + encode_recipe_json({
+            recipe: [ingredient('Search Models', {rules: 'b :- a.'}), {id: 'x', operation: 'No Such Operation', options: {apply: true}}],
+        });
+        const report = await run([ingredient('Recipe', {url: nested})], 'a.');
+        expect(report.errors).toEqual(['#1. Recipe: Unknown operation: No Such Operation']);
+        // as in the browser: the output so far, and the error as a model
+        expect(format_models(report.output)).toBe('a.\nb.\n§\nError: Unknown operation: No Such Operation.');
     });
 
     it('runs a recipe from a link', async () => {
