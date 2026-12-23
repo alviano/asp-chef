@@ -31,7 +31,7 @@
         try {
             const content = Base64.decode(atom.string);
             const expanded_content = await Utils.expand_mustache_queries(part, content, index, multistage);
-            const configuration = Utils.parse_relaxed_json(expanded_content);
+            const configuration = await Utils.parse_relaxed_json(expanded_content);
             canvas = new Canvas(chart);
             await canvas.loadFromJSON({ objects: configuration.objects });
             if (configuration.dimensions !== undefined) {

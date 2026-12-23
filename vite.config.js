@@ -3,6 +3,7 @@ import tailwindcss from '@tailwindcss/vite';
 import { svelteTesting } from '@testing-library/svelte/vite';
 import { defineConfig } from 'vite';
 import { fileURLToPath } from 'node:url';
+import { pegjs } from './pegjs.vite.js';
 
 // The browser tests (tests/test.*.ts) also run in Node, with the recipe run by the Node runner: these files stand in for
 // '@playwright/test' and tests/utils.js. Tests that look at the page itself stay in the browser only.
@@ -35,7 +36,7 @@ const config = defineConfig(({ command, mode }) => {
     const isProduction = command === 'build';
 
     return {
-        plugins: [tailwindcss(), sveltekit(), svelteTesting()],
+        plugins: [pegjs(), tailwindcss(), sveltekit(), svelteTesting()],
         optimizeDeps: {
             exclude: isProduction ? ['swipl-wasm'] : [],
         },

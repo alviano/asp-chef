@@ -6,7 +6,6 @@ import {settings, snapshot, ui} from "$lib/state.svelte";
 import {consts} from "$lib/consts";
 import {v4 as uuidv4} from 'uuid';
 import {Base64} from "js-base64";
-import { dump } from 'js-yaml';
 
 import {type Model, process_input} from "$lib/core/atoms";
 import {decode_recipe_json, encode_recipe_json, expand_short_link} from "$lib/core/recipe_format";
@@ -310,7 +309,7 @@ export class Recipe {
         if (default_extra_options) {
             res += `\n\n### Default Extra Options\n\n\`\`\`json\n${JSON.stringify(this._operation_default_extra_options.get(this.operation_type_filename(operation)), null, 2)}\n\`\`\``;
         }
-        return markdown ? res : Utils.render_markdown(res);
+        return markdown ? res : await Utils.render_markdown_async(res);
     }
 
     static operation_type_filename(operation: string) : string {
@@ -547,7 +546,8 @@ export class Recipe {
         return JSON.stringify(this.recipe.slice(start, how_many === 0 ? undefined : start + how_many));
     }
 
-        static ingredients_to_yaml(start: number, how_many = 0) {
+        static async ingredients_to_yaml(start: number, how_many = 0) {
+        const { dump } = await import('js-yaml');  // loaded on use
                 const map_fun = (ingredient: any) => {
                         const options = structuredClone(ingredient.options);
                         delete options['stop'];

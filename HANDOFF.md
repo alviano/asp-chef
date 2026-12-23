@@ -185,10 +185,32 @@ The Node runner now adds errors to the output as the browser does (`context.erro
   ingredients with `show_in_view`.
 - Parse CSV maps percentages to numbers again (`50%` is `real("0.5")`, decided by the owner).
 
+## Startup speed (`refactor/startup-speed`)
+
+Measured as in step 5b (median of 5):
+
+| | before | after |
+|---|---|---|
+| startup (operations listed) | 0.90 s | 0.69 s |
+| JavaScript at startup | 1.6 MB | 1.0 MB (with the preload of Markdown, which starts at the end of startup) |
+| `/headless`, Aquarium recipe | 1.27 s | 0.71 s |
+| large recipe (Fortress) in the app | 0.30 s | 0.26 s |
+
+- `Utils` no longer extends dumbo-svelte's `Utils`, which bundled all of dumbo's helpers: it imports them from
+  their modules (`dumbo-svelte/dialogs`, `/misc`, `/compress`). Don't import dumbo's `Utils` again.
+- Markdown (markdown-it, highlight.js, DOMPurify: `dumbo-svelte/markdown`) is loaded by `$lib/markdown.svelte.ts`
+  on first use, and preloaded once the operations are loaded. `Utils.render_markdown` stays synchronous for
+  templates: it gives `''` until the module is loaded, then templates render again (the module is a `$state`).
+  Code outside templates awaits `Utils.render_markdown_async` (`Recipe.operation_doc`, the Markdown operation).
+- The grammars of atoms and Mustache queries are in `src/lib/core/*.pegjs`, compiled at build time by
+  `pegjs.vite.js` (a Vite plugin, also in the CLI config): pegjs is not shipped, and no parser is generated at
+  startup. Edit the `.pegjs` files (`§` is `consts.SYMBOLS.MODELS_SEPARATOR`, written literally).
+- Loaded on use: really-relaxed-json (`parse_relaxed_json` is now async), js-yaml (`Utils.download` and
+  `Recipe.ingredients_to_yaml` are now async). lodash is imported per function (`lodash/sortBy`).
+- CodeMirror (0.4 MB) still loads at startup: the input panel shows an editor at once.
+
 ## Open items
 
-- Startup: markdown-it with highlight.js (0.9 MB, inside dumbo-svelte) and CodeMirror (0.4 MB) still load at
-  startup; they could be loaded on use, as the large libraries of step 5b.
 - `tests/test.DTDLGenerate.ts` is flaky (passes on retry).
 - Lint: 0 errors, ~580 warnings.
 

@@ -3,7 +3,11 @@ import { BROWSER_CACHE_POLICY_VALUES, fetch_github_content, lua_lib, lua_lib_exp
 import { ClingoCalls } from '$lib/core/clingo';
 import { MustacheEngine, expand_mustache_queries } from '$lib/core/mustache';
 import { type Atom, type Model, is_valid_predicate, parse_atom, parse_atoms, predicates, rename_predicate } from '$lib/core/atoms';
-import { DOMPurifyConfig, Utils as BaseUtils } from 'dumbo-svelte';
+// dumbo-svelte's helpers, from their modules: its `Utils` class would bundle all of them (Markdown included) at startup
+import { show_alert, show_confirm, snackbar } from 'dumbo-svelte/dialogs';
+import { abbreviate, add_copy_button, delay } from 'dumbo-svelte/misc';
+import { uncompress } from 'dumbo-svelte/compress';
+import { dom_purify, render_inline_markdown, render_markdown, render_markdown_async } from '$lib/markdown.svelte';
 import AsyncLock from 'async-lock';
 // import {run} from 'clingo-wasm'
 import ClingoWorker from '$lib/clingo.worker?worker';
@@ -11,9 +15,6 @@ import JavascriptWorker from '$lib/javascript.worker?worker';
 import {settings, ui} from "$lib/state.svelte";
 import { Base64 } from 'js-base64';
 import { v4 as uuidv4 } from 'uuid';
-import yaml from 'js-yaml';
-
-const dom_purify_config = new DOMPurifyConfig(consts);
 
 
 const originalConsole = {
@@ -23,7 +24,14 @@ const originalConsole = {
     error: console.error
 };
 
-export class Utils extends BaseUtils {
+export class Utils {
+    static snackbar = snackbar;
+    static confirm = show_confirm;
+    static alert = show_alert;
+    static delay = delay;
+    static uncompress = uncompress;
+    static abbreviate = abbreviate;
+
     private static _clingo_timeout = 5;
     private static _clingo_reject = null;
     private static _clingo_lock = new AsyncLock();
@@ -49,20 +57,26 @@ export class Utils extends BaseUtils {
         this._browser_cache_policy = value;
     }
 
+    /** Markdown to sanitized HTML: '' while the Markdown module loads (templates are updated when it is ready). */
     static render_markdown(content: string) {
-        return BaseUtils.render_markdown(content, dom_purify_config);
+        return render_markdown(content);
+    }
+
+    /** Markdown to sanitized HTML, loading the Markdown module if needed (for code outside templates). */
+    static render_markdown_async(content: string) {
+        return render_markdown_async(content);
     }
 
     static render_inline_markdown(content: string) {
-        return BaseUtils.render_inline_markdown(content, dom_purify_config);
+        return render_inline_markdown(content);
     }
 
     static dom_purify(content: string) {
-        return BaseUtils.dom_purify(content, dom_purify_config);
+        return dom_purify(content);
     }
 
     static add_copy_button(pre) {
-        BaseUtils.add_copy_button(pre);
+        add_copy_button(pre);
         pre.addEventListener('scroll', (_) => {
             if (pre.scrollLeft === 0) {
                 pre.classList.remove('scroll');
@@ -371,8 +385,8 @@ export class Utils extends BaseUtils {
         return uuidv4().replaceAll('-', '_');
     }
 
-    static parse_relaxed_json(str: string) {
-        return parse_relaxed_json(str);
+    static async parse_relaxed_json(str: string) {
+        return await parse_relaxed_json(str);
     }
 
     static lua_lib() {
@@ -500,7 +514,7 @@ export class Utils extends BaseUtils {
         };
     }
 
-    static download(obj, filename) {
+    static async download(obj, filename) {
         let dataStr = '';
         let type = filename.endsWith('.json') ? 'json' : 'yaml';
 
@@ -508,6 +522,7 @@ export class Utils extends BaseUtils {
             dataStr =
                 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(obj, null, 2));
         } else {
+            const yaml = await import('js-yaml');  // loaded on use
             const yamlData = yaml.dump(obj);
             dataStr = 'data:text/yaml;charset=utf-8,' + encodeURIComponent(yamlData);
         }

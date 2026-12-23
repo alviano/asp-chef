@@ -33,7 +33,7 @@ export async function apply(input: Model[], options: any, context: OperationCont
             }
             const content = Base64.decode(atom.terms[0].string);
             const expanded_content = await context.expand_mustache_queries(model, content, options.multistage);
-            const configuration = parse_relaxed_json(expanded_content);
+            const configuration = await parse_relaxed_json(expanded_content);
             await confetti(configuration);
         }
     }

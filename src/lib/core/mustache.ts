@@ -1,92 +1,11 @@
 // The Mustache queries of ASP Chef ({{ ... }} in Markdown, charts, prompts, ...): each query is answered by clingo
 // on the atoms of a model. Moved from utils.ts (no UI): the code is unchanged, the environment is injected.
-import { default as peg } from 'pegjs';
-import _ from 'lodash';
+import orderBy from 'lodash/orderBy';
 import { Base64 } from 'js-base64';
 import { JSONPath } from 'jsonpath-plus';
+import MUSTACHE_PARSER from './mustache.pegjs';  // the grammar, compiled at build time
 import { type Model, parse_atoms } from '$lib/core/atoms';
 import type { Clingo } from '$lib/core/operation';
-
-const MUSTACHE_GRAMMAR = `
-Start
-  = content:Content* { return { type: "Program", body: content } }
-
-Content
-  = MustacheReset
-  / MustachePersistent
-  / FString
-  / MultilineString
-  / MustacheExpression
-  / MustacheQuery
-  / LiteralContent
-  
-MustacheReset
-  = "{{-}}" { return { type: "Reset" } }
-
-MustachePersistent
-  = "{{" mode:[*+] asp:AspContent "}}" { 
-      return { type: "Persistent", mode: mode, code: asp } 
-  }
-
-MustacheExpression
-  = "{{=" left:MustacheTerms ":"? right:AspContent? "}}" { 
-      return { type: "Expression", terms: left, code: right } 
-  }
-
-MustacheQuery
-  = "{{" asp:AspContent "}}" { 
-      return { type: "Query", code: asp } 
-  }
-
-MustacheTerms
-  = parts:(FString / MultilineString / MustacheExpression / QuotedString / TermText)* { return parts }
-
-AspContent
-  = parts:(FString / MultilineString / MustacheExpression / AspText)* { return parts }
-
-QuotedString
-  = val:$('"' ('\\\\' . / !'"' .)* '"') { return { type: "Text", value: val } }
-  / val:$("'" ('\\\\' . / !"'" .)* "'") { return { type: "Text", value: val } }
-
-TermText
-  = val:$( (!":" !"}}" !"{{" !'"' !"'" .)+ ) { return { type: "Text", value: val } }
-
-AspText
-  = val:$( (!"}}" !"{{" .)+ ) { return { type: "Text", value: val } }
-
-FString
-  = '{{f"' parts:FStringBody '"}}'  { return { type: "FString", parts: parts } }
-
-FStringBody
-  = parts:(FStringInterpolation / FStringLiteral / FString)* { return parts }
-
-FStringInterpolation
-  = "\${" v:VarName fmt:FormatSpecifier? "}" {
-      return { type: "Variable", name: v, format: fmt || "%s" }
-  }
-
-FStringLiteral
-  = val:$( (!"\${" !'"}}' !'{{f"' .)+ ) { return { type: "Literal", value: val } }
-
-VarName 
-  = name:$([^:}]+) { return name.trim() }
-
-FormatSpecifier 
-  = ":" fmt:$([%a-zA-Z0-9.]+) { return fmt }
-
-MultilineString
-  = '{{"' val:$( (!'"}}'  .)* ) '"}}'  { return { type: "MultilineString", value: val } }
-
-LiteralContent
-  = val:$( (!"{{" .)+ ) { return { type: "Text", value: val } }
-`;
-
-// generated on first use: recipes without Mustache queries don't need it
-let mustache_parser = null;
-function MUSTACHE_PARSER() {
-    mustache_parser ??= peg.generate(MUSTACHE_GRAMMAR);
-    return mustache_parser;
-}
 
 export class MustacheEngine {
     constructor(
@@ -121,7 +40,7 @@ export class MustacheEngine {
     async __process_mustache(part, message, index) {
         let ast;
         try {
-            ast = MUSTACHE_PARSER().parse(message);
+            ast = MUSTACHE_PARSER.parse(message);
         } catch (e) {
             throw new Error(`#${index}. Parse Error: ${e.message}`);
         }
@@ -335,7 +254,7 @@ export class MustacheEngine {
                     }
                 };
             });
-            output_atoms = _.orderBy(
+            output_atoms = orderBy(
                 output_atoms,
                 comparator,
                 terms.map((sort_index) => (sort_index > 0 ? 'asc' : 'desc'))
@@ -430,7 +349,7 @@ export class MustacheEngine {
         });
 
         // sort atoms
-        output_atoms = _.orderBy(output_atoms, [
+        output_atoms = orderBy(output_atoms, [
             (atom) => {
                 if (atom.predicate === 'th') {
                     return 0;

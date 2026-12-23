@@ -28,7 +28,7 @@
         try {
             const content = Base64.decode(atom.string);
             const expanded_content = await Utils.expand_mustache_queries(part, content, index, multistage);
-            const configuration = Utils.parse_relaxed_json(expanded_content);
+            const configuration = await Utils.parse_relaxed_json(expanded_content);
             await (new ApexCharts(chart, configuration)).render();
         } catch (err) {
             Utils.snackbar(`#${index + 1}. ApexCharts: ${err}`);

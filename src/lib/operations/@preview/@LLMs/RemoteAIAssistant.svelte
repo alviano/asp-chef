@@ -82,7 +82,7 @@
         isGenerating = true;
         abortController = new AbortController();
 
-        const context_prompt = cl.prepareContext(options, index);
+        const context_prompt = await cl.prepareContext(options, index);
 
         messages = [...messages, { role: "assistant", content: "", showThinking: false }];
 

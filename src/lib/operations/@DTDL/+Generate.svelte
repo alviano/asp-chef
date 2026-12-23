@@ -305,7 +305,7 @@ Extract only what is explicitly mentioned. Do not add extra features.`;
 
         let extracted;
         try {
-            extracted = Utils.parse_relaxed_json(jsonString);
+            extracted = await Utils.parse_relaxed_json(jsonString);
         } catch (relaxedError) {
             try {
                 extracted = JSON.parse(jsonString);
@@ -506,7 +506,7 @@ ${constraints}`;
         let dtdlJSON;
         try {
 
-            dtdlJSON = Utils.parse_relaxed_json(jsonString);
+            dtdlJSON = await Utils.parse_relaxed_json(jsonString);
         } catch (relaxedError) {
 
             try {

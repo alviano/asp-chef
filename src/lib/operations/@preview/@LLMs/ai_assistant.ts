@@ -246,7 +246,7 @@ export const AIAssistantUtils = {
                 };
             },
 
-            prepareContext(options, index) {
+            async prepareContext(options, index) {
                 const numIngredients =
                     options.context_ingredients === 0
                         ? index

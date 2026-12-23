@@ -73,7 +73,7 @@ async function generate_images(context, configuration_atom, index, part, multist
     try {
         const content = Base64.decode(atom.string);
         const expanded_content = await context.expand_mustache_queries(part, content, multistage);
-        const configuration = parse_relaxed_json(expanded_content);
+        const configuration = await parse_relaxed_json(expanded_content);
         const prompt = configuration.workflow || configuration;
         const save_image_websocket_node_ids = get_save_image_websocket_node_ids(prompt);
         const server = configuration.server || DEFAULT_SERVER;

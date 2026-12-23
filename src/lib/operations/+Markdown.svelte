@@ -33,7 +33,7 @@
         try {
             const content = Base64.decode(atom.string);
             const expanded_content = await Utils.expand_mustache_queries(part, content, index, multistage);
-            output_div.innerHTML = Utils.render_markdown(expanded_content);  // render_markdown sanifies the content
+            output_div.innerHTML = await Utils.render_markdown_async(expanded_content);  // render_markdown sanifies the content
         } catch (err) {
             Utils.snackbar(`#${index + 1}. Markdown: ${err}`);
         }

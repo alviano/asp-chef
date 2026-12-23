@@ -8,6 +8,7 @@
     import {settings, ui} from "$lib/state.svelte";
     import RecipePanel from "$lib/RecipePanel.svelte";
     import {onDestroy, onMount, untrack} from "svelte";
+    import {load_markdown} from "$lib/markdown.svelte";
     import {Utils} from "$lib/utils";
     import AsyncLock from "async-lock";
     import {keydown} from "dumbo-svelte";
@@ -194,6 +195,8 @@
         loading_operation_components.files = [];
 
         reload_recipe();
+        // Markdown is not needed to start: load it now, before the user hovers on help or adds a Markdown ingredient
+        setTimeout(() => load_markdown(), 0);
         recipe_unsubscribe = recipe.subscribe(async () => {
             await update_url(ui.recipe_input, ui.encode_input, ui.decode_output);
             await delayed_process(ui.recipe_input, ui.encode_input, ui.decode_output, ui.pause_baking);

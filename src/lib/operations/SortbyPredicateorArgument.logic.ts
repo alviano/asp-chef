@@ -1,6 +1,6 @@
 import {Option, type OperationContext} from "$lib/core/operation";
 import {type Model} from "$lib/core/atoms";
-import _ from 'lodash';
+import sortBy from 'lodash/sortBy';
 
 export const operation = "Sort by Predicate or Argument";
 export const default_extra_options = {
@@ -25,7 +25,7 @@ export async function apply(input: Model[], options: any, context: OperationCont
             }
         }];
     const mapper = options.descending ?
-        model => _.sortBy(model, comparator).reverse() :
-        model => _.sortBy(model, comparator);
+        model => sortBy(model, comparator).reverse() :
+        model => sortBy(model, comparator);
     return input.map(mapper);
 }
