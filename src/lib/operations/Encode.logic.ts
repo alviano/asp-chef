@@ -1,9 +1,6 @@
 import {Option, type OperationContext} from "$lib/core/operation";
 import {type Model, parse_atom} from "$lib/core/atoms";
 import {Base64} from "js-base64";
-import { json } from '@codemirror/lang-json';
-import { python } from '@codemirror/lang-python';
-import { javascript } from '@codemirror/lang-javascript';
 
 export const operation = "Encode";
 export const default_extra_options = {
@@ -12,12 +9,6 @@ export const default_extra_options = {
     content: Option('', "Content to encode", "string"),
     language: Option('', "Language of the content (for syntax highlighting)", "string"),
 };
-
-export const languages = new Map();
-languages.set('', null);
-languages.set('JavaScript', javascript());
-languages.set('JSON', json());
-languages.set('Python', python());
 
 export async function apply(input: Model[], options: any, context: OperationContext): Promise<Model[]> {
     const content = Base64.encode(options.content);

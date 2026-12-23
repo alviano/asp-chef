@@ -14,8 +14,9 @@ learned during the migration: read it before changing components.
 Separate the logic of each operation from its UI first, then adopt dumbo-svelte 1.0 on top. One branch per step,
 each based on the previous one:
 
-1. `refactor/operation-logic` (current): infrastructure, and 5 pilot operations with unit tests.
-2. Migrate the other operations (mechanical for most; see "Special cases" below).
+1. `refactor/operation-logic`: infrastructure, and 5 pilot operations with unit tests.
+2. Migrate the other operations: `refactor/operation-logic-2` (111 operations, with a script) and
+   `refactor/operation-logic-3` (current: 14 more by hand, parallel loading, Encode). See "Step 2" below.
 3. Lazy loading of the UI: the pipeline (and `/headless`) needs only `*.logic.ts`.
 4. Node/CLI runner: recipe URL + input → output, with clingo-wasm in Node.
 5. Versioned recipe format, with migrations, so that old links keep working.
@@ -57,19 +58,32 @@ Open question for the owner: Parse CSV now keeps `50%` as the string `"50%"` (wa
    `onMount(() => { if (id !== undefined) return Recipe.show_in_view(id, f); })`.
 4. Add `Name.logic.test.ts`.
 
-## Special cases for step 2
+## Step 2: what is in place
 
-The context needs new parts for these (found by scanning the module scripts):
+- 130 operations have their logic in `Name.logic.ts`. Not migrated (they register their callback in the `.svelte` as
+  before, which still works): `Timer` (re-runs the recipe by editing it), `Documentation` (reads the registry of
+  operations), `Recipe` (nested recipes: needs a pipeline runner in core, step 4), and the previews
+  `@preview/@LLMs/LocalAIAssistant`, `@preview/@LLMs/RemoteAIAssistant` (they register from their component).
+- The context also has: `notify`, more `clingo` calls, `config` (clingo timeout and options, cache policy,
+  `remote_uuid`, `github_api_token`), `store`, `expand_mustache_queries`, `fetch_github_content`,
+  `invalidate_cached_output`, `run_javascript`; `show(...data)` returns what the view returns (Image Capture);
+  `uncachable` exported by the logic. `process_input` and the cache policies are in core.
+- Helpers of a logic module that need the environment take `context` as first parameter. A component that calls
+  such a helper must pass `Recipe.operation_context(index, id)` (Graph): calls from plain-JS components are not
+  checked for the number of arguments.
+- ESLint forbids, in logic: UI imports (also `@codemirror/*`), `$lib/recipe|utils|state.svelte`, workers, and the
+  globals `window`, `document`, `localStorage`, `sessionStorage`, `navigator`, `location`.
+- Operations are loaded with their logic in parallel (loading logic first made the startup slower, and
+  `tests/test.OptionEdits.ts` time out after a reload: its `reload` now waits for the ingredient).
 
-- Svelte/UI imports in the module script (6): `@dumbo/Casper`, `@dumbo/Pasta`, `@dumbo/PyQASP`, `@opa/OpaEval`,
-  `@preview/@LLMs/LocalAIAssistant`, `@preview/@LLMs/RemoteAIAssistant`.
-- Uncachable operations that change clingo or HTTP settings (7): `InvalidateCache`, `SetConfiguration`,
-  `SetHTTPCachePolicy`, `SetOptimizationStrategy`, `SetSATPreprocessing`, `SetTransformationofExtendedRules`, `Timer`
-  (a `context.config` for clingo options, timeout and cache policy).
-- `Recipe` internals (7): `DecodeInput` (`process_input`), `Documentation` (`operation_doc`, `operations`),
-  `InvalidateCache`, `Recipe` (nested recipes), `Restore`/`Store` (a `context.store`), `Timer`.
-- Other module-level state shared with the UI (7): `@DTDL/Instances`, `Encode`, `GenerateCSV`, `Graph`,
-  `Keybinding`, `Timer`, `UnreifyProgram`.
+## Known gaps (for step 4, the Node runner)
+
+- 14 logic modules import helper modules that still use the UI side: `@dumbo/dumbo.ts` and `@opa/opa.ts`
+  (`settings.server_url`, `Utils.browser_cache_policy`, `Utils.parse_atom`), `@LLMs/llms.ts` (`Utils.confirm`
+  before using a stored API key), `@DTDL/dtdl.ts` (`Utils.parse_relaxed_json`, now in core). They work in the
+  browser; for Node, the server URL and API keys must come from the context.
+- `expand_mustache_queries` and `fetch_github_content` are still implemented in `Utils` (the context delegates to
+  them): the Mustache engine must move to core for Node.
 
 ## Environment
 
@@ -94,5 +108,7 @@ The context needs new parts for these (found by scanning the module scripts):
 ## Working agreements with the owner
 
 - Commit only when asked; one branch per step, based on the previous one.
+- `master` has a fix the refactor branches don't have (`7f93fbe`: Node 24 on Netlify, `VITE_DOMAIN` in CI): merge
+  `master` into the last branch before merging it back.
 - Never commit `static/js_ATTEMPT_TO_CHANGE_CLINGO/` (an untracked experiment of the owner).
 - Don't stop a dev server you didn't start.

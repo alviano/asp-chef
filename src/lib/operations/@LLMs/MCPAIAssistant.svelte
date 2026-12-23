@@ -1,24 +1,13 @@
-<script module lang="ts">
-    import { Option, Recipe } from '$lib/recipe';
+<script module>
+    // the logic of the operation is in MCPAIAssistant.logic.ts
+    import * as logic from "./MCPAIAssistant.logic";
 
-    const operation = '@LLMs/MCP AI Assistant';
-
-    export const default_extra_options = {
-        server_url: Option('http://localhost:8100', 'MCP Server base URL', 'string'),
-        auto_reconnect: Option(true, 'Auto-reconnect on disconnect', 'boolean'),
-        context_ingredients: Option(
-            0,
-            'Number of previous operations to include as context (0 for all)',
-            'number'
-        )
-    };
-
-    Recipe.register_operation_type(operation, async (input, _options, _index, _id) => {
-        return input;
-    });
+    const operation = logic.operation;
+    export const default_extra_options = logic.default_extra_options;
 </script>
 
 <script lang="ts">
+    import {Recipe} from "$lib/recipe";
     import { Button, Badge, Input, InputGroup, InputGroupText, Collapse } from '@sveltestrap/sveltestrap';
     import Operation from '$lib/Operation.svelte';
     import { onDestroy, untrack } from 'svelte';

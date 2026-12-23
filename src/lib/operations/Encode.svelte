@@ -4,7 +4,17 @@
 
     const operation = logic.operation;
     export const default_extra_options = logic.default_extra_options;
-    const languages = logic.languages;
+
+    // editor languages (UI only)
+    import { json } from '@codemirror/lang-json';
+    import { python } from '@codemirror/lang-python';
+    import { javascript } from '@codemirror/lang-javascript';
+
+    const languages = new Map();
+    languages.set('', null);
+    languages.set('JavaScript', javascript());
+    languages.set('JSON', json());
+    languages.set('Python', python());
 </script>
 
 <script>

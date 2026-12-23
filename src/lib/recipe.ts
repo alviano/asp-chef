@@ -7,7 +7,7 @@ import {v4 as uuidv4} from 'uuid';
 import {Base64} from "js-base64";
 import { dump } from 'js-yaml';
 
-import {type Model} from "$lib/core/atoms";
+import {type Model, process_input} from "$lib/core/atoms";
 import {get_defaults, Option, type OperationContext, type OperationLogic} from "$lib/core/operation";
 
 // moved to $lib/core (no UI), re-exported for existing code
@@ -68,9 +68,10 @@ export class Recipe {
     }
 
     static async load_operation_components(feedback = (processed, total, file, skip, error) => { /* empty */ }) {
-        // logic of operations (Name.logic.ts), registered before their components are loaded
+        // logic of operations (Name.logic.ts), loaded in parallel with the components (loading ends when both are done)
         const logic_modules = import.meta.glob<OperationLogic>('/src/lib/operations/**/*.logic.ts');
-        await Promise.all(Object.values(logic_modules).map(async load => this.register_operation_logic(await load())));
+        const logic_loaded = Promise.all(
+            Object.values(logic_modules).map(async load => this.register_operation_logic(await load())));
 
         const map = Object.entries(import.meta.glob([
           '/src/lib/operations/**/*.svelte',
@@ -96,7 +97,7 @@ export class Recipe {
                 }));
             }
         }
-        await Promise.all(promises);
+        await Promise.all([...promises, logic_loaded]);
 
         for (const [key, value] of [...this._remote_javascript_operations.entries()]) {
             let err = null;
@@ -190,7 +191,7 @@ export class Recipe {
             show: async (...data) => {
                 const view = this.views.get(id);
                 try {
-                    await view?.(...data);
+                    return await view?.(...data);
                 } catch (error) {
                     // as before the logic was separated: a failure of the UI does not stop the recipe
                     console.error(`#${index + 1}. view of the ingredient failed:`, error);
@@ -205,6 +206,8 @@ export class Recipe {
                 change_clingo_option: (key, value) => Utils.change_clingo_option(key, value),
                 get cache_policy() { return Utils.browser_cache_policy; },
                 set cache_policy(value) { Utils.browser_cache_policy = value; },
+                get remote_uuid() { return settings.clingo_remote_uuid; },
+                get github_api_token() { return localStorage.getItem('github-api-token'); },
             },
             fetch: (url, init = {}) => fetch(url, {cache: Utils.browser_cache_policy, ...init}),
             fetch_github_content: (url, predicate = null, url_is_public = false) =>
@@ -216,6 +219,7 @@ export class Recipe {
                 get: (key) => this.restore(key),
             },
             invalidate_cached_output: () => this.invalidate_cached_output(index),
+            run_javascript: (code, input, options) => Utils.worker_run(code, input, options),
         };
     }
 
@@ -742,15 +746,7 @@ export class Recipe {
     }
 
     static async process_input(input: string, encode: boolean) {
-        if (encode) {
-            return [[await Utils.parse_atom(`__base64__("${Base64.encode(input)}")`)]];
-        }
-        const res = [];
-        for (const part of input.split(consts.SYMBOLS.MODELS_SEPARATOR)) {
-            const atoms = await Utils.parse_answer_set(part);
-            res.push(atoms);
-        }
-        return res;
+        return process_input(Utils, input, encode);
     }
 
     static swap_operations(index_1: number, index_2: number) {

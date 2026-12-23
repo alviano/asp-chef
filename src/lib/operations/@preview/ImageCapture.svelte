@@ -1,32 +1,14 @@
 <script module>
-    import {Option, Recipe} from "$lib/recipe";
-    import {Utils} from "$lib/utils";
+    // the logic of the operation is in ImageCapture.logic.ts
+    import * as logic from "./ImageCapture.logic";
 
-    const operation = "@preview/Image Capture";
-    export const default_extra_options = {
-        crop_left: Option(null, "Number of pixels to crop from the left", "integer"),
-        crop_right: Option(null, "Number of pixels to crop from the right", "integer"),
-        crop_top: Option(null, "Number of pixels to crop from the top", "integer"),
-        crop_bottom: Option(null, "Number of pixels to crop from the bottom", "integer"),
-        output_predicate: Option('__png__', "Predicate to store the image", "predicate_name"),
-        auto_output: Option(0, "Delay (ms) to automatically store the image when the recipe is executed (0 to disable)", "integer"),
-    };
-
-    const listeners = new Map();
-
-    Recipe.register_operation_type(operation, async (input, options, index, id) => {
-        let output_png = null;
-        try {
-            output_png = await listeners.get(id)(input, options);
-        } catch (error) { /* component not mounted, possibly because of headless mode */ }
-        if (options.output_predicate && output_png) {
-            return input.map(model => [...model, Utils.parse_atom(`${options.output_predicate}("${output_png}")`)]);
-        }
-        return input;
-    });
+    const operation = logic.operation;
+    export const default_extra_options = logic.default_extra_options;
 </script>
 
 <script>
+    import {Recipe} from "$lib/recipe";
+    import {Utils} from "$lib/utils";
     import {Button, ButtonGroup, Input, InputGroup, InputGroupText} from "@sveltestrap/sveltestrap";
     import Operation from "$lib/Operation.svelte";
     import {onDestroy, onMount, tick} from "svelte";
@@ -89,7 +71,7 @@
     }
 
     onMount(() => {
-        listeners.set(id, async (input, options) => {
+        Recipe.show_in_view(id, async (input, options) => {
             if (options.auto_output) {
                 await Utils.delay(options.auto_output);
                 await tick();
@@ -100,7 +82,7 @@
     });
 
     onDestroy(() => {
-        listeners.delete(id);
+        Recipe.hide_view(id);
     });
 </script>
 

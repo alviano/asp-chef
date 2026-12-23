@@ -54,6 +54,10 @@ export interface Config {
     change_clingo_option(key: string, value: string): void;
     /** HTTP cache policy of `OperationContext.fetch`. */
     cache_policy: RequestCache;
+    /** Identifier of this client for the remote servers (clingo, dumbo, opa). */
+    readonly remote_uuid: string;
+    /** Token for the GitHub API, if the user gave one (raises the rate limit). */
+    readonly github_api_token: string | null;
 }
 
 export interface OperationContext {
@@ -65,8 +69,9 @@ export interface OperationContext {
      * Send data to the UI of the ingredient, if it is shown (e.g., the input, for the user to select predicates):
      * the arguments are passed to the function given to `Recipe.show_in_view`.
      * Nothing happens if there is no UI (e.g., headless mode).
+     * Returns what the UI returns (e.g., an image rendered from the input), undefined if there is no UI.
      */
-    show(...data: unknown[]): Promise<void>;
+    show(...data: unknown[]): Promise<any>;
     /** Report an error for the ingredient; if `result` is given, the error is also added to it as a model. */
     error(error: unknown, result?: Model[] | null): void;
     /** Show a short message to the user (a snackbar in the browser). */
@@ -86,6 +91,8 @@ export interface OperationContext {
     };
     /** Don't reuse the cached output of this ingredient and of the following ones in the next run. */
     invalidate_cached_output(): void;
+    /** Run JavaScript code (of a Javascript operation) on the input, isolated from the page (a web worker). */
+    run_javascript(code: string, input: Model[], options: any): Promise<Model[]>;
 }
 
 /** What a `Name.logic.ts` module exports. */

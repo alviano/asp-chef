@@ -1,54 +1,15 @@
 <script module>
-    import {Option, Recipe} from "$lib/recipe";
-    import {Utils} from "$lib/utils";
+    // the logic of the operation is in Javascript.logic.ts
+    import * as logic from "./Javascript.logic";
 
-    const operation = "Javascript";
-    export const default_extra_options = {
-        height: Option(500, "Height of the editor", "number"),
-        code: Option('', "Javascript code to execute", "string"),
-        options: {},
-    };
-
-    const TYPES = `
-bool
-color
-date
-datetime-local
-email
-month
-number
-password
-range
-search
-tel
-text
-time
-url
-week
-    `.trim().split('\n');
-
-    const listeners = new Map();
-
-    Recipe.register_operation_type(operation, async (input, options, index, id) => {
-        if (!options.code) {
-            return input;
-        }
-
-        try {
-            await listeners.get(id)();
-        } catch (error) { /* component not mounted, possibly because of headless mode */ }
-
-        try {
-            return await Utils.worker_run(options.code, input, options.options);
-        } catch (error) {
-            const res = [...input];
-            Recipe.set_errors_at_index(index, error, res);
-            return res;
-        }
-    });
+    const operation = logic.operation;
+    export const default_extra_options = logic.default_extra_options;
+    const TYPES = logic.TYPES;
 </script>
 
 <script>
+    import {Recipe} from "$lib/recipe";
+    import {Utils} from "$lib/utils";
     import {Button, Input, InputGroup, InputGroupText} from "@sveltestrap/sveltestrap";
     import Operation from "$lib/Operation.svelte";
     import CodeMirror from "$lib/CodeMirror.svelte";
@@ -123,13 +84,13 @@ week
                 edit();
             }
         } else {
-            listeners.set(id, listener);
+            Recipe.show_in_view(id, listener);
         }
     });
 
     onDestroy(() => {
         if (remote_name === undefined) {
-            listeners.set(id, null);
+            Recipe.hide_view(id);
         }
     });
 </script>

@@ -1,6 +1,6 @@
 import { default as peg } from 'pegjs';
 import { consts } from '$lib/consts';
-import { lua_lib, lua_lib_expression, lua_lib_string, parse_relaxed_json, public_url_github, public_url_github_from_jsDelivr, public_url_hack_md, split_with_limit } from '$lib/core/helpers';
+import { BROWSER_CACHE_POLICY_VALUES, lua_lib, lua_lib_expression, lua_lib_string, parse_relaxed_json, public_url_github, public_url_github_from_jsDelivr, public_url_hack_md, split_with_limit } from '$lib/core/helpers';
 import { type Atom, type Model, is_valid_predicate, parse_atom, parse_atoms, predicates, rename_predicate } from '$lib/core/atoms';
 import { DOMPurifyConfig, Utils as BaseUtils } from 'dumbo-svelte';
 import _ from 'lodash';
@@ -33,14 +33,7 @@ export class Utils extends BaseUtils {
     private static _browser_cache_policy: RequestCache = 'default';
     private static _worker = null;
 
-    private static _BROWSER_CACHE_POLICY_VALUES = {
-        default: 'Use cache if fresh, otherwise ask for changes',
-        'no-store': "Don't use or update cache",
-        reload: "Don't use cache, but update it",
-        'no-cache': 'Ask for changes',
-        'force-cache': 'Use cache if available',
-        'only-if-cached': 'Use cache if available, otherwise error'
-    };
+    private static _BROWSER_CACHE_POLICY_VALUES = BROWSER_CACHE_POLICY_VALUES;
 
     static get browser_cache_policy_values() {
         return { ...this._BROWSER_CACHE_POLICY_VALUES };

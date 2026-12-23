@@ -72,9 +72,14 @@ export default [
         files: ['src/lib/core/**/*.ts', 'src/lib/operations/**/*.logic.ts'],
         ignores: ['**/*.test.ts'],
         rules: {
+            'no-restricted-globals': ['error',
+                ...['window', 'document', 'localStorage', 'sessionStorage', 'navigator', 'location'].map(name => ({
+                    name, message: 'Logic must get the environment from its OperationContext.',
+                })),
+            ],
             'no-restricted-imports': ['error', {
                 patterns: [
-                    {group: ['*.svelte', 'svelte', 'svelte/*', '@sveltestrap/*', 'dumbo-svelte'], message: 'Logic must not depend on the UI.'},
+                    {group: ['*.svelte', 'svelte', 'svelte/*', '@sveltestrap/*', 'dumbo-svelte', '@codemirror/*'], message: 'Logic must not depend on the UI.'},
                     {group: ['$lib/recipe', '$lib/utils', '$lib/stores', '$lib/state.svelte', '$lib/*.svelte'], message: 'Logic must get the environment from its OperationContext.'},
                     {group: ['*?worker'], message: 'Logic must use OperationContext.clingo.'},
                 ],

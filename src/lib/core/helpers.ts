@@ -230,3 +230,13 @@ end
 #end.
         `.trim();
 }
+
+/** The HTTP cache policies (values of `RequestInit.cache`), with a description. */
+export const BROWSER_CACHE_POLICY_VALUES: Record<string, string> = {
+    default: 'Use cache if fresh, otherwise ask for changes',
+    'no-store': "Don't use or update cache",
+    reload: "Don't use cache, but update it",
+    'no-cache': 'Ask for changes',
+    'force-cache': 'Use cache if available',
+    'only-if-cached': 'Use cache if available, otherwise error'
+};
