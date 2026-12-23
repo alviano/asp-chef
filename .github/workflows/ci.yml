@@ -22,6 +22,10 @@ jobs:
 
       - run: npm ci
 
+      # seconds, before the browser and the build: the logic of operations and the browser tests' recipes, in Node
+      - name: Unit tests
+        run: npx svelte-kit sync && npx vitest run
+
       - name: Install Playwright browser
         run: npx playwright install --with-deps chromium
 
@@ -30,9 +34,6 @@ jobs:
 
       - name: Build
         run: npm run build
-
-      - name: Unit tests
-        run: npx vitest run
 
       - name: Type check
         run: npm run check

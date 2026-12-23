@@ -209,9 +209,18 @@ Measured as in step 5b (median of 5):
   `Recipe.ingredients_to_yaml` are now async). lodash is imported per function (`lodash/sortBy`).
 - CodeMirror (0.4 MB) still loads at startup: the input panel shows an editor at once.
 
+## Tests (`refactor/tests`)
+
+- `tests/test.DTDLGenerate.ts` was flaky because of a bug: `@DTDL/Generate` recreated its view (`{#key inputData}`) at
+  each run of the recipe, discarding what the user generated. The view is no longer keyed; a new test changes the
+  input after generating. Other operations keep `{#key model}`: their views only display the output.
+- CI runs the unit tests (`svelte-kit sync`, `vitest run`) right after `npm ci`, before the browser and the build.
+- New unit tests: `$lib/markdown.svelte.ts` (loading, sanitizing, ASP highlighting), Table's logic.
+- `tests/test.Recipe.ts` stays browser-only: implode/explode are buttons of the component; nested recipes are tested
+  in Node in `src/lib/node/runner.test.ts`.
+
 ## Open items
 
-- `tests/test.DTDLGenerate.ts` is flaky (passes on retry).
 - Lint: 0 errors, ~580 warnings.
 
 ## Known gaps

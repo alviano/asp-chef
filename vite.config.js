@@ -29,7 +29,7 @@ const BROWSER_ONLY_TESTS = [
     'test.Settings.ts', 'test.Smoke.ts',
     'test.Markdown.ts',  // checks the rendered page
     'test.Table.ts',     // sorting is done in the table, not in the output of the operation
-    'test.Recipe.ts',    // nested recipes have no logic module yet
+    'test.Recipe.ts',    // implode/explode are buttons of the component (nested recipes: src/lib/node/runner.test.ts)
 ];
 
 const config = defineConfig(({ command, mode }) => {
