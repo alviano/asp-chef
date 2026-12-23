@@ -25,7 +25,7 @@
     let operations = $state.raw();
 
     function get_operations() {
-        operations = Recipe.operation_components(filter).filter(operation => Recipe.is_remote_javascript_operation(operation));
+        operations = Recipe.operations(filter).filter(operation => Recipe.is_remote_javascript_operation(operation));
     }
 
     function unregister(operation) {

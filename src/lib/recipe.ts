@@ -1,4 +1,5 @@
 import {get} from "svelte/store";
+import {tick} from "svelte";
 import {Utils} from "$lib/utils";
 import {recipe} from "$lib/stores";
 import {settings, snapshot, ui} from "$lib/state.svelte";
@@ -36,6 +37,10 @@ export class Recipe {
     private static stores = new Map();
     // UI of ingredients that receive data from the logic of their operation (OperationContext.show), by id
     private static views = new Map<string, (...data: unknown[]) => unknown>();
+    // data sent to ingredients whose UI was not mounted yet (components are loaded lazily): given to their view later
+    private static pending_views = new Map<string, unknown[]>();
+    // components of operations, loaded when first needed (operation_component, load_operation_component)
+    private static _component_loaders = new Map<string, () => Promise<any>>();
 
     private static get recipe() {
         return get(recipe);
@@ -52,52 +57,77 @@ export class Recipe {
         return res;
     }
 
+    /** The component of an operation, if it is already loaded (see `load_operation_component`). */
     static operation_component(operation_type: string) {
         return this._operation_components.get(this.operation_type_filename(operation_type));
     }
 
-    static operation_components(filter: string) {
-        const res = [];
-        this._sort_operation_keys()
-        for (const key of this._operation_keys) {
-            if (String(key).match(new RegExp(filter, 'i'))) {
-                res.push(this.operation_component(key));
+    /** The component of an operation, loaded if needed; undefined for unknown operations. */
+    static async load_operation_component(operation_type: string) {
+        const key = this.operation_type_filename(operation_type);
+        if (!this._operation_components.has(key)) {
+            const loader = this._component_loaders.get(key);
+            if (loader === undefined) {
+                return undefined;
             }
+            const component = await loader();
+            this._operation_components.set(key, component.default);
         }
-        return res;
+        return this._operation_components.get(key);
     }
 
-    static async load_operation_components(feedback = (processed, total, file, skip, error) => { /* empty */ }) {
-        // logic of operations (Name.logic.ts), loaded in parallel with the components (loading ends when both are done)
-        const logic_modules = import.meta.glob<OperationLogic>('/src/lib/operations/**/*.logic.ts');
-        const logic_loaded = Promise.all(
-            Object.values(logic_modules).map(async load => this.register_operation_logic(await load())));
+    /** Load the components of the ingredients of the recipe (and wait until they are mounted). */
+    static async load_components_of_recipe() {
+        await Promise.all(this.recipe.map(ingredient => Promise.all([
+            this.load_operation_component(ingredient.operation),
+            this.load_operation_component(`@deprecated/${ingredient.operation}`),
+        ])));
+        await tick();
+    }
 
-        const map = Object.entries(import.meta.glob([
+    /**
+     * Load the operations: their logic (Name.logic.ts), and the components of the operations without a logic module
+     * (they register their operation). The other components are loaded when needed (`load_operation_component`).
+     */
+    static async load_operation_components(feedback = (processed, total, file, skip, error) => { /* empty */ }) {
+        const prefix = '/src/lib/operations/'.length;
+        const logic_modules = Object.entries(import.meta.glob<OperationLogic>('/src/lib/operations/**/*.logic.ts'));
+        const keys_with_logic = new Set(logic_modules.map(([path]) => path.slice(prefix, -'.logic.ts'.length)));
+        const components = Object.entries(import.meta.glob([
           '/src/lib/operations/**/*.svelte',
           '!**/+*.svelte'
         ]));
-        this._remote_javascript_operations = new Map(Object.entries(settings.registered_javascript));
-        this._remote_recipe_operations = new Map(Object.entries(settings.registered_recipes));
-        let total = map.length + this._remote_javascript_operations.size + this._remote_recipe_operations.size;
-        let processed = 0;
-        feedback(processed, total, '', true, null);
-        const promises = [];
-        for (const [key, value] of map) {
-            const the_key = key.slice(20, -7);
-            const skip = false;  // WAS: the_key.startsWith('+');  // files starting with + are already filtered out
-            if (skip) {
-                total--;
-            } else {
-                promises.push((value as any)().then(component => {
-                    this._operation_components.set(the_key, component.default);
-                                        this._operation_default_extra_options.set(the_key, component.default_extra_options);
-                    processed++;
-                    feedback(processed, total, the_key, skip, null);
-                }));
+        const eager_components = [];
+        for (const [path, loader] of components) {
+            const key = path.slice(prefix, -'.svelte'.length);
+            this._component_loaders.set(key, loader as () => Promise<any>);
+            if (!keys_with_logic.has(key)) {
+                eager_components.push(key);
             }
         }
-        await Promise.all([...promises, logic_loaded]);
+        this._remote_javascript_operations = new Map(Object.entries(settings.registered_javascript));
+        this._remote_recipe_operations = new Map(Object.entries(settings.registered_recipes));
+        const total = logic_modules.length + eager_components.length +
+            this._remote_javascript_operations.size + this._remote_recipe_operations.size;
+        let processed = 0;
+        feedback(processed, total, '', true, null);
+        await Promise.all([
+            ...logic_modules.map(async ([path, load]) => {
+                const logic = await load();
+                this.register_operation_logic(logic);
+                this._operation_default_extra_options.set(this.operation_type_filename(logic.operation),
+                    logic.default_extra_options);
+                processed++;
+                feedback(processed, total, path.slice(prefix, -'.logic.ts'.length), false, null);
+            }),
+            ...eager_components.map(async key => {
+                const component = await this._component_loaders.get(key)();
+                this._operation_components.set(key, component.default);
+                this._operation_default_extra_options.set(key, component.default_extra_options);
+                processed++;
+                feedback(processed, total, key, false, null);
+            }),
+        ]);
 
         for (const [key, value] of [...this._remote_javascript_operations.entries()]) {
             let err = null;
@@ -190,6 +220,10 @@ export class Recipe {
             id,
             show: async (...data) => {
                 const view = this.views.get(id);
+                if (view === undefined) {
+                    this.pending_views.set(id, data);  // the component is not mounted (yet)
+                    return undefined;
+                }
                 try {
                     return await view?.(...data);
                 } catch (error) {
@@ -223,17 +257,31 @@ export class Recipe {
         };
     }
 
-    /**
-     * Receive the data that the logic of the operation of ingredient `id` sends to its UI (OperationContext.show).
-     * Returns the function to stop receiving it (call it when the component is destroyed).
-     */
     /** Stop receiving the data of ingredient `id` (an alternative to the function returned by `show_in_view`). */
     static hide_view(id: string) {
         this.views.delete(id);
     }
 
+    /**
+     * Receive the data that the logic of the operation of ingredient `id` sends to its UI (OperationContext.show).
+     * Data sent before (e.g., while the component was loading) is received after the next update of the page.
+     * Returns the function to stop receiving it (call it when the component is destroyed).
+     */
     static show_in_view(id: string, view: (...data: any[]) => unknown) {
         this.views.set(id, view);
+        if (this.pending_views.has(id)) {
+            const data = this.pending_views.get(id);
+            this.pending_views.delete(id);
+            tick().then(async () => {
+                if (this.views.get(id) === view) {
+                    try {
+                        await view(...data);
+                    } catch (error) {
+                        console.error(`view of ingredient ${id} failed:`, error);
+                    }
+                }
+            });
+        }
         return () => {
             if (this.views.get(id) === view) {
                 this.views.delete(id);
@@ -614,6 +662,10 @@ export class Recipe {
     static async process(input: string, encode_input: boolean): Promise<Model[]> {
         this.aborted = false;
         Utils.reset_config();
+        const ids = new Set(this.recipe.map(ingredient => ingredient.id));
+        for (const id of [...this.pending_views.keys()].filter(id => !ids.has(id))) {
+            this.pending_views.delete(id);  // removed ingredients
+        }
         let where = 'Input';
         ui.processing_index = -1;
         try {
@@ -660,6 +712,11 @@ export class Recipe {
 
     static get_defaults(options: any) : any {
         return get_defaults(options);
+    }
+
+    /** The schema of the extra options of an operation (an empty object for unknown operations). */
+    static operation_default_extra_options(operation: string) {
+        return this._operation_default_extra_options.get(this.operation_type_filename(operation)) || {};
     }
 
     static operation_default_options(operation: string) {

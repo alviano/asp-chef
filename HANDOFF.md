@@ -16,8 +16,9 @@ each based on the previous one:
 
 1. `refactor/operation-logic`: infrastructure, and 5 pilot operations with unit tests.
 2. Migrate the other operations: `refactor/operation-logic-2` (111 operations, with a script) and
-   `refactor/operation-logic-3` (current: 14 more by hand, parallel loading, Encode). See "Step 2" below.
-3. Lazy loading of the UI: the pipeline (and `/headless`) needs only `*.logic.ts`.
+   `refactor/operation-logic-3` (14 more by hand, parallel loading, Encode). See "Step 2" below.
+3. Lazy loading of the UI: the pipeline (and `/headless`) needs only `*.logic.ts`. `refactor/lazy-ui` (current), see
+   "Step 3" below.
 4. Node/CLI runner: recipe URL + input → output, with clingo-wasm in Node.
 5. Versioned recipe format, with migrations, so that old links keep working.
 6. Then dumbo-svelte 1.0 (needs Tailwind 4 + daisyUI 5; Bootstrap's `.modal` and `.tooltip` hide its dialogs and
@@ -75,6 +76,21 @@ Open question for the owner: Parse CSV now keeps `50%` as the string `"50%"` (wa
   globals `window`, `document`, `localStorage`, `sessionStorage`, `navigator`, `location`.
 - Operations are loaded with their logic in parallel (loading logic first made the startup slower, and
   `tests/test.OptionEdits.ts` time out after a reload: its `reload` now waits for the ingredient).
+
+## Step 3: what is in place
+
+- `Recipe.load_operation_components` loads the logic modules, and only the components of the 5 operations without a
+  logic module (they register their operation). The registry (names, default extra options, documentation) comes from
+  the logic modules. `/headless` and `/docs` load no other component.
+- The other components are loaded when first needed: `Recipe.load_operation_component(name)` (async),
+  `Recipe.operation_component(name)` (sync, undefined until loaded). `$lib/LazyOperation.svelte` renders the component
+  of an ingredient (recipe panel, nested recipes), binding `options` through.
+- The list of operations renders a plain `Operation` button from the registry (no component), and adds an ingredient
+  with the default options (`Recipe.operation_default_extra_options`).
+- Before processing, `AspChef` waits for the components of the ingredients (`Recipe.load_components_of_recipe`), so
+  their views are mounted (Image Capture uses what its view returns). As a safety net (e.g., ingredients of nested
+  recipes), data shown to an ingredient whose view is not mounted yet is kept and given to the view when it registers
+  (`show_in_view`, after the next update of the page).
 
 ## Known gaps (for step 4, the Node runner)
 
