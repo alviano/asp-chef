@@ -64,7 +64,8 @@
 
     async function listener() {
         try {
-            let describe = await Utils.worker_run(options.code, [], "DESCRIBE");
+            // the recipe waits for this: the same time limit as the execution
+            let describe = await Utils.worker_run(options.code, [], "DESCRIBE", Utils.clingo_timeout);
             name = describe.name;
             doc = describe.doc;
             if ("options" in describe) {

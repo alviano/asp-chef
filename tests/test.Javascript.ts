@@ -41,6 +41,15 @@ test.describe("Javascript", () => {
         await expect(output).not.toContainText('is not a function');    // the error is text for the next ingredient
     });
 
+    test("code that takes too long is stopped also in the app, where it is first asked to describe itself", async ({ page }) => {
+        const recipe = [
+            { id: 'timeout', operation: 'Set Timeout', options: { ...COMMON_OPTIONS, seconds: 1 } },
+            { id: 'endless', operation: 'Javascript', options: { ...COMMON_OPTIONS, height: 200, code: 'while (true) {}', options: {} } },
+        ];
+        await page.goto(`/#${compress({ version: 1, input: ['a.'], recipe })}%21`);
+        await expect(page.getByText('TIMEOUT 1 seconds').first()).toBeVisible({ timeout: 15000 });
+    });
+
     test("Set Timeout changes the time limit, and Remove Errors drops its error", async ({ page }) => {
         const js = (id: string, code: string) => ({ id, operation: 'Javascript', options: { ...COMMON_OPTIONS, height: 500, code, options: {} } });
         const recipe = [
