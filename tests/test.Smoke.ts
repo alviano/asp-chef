@@ -55,6 +55,9 @@ function collect_errors(page): string[] {
 }
 
 test.describe("Smoke", () => {
+    // the tests are independent (each one has its own page): they run in parallel, on all workers
+    test.describe.configure({ mode: 'parallel' });
+
     const operations = operation_names();
 
     test("operations are found", () => {
