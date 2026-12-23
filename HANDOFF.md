@@ -157,6 +157,9 @@ Measured with `scripts/measure-performance.mjs` (production build, `vite preview
   progress, alert, stat are excluded (Bootstrap's versions are used).
 - `$lib/Popover.svelte` (the help popovers) is rendered in `<body>` with fixed position, kept inside the window;
   it keeps the `popover` class (tests use it).
+- Pitfalls met (keep in mind when restyling): Bootstrap's spacing utilities are `!important` (so they are here: they
+  must win over component rules); theme radii need a unit (`0rem`: daisyUI computes with them); Sandstone makes only
+  navbar/tab links uppercase; dumbo's `Tooltip` is inline (`class="d-block"` to stretch its content).
 - Checked with screenshots against the Bootstrap version (home, privacy banner, Fortress, Billy the Kid, popovers,
   options modal, ingredients with selects/switches/ranges).
 

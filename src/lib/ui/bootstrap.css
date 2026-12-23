@@ -135,6 +135,11 @@
     flex: 1 1 auto;
     padding: 1rem;
   }
+  .card-footer {
+    padding: 0.5rem 1rem;
+    background-color: rgba(0, 0, 0, 0.03);
+    border-top: 1px solid rgba(0, 0, 0, 0.125);
+  }
   .card-title {
     margin-bottom: 0.5rem;
   }
@@ -362,6 +367,11 @@
     line-height: 22px;
     font-weight: 500;
     text-transform: uppercase;
+  }
+  .nav-link.disabled {
+    color: #dfd7ca;
+    pointer-events: none;
+    cursor: default;
   }
   .nav-tabs {
     border-bottom: 1px solid #dfd7ca;
