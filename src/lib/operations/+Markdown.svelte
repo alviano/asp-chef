@@ -3,6 +3,7 @@
     import {Base64} from "js-base64";
     import {Utils} from "$lib/utils";
     import renderMathInElement from 'katex/dist/contrib/auto-render.mjs';
+    import 'katex/dist/katex.min.css';
     import QRious from "qrious";
 
     let {

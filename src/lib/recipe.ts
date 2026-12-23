@@ -29,7 +29,8 @@ export class Recipe {
     private static _operation_components = new Map();
     private static _operation_keys = [];
     private static _operation_default_extra_options = new Map();
-    private static _operation_doc = new Map();
+    // documentation of the operations, fetched on first use (e.g., when a popover shows it): about 140 files
+    private static _operation_doc = new Map<string, string | Promise<string>>();
     private static uncachable_operations_types = new Set();
     private static _remote_javascript_operations = new Map();
     private static _remote_recipe_operations = new Map();
@@ -208,7 +209,6 @@ export class Recipe {
         apply: (input: Model[], options: any, index: number, id: string) => Promise<Model[]>,
     ) {
         this._operation_types.set(operation, apply);
-        this._operation_doc.set(operation, this.markdown_doc(operation));
     }
 
     /** Register an operation whose logic is in a `Name.logic.ts` module (see `$lib/core/operation`). */
@@ -305,7 +305,13 @@ export class Recipe {
     }
 
     static async operation_doc(operation: string, short = false, markdown = false, default_extra_options = false) : Promise<string> {
-        const doc = await this._operation_doc.get(operation);
+        let doc = this._operation_doc.get(operation);
+        if (doc === undefined && this._operation_types.has(operation)) {
+            doc = this.markdown_doc(operation);
+            this._operation_doc.set(operation, doc);
+            doc.catch(() => this._operation_doc.delete(operation));  // not kept: the next request fetches it again
+        }
+        doc = await doc;
         const split = Utils.split_with_limit(doc, '§§§§', 2);
         let res = short ? split[0] : split[0] + (split[1] ? '### Details' + split[1] : '');
         if (default_extra_options) {
