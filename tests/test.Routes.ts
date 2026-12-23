@@ -1,5 +1,7 @@
 import {expect, test} from '@playwright/test';
 import {compress, uncompress} from 'dumbo-svelte/compress';
+import {deflate} from 'pako';
+import {Base64} from 'js-base64';
 import {TestRecipe, with_d_test_elements} from "./utils.js";
 
 // the recipe in the URL of the page, as JSON
@@ -89,5 +91,39 @@ test.describe("Routes and loading of recipes", () => {
     test("/docs lists the documentation of the operations", async () => {
         await page.goto('/docs');
         await expect(page.getByText('The **Search Models** operation').or(page.getByRole('heading', { name: 'Search Models' })).first()).toBeVisible({ timeout: 20000 });
+    });
+
+    test("/safe-open shows the error of a broken link as text, not as HTML (no XSS)", async () => {
+        // the error of JSON.parse quotes the (short) text of the link
+        const link = Base64.fromUint8Array(deflate(Base64.encode('<b>x</b>'))) + '%21';
+        await page.goto(`/safe-open#${link}`);
+        await expect(page.locator('body')).toContainText('"<b>x</b>" is not valid JSON');
+        await expect(page.locator('b')).toHaveCount(0);
+    });
+
+    test("/safe-open does not execute HTML from a crafted 'version' (no XSS)", async () => {
+        // a link whose version is a string once threw "Invalid version of the recipe: <string>", with the whole
+        // string in the message: a crafted <img onerror> ran scripts in the page. The message no longer echoes the
+        // value, and the error is shown as text (not written as HTML); neither alone must let the payload run.
+        const payload = '<img src=x onerror="window.__xss = true">';
+        let dialog = false;
+        page.on('dialog', d => { dialog = true; d.dismiss().catch(() => { /* ignore */ }); });
+        await page.goto(`/safe-open#${compress({ version: payload })}%21`);
+        await expect(page.locator('body')).toContainText('Invalid version of the recipe');
+        await expect(page.locator('body')).not.toContainText(payload);   // the value is not echoed
+        await expect(page.locator('img')).toHaveCount(0);
+        expect(await page.evaluate(() => (window as unknown as { __xss?: boolean }).__xss ?? false)).toBe(false);
+        expect(dialog).toBe(false);
+    });
+
+    test("/open shows the error of a broken link as text, not as HTML (no XSS)", async () => {
+        const payload = '<img src=x onerror="window.__xss = true">';
+        let dialog = false;
+        page.on('dialog', d => { dialog = true; d.dismiss().catch(() => { /* ignore */ }); });
+        await page.goto(`/open#;${compress({ version: payload })}%21`);
+        await expect(page.locator('body')).toContainText('Invalid version of the recipe');
+        await expect(page.locator('img')).toHaveCount(0);
+        expect(await page.evaluate(() => (window as unknown as { __xss?: boolean }).__xss ?? false)).toBe(false);
+        expect(dialog).toBe(false);
     });
 });

@@ -9,7 +9,8 @@
         const new_recipe = Recipe.serialize(the_input, {...data, pause_baking: true});
         location.href = `/#${new_recipe}`;
     } catch (error) {
-        document.write(error);
+        // as text: the error may quote parts of the link, which comes from anyone
+        document.body.textContent = String(error);
     }
 </script>
 

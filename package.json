@@ -50,7 +50,7 @@
         "tailwindcss": "^4.3.5",
         "tslib": "^2.8.1",
         "typescript": "^6.0.2",
-        "vite": "7.3.3",
+        "vite": "7.3.8",
         "vitest": "^4.0.18"
     },
     "type": "module",
@@ -83,7 +83,7 @@
         "jsonpath-plus": "^10.3.0",
         "jspdf": "^4.1.0",
         "jspdf-autotable": "^5.0.2",
-        "katex": "^0.17.0",
+        "katex": "^0.19.1",
         "locally-unique-id-generator": "^0.1.8",
         "lodash": "^4.17.23",
         "luxon": "^3.7.2",

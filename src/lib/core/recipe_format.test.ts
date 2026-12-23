@@ -46,8 +46,15 @@ describe('recipe format', () => {
 
     it('refuses recipes of a newer format', () => {
         const link = compress({version: RECIPE_FORMAT_VERSION + 1, recipe: []}) + '!';
-        expect(() => decode_recipe_json(link)).toThrow(/use a newer ASP Chef/);
+        expect(() => decode_recipe_json(link)).toThrow(/newer ASP Chef/);
         expect(() => migrate_recipe_json({version: -1})).toThrow(/Invalid version/);
+    });
+
+    it('does not echo an invalid version in the error (it comes from the link)', () => {
+        // the value could be HTML meant to be injected into a page that shows the error
+        const payload = '<img src=x onerror=alert(1)>';
+        expect(() => migrate_recipe_json({version: payload})).toThrow(/Invalid version/);
+        expect(() => migrate_recipe_json({version: payload})).not.toThrow(new RegExp(payload.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
     });
 
     it('reads links with an input replacing the one of the recipe (/open, /headless)', () => {

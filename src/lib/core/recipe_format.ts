@@ -57,12 +57,13 @@ export const MIGRATIONS: ((json: any) => any)[] = [
 /** The JSON of a recipe, migrated to the current version. */
 export function migrate_recipe_json(json: any, migrations = MIGRATIONS): any {
     const version = json.version ?? 0;
+    // the value is not echoed in the messages: it comes from the link, so it could be anything (e.g. HTML meant to
+    // be injected into a page that shows the error). Only after this check is `version` known to be a safe integer.
     if (!Number.isInteger(version) || version < 0) {
-        throw new Error(`Invalid version of the recipe: ${version}`);
+        throw new Error('Invalid version of the recipe (it must be a non-negative integer)');
     }
     if (version > migrations.length) {
-        throw new Error(`This recipe has version ${version} of the format, ` +
-            `but this ASP Chef knows up to version ${migrations.length}: use a newer ASP Chef`);
+        throw new Error(`This recipe needs a newer ASP Chef (its format is ahead of version ${migrations.length})`);
     }
     for (let from = version; from < migrations.length; from++) {
         json = migrations[from](json);
@@ -150,7 +151,9 @@ export async function expand_short_link(recipe_url: string, env: ShortLinkEnviro
     }
     const response = await env.fetch(url, {headers});
     if (response.status !== 200) {
-        throw new Error(`Cannot load ${url}` + (env.github_api_token ? "\nIs the GitHub token valid?" : ""));
+        // the url embeds the user/repo from the link: it is not echoed, as the error may be shown in a page
+        throw new Error(`Cannot load the short link (GitHub returned ${response.status})` +
+            (env.github_api_token ? "\nIs the GitHub token valid?" : ""));
     }
     const contentType = response.headers.get("content-type") || '';
     let content;
