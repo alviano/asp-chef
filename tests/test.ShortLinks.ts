@@ -1,0 +1,25 @@
+import {expect, test} from '@playwright/test';
+import {compress} from 'dumbo-svelte/compress';
+
+/*
+ * Short links: /s/PATH opens the recipe whose URL is in the file PATH.url of a repository on GitHub.
+ */
+
+for (const path of ['/s', '/s/index']) {
+    test(`Short link ${path} opens the examples`, async ({ page }) => {
+        const link = compress({ version: 1, input: ['from_a_short_link.'], recipe: [] }) + '%21';
+        const requests: string[] = [];
+        await page.route(/\.url(\?|$)/, async route => {
+            requests.push(route.request().url());
+            await route.fulfill({
+                body: `https://asp-chef.alviano.net/#${link}`,
+                contentType: 'text/plain',
+                headers: { 'access-control-allow-origin': '*' },
+            });
+        });
+        await page.goto(path);
+        await expect(page.getByTestId('InputPanel-textarea')).toContainText('from_a_short_link.', { timeout: 15000 });
+        expect(requests).toHaveLength(1);
+        expect(requests[0]).toMatch(/\/index\.url/);
+    });
+}

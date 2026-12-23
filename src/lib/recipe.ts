@@ -539,8 +539,10 @@ export class Recipe {
     }
 
     static async expand_if_short_link(recipe_url: string, include_domain = true) : Promise<string> {
-        return expand_short_link(recipe_url, {fetch, github_api_token: settings.github_api_token},
-            include_domain ? consts.DOMAIN : '');
+        return expand_short_link(recipe_url, {
+            fetch: (url, init) => fetch(url, init),     // not just `fetch`: browsers refuse it as a method of this object
+            github_api_token: settings.github_api_token,
+        }, include_domain ? consts.DOMAIN : '');
     }
 
     static async shorten_link(recipe_url: string) : Promise<string> {
