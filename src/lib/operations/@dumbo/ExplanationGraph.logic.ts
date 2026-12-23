@@ -1,4 +1,4 @@
-import {Option, type OperationContext} from "$lib/core/operation";
+import {Option, type OperationContext, type Options} from "$lib/core/operation";
 import {type Model} from "$lib/core/atoms";
 import {Dumbo} from "$lib/operations/@dumbo/dumbo";
 import {Base64} from "js-base64";
@@ -14,8 +14,7 @@ export const default_extra_options = {
     url_predicate: Option('__url__', "Predicate to wrap the generated graph URL in", "predicate_name"),
 };
 
-export async function apply(input: Model[], options: any, context: OperationContext): Promise<Model[]> {
-    const index = context.index;
+export async function apply(input: Model[], options: Options<typeof default_extra_options>, context: OperationContext): Promise<Model[]> {
 
     const res = [];
     for (const part of input) {

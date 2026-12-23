@@ -1,4 +1,4 @@
-import adapter from '@sveltejs/adapter-netlify';
+import adapter from '@sveltejs/adapter-static';
 import { mdsvex } from "mdsvex";
 import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
 
@@ -14,8 +14,10 @@ const config = {
     ],
 
     kit: {
+        // a static site (no server functions): the app runs in the browser (ssr = false), every page is served by the
+        // fallback page, as netlify.toml says
         adapter: adapter({
-            fallback: '/'
+            fallback: 'index.html'
         }),
         alias: {
             $lib: './src/lib',

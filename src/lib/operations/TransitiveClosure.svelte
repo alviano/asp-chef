@@ -58,7 +58,7 @@
     </InputGroup>
     {#if show_predicate_list}
         <FormGroup class="p-3">
-            {#each input_predicates as predicate}
+            {#each input_predicates as predicate (predicate)}
                 <Input type="radio"
                        bind:group={options.input_predicate}
                        value={predicate}

@@ -1,4 +1,4 @@
-import {Option, type OperationContext} from "$lib/core/operation";
+import {Option, type OperationContext, type Options} from "$lib/core/operation";
 import {type Model, parse_atom} from "$lib/core/atoms";
 
 export const operation = '@DTDL/Instances';
@@ -16,7 +16,7 @@ export function set_derived_facts(id, facts) {
     derived_facts_store.set(id, facts);
 }
 
-export async function apply(input: Model[], options: any, context: OperationContext): Promise<Model[]> {
+export async function apply(input: Model[], options: Options<typeof default_extra_options>, context: OperationContext): Promise<Model[]> {
     const id = context.id;
 
     await context.show(input);

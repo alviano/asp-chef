@@ -53,7 +53,7 @@
     </InputGroup>
     <div style="height: {options.height}px; overflow-y: auto" data-testid="MiniZinc-model">
         <CodeMirror bind:value={options.model}
-                    placeholder={`MiniZinc model...`}
+                    placeholder="MiniZinc model..."
                     lineWrapping={true}
                     onchange={edit}
         />

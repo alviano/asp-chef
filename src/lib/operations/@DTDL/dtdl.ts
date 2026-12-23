@@ -292,7 +292,7 @@ export class DTDL {
     }
 
     public static async parser(dtdlInput: string, prefix: string) {
-        const dtdl = parse_relaxed_json(dtdlInput);
+        const dtdl = await parse_relaxed_json(dtdlInput);
         await DTDL.validateDtdl(dtdl);
 
         const res = [];

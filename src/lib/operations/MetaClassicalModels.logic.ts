@@ -1,4 +1,4 @@
-import {Option, type OperationContext} from "$lib/core/operation";
+import {Option, type OperationContext, type Options} from "$lib/core/operation";
 import {type Model, parse_atoms} from "$lib/core/atoms";
 import {Base64} from "js-base64";
 
@@ -32,7 +32,7 @@ atom(|L|) :- weighted_literal_tuple(_,L).
 { hold(A) : atom(A) }.
 `.trim());
 
-export async function apply(input: Model[], options: any, context: OperationContext): Promise<Model[]> {
+export async function apply(input: Model[], options: Options<typeof default_extra_options>, context: OperationContext): Promise<Model[]> {
     const encoded_content = `${options.encode_predicate}("${content}").`;
     const mapper = atom => atom.str + '.';
     const res = [];

@@ -1,4 +1,4 @@
-import {Option, type OperationContext} from "$lib/core/operation";
+import {Option, type OperationContext, type Options} from "$lib/core/operation";
 import {type Model, parse_atom} from "$lib/core/atoms";
 import { Base64 } from "js-base64";
 
@@ -20,10 +20,10 @@ function handle_error(context, error, raise_error, index, res) {
     }
 }
 
-export async function apply(input: Model[], options: any, context: OperationContext): Promise<Model[]> {
+export async function apply(input: Model[], options: Options<typeof default_extra_options>, context: OperationContext): Promise<Model[]> {
     const index = context.index;
 
-    let res = [];
+    const res = [];
     for (const part of input) {
         try {
             const res_part = [];

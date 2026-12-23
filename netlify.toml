@@ -11,3 +11,15 @@
   VITE_DEBUG = 'false'
   VITE_DOMAIN = 'https://asp-chef.alviano.net'
   VITE_PURIFY_LOG_ERRORS = 'false'
+
+# a static site: every path that is not a file is a page of the app, served by its fallback page
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+# files with a hash in their name never change
+[[headers]]
+  for = "/_app/immutable/*"
+  [headers.values]
+    cache-control = "public, immutable, max-age=31536000"

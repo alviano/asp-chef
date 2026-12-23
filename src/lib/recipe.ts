@@ -6,12 +6,12 @@ import {settings, snapshot, ui} from "$lib/state.svelte";
 import {consts} from "$lib/consts";
 import {v4 as uuidv4} from 'uuid';
 import {Base64} from "js-base64";
-import { dump } from 'js-yaml';
 
 import {type Model, process_input} from "$lib/core/atoms";
 import {decode_recipe_json, encode_recipe_json, expand_short_link} from "$lib/core/recipe_format";
 import {LLMs} from "$lib/operations/@LLMs/llms";
 import {get_defaults, Option, type OperationContext, type OperationLogic} from "$lib/core/operation";
+import {RecipeError, run_ingredients, run_recipe} from "$lib/core/pipeline";
 
 // moved to $lib/core (no UI), re-exported for existing code
 export type {Atom, Model} from "$lib/core/atoms";
@@ -91,7 +91,9 @@ export class Recipe {
      * Load the operations: their logic (Name.logic.ts), and the components of the operations without a logic module
      * (they register their operation). The other components are loaded when needed (`load_operation_component`).
      */
-    static async load_operation_components(feedback = (processed, total, file, skip, error) => { /* empty */ }) {
+    static async load_operation_components(
+        feedback: (processed: number, total: number, file: string, skip: boolean, error?: string) => void = () => { /* empty */ },
+    ) {
         const prefix = '/src/lib/operations/'.length;
         // eager: the logic modules are small and all needed at startup (one file instead of more than 100 requests);
         // large libraries are imported by them when an operation runs
@@ -147,7 +149,7 @@ export class Recipe {
                     return [name, Option(value, label, type)];
                 });
                 this._operation_default_extra_options.set(this.operation_type_filename(new_key), Object.fromEntries(options));
-            } catch (error) {
+            } catch {
                 await this._new_remote_javascript_operation(value.prefix, value.url, value.code);
                 err = `Oops! Cannot update ${key}... loaded latest fetched version.`;
             }
@@ -157,7 +159,7 @@ export class Recipe {
         this._update_registered_javascript_store();
 
         for (const [key, value] of [...this._remote_recipe_operations.entries()]) {
-            let err = null;
+            const err = null;
             const new_key = await this.new_remote_recipe_operation(
                 value.name,
                 value.url,
@@ -261,6 +263,12 @@ export class Recipe {
             invalidate_cached_output: () => this.invalidate_cached_output(index),
             run_javascript: (code, input, options) => Utils.worker_run(code, input, options),
             api_key: (server) => LLMs.access_api_key(server, Utils.ask),
+            expand_short_link: (url) => this.expand_if_short_link(url),
+            // the ingredients of a nested recipe report their errors at this index (no cache)
+            run_ingredients: (ingredients, input, progress) => run_ingredients(ingredients, input, {
+                apply: (_index, ingredient, models) => this.apply_operation_type(index, ingredient, models),
+                hooks: {computed: (_index, _ingredient, output) => progress?.(output)},
+            }, () => index),
         };
     }
 
@@ -303,7 +311,7 @@ export class Recipe {
         if (default_extra_options) {
             res += `\n\n### Default Extra Options\n\n\`\`\`json\n${JSON.stringify(this._operation_default_extra_options.get(this.operation_type_filename(operation)), null, 2)}\n\`\`\``;
         }
-        return markdown ? res : Utils.render_markdown(res);
+        return markdown ? res : await Utils.render_markdown_async(res);
     }
 
     static operation_type_filename(operation: string) : string {
@@ -318,7 +326,7 @@ export class Recipe {
         return `&js-${prefix}/${name}`;
     }
 
-    static make_remote_recipe_operation_name(name: string, prefix = "") : string {
+    static make_remote_recipe_operation_name(name: string) : string {
         return `&r/${name}`;
     }
 
@@ -413,10 +421,6 @@ export class Recipe {
 
     static is_remote_recipe_operation(operation: string) {
         return this._remote_recipe_operations.has(operation);
-    }
-
-    static remappable_predicate_in_remove_recipe_operation(operation: string) {
-        return this._remote_recipe_operations.get
     }
 
     static get_remote_javascript_operation(operation: string) {
@@ -540,7 +544,8 @@ export class Recipe {
         return JSON.stringify(this.recipe.slice(start, how_many === 0 ? undefined : start + how_many));
     }
 
-        static ingredients_to_yaml(start: number, how_many = 0) {
+        static async ingredients_to_yaml(start: number, how_many = 0) {
+        const { dump } = await import('js-yaml');  // loaded on use
                 const map_fun = (ingredient: any) => {
                         const options = structuredClone(ingredient.options);
                         delete options['stop'];
@@ -621,34 +626,30 @@ export class Recipe {
         for (const id of [...this.pending_views.keys()].filter(id => !ids.has(id))) {
             this.pending_views.delete(id);  // removed ingredients
         }
-        let where = 'Input';
         ui.processing_index = -1;
         try {
-            let result = await this.process_input(input, encode_input);
-            for (const [index, ingredient] of this.recipe.entries()) {
-                if (this.aborted) {
-                    break;
-                }
-                where = `#${index + 1}. ${ingredient.operation}`;
-                ui.processing_index = index;
-                if (!this.uncachable_operations_types.has(ingredient.operation) && this.cached_output[index] !== undefined) {
-                    result = ingredient.options.apply ? this.cached_output[index] : result;
-                } else {
-                    this.set_errors_at_index(index, undefined);
-                    if (ingredient.options.apply) {
-                        this.cached_output[index + 1] = undefined;
-                        this.cached_output[index] = result = await Recipe.apply_operation_type(index, ingredient, result);
-                    }
-                }
-                if (ingredient.options.stop) {
-                    break;
-                }
-            }
-            return result;
+            return await run_recipe(this.recipe, input, encode_input, {
+                clingo: Utils,
+                apply: (index, ingredient, models) => this.apply_operation_type(index, ingredient, models),
+                hooks: {
+                    aborted: () => this.aborted,
+                    starting: (index) => { ui.processing_index = index; },
+                    cached_output: (index, ingredient) => this.uncachable_operations_types.has(ingredient.operation) ?
+                        undefined : this.cached_output[index],
+                    computing: (index, ingredient) => {
+                        this.set_errors_at_index(index, undefined);
+                        if (ingredient.options.apply) {
+                            this.cached_output[index + 1] = undefined;
+                        }
+                    },
+                    computed: (index, _ingredient, output) => { this.cached_output[index] = output; },
+                },
+            });
         } catch (error) {
+            const where = error instanceof RecipeError ? error.where : 'Input';
             return [[
                 { str: `Unrecoverable Error in ${where}` },
-                { str: error },
+                { str: error instanceof RecipeError ? error.cause : error },
             ]];
         } finally {
             ui.processing_index = this.recipe.length;

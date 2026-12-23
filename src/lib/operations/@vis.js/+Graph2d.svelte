@@ -32,7 +32,7 @@
                 items: [],
                 groups: [],
                 options: {},
-                ...Utils.parse_relaxed_json(expanded_content)
+                ...(await Utils.parse_relaxed_json(expanded_content))
             };
 
             new Graph2d(chart, configuration.items, configuration.groups, configuration.options);

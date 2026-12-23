@@ -6,7 +6,7 @@
     import {Recipe} from "$lib/recipe";
 
     let {
-        id,
+        id: _id,
         operation,
         index,
         options

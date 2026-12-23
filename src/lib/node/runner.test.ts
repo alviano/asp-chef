@@ -3,13 +3,15 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { Base64 } from 'js-base64';
 import { get_defaults } from '$lib/core/operation';
-import { compress, decode_recipe_hash, type Ingredient, type RecipeData } from '$lib/core/recipe_format';
+import { compress, decode_recipe_hash, encode_recipe_json, type Ingredient, type RecipeData } from '$lib/core/recipe_format';
 import { format_decoded_models, format_models } from '$lib/core/pipeline';
-import { type LoadedOperations, load_operations, node_clingo_run, run_recipe_in_node } from '$lib/node/runner';
-import type { ClingoRun } from '$lib/core/clingo';
+import { type LoadedOperations, load_operations, node_clingo_run, type NodeClingoRun, run_recipe_in_node } from '$lib/node/runner';
 
 let loaded: LoadedOperations;
-let clingo_run: ClingoRun;
+let clingo_run: NodeClingoRun;
+
+// no model for a long time: 12 pigeons in 11 holes
+const PIGEONHOLE = 'p(1..12). h(1..11). 1 { at(P,H) : h(H) } 1 :- p(P). :- at(P1,H), at(P2,H), P1 < P2.';
 
 beforeAll(async () => {
     [loaded, clingo_run] = await Promise.all([load_operations(), node_clingo_run()]);
@@ -28,9 +30,9 @@ function ingredient(operation: string, options: Record<string, unknown> = {}): I
     };
 }
 
-function run(recipe: Ingredient[], input = '', encode_input = false) {
+function run(recipe: Ingredient[], input = '', encode_input = false, clingo_timeout?: number, allow_javascript = false) {
     const data: RecipeData = {recipe, input, encode_input, decode_output: false};
-    return run_recipe_in_node(data, {clingo_run, operations: loaded.operations});
+    return run_recipe_in_node(data, {clingo_run, operations: loaded.operations, clingo_timeout, allow_javascript});
 }
 
 describe('Node runner', () => {
@@ -55,6 +57,55 @@ describe('Node runner', () => {
         expect(format_models(report.output)).toBe('b.');
     });
 
+    it('stops clingo at the timeout, as in the browser, and goes on with a new clingo', async () => {
+        const start = Date.now();
+        const report = await run([ingredient('Search Models', {rules: PIGEONHOLE})], 'a.', false, 1);
+        expect(Date.now() - start).toBeLessThan(5000);
+        expect(report.errors).toEqual([
+            '#1. Search Models: TIMEOUT 1 seconds (it can be increased with a Set Timeout ingredient)',
+        ]);
+        // the next run starts a new clingo
+        expect((await run([ingredient('Search Models', {rules: 'b :- a.'})], 'a.')).output.map(m => m.map(a => a.str)))
+            .toEqual([['a', 'b']]);
+    }, 20000);
+
+    it('takes the timeout from Set Timeout ingredients', async () => {
+        const start = Date.now();
+        const report = await run([
+            ingredient('Set Timeout', {seconds: 1}),
+            ingredient('Search Models', {rules: PIGEONHOLE}),
+        ], '', false, 60);
+        expect(Date.now() - start).toBeLessThan(5000);
+        expect(report.errors).toEqual([
+            '#2. Search Models: TIMEOUT 1 seconds (it can be increased with a Set Timeout ingredient)',
+        ]);
+    }, 20000);
+
+    it('runs JavaScript operations only if allowed', async () => {
+        const code = 'return input.map(model => [...model, {str: `b(${options.value})`}]);';
+        const recipe = [ingredient('Javascript', {code, options: {value: 1}})];
+        const refused = await run(recipe, 'a.');
+        expect(refused.errors[0]).toMatch(/^#1\. Javascript: JavaScript operations run in Node only if allowed/);
+
+        const allowed = await run(recipe, 'a.', false, undefined, true);
+        expect(allowed.errors).toEqual([]);
+        expect(format_models(allowed.output)).toBe('a.\nb(1).');
+    });
+
+    it('stops JavaScript operations at the timeout', async () => {
+        const start = Date.now();
+        const report = await run([ingredient('Javascript', {code: 'while (true) {}'})], 'a.', false, 1, true);
+        expect(Date.now() - start).toBeLessThan(5000);
+        expect(report.errors).toEqual([
+            '#1. Javascript: TIMEOUT 1 seconds (it can be increased with a Set Timeout ingredient)',
+        ]);
+    }, 20000);
+
+    it('reports errors of JavaScript operations', async () => {
+        const report = await run([ingredient('Javascript', {code: 'throw new Error("boom")'})], 'a.', false, undefined, true);
+        expect(report.errors).toEqual(['#1. Javascript: Error: boom']);
+    });
+
     it('expands Mustache queries', async () => {
         const report = await run([
             ingredient('Expand Mustache Queries'),
@@ -72,6 +123,25 @@ describe('Node runner', () => {
     it('fails on unknown operations', async () => {
         await expect(run([{id: 'x', operation: 'No Such Operation', options: {apply: true}}])).rejects
             .toThrow('Unknown operation: No Such Operation');
+    });
+
+    it('runs nested recipes, with renamed predicates', async () => {
+        const nested = 'https://asp-chef.alviano.net/#' + encode_recipe_json({
+            recipe: [ingredient('Search Models', {rules: 'out(X) :- in(X).'}), ingredient('Select Predicates', {predicates: ['out']})],
+        });
+        const report = await run([ingredient('Recipe', {url: nested, predicate_mapping: [['in', 'a']]})], 'a(1). a(2).');
+        expect(report.errors).toEqual([]);
+        expect(format_models(report.output)).toBe('out(1).\nout(2).');
+    });
+
+    it('stops a nested recipe at its errors, keeping the output so far', async () => {
+        const nested = 'https://asp-chef.alviano.net/#' + encode_recipe_json({
+            recipe: [ingredient('Search Models', {rules: 'b :- a.'}), {id: 'x', operation: 'No Such Operation', options: {apply: true}}],
+        });
+        const report = await run([ingredient('Recipe', {url: nested})], 'a.');
+        expect(report.errors).toEqual(['#1. Recipe: Unknown operation: No Such Operation']);
+        // as in the browser: the output so far, and the error as a model
+        expect(format_models(report.output)).toBe('a.\nb.\n§\nError: Unknown operation: No Such Operation.');
     });
 
     it('runs a recipe from a link', async () => {

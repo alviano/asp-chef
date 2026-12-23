@@ -1,4 +1,5 @@
 <script>
+    import {track} from "$lib/track";
     import { onDestroy, onMount, tick, untrack } from "svelte";
     import {scaleLinear, scaleOrdinal} from "d3-scale";
     import {zoom, zoomIdentity} from "d3-zoom";
@@ -10,7 +11,7 @@
     import {Utils} from "$lib/utils";
     import {consts} from "$lib/consts";
 
-    let d3 = {
+    const d3 = {
         zoom,
         zoomIdentity,
         scaleLinear,
@@ -95,7 +96,7 @@
     function build_regex(search_pattern) {
         try {
             return new RegExp(search_pattern, 'ig');
-        } catch (error) {
+        } catch {
             return null;
         }
     }
@@ -365,7 +366,7 @@
     });
     let search = $derived(build_regex(search_pattern));
     $effect.pre(() => {
-        search_color; search;  // dependencies of the legacy `$:` statement
+        track(search_color, search);  // dependencies of the legacy `$:` statement
         untrack(() => {
             update_search(search);
         });

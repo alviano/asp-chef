@@ -34,7 +34,7 @@
                data-testid="IntrospectionTerms-encode-predicate"
         />
     </InputGroup>
-    {#each ['error(details)', 'error_message(error)', 'functor(term)', 'arity(term)', 'argument(term, index)'].sort() as term}
+    {#each ['error(details)', 'error_message(error)', 'functor(term)', 'arity(term)', 'argument(term, index)'].sort() as term (term)}
         <InputGroup>
             <InputGroupText style="width: 10em;">@{term.split('(')[0]}</InputGroupText>
             <Input type="text"

@@ -7,8 +7,9 @@
 </script>
 
 <script lang="ts">
+    import {track} from "$lib/track";
     import {Recipe} from "$lib/recipe";
-    import { Button, Badge, Input, InputGroup, InputGroupText, Collapse } from '$lib/ui';
+    import { Button, Input, InputGroup, InputGroupText, Collapse } from '$lib/ui';
     import Operation from '$lib/Operation.svelte';
     import { onDestroy, untrack } from 'svelte';
     import { recipe as recipeStore } from '$lib/stores';
@@ -111,7 +112,7 @@
     }
 
     $effect.pre(() => {
-        status; $recipeStore; ui.recipe_input;  // dependencies of the legacy `$:` statement
+        track(status, $recipeStore, ui.recipe_input);  // dependencies of the legacy `$:` statement
         untrack(() => {
             if (status === 'Connected' && ($recipeStore || ui.recipe_input !== undefined)) {
                 if (syncTimer) clearTimeout(syncTimer);
@@ -452,7 +453,7 @@
                 <details class="mt-1">
                     <summary class="small text-muted" style="cursor:pointer">Activity log ({log.length})</summary>
                     <div class="mt-1 p-1 border rounded bg-white" style="max-height:120px;overflow-y:auto;font-size:0.75rem;font-family:monospace;">
-                        {#each log as entry}
+                        {#each log as entry, item_index (item_index)}
                             <div class:text-danger={!entry.ok}>
                                 <span class="text-muted">[{entry.ts}]</span>
                                 {entry.msg}

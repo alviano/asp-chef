@@ -3,6 +3,7 @@ import tailwindcss from '@tailwindcss/vite';
 import { svelteTesting } from '@testing-library/svelte/vite';
 import { defineConfig } from 'vite';
 import { fileURLToPath } from 'node:url';
+import { pegjs } from './pegjs.vite.js';
 
 // The browser tests (tests/test.*.ts) also run in Node, with the recipe run by the Node runner: these files stand in for
 // '@playwright/test' and tests/utils.js. Tests that look at the page itself stay in the browser only.
@@ -28,14 +29,14 @@ const BROWSER_ONLY_TESTS = [
     'test.Settings.ts', 'test.Smoke.ts',
     'test.Markdown.ts',  // checks the rendered page
     'test.Table.ts',     // sorting is done in the table, not in the output of the operation
-    'test.Recipe.ts',    // nested recipes have no logic module yet
+    'test.Recipe.ts',    // implode/explode are buttons of the component (nested recipes: src/lib/node/runner.test.ts)
 ];
 
-const config = defineConfig(({ command, mode }) => {
+const config = defineConfig(({ command }) => {
     const isProduction = command === 'build';
 
     return {
-        plugins: [tailwindcss(), sveltekit(), svelteTesting()],
+        plugins: [pegjs(), tailwindcss(), sveltekit(), svelteTesting()],
         optimizeDeps: {
             exclude: isProduction ? ['swipl-wasm'] : [],
         },

@@ -2,11 +2,8 @@
  * Helpers without UI (moved from utils.ts, where Utils keeps the old names).
  */
 import { consts } from '$lib/consts';
-import really_relaxed_json from 'really-relaxed-json';
 import { Base64 } from 'js-base64';
 import { parse_atom } from '$lib/core/atoms';
-
-const { toJson } = really_relaxed_json;
 
 export function split_with_limit(str: string, sep: string, limit: number) {
     const array = str.split(sep);
@@ -18,8 +15,13 @@ export function split_with_limit(str: string, sep: string, limit: number) {
     return array;
 }
 
-export function parse_relaxed_json(str: string) {
-    return JSON.parse(toJson(str));
+// really-relaxed-json is large (about 200 KB): loaded on first use
+let relaxed_json: Promise<(str: string) => string> | null = null;
+
+/** Parse a relaxed JSON string (unquoted keys, single quotes, comments, trailing commas...). */
+export async function parse_relaxed_json(str: string): Promise<any> {
+    relaxed_json ??= import('really-relaxed-json').then(module => (module.default ?? module).toJson);
+    return JSON.parse((await relaxed_json)(str));
 }
 
 export function public_url_hack_md(url) {

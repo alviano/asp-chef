@@ -1,4 +1,4 @@
-import {Option, type OperationContext} from "$lib/core/operation";
+import {Option, type OperationContext, type Options} from "$lib/core/operation";
 import {type Model} from "$lib/core/atoms";
 import {public_url_github_from_jsDelivr} from "$lib/core/helpers";
 import {Base64} from "js-base64";
@@ -12,7 +12,7 @@ export const default_extra_options = {
 
 export const GITHUB_DOMAIN = consts.GITHUB_DOMAIN;
 
-export async function apply(input: Model[], options: any, context: OperationContext): Promise<Model[]> {
+export async function apply(input: Model[], options: Options<typeof default_extra_options>, context: OperationContext): Promise<Model[]> {
     if (options.url === '') {
         return input;
     } else if (options.url !== "*" && !options.url.startsWith(`${GITHUB_DOMAIN}/`)) {
@@ -24,10 +24,10 @@ export async function apply(input: Model[], options: any, context: OperationCont
     try {
         if (options.url === "*") {
             res = [];
-            for (let part of input) {
+            for (const part of input) {
                 const new_part = [];
                 res.push(new_part);
-                for (let atom of part) {
+                for (const atom of part) {
                     if (atom.predicate === options.predicate) {
                         let url = Base64.decode(atom.terms[0].string);
                         if (url.startsWith(consts.CDN_JSDELIVER_DOMAIN)) {

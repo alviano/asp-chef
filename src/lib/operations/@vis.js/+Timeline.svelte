@@ -28,7 +28,7 @@
         try {
             const content = Base64.decode(atom.string);
             const expanded_content = await Utils.expand_mustache_queries(part, content, index, multistage);
-            const configuration = Utils.parse_relaxed_json(expanded_content);
+            const configuration = await Utils.parse_relaxed_json(expanded_content);
             const timeline = new Timeline(chart, configuration.items, configuration.options || {});
             if (configuration.groups) {
                 timeline.setGroups(configuration.groups);

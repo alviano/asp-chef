@@ -10,7 +10,7 @@
     import {Recipe} from "$lib/recipe";
 
 
-    let { value = [], change_input = (input) => {} } = $props();
+    let { value = [], change_input = (_input) => {} } = $props();
 
     let text_value = $derived(!ui.decode_output ? Utils.flatten_output(value) : value.map(model =>
         model.length === 0 ? 'EMPTY MODEL' :
@@ -28,7 +28,7 @@
                     <Popover title="Errors in the Recipe">
                         {#snippet value()}
                             <div>
-                                {#each errors as error}
+                                {#each errors as error, item_index (item_index)}
                                     <p><code>{error}</code></p>
                                 {/each}
                             </div>

@@ -1,4 +1,4 @@
-import {Option, type OperationContext} from "$lib/core/operation";
+import {Option, type OperationContext, type Options} from "$lib/core/operation";
 import {type Model, parse_atoms} from "$lib/core/atoms";
 import {parse_relaxed_json} from "$lib/core/helpers";
 import {Base64} from "js-base64";
@@ -57,7 +57,7 @@ function get_save_image_websocket_node_ids(prompt) {
 }
 
 async function generate_images(context, configuration_atom, index, part, multistage) {
-    let images = [];
+    const images = [];
 
     let atom = configuration_atom;
     if (atom.terms.length !== 1) {
@@ -73,7 +73,7 @@ async function generate_images(context, configuration_atom, index, part, multist
     try {
         const content = Base64.decode(atom.string);
         const expanded_content = await context.expand_mustache_queries(part, content, multistage);
-        const configuration = parse_relaxed_json(expanded_content);
+        const configuration = await parse_relaxed_json(expanded_content);
         const prompt = configuration.workflow || configuration;
         const save_image_websocket_node_ids = get_save_image_websocket_node_ids(prompt);
         const server = configuration.server || DEFAULT_SERVER;
@@ -181,8 +181,6 @@ async function generate_images(context, configuration_atom, index, part, multist
                 } else if (save_image_websocket_node_ids.has(current_node) && !done) {
                     const bytes = new Uint8Array(event.data);
                     // Bytes 0-3: event type; bytes 4-7: image format (1=JPEG, 2=PNG)
-                    const image_type = new DataView(event.data).getUint32(4);
-                    const mime = image_type === 1 ? "image/jpeg" : "image/png";
                     const payload = bytes.slice(8);
                     const image_data_url = bytes_to_base64(payload);
                     images.push(image_data_url);
@@ -213,7 +211,7 @@ async function generate_images(context, configuration_atom, index, part, multist
     return images;
 }
 
-export async function apply(input: Model[], options: any, context: OperationContext): Promise<Model[]> {
+export async function apply(input: Model[], options: Options<typeof default_extra_options>, context: OperationContext): Promise<Model[]> {
     const index = context.index;
 
     const res = [];

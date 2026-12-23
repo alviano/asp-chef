@@ -7,7 +7,6 @@
 </script>
 
 <script>
-    import {Recipe} from "$lib/recipe";
     import Operation from "$lib/Operation.svelte";
 
     let {
@@ -17,10 +16,6 @@
         add_to_recipe,
         keybinding
     } = $props();
-
-    function edit() {
-        Recipe.edit_operation(id, index, options);
-    }
 </script>
 
 <Operation {id} {operation} {options} {index} {default_extra_options} {add_to_recipe} {keybinding}>

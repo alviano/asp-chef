@@ -18,6 +18,9 @@ Options:
   -e, --encode-input     the input is text, encoded in Base64 (as the "Encode input" button of the app)
   -j, --json             print the output as JSON: an array of models, each an array of atoms
   -s, --server-url <url> the server of ASP Chef, for @dumbo and @opa operations (default: http://localhost:8000)
+  -t, --timeout <secs>   timeout of each run of clingo (default: 5, as in the app; Set Timeout ingredients change it)
+  --allow-javascript     run the code of JavaScript operations: it runs with your rights (files, network...),
+                         not confined as in the browser; allow it only for recipes you trust
   -v, --verbose          report the operations that cannot run in Node
   -h, --help             print this help
 
@@ -47,6 +50,8 @@ async function main(): Promise<number> {
             'encode-input': { type: 'boolean', short: 'e' },
             json: { type: 'boolean', short: 'j' },
             'server-url': { type: 'string', short: 's' },
+            timeout: { type: 'string', short: 't' },
+            'allow-javascript': { type: 'boolean' },
             verbose: { type: 'boolean', short: 'v' },
             help: { type: 'boolean', short: 'h' },
         },
@@ -54,6 +59,12 @@ async function main(): Promise<number> {
     if (values.help || positionals.length !== 1) {
         (values.help ? console.log : console.error)(USAGE);
         return values.help ? 0 : 1;
+    }
+
+    const clingo_timeout = values.timeout === undefined ? undefined : Number(values.timeout);
+    if (clingo_timeout !== undefined && !(clingo_timeout > 0)) {
+        console.error(`Invalid timeout: ${values.timeout} (a number of seconds, greater than 0)`);
+        return 1;
     }
 
     const github_api_token = process.env.GITHUB_API_TOKEN || null;
@@ -77,6 +88,8 @@ async function main(): Promise<number> {
         operations: loaded.operations,
         github_api_token,
         server_url: values['server-url'],
+        clingo_timeout,
+        allow_javascript: values['allow-javascript'] ?? false,
         api_keys: JSON.parse(process.env.ASP_CHEF_API_KEYS || '{}'),
     });
     for (const notification of report.notifications) {

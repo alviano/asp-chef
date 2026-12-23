@@ -1,4 +1,4 @@
-import {Option, type OperationContext} from "$lib/core/operation";
+import {Option, type OperationContext, type Options} from "$lib/core/operation";
 import {type Model, parse_atom} from "$lib/core/atoms";
 import {Base64} from "js-base64";
 
@@ -10,11 +10,10 @@ export const default_extra_options = {
     multistage: Option(false, "Reiterated expansion of Mustache queries in survey configuration", "boolean"),
     echo: Option(false, "Include survey configuration in output", "boolean"),
     show_model_index: Option(false, "Show model index above survey", "boolean"),
-    data: Option([], "Survey answers data", "json"),
+    data: Option<(unknown[] | null)[]>([], "Survey answers data: for each model, the answers (null if none)", "json"),
 };
 
-export async function apply(input: Model[], options: any, context: OperationContext): Promise<Model[]> {
-    const index = context.index;
+export async function apply(input: Model[], options: Options<typeof default_extra_options>, context: OperationContext): Promise<Model[]> {
 
     await context.show(input);
 

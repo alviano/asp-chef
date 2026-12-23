@@ -1,4 +1,4 @@
-import {Option, type OperationContext} from "$lib/core/operation";
+import {Option, type OperationContext, type Options} from "$lib/core/operation";
 import {type Model} from "$lib/core/atoms";
 import {Dumbo} from "$lib/operations/@dumbo/dumbo";
 import {Base64} from "js-base64";
@@ -10,7 +10,7 @@ export const default_extra_options = {
     expand: {},
 };
 
-export async function apply(input: Model[], options: any, context: OperationContext): Promise<Model[]> {
+export async function apply(input: Model[], options: Options<typeof default_extra_options>, context: OperationContext): Promise<Model[]> {
     const res = [];
     try {
         Dumbo.validate_one_model(input);
@@ -27,16 +27,16 @@ export async function apply(input: Model[], options: any, context: OperationCont
             }
             input_part.push(atom);
         });
-        let program = program_parts.join('\n');
-        let herbrand_base = herbrand_base_parts.join('\n');
+        const program = program_parts.join('\n');
+        const herbrand_base = herbrand_base_parts.join('\n');
 
         await context.show(program);
 
         const expand = {};
         for (const [rule, variables] of Object.entries(options.expand)) {
             expand[rule] = Object.entries(variables)
-                .filter(([variable, expand]) => expand)
-                .map(([variable, expand]) => variable);
+                .filter(([, expand]) => expand)
+                .map(([variable]) => variable);
         }
         const json = await Dumbo.fetch(context, "expand-global-safe-variables/", {
             program,

@@ -81,12 +81,12 @@
     <Button block onclick={clear}>Clear expanded variables</Button>
     {#snippet output()}
         <div >
-            {#each rules as {rule, variables}, rule_index}
+            {#each rules as {rule, variables}, rule_index (rule_index)}
                 {#if variables.length > 0}
                     <InputGroup>
                         <InputGroupText style="width: 6em;"><strong>Rule #{rule_index + 1}</strong></InputGroupText>
                         <Input disabled />
-                        {#each variables as variable}
+                        {#each variables as variable, item_index (item_index)}
                             <Button outline={!is_expanded(rule, variable)}
                                     title="Expand"
                                     style="font-family: monospace; text-transform: none;"

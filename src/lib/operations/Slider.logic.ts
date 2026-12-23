@@ -1,4 +1,4 @@
-import {Option, type OperationContext} from "$lib/core/operation";
+import {Option, type OperationContext, type Options} from "$lib/core/operation";
 import {type Model, parse_atom} from "$lib/core/atoms";
 
 export const operation = "Slider";
@@ -10,7 +10,7 @@ export const default_extra_options = {
     label: Option("", "The label to display for the slider", "string"),
 };
 
-export async function apply(input: Model[], options: any, context: OperationContext): Promise<Model[]> {
+export async function apply(input: Model[], options: Options<typeof default_extra_options>, context: OperationContext): Promise<Model[]> {
     await context.show(input);
     return input.map(part => [...part, parse_atom(`${options.output_predicate}(${options.value})`)]);
 }

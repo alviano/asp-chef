@@ -1,6 +1,6 @@
-import {Option, type OperationContext} from "$lib/core/operation";
+import {Option, type OperationContext, type Options} from "$lib/core/operation";
 import {type Model} from "$lib/core/atoms";
-import {LOCAL_SYSTEM_PROMPT, REMOTE_SYSTEM_PROMPT, common_extra_options} from "./ai_assistant_options";
+import {LOCAL_SYSTEM_PROMPT, common_extra_options} from "./ai_assistant_options";
 
 export const operation = "@preview/@LLMs/Local AI Assistant";
 
@@ -12,7 +12,7 @@ export const default_extra_options = {
 };
 
 /** The input is unchanged: the assistant (in the UI) chats about it. */
-export async function apply(input: Model[], _options: any, context: OperationContext): Promise<Model[]> {
+export async function apply(input: Model[], _options: Options<typeof default_extra_options>, context: OperationContext): Promise<Model[]> {
     await context.show(input);
     return input;
 }

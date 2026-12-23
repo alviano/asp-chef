@@ -1,4 +1,4 @@
-import {Option, type OperationContext} from "$lib/core/operation";
+import {Option, type OperationContext, type Options} from "$lib/core/operation";
 import {type Model, parse_atom} from "$lib/core/atoms";
 
 export const operation = "@preview/Image Capture";
@@ -11,11 +11,11 @@ export const default_extra_options = {
     auto_output: Option(0, "Delay (ms) to automatically store the image when the recipe is executed (0 to disable)", "integer"),
 };
 
-export async function apply(input: Model[], options: any, context: OperationContext): Promise<Model[]> {
+export async function apply(input: Model[], options: Options<typeof default_extra_options>, context: OperationContext): Promise<Model[]> {
     let output_png = null;
     try {
         output_png = await context.show(input, options);
-    } catch (error) { /* component not mounted, possibly because of headless mode */ }
+    } catch { /* component not mounted, possibly because of headless mode */ }
     if (options.output_predicate && output_png) {
         return input.map(model => [...model, parse_atom(`${options.output_predicate}("${output_png}")`)]);
     }

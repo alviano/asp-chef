@@ -1,4 +1,4 @@
-import {Option, type OperationContext} from "$lib/core/operation";
+import {Option, type OperationContext, type Options} from "$lib/core/operation";
 import {type Model, parse_atom} from "$lib/core/atoms";
 import {Base64} from "js-base64";
 import {Dumbo} from "$lib/operations/@dumbo/dumbo";
@@ -12,7 +12,7 @@ export const default_extra_options = {
     custom_template_input_predicate: Option("", "Custom predicate for template input (overrides default)", "predicate_name"),
 };
 
-export async function apply(input: Model[], options: any, context: OperationContext): Promise<Model[]> {
+export async function apply(input: Model[], options: Options<typeof default_extra_options>, context: OperationContext): Promise<Model[]> {
     await context.show(input, options);
 
     if (!options.output_predicate) {
@@ -21,7 +21,7 @@ export async function apply(input: Model[], options: any, context: OperationCont
 
     const templates = await Dumbo.fetch_core_templates(context);
     const new_atoms = [];
-    for (let template of templates.filter(template => template.match(new RegExp(options.filter, 'i')))) {
+    for (const template of templates.filter(template => template.match(new RegExp(options.filter, 'i')))) {
         const doc = Dumbo.core_template_documentation(template);
         const rules = Dumbo.core_template_program(template);
         const content = Base64.encode(

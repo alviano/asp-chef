@@ -1,7 +1,7 @@
 /*
  * A context for unit tests of the logic of operations: it records what the logic shows and reports.
  */
-import type {Clingo, OperationContext} from "$lib/core/operation";
+import {type Clingo, type DefaultExtraOptions, type OperationContext, type Options, get_defaults} from "$lib/core/operation";
 import {type Model, parse_atoms} from "$lib/core/atoms";
 
 export interface TestContext extends OperationContext {
@@ -61,6 +61,8 @@ export function test_context(overrides: Partial<OperationContext> = {}): TestCon
         invalidate_cached_output: () => { /* nothing is cached in tests */ },
         run_javascript: unavailable('JavaScript (a web worker)'),
         api_key: unavailable('API keys'),
+        expand_short_link: async (url) => url,
+        run_ingredients: unavailable('nested recipes'),
         ...overrides,
         shown,
         errors,
@@ -78,4 +80,9 @@ export function models(...atoms: string[][]): Model[] {
 /** The atoms of models as strings, for comparisons. */
 export function strings(the_models: Model[]): string[][] {
     return the_models.map(model => model.map(atom => atom.str));
+}
+
+/** The options of an operation: its defaults, with the given values (as an ingredient added in the app, then edited). */
+export function options_of<D extends DefaultExtraOptions>(defaults: D, values: Partial<Options<D>> = {}): Options<D> {
+    return {...get_defaults(defaults), ...values};
 }

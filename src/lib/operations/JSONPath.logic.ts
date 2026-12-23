@@ -1,4 +1,4 @@
-import {Option, type OperationContext} from "$lib/core/operation";
+import {Option, type OperationContext, type Options} from "$lib/core/operation";
 import {type Model, parse_atoms} from "$lib/core/atoms";
 import {Base64} from "js-base64";
 import {JSONPath} from "jsonpath-plus";
@@ -11,7 +11,7 @@ export const default_extra_options = {
     output_predicate: Option('__json__', "Predicate to wrap the query results in", "predicate_name")
 };
 
-export async function apply(input: Model[], options: any, context: OperationContext): Promise<Model[]> {
+export async function apply(input: Model[], options: Options<typeof default_extra_options>, context: OperationContext): Promise<Model[]> {
     const object_mapper = object => {
         if (typeof object === 'string') {
             return `"${object.replaceAll('"', '\\"')}"`;
@@ -37,7 +37,8 @@ export async function apply(input: Model[], options: any, context: OperationCont
                 }
                 return mapper(atom);
             }).join('\n');
-            const models = await context.clingo.search_models(program, options.number, options.raises);
+            // facts only: one model (the operation has no options `number` and `raises`, which were always undefined)
+            const models = await context.clingo.search_models(program, 1, false);
             models.forEach(model => {
                 res.push(parse_atoms(model));
             });

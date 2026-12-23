@@ -37,7 +37,7 @@
     </InputGroup>
     <div style="height: {options.height}px; overflow-y: auto" data-testid="Show-content">
         <CodeMirror bind:value={options.rules}
-                    placeholder={`One or more #show directives...`}
+                    placeholder="One or more #show directives..."
                     lineWrapping={true}
                     onchange={edit}
         />

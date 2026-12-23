@@ -49,12 +49,12 @@
     {#snippet output()}
         <div >
             <div class="m-1" style="overflow-y: auto;">
-                {#each models as model, model_index}
+                {#each models as model, model_index (model_index)}
                     {#if options.show_model_index}
                         <h6 class="text-center">Model #{model_index + 1}</h6>
                     {/if}
                     {#key model}
-                        {#each model.filter(atom => atom.predicate === options.predicate) as configuration}
+                        {#each model.filter(atom => atom.predicate === options.predicate) as configuration, item_index (item_index)}
                             <Timeline part={model} index={index} configuration_atom={configuration} multistage={options.multistage} />
                         {/each}
                     {/key}

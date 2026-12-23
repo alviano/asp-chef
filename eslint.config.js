@@ -41,7 +41,10 @@ export default [
             '@typescript-eslint/no-explicit-any': 'warn',
             '@typescript-eslint/no-this-alias': 'warn',
             '@typescript-eslint/no-unused-expressions': 'warn',  // dependency reads in `$effect.pre` (ex `$:` statements)
-            '@typescript-eslint/no-unused-vars': 'warn',
+            // `_` marks what is unused on purpose (parameters of a shared signature, placeholders, omitted properties)
+            '@typescript-eslint/no-unused-vars': ['warn', {
+                argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_', ignoreRestSiblings: true,
+            }],
             'no-case-declarations': 'warn',
             'no-empty': 'warn',
             'no-useless-assignment': 'warn',

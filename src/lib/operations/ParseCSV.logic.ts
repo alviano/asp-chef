@@ -1,4 +1,4 @@
-import {Option, type OperationContext} from "$lib/core/operation";
+import {Option, type OperationContext, type Options} from "$lib/core/operation";
 import {type Model, parse_atoms} from "$lib/core/atoms";
 import {Base64} from "js-base64";
 import {consts} from "$lib/consts";
@@ -43,10 +43,12 @@ function csv2facts(content, options) {
     }).join('\n');
 }
 
-const NUMBER = /^[-+]?(\d+(\.\d*)?|\.\d+)([eE][-+]?\d+)?$/;
+// a number, possibly a percentage (xlsx reads 50% as 0.5)
+const NUMBER = /^[-+]?(\d+(\.\d*)?|\.\d+)([eE][-+]?\d+)?%?$/;
 
-// Numbers written as numbers are mapped to integers or real("..."); anything else is a string as written
-// (xlsx also reads booleans, errors like #N/A, and dates, which would be turned into serial numbers).
+// Numbers written as numbers (or percentages) are mapped to integers or real("...") (50% is real("0.5")); anything
+// else is a string as written (xlsx also reads booleans, errors like #N/A, and dates, which would be turned into
+// serial numbers).
 function cell2term(value) {
     const text = value.t === 's' ? value.v : (value.w ?? String(value.v));
     if (value.t === 'n' && NUMBER.test(text.trim())) {
@@ -55,7 +57,7 @@ function cell2term(value) {
     return '"' + text.replaceAll('\\', '\\\\').replaceAll('"', '\\"').replaceAll('\n', '\\n') + '"';
 }
 
-export async function apply(input: Model[], options: any, context: OperationContext): Promise<Model[]> {
+export async function apply(input: Model[], options: Options<typeof default_extra_options>, context: OperationContext): Promise<Model[]> {
     await load_xlsx();
     const mapper = atom => atom.str + '.';
     const res = [];

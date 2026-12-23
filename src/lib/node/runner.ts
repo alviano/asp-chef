@@ -3,31 +3,133 @@
  * Used by the command-line runner (cli.ts) and by tests. Needs Vite to be built or run (import.meta.glob, $lib).
  */
 import { createRequire } from 'node:module';
-import { readFile } from 'node:fs/promises';
-import { dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { Worker } from 'node:worker_threads';
 import { v4 as uuidv4 } from 'uuid';
-import type { Model } from '$lib/core/atoms';
-import { ClingoCalls, type ClingoRun } from '$lib/core/clingo';
+import { type Model, parse_atom } from '$lib/core/atoms';
+import { ClingoCalls, type ClingoOutput, type ClingoRun } from '$lib/core/clingo';
 import { fetch_github_content } from '$lib/core/helpers';
 import { expand_mustache_queries } from '$lib/core/mustache';
 import type { OperationContext, OperationLogic } from '$lib/core/operation';
-import { type Operations, run_recipe } from '$lib/core/pipeline';
-import type { RecipeData } from '$lib/core/recipe_format';
+import { logic_apply, type Operations, run_ingredients, run_recipe } from '$lib/core/pipeline';
+import { expand_short_link, type Ingredient, type RecipeData } from '$lib/core/recipe_format';
 
 /** Where clingo.wasm is (by default, the one of the clingo-wasm package, as in the browser). */
 function default_wasm_path() {
     return createRequire(import.meta.url).resolve('clingo-wasm/dist/clingo.wasm');
 }
 
-/** clingo in this process (the same module as the web worker of the browser). */
-export async function node_clingo_run(wasm_path = default_wasm_path()): Promise<ClingoRun> {
-    // the Emscripten module uses require() and __dirname when it runs in Node, which ES modules do not have
-    (globalThis as any).require ??= createRequire(import.meta.url);
-    (globalThis as any).__dirname ??= dirname(wasm_path);
-    const wasmBinary = await readFile(wasm_path);
-    const { init } = await import('$lib/clingo.module');
-    const run = await init({ wasmBinary } as any);
-    return async (program, number = 1, options = []) => run(program, number, options);
+/** Run clingo, stopping it after `timeout` seconds (none if not given). */
+export type NodeClingoRun = (program: string, number?: number, options?: string[], timeout?: number) => Promise<ClingoOutput>;
+
+/** The worker running clingo: next to the bundle of the command line, or bundled now from the sources (tests). */
+async function clingo_worker_source(): Promise<{ source: string | URL, eval: boolean }> {
+    if (!import.meta.url.endsWith('.ts')) {
+        return { source: new URL('./clingo-worker.js', import.meta.url), eval: false };
+    }
+    // bundled by Vite, as for the command line (CommonJS: workers given as code are scripts)
+    const { build } = await import('vite');
+    const bundle = await build({
+        configFile: false, logLevel: 'silent',
+        build: {
+            ssr: fileURLToPath(new URL('./clingo.worker.ts', import.meta.url)), write: false, minify: false,
+            rollupOptions: { output: { format: 'cjs' } },
+        },
+    }) as { output: { code: string }[] };
+    return { source: bundle.output[0].code, eval: true };
+}
+
+/**
+ * clingo in a worker thread (the same module as the web worker of the browser): a run that exceeds its timeout is
+ * stopped by terminating the worker, as in the browser, and the next run starts a new one. Runs are serialized.
+ */
+export async function node_clingo_run(wasm_path = default_wasm_path()): Promise<NodeClingoRun> {
+    const { source, eval: is_eval } = await clingo_worker_source();
+    let worker: Worker | null = null;
+    const start = () => {
+        const the_worker = new Worker(source, { eval: is_eval, workerData: { wasm_path } });
+        the_worker.unref();     // an idle worker does not keep the process alive
+        return the_worker;
+    };
+
+    const call = (program: string, number: number, options: string[], timeout?: number) =>
+        new Promise<ClingoOutput>((resolve, reject) => {
+            const the_worker = worker ??= start();
+            the_worker.ref();
+            const done = () => {
+                clearTimeout(timer);
+                the_worker.off('message', on_message);
+                the_worker.off('error', on_error);
+                the_worker.unref();
+            };
+            const on_message = (message: { result?: ClingoOutput, error?: string }) => {
+                done();
+                if (message.error !== undefined) {
+                    reject(new Error(message.error));
+                } else {
+                    resolve(message.result!);
+                }
+            };
+            const on_error = (error: Error) => {
+                done();
+                worker = null;
+                reject(error);
+            };
+            const timer = timeout ? setTimeout(() => {
+                done();
+                worker = null;
+                void the_worker.terminate();
+                reject(new Error(`TIMEOUT ${timeout} seconds (it can be increased with a Set Timeout ingredient)`));
+            }, timeout * 1000) : undefined;
+            the_worker.on('message', on_message);
+            the_worker.on('error', on_error);
+            the_worker.postMessage({ program, number, options });
+        });
+
+    let queue: Promise<unknown> = Promise.resolve();
+    return (program, number = 1, options = [], timeout) => {
+        const result = queue.then(() => call(program, number, options, timeout));
+        queue = result.catch(() => undefined);
+        return result;
+    };
+}
+
+// the code of a JavaScript operation, as in the web worker of the browser (javascript.worker.ts)
+const JAVASCRIPT_WORKER = `
+const { parentPort, workerData } = require('node:worker_threads');
+const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
+(async () => {
+    try {
+        const res = await new AsyncFunction('input', 'options', workerData.code)(workerData.input, workerData.options);
+        parentPort.postMessage({ res });
+    } catch (err) {
+        parentPort.postMessage({ res: [], err });
+    }
+})();
+`;
+
+/**
+ * Run the code of a JavaScript operation in a worker thread, as the browser does in a web worker; the worker is
+ * stopped after `timeout` seconds. Not a sandbox: the code runs with the rights of the user (see `allow_javascript`).
+ */
+export function node_javascript_run(code: string, input: Model[], options: unknown, timeout: number): Promise<Model[]> {
+    return new Promise((resolve, reject) => {
+        const worker = new Worker(JAVASCRIPT_WORKER, { eval: true, workerData: { code, input, options } });
+        const timer = setTimeout(() => {
+            void worker.terminate();
+            reject(new Error(`TIMEOUT ${timeout} seconds (it can be increased with a Set Timeout ingredient)`));
+        }, timeout * 1000);
+        const finish = () => { clearTimeout(timer); void worker.terminate(); };
+        worker.on('message', ({ res, err }) => {
+            finish();
+            if (err) {
+                reject(new Error(err));     // as the browser (Utils.worker_run)
+            } else {
+                resolve(options !== 'DESCRIBE' ? res.map((part: Model) => part.map(atom => parse_atom(atom.str))) : res);
+            }
+        });
+        worker.on('error', (error) => { finish(); reject(error); });
+    });
 }
 
 export interface LoadedOperations {
@@ -61,15 +163,20 @@ export interface RunReport {
 }
 
 export interface NodeRunnerOptions {
-    clingo_run: ClingoRun;
+    clingo_run: NodeClingoRun;
     operations: Operations;
     github_api_token?: string | null;
-    /** Timeout of clingo, in seconds, as in the settings of the browser (not enforced in Node yet). */
+    /** Timeout of clingo, in seconds, as in the settings of the browser (default 5; Set Timeout changes it). */
     clingo_timeout?: number;
     /** Base URL of the server of ASP Chef (for @dumbo and @opa operations). */
     server_url?: string;
     /** API keys, by server (e.g., of LLMs). */
     api_keys?: Record<string, string>;
+    /**
+     * Run the code of JavaScript operations (default: no). In the browser the code is confined to a web worker; in
+     * Node it runs with the rights of the user (files, network, processes): allow it only for recipes you trust.
+     */
+    allow_javascript?: boolean;
 }
 
 /** Run a recipe in Node. */
@@ -79,7 +186,8 @@ export async function run_recipe_in_node(data: RecipeData, options: NodeRunnerOp
     const stored = new Map<string, Model[]>();
     const clingo_options = new Map<string, string>();
     const run: ClingoRun = (program, number, extra = []) =>
-        options.clingo_run(program, number, [...extra, ...Array.from(clingo_options, ([key, value]) => `${key}${value}`)]);
+        options.clingo_run(program, number, [...extra, ...Array.from(clingo_options, ([key, value]) => `${key}${value}`)],
+            config.clingo_timeout);
     const clingo = new ClingoCalls(run);
     const remote_uuid = uuidv4();
     const config = {
@@ -97,10 +205,7 @@ export async function run_recipe_in_node(data: RecipeData, options: NodeRunnerOp
     };
     const notify = (message: string) => { notifications.push(message); };
 
-    const output = await run_recipe(data.recipe, data.input, data.encode_input, {
-        operations: options.operations,
-        clingo,
-        context: (index, ingredient): OperationContext => ({
+    const context = (index: number, ingredient: Ingredient): OperationContext => ({
             index,
             id: ingredient.id,
             show: async () => undefined,
@@ -123,8 +228,12 @@ export async function run_recipe_in_node(data: RecipeData, options: NodeRunnerOp
                 get: (key) => stored.get(key),
             },
             invalidate_cached_output: () => { /* nothing is cached */ },
-            run_javascript: async () => {
-                throw new Error('JavaScript operations are not available in Node yet');
+            run_javascript: async (code, input, javascript_options) => {
+                if (!options.allow_javascript) {
+                    throw new Error('JavaScript operations run in Node only if allowed (--allow-javascript): ' +
+                        'the code would run with your rights, allow it only for recipes you trust');
+                }
+                return node_javascript_run(code, input, javascript_options, config.clingo_timeout);
             },
             api_key: async (server) => {
                 const key = options.api_keys?.[server];
@@ -133,8 +242,15 @@ export async function run_recipe_in_node(data: RecipeData, options: NodeRunnerOp
                 }
                 return key;
             },
-        }),
-    });
+            expand_short_link: (url) => expand_short_link(url, { fetch: node_fetch, github_api_token: config.github_api_token }),
+            // the ingredients of a nested recipe report their errors at this index
+            run_ingredients: (ingredients, input, progress) => run_ingredients(ingredients, input, {
+                apply: (_index, nested, models) => apply(index, nested, models),
+                hooks: { computed: (_index, _ingredient, output) => progress?.(output) },
+            }, () => index),
+        });
+    const apply = logic_apply(options.operations, context);
+    const output = await run_recipe(data.recipe, data.input, data.encode_input, { clingo, apply });
     return { output, errors, notifications };
 }
 

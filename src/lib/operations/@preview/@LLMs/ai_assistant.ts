@@ -70,7 +70,7 @@ export const AIAssistantUtils = {
                     return `The user is asking for the documentation of the ASP-Chef operation named "${operations.join(', ')}".`;
                 }
             }
-        } catch (e) {}
+        } catch {}
 
         if (/^@@ASP_CHEF_TOOL\s+OPERATIONS\s+LIST\s*$/i.test(trimmed)) {
             return 'The user is asking to see the complete list of available ASP-Chef operations.';
@@ -150,7 +150,7 @@ export const AIAssistantUtils = {
 
                 return { type: 'doc', operations };
             }
-        } catch (e) {}
+        } catch {}
 
         if (/^@@ASP_CHEF_TOOL\s+OPERATIONS\s+LIST\s*$/i.test(cleanedContent)) {
             return { type: 'operations_list' };
@@ -191,7 +191,7 @@ export const AIAssistantUtils = {
         return common_extra_options();
     },
 
-    common_logic(messages, userInput, isGenerating, interactionCount, generate_response) {
+    common_logic(messages, userInput, isGenerating, _interactionCount, _generate_response) {
         return {
             editMessage(index) {
                 return {
@@ -246,7 +246,7 @@ export const AIAssistantUtils = {
                 };
             },
 
-            prepareContext(options, index) {
+            async prepareContext(options, index) {
                 const numIngredients =
                     options.context_ingredients === 0
                         ? index
@@ -284,7 +284,7 @@ export const AIAssistantUtils = {
                 try {
                     const documentation = await Recipe.operation_doc(name, local, true, !local);
                     return { name, documentation, found: true };
-                } catch (e) {
+                } catch {
                     return { name, documentation: null, found: false };
                 }
             })

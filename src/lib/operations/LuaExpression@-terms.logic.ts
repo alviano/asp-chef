@@ -1,4 +1,4 @@
-import {Option, type OperationContext} from "$lib/core/operation";
+import {Option, type OperationContext, type Options} from "$lib/core/operation";
 import {type Model, parse_atoms} from "$lib/core/atoms";
 import {lua_lib_expression} from "$lib/core/helpers";
 import {Base64} from "js-base64";
@@ -9,7 +9,7 @@ export const default_extra_options = {
     prefix: Option('expr', "Prefix for the expression labels", "string"),
 };
 
-export async function apply(input: Model[], options: any, context: OperationContext): Promise<Model[]> {
+export async function apply(input: Model[], options: Options<typeof default_extra_options>, context: OperationContext): Promise<Model[]> {
     const content = Base64.encode(lua_lib_expression(options.prefix));
 
     const encoded_content = `${options.encode_predicate}("${content}").`;

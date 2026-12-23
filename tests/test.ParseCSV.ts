@@ -75,6 +75,16 @@ cell(2,4,4).
     });
 
 
+    test("percentages are numbers", async () => {
+        await check(recipe, `
+50% 100% 12.5%
+        `, 'SPACE', 'cell',`
+cell(1,1,real("0.5")).
+cell(1,2,1).
+cell(1,3,real("0.125")).
+        `);
+    });
+
     test("booleans, errors and dates are kept as written", async () => {
         await check(recipe, `
 TRUE #N/A 2024-01-31

@@ -1,4 +1,4 @@
-import {Option, type OperationContext} from "$lib/core/operation";
+import {Option, type OperationContext, type Options} from "$lib/core/operation";
 import {type Model, parse_atom} from "$lib/core/atoms";
 import { DTDL } from '$lib/operations/@DTDL/dtdl';
 
@@ -10,7 +10,7 @@ export const default_extra_options = {
     predicate: Option('__dtdl_azure_config__', 'Predicate used for configuration facts', 'predicate_name'),
 };
 
-export async function apply(input: Model[], options: any, context: OperationContext): Promise<Model[]> {
+export async function apply(input: Model[], options: Options<typeof default_extra_options>, _context: OperationContext): Promise<Model[]> {
     const facts = [];
     if (options.endpoint) {
         facts.push(parse_atom(`${options.predicate}(endpoint, "${DTDL.escapeString(options.endpoint)}")`));

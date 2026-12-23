@@ -31,7 +31,7 @@
     async function register_url(url) {
         try {
             url = Utils.public_url(url);
-        } catch (error) { /* empty */ }
+        } catch { /* empty */ }
 
         const operation = await Recipe.new_remote_javascript_operation(options.prefix, url);
         Utils.snackbar("Registered " + operation);

@@ -70,7 +70,7 @@
 
 <Operation {id} {operation} {options} {index} {default_extra_options} {add_to_recipe} {keybinding}>
     <div>
-        {#each input_predicates as predicate}
+        {#each input_predicates as predicate (predicate)}
             <InputGroup>
                 <Button outline={!options.predicates.includes(predicate)} onclick={() => toggle_predicate(predicate)}
                     title="Include/exclude this predicate in the output"

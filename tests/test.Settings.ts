@@ -3,10 +3,8 @@ import {TestRecipe} from "./utils.js";
 
 // Settings are in $lib/state.svelte.ts, saved in the local storage by an effect.
 test.describe("Settings", () => {
-    let recipe;
-
     test.beforeEach(async ({ page }) => {
-        recipe = await TestRecipe.create(page);
+        await TestRecipe.create(page);
     });
 
     const stored = (page, key) => page.evaluate(key => localStorage.getItem(key), key);

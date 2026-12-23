@@ -1,4 +1,4 @@
-import {Option, type OperationContext} from "$lib/core/operation";
+import {Option, type OperationContext, type Options} from "$lib/core/operation";
 import {type Model, parse_atom} from "$lib/core/atoms";
 import { Base64 } from 'js-base64';
 
@@ -11,7 +11,7 @@ export const default_extra_options = {
 		dtdl: Option("", "DTDL sent to the pipeline: added to every model, Base64-encoded in the predicate", "string")
 };
 
-export async function apply(input: Model[], options: any, context: OperationContext): Promise<Model[]> {
+export async function apply(input: Model[], options: Options<typeof default_extra_options>, context: OperationContext): Promise<Model[]> {
     await context.show(input);
     if (!options.dtdl) {
         return input;

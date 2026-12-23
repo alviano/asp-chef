@@ -132,7 +132,7 @@
             </InputGroup>
         </Popover>
     {/if}
-    {#each the_options as option}
+    {#each the_options as option, item_index (item_index)}
         {#if option.type !== "bool"}
             <InputGroup>
                 <InputGroupText>{option.name}</InputGroupText>
@@ -152,7 +152,7 @@
                 <AutoHideBadge color="warning">readonly</AutoHideBadge>
             {/if}
             <CodeMirror bind:value={options.code}
-                        placeholder={`One or more lines of Javascript code...`}
+                        placeholder="One or more lines of Javascript code..."
                         lineWrapping={true}
                         readonly={remote_name}
                         onchange={edit}

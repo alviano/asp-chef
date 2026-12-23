@@ -1,72 +1,19 @@
 <script module>
-    import {Option, Recipe} from "$lib/recipe";
+    import {Recipe} from "$lib/recipe";
     import {consts} from "$lib/consts";
     import {Utils} from "$lib/utils";
 
-    const operation = "Recipe";
-    export const default_extra_options = {
-        name: Option('', "The name of the remote recipe", "string"),
-        url: Option('', "The URL of the remote recipe", "string"),
-        locked: Option(false, "Whether the recipe is locked for editing", "boolean"),
-        predicate_mapping: Option([], "List of predicate mappings for the recipe", "[predicate_name, predicate_name][]"),
-    };
+    // the logic of the operation is in Recipe.logic.ts
+    import * as logic from "./Recipe.logic";
 
-    const listeners = new Map();
-
-    Recipe.register_operation_type(operation, async (input, options, index, id) => {
-        const predicate_mapping = options.predicate_mapping ? new Map(
-            options.predicate_mapping
-                .filter(([key, value]) => key !== value && Utils.is_valid_predicate(key) && Utils.is_valid_predicate(value))
-                .map(([key, value]) => [value, key])
-        ) : new Map();
-        input = input.map((part) => part.map((atom) => {
-            if (predicate_mapping.has(atom.predicate)) {
-                return Utils.rename_predicate(atom, predicate_mapping.get(atom.predicate));
-            }
-            return atom;
-        }));
-
-        let recipe_url = options.url;
-        if (recipe_url === '') {
-            return input;
-        }
-        recipe_url = await Recipe.expand_if_short_link(recipe_url);
-        if (recipe_url !== options.url) {
-            Utils.snackbar(`Fetched recipe ${recipe_url.substring(0, 25)}...`, {
-                position: "top-left",
-            });
-        }
-        if (recipe_url.indexOf('#') === -1) {
-            Recipe.set_errors_at_index(index, 'Error: invalid URL, must contain #. Forward input.');
-            return input;
-        }
-
-        let res = input;
-        try {
-            const url = recipe_url.split('#')[1];
-            const recipe_ingredients = Recipe.extract_recipe_from_serialization(url);
-            try {
-                listeners.get(id)(recipe_url, recipe_ingredients);
-            } catch (error) { /* component not mounted, possibly because of headless mode */ }
-            for (const ingredient of recipe_ingredients) {
-                if (ingredient.options.apply) {
-                    res = await Recipe.apply_operation_type(index, ingredient, res);
-                }
-                if (ingredient.options.stop) {
-                    break;
-                }
-            }
-        } catch (error) {
-            Recipe.set_errors_at_index(index, error, res);
-        }
-        return res;
-    });
+    const operation = logic.operation;
+    export const default_extra_options = logic.default_extra_options;
 </script>
 
 <script>
-    import {Badge, Button, Icon, Input, InputGroup, InputGroupText} from "$lib/ui";
+    import {Button, Icon, Input, InputGroup, InputGroupText} from "$lib/ui";
     import Operation from "$lib/Operation.svelte";
-    import {onDestroy, onMount} from "svelte";
+    import {onMount} from "svelte";
     import Popover from "$lib/Popover.svelte";
     import Javascript from "$lib/operations/Javascript.svelte";
     import LazyOperation from "$lib/LazyOperation.svelte";
@@ -91,7 +38,7 @@
     function normalized_recipe_url(recipe_url) {
         try {
             return consts.DOMAIN + '#' + new URL(recipe_url).hash.slice(1);
-        } catch (error) {
+        } catch {
             return '';
         }
     }
@@ -189,15 +136,13 @@
         if (options) {
             predicate_mapping = options.predicate_mapping;
         }
-        listeners.set(id, (the_recipe_url, the_ingredients) => {
-            recipe_url = the_recipe_url;
-            ingredients = the_ingredients;
-        });
     });
 
-    onDestroy(() => {
-        listeners.delete(id);
-    });
+    // the logic sends the URL of the nested recipe and its ingredients
+    $effect(() => Recipe.show_in_view(id, (the_recipe_url, the_ingredients) => {
+        recipe_url = the_recipe_url;
+        ingredients = the_ingredients;
+    }));
 </script>
 
 <Operation {id} operation={remote_name || operation} {options} {index} {default_extra_options} {add_to_recipe} {keybinding}>
@@ -259,7 +204,7 @@
         {/if}
     </InputGroup>
     <InputGroup>
-        {#each predicate_mapping as [predicate, source], index}
+        {#each predicate_mapping as [predicate, source], index (index)}
             <InputGroup>
                 <InputGroupText></InputGroupText>
                 <Input type="text"
@@ -307,7 +252,7 @@
                 <Popover title="Ingredients in the Recipe">
                     {#snippet value()}
                                         <div >
-                            {#each ingredients as ingredient, index}
+                            {#each ingredients as ingredient, index (index)}
                                 <span>
                                     #{index + 1}. {ingredient.operation}
                                     {#if !ingredient.options.apply}
@@ -329,7 +274,7 @@
     {#snippet output()}
         <div >
             {#key ingredients}
-                {#each ingredients as item}
+                {#each ingredients as item, item_index (item_index)}
                     {#if Recipe.is_remote_javascript_operation(item.operation)}
                         <Javascript remote_name={item.operation} id={item.id} options={leave_only_side_output(item.options)} {index} add_to_recipe={undefined} keybinding={undefined} />
                     {:else if Recipe.is_remote_recipe_operation(item.operation)}

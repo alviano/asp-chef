@@ -60,7 +60,7 @@
     {#snippet output()}
         <div >
             <Button block color="warning" disabled={Object.keys(session_api_keys).length === 0} onclick={disable_all}>Disable {Object.keys(session_api_keys).length} API keys in this session</Button>
-            {#each Object.keys(api_keys) as server}
+            {#each Object.keys(api_keys) as server (server)}
                 <InputGroup>
                     <Input readonly value={server} />
                     <Button onclick={() => unregister(server)}>Unregister</Button>

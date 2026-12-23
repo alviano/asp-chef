@@ -1,4 +1,5 @@
 <script>
+    import {track} from "$lib/track";
     import { Button, InputGroup } from '$lib/ui';
     import { onMount, untrack } from 'svelte';
     import { Base64 } from 'js-base64';
@@ -98,7 +99,7 @@
         const res = [];
         for (const part of inputData) {
             try {
-                let program =
+                const program =
                     part
                         .map((atom) => {
                             if (atom.predicate === options.decode_predicate) {
@@ -121,7 +122,7 @@
             }
         }
 
-        let debug_atoms = res.flat();
+        const debug_atoms = res.flat();
         analysisData = parseResults(debug_atoms);
     }
 
@@ -130,7 +131,7 @@
     });
 
     $effect.pre(() => {
-        inputData;  // dependencies of the legacy `$:` statement
+        track(inputData);  // dependencies of the legacy `$:` statement
         untrack(() => {
             if (inputData) {
                 processInput();
@@ -165,7 +166,7 @@
         <em>No analysis information</em>
     {:else if analysisData.errors}
         <div class="analysis-errors">
-            {#each analysisData.errors as err}
+            {#each analysisData.errors as err, item_index (item_index)}
                 <div class="alert alert-danger mb-1 p-2">{err}</div>
             {/each}
         </div>
@@ -187,7 +188,7 @@
         {#if analysisData.stats.length > 0}
             <div class="section-label">Statistics</div>
             <div class="stats-grid mb-2">
-                {#each analysisData.stats as stat}
+                {#each analysisData.stats as stat, item_index (item_index)}
                     <div class="stat-card">
                         <div class="stat-value">{stat.value}</div>
                         <div class="stat-label">{stat.label}</div>
@@ -206,7 +207,7 @@
                     </tr>
                 </thead>
                 <tbody>
-                    {#each analysisData.hubs as hub}
+                    {#each analysisData.hubs as hub, item_index (item_index)}
                         <tr>
                             <td
                                 ><code>{shortId(hub.id)}</code>
@@ -230,7 +231,7 @@
                     </tr>
                 </thead>
                 <tbody>
-                    {#each analysisData.communications as comm}
+                    {#each analysisData.communications as comm, item_index (item_index)}
                         <tr>
                             <td><code>{shortId(comm.from)}</code></td>
                             <td><code>{shortId(comm.to)}</code></td>
@@ -249,7 +250,7 @@
 
         {#if analysisData.issues.items.length > 0}
             <div class="section-label">Design Issues</div>
-            {#each analysisData.issues.items as issue}
+            {#each analysisData.issues.items as issue, item_index (item_index)}
                 <div class="issue-item mb-1">
                     <span class="badge bg-warning text-dark me-1">{issue.type}</span>
                     <code>{shortId(issue.interfaceId)}</code>
@@ -266,7 +267,7 @@
                     >Other ({analysisData.other.length})</summary
                 >
                 <div class="p-1" style="font-family: monospace; font-size: 0.85em;">
-                    {#each analysisData.other as atom}
+                    {#each analysisData.other as atom, item_index (item_index)}
                         <div>{atom.str}.</div>
                     {/each}
                 </div>

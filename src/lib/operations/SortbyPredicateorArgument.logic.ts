@@ -1,6 +1,6 @@
-import {Option, type OperationContext} from "$lib/core/operation";
+import {Option, type OperationContext, type Options} from "$lib/core/operation";
 import {type Model} from "$lib/core/atoms";
-import _ from 'lodash';
+import sortBy from 'lodash/sortBy';
 
 export const operation = "Sort by Predicate or Argument";
 export const default_extra_options = {
@@ -8,7 +8,7 @@ export const default_extra_options = {
     descending: Option(false, "Whether to sort in descending order", "boolean"),
 };
 
-export async function apply(input: Model[], options: any, context: OperationContext): Promise<Model[]> {
+export async function apply(input: Model[], options: Options<typeof default_extra_options>, _context: OperationContext): Promise<Model[]> {
     const comparator = options.sort_index === 0 ?
         [atom => atom.predicate] :
         [atom => {
@@ -25,7 +25,7 @@ export async function apply(input: Model[], options: any, context: OperationCont
             }
         }];
     const mapper = options.descending ?
-        model => _.sortBy(model, comparator).reverse() :
-        model => _.sortBy(model, comparator);
+        model => sortBy(model, comparator).reverse() :
+        model => sortBy(model, comparator);
     return input.map(mapper);
 }

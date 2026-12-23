@@ -71,7 +71,7 @@
     </InputGroup>
     {#snippet output()}
         <div >
-            {#each graphs as graph}
+            {#each graphs as graph, item_index (item_index)}
                 <GraphCanvas
                         {graph}
                         predicate={options.predicate}

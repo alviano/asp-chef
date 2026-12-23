@@ -34,4 +34,22 @@ test.describe("@DTDL/Generate", () => {
         expect((await output_dtdl(page))['@id']).toBe('dtmi:custom:Thermometer;1');
         await expect(page.getByTestId('Operation').first().locator('pre.code-preview')).toContainText('dtmi:custom:Thermometer;1');
     });
+
+    test("the generated DTDL survives a new run of the recipe", async ({ page }) => {
+        const ingredient = await recipe.ingredient('@DTDL/Generate');
+        await ingredient.getByText('Template', { exact: true }).click();
+        await ingredient.getByPlaceholder('e.g., TemperatureSensor').fill('Thermometer');
+        await ingredient.getByRole('button', { name: 'Generate from Template' }).click();
+        await expect(ingredient.getByRole('button', { name: 'Send to Pipeline' })).toBeVisible();
+
+        // a new input reaches the operation: its view must not be recreated (it was, discarding the generated DTDL)
+        // (not recipe.output: it leaves the app for /headless)
+        await recipe.input('a.');
+        await recipe.complete_baking();
+        await with_d_test_elements(page.getByTestId("OutputPanel-textarea"), async (location) => {
+            await expect(location.locator('.d-test')).toHaveText('a.');
+        });
+        await expect(ingredient.getByRole('button', { name: 'Send to Pipeline' })).toBeVisible();
+        await expect(ingredient.getByPlaceholder('e.g., TemperatureSensor')).toHaveValue('Thermometer');
+    });
 });

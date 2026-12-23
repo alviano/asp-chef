@@ -35,7 +35,7 @@
         try {
             const content = Base64.decode(atom.string);
             const expanded_content = await Utils.expand_mustache_queries(part, content, index, multistage);
-            const configuration = Utils.parse_relaxed_json(expanded_content);
+            const configuration = await Utils.parse_relaxed_json(expanded_content);
             applyPlugin(jsPDF);
             configuration.dependencies = {
                 ...(configuration.dependencies || {}),
@@ -56,7 +56,7 @@
 
 {#if download}
     <div class="mb-1">
-        {#each download as download_config}
+        {#each download as download_config, item_index (item_index)}
             <Button class="me-1" color={download_config.color || 'secondary'}
                 onclick={() => tabulator.download(download_config.format || "csv", download_config.filename || `data.${download_config.format || "csv"}`, download_config.options || {})}>
                 {download_config.label || `Download ${download_config.format}`}

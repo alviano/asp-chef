@@ -1,5 +1,6 @@
 <!-- src/lib/operations/@DTDL/+Instances.svelte -->
 <script>
+    import {track} from "$lib/track";
     import {
         Alert,
         Button,
@@ -26,7 +27,7 @@
         id,
         inputData,
         options = $bindable(),
-        index
+        index: _index,
     } = $props();
 
     let activeTab = $state.raw('instances');
@@ -624,7 +625,7 @@
         _mockInterval = setInterval(_mockTick, 2000);
     }
     $effect.pre(() => {
-        options; rulesText;  // dependencies of the legacy `$:` statement
+        track(options, rulesText);  // dependencies of the legacy `$:` statement
         untrack(() => {
             options.rules = rulesText;
         });
@@ -682,7 +683,7 @@
         return Array.from(map.entries());
     })());
     $effect.pre(() => {
-        inputData;  // dependencies of the legacy `$:` statement
+        track(inputData);  // dependencies of the legacy `$:` statement
         untrack(() => {
             if (inputData) {
                 writableProps = read_writable_props();
@@ -866,7 +867,7 @@
                                             : ''}
                                     </button>
                                 </th>
-                                {#each columns as key}
+                                {#each columns as key (key)}
                                     <th>
                                         <button
                                             style="background:none; border:none; cursor:pointer; font-weight:bold; padding:0; color:inherit;"
@@ -884,7 +885,7 @@
                             </tr>
                         </thead>
                         <tbody>
-                            {#each filteredTwins as twin}
+                            {#each filteredTwins as twin, item_index (item_index)}
                                 {@const allLabels = [
                                     ...upstream_labels_for(twin['$dtId']),
                                     ...rules_labels_for(twin['$dtId'])
@@ -906,11 +907,11 @@
                                         title={twin['$metadata']?.['$model'] || ''}
                                         >{shortId(twin['$metadata']?.['$model'])}</td
                                     >
-                                    {#each columns as key}
+                                    {#each columns as key (key)}
                                         <td>{twin[key] ?? ''}</td>
                                     {/each}
                                     <td>
-                                        {#each allLabels as badge}
+                                        {#each allLabels as badge, item_index (item_index)}
                                             <span
                                                 style="display:inline-block; background:{badge_color(
                                                     badge.label,
@@ -928,7 +929,7 @@
                         </tbody>
                     </Table>
                 {:else}
-                    {#each modelGroups as [model, groupTwins]}
+                    {#each modelGroups as [model, groupTwins] (model)}
                         {@const groupColumns = scalar_keys(groupTwins)}
                         <details open style="margin-bottom: 0.75em;">
                             <summary
@@ -965,7 +966,7 @@
                                                     : ''}
                                             </button>
                                         </th>
-                                        {#each groupColumns as key}
+                                        {#each groupColumns as key (key)}
                                             <th>
                                                 <button
                                                     style="background:none; border:none; cursor:pointer; font-weight:bold; padding:0; color:inherit;"
@@ -983,7 +984,7 @@
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {#each groupTwins as twin}
+                                    {#each groupTwins as twin, item_index (item_index)}
                                         {@const allLabels = [
                                             ...upstream_labels_for(twin['$dtId']),
                                             ...rules_labels_for(twin['$dtId'])
@@ -1007,11 +1008,11 @@
                                                 title={twin['$metadata']?.['$model'] || ''}
                                                 >{shortId(twin['$metadata']?.['$model'])}</td
                                             >
-                                            {#each groupColumns as key}
+                                            {#each groupColumns as key (key)}
                                                 <td>{twin[key] ?? ''}</td>
                                             {/each}
                                             <td>
-                                                {#each allLabels as badge}
+                                                {#each allLabels as badge, item_index (item_index)}
                                                     <span
                                                         style="display:inline-block; background:{badge_color(
                                                             badge.label,
@@ -1058,7 +1059,7 @@
                                 >
                                     Properties
                                 </div>
-                                {#each Object.entries(detailTwin).filter(([k]) => !k.startsWith('$')) as [k, v]}
+                                {#each Object.entries(detailTwin).filter(([k]) => !k.startsWith('$')) as [k, v] (k)}
                                     <div><code>{k}</code>: {v}</div>
                                 {/each}
                             </div>
@@ -1069,7 +1070,7 @@
                                 >
                                     ASP Facts
                                 </div>
-                                {#each detailFacts as { fact, source }}
+                                {#each detailFacts as { fact, source }, item_index (item_index)}
                                     <div style="font-family:monospace; margin-bottom:2px;">
                                         <span
                                             style="color:{source === 'rules'
@@ -1115,7 +1116,7 @@
                             </tr>
                         </thead>
                         <tbody>
-                            {#each relationships as rel}
+                            {#each relationships as rel, item_index (item_index)}
                                 <tr>
                                     <td><code>{rel['$sourceId']}</code></td>
                                     <td
@@ -1137,7 +1138,7 @@
             <InputGroup class="mb-3">
                 <InputGroupText style="width: 8em;">Twin</InputGroupText>
                 <Input type="select" value={selectedTwinId} onchange={onTwinSelect}>
-                    {#each twins as twin}
+                    {#each twins as twin, item_index (item_index)}
                         <option value={twin['$dtId']}>{twin['$dtId']}</option>
                     {/each}
                 </Input>
@@ -1146,7 +1147,7 @@
             {#if Object.keys(editValues).length === 0}
                 <Alert color="info" class="py-2">No scalar properties found for this twin.</Alert>
             {:else}
-                {#each Object.entries(editValues) as [propName, val]}
+                {#each Object.entries(editValues) as [propName, val] (propName)}
                     {#if is_writable(propName)}
                         <InputGroup class="mb-1">
                             <InputGroupText style="width: 10em;">{propName}</InputGroupText>
@@ -1255,7 +1256,7 @@
         <table class="table table-sm table-bordered">
             <thead><tr><th>Property</th><th>Current</th><th>New</th></tr></thead>
             <tbody>
-                {#each pendingPatches as patch}
+                {#each pendingPatches as patch, item_index (item_index)}
                     <tr>
                         <td><code>{patch.propName}</code></td>
                         <td>{String(patch.oldValue ?? '')}</td>

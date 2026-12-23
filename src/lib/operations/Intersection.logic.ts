@@ -1,4 +1,4 @@
-import {Option, type OperationContext} from "$lib/core/operation";
+import {Option, type OperationContext, type Options} from "$lib/core/operation";
 import {type Model, parse_atoms} from "$lib/core/atoms";
 import {Base64} from "js-base64";
 
@@ -10,7 +10,7 @@ export const default_extra_options = {
     echo_encoded_content: Option(false, "Include the original encoded atom in the program", "boolean"),
 };
 
-export async function apply(input: Model[], options: any, context: OperationContext): Promise<Model[]> {
+export async function apply(input: Model[], options: Options<typeof default_extra_options>, context: OperationContext): Promise<Model[]> {
     const mapper = atom => atom.str + '.';
     const res = [];
     for (const part of input) {

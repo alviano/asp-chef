@@ -25,11 +25,8 @@
         keybinding
     } = $props();
 
-    let input_of_operation = [];
-    // the input, shown by the logic of the operation
-    $effect(() => Recipe.show_in_view(id, (input) => {
-        input_of_operation = input;
-    }));
+    // the view does not use the input shown by the logic, but registers (otherwise the input is kept for it)
+    $effect(() => Recipe.show_in_view(id, () => {}));
 
     let isTuningOpen = $state.raw(false);
     let messages = $state([]);
@@ -82,7 +79,7 @@
         isGenerating = true;
         abortController = new AbortController();
 
-        const context_prompt = cl.prepareContext(options, index);
+        const context_prompt = await cl.prepareContext(options, index);
 
         messages = [...messages, { role: "assistant", content: "", showThinking: false }];
 
@@ -257,7 +254,7 @@
                             <span>SERVER TYPE</span>
                         </label>
                         <Input type="select" bind:value={options.server_type} onchange={edit}>
-                            {#each LLMs.SERVER_TYPES() as type}<option value={type}>{type}</option>{/each}
+                            {#each LLMs.SERVER_TYPES() as type (type)}<option value={type}>{type}</option>{/each}
                         </Input>
                     </div>
                     <div class="col-6">

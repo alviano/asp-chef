@@ -45,7 +45,7 @@
     </InputGroup>
     <div style="height: {options.height}px; overflow-y: auto" data-testid="ExtensionalRelation-content">
         <CodeMirror bind:value={options.instances}
-                    placeholder={`One or more instances...`}
+                    placeholder="One or more instances..."
                     lineWrapping={true}
                     onchange={edit}
         />

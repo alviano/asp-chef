@@ -1,4 +1,4 @@
-import {Option, type OperationContext} from "$lib/core/operation";
+import {Option, type OperationContext, type Options} from "$lib/core/operation";
 // the Model of minizinc is a MiniZinc model: models of atoms are AtomModel here
 import {type Model as AtomModel, parse_atom} from "$lib/core/atoms";
 import {Base64} from "js-base64";
@@ -50,7 +50,7 @@ function process_input_value(term) {
     return term.functor === "float" ? Number.parseFloat(term.terms[0].string) : term.number;
 }
 
-export async function apply(input: AtomModel[], options: any, context: OperationContext): Promise<AtomModel[]> {
+export async function apply(input: AtomModel[], options: Options<typeof default_extra_options>, context: OperationContext): Promise<AtomModel[]> {
     // MiniZinc comes from a CDN: loaded when the operation runs, not when the app starts
     const { Model } = await import(/* @vite-ignore */ MINIZINC_URL);
     const res = [];

@@ -44,7 +44,7 @@
     </InputGroup>
     <div style="height: {options.height}px; overflow-y: auto" data-testid="Union-rules">
         <CodeMirror bind:value={options.rules}
-                    placeholder={`One or more ASP rules...`}
+                    placeholder="One or more ASP rules..."
                     lineWrapping={true}
                     onchange={edit}
         />

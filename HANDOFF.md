@@ -172,22 +172,102 @@ with the options that the browser test sets through the UI, and `output` runs th
 add it to `tests/node/utils.ts` too. Tests that look at the page stay browser-only (`BROWSER_ONLY_TESTS`).
 The Node runner now adds errors to the output as the browser does (`context.error(error, result)`).
 
+## After the refactoring: one recipe engine (`refactor/shared-engine`)
+
+- `core/pipeline.ts` runs recipes everywhere: `run_recipe` (input text) and `run_ingredients` (models), with an
+  `apply` function and optional hooks (`aborted`, `starting`, `cached_output`, `computing`, `computed`). Errors that
+  stop a recipe are `RecipeError`s, with `where` (`Input`, `#2. Search Models`) and the original error as `cause`.
+- The browser (`Recipe.process`, also used by `/headless`) passes its cache of outputs, the processing index and
+  aborting as hooks, and turns a `RecipeError` into the "Unrecoverable Error in ..." model, as before. Node uses
+  `logic_apply(operations, context)`.
+- Nested recipes (`Recipe.logic.ts`) run their ingredients with the engine too (`context.run_ingredients`; short
+  links with `context.expand_short_link`), so they also work in Node. The component gets the URL and the
+  ingredients with `show_in_view`.
+- Parse CSV maps percentages to numbers again (`50%` is `real("0.5")`, decided by the owner).
+
+## Startup speed (`refactor/startup-speed`)
+
+Measured as in step 5b (median of 5):
+
+| | before | after |
+|---|---|---|
+| startup (operations listed) | 0.90 s | 0.69 s |
+| JavaScript at startup | 1.6 MB | 1.0 MB (with the preload of Markdown, which starts at the end of startup) |
+| `/headless`, Aquarium recipe | 1.27 s | 0.71 s |
+| large recipe (Fortress) in the app | 0.30 s | 0.26 s |
+
+- `Utils` no longer extends dumbo-svelte's `Utils`, which bundled all of dumbo's helpers: it imports them from
+  their modules (`dumbo-svelte/dialogs`, `/misc`, `/compress`). Don't import dumbo's `Utils` again.
+- Markdown (markdown-it, highlight.js, DOMPurify: `dumbo-svelte/markdown`) is loaded by `$lib/markdown.svelte.ts`
+  on first use, and preloaded once the operations are loaded. `Utils.render_markdown` stays synchronous for
+  templates: it gives `''` until the module is loaded, then templates render again (the module is a `$state`).
+  Code outside templates awaits `Utils.render_markdown_async` (`Recipe.operation_doc`, the Markdown operation).
+- The grammars of atoms and Mustache queries are in `src/lib/core/*.pegjs`, compiled at build time by
+  `pegjs.vite.js` (a Vite plugin, also in the CLI config): pegjs is not shipped, and no parser is generated at
+  startup. Edit the `.pegjs` files (`§` is `consts.SYMBOLS.MODELS_SEPARATOR`, written literally).
+- Loaded on use: really-relaxed-json (`parse_relaxed_json` is now async), js-yaml (`Utils.download` and
+  `Recipe.ingredients_to_yaml` are now async). lodash is imported per function (`lodash/sortBy`).
+- CodeMirror (0.4 MB) still loads at startup: the input panel shows an editor at once.
+
+## Tests (`refactor/tests`)
+
+- `tests/test.DTDLGenerate.ts` was flaky because of a bug: `@DTDL/Generate` recreated its view (`{#key inputData}`) at
+  each run of the recipe, discarding what the user generated. The view is no longer keyed; a new test changes the
+  input after generating. Other operations keep `{#key model}`: their views only display the output.
+- CI runs the unit tests (`svelte-kit sync`, `vitest run`) right after `npm ci`, before the browser and the build.
+- New unit tests: `$lib/markdown.svelte.ts` (loading, sanitizing, ASP highlighting), Table's logic.
+- `tests/test.Recipe.ts` stays browser-only: implode/explode are buttons of the component; nested recipes are tested
+  in Node in `src/lib/node/runner.test.ts`.
+
+## Code quality (`refactor/code-quality`)
+
+Lint warnings 584 → 125, no errors:
+- The options of an operation are typed from its defaults: `apply(input, options: Options<typeof
+  default_extra_options>, context)`. `Option` infers the type of an option from its default (`''` is a string, `[]`
+  a list of strings); give it for other values: `Option<[string, string][]>([], ...)`, `Option<RequestCache>(...)`.
+  Type tests: `core/operation.types.test.ts`. In unit tests, `options_of(default_extra_options, {...})` gives full
+  options. Typing found options read but never declared (JSON Path `number`/`raises`, DTDL Analysis/Debug `echo`):
+  they were always undefined; the code now says what it did.
+- Every `{#each}` has a key: the value for lists unique by construction (predicates, operation names, object keys),
+  the ingredient id for the recipe, the index otherwise (same behavior as before).
+- `_` marks what is unused on purpose (ESLint ignores it); unused imports, variables and dead functions removed
+  (`Recipe.remappable_predicate_in_remove_recipe_operation`, which returned a function instead of calling it).
+- Effects that read values only to depend on them use `track(...)` (`$lib/track.ts`).
+
 ## Open items
 
-- Open question for the owner: Parse CSV now keeps `50%` as the string `"50%"` (was `real("0.5")`).
-- Startup: markdown-it with highlight.js (0.9 MB, inside dumbo-svelte) and CodeMirror (0.4 MB) still load at
-  startup; they could be loaded on use, as the large libraries of step 5b.
-- `tests/test.DTDLGenerate.ts` is flaky (passes on retry).
-- Lint: 0 errors, ~580 warnings.
+- Lint: 0 errors, 125 warnings: 64 `any` in shared code (`dtdl.ts`, `recipe.ts`, `recipe_format.ts`...), 19
+  `{@html}` (Markdown, sanitized), and a few small ones.
+
+## Node runner, continued (`refactor/node-runner-2`)
+
+- clingo runs in a worker thread (`src/lib/node/clingo.worker.ts`, the same module as the browser's web worker): a run
+  that exceeds the timeout is stopped by terminating the worker (the next run starts a new one), with the browser's
+  message. The timeout is `clingo_timeout` (default 5 s; CLI `-t`), changed by Set Timeout ingredients. The CLI build
+  emits `clingo-worker.js` next to `asp-chef.js`; from the sources (tests), the runner bundles the worker with Vite's `build`.
+  An idle worker does not keep the process alive.
+- JavaScript operations run in Node only if allowed (`allow_javascript`, CLI `--allow-javascript`): unlike the
+  browser's web worker, a worker thread is not a sandbox, the code runs with the rights of the user. They run in a
+  worker thread, as in the browser, stopped at the clingo timeout (the browser has no limit: a CLI must not hang).
+
+## A static site (`refactor/static-adapter`)
+
+- `@sveltejs/adapter-static` instead of `adapter-netlify`: no server functions on Netlify (the Netlify adapter
+  added one, `sveltekit-render`, which served every page, only to return the shell of the app: `ssr = false`).
+  `build/` is plain files; every path that is not a file gets `index.html` (`[[redirects]]` in `netlify.toml`, which
+  also keeps the one-year cache of `/_app/immutable/*`). adapter-static 3.x: 4.x is for SvelteKit 3.
+- Checked on the build, served as Netlify will: `/`, `/headless#...`, `/open#;...`, `/safe-open#...`, `/docs`, `/doc`,
+  `/privacy-policy`, an unknown path (the app's 404 page). `vite preview` serves the build too (without the Netlify
+  rules: unknown paths are a 404 of the server).
 
 ## Known gaps
 
-- In Node: MiniZinc (it imports its solver from a CDN when it runs, which Node refuses), Javascript operations (`run_javascript`), the clingo timeout,
-  the remote clingo server. Operations that only show data do nothing (no UI), as in `/headless`.
-- `Recipe.process` in the browser does not use `core/pipeline.ts` yet (it has the cache of outputs, and the
-  processing index for the UI).
-- Not migrated (see step 2): Timer, Documentation, Recipe (nested recipes), the 2 preview AI assistants. A recipe
-  with a nested recipe fails in Node with "Unknown operation".
+- In Node: MiniZinc (it imports its solver from a CDN when it runs, which Node refuses; the npm package `minizinc`
+  runs in Node, but it is a heavy dependency: the owner's decision), remote JavaScript operations (registered with
+  `@config/Register Javascript`), the remote clingo server. Operations that only show data do nothing (no UI), as in
+  `/headless`.
+- The command line is not published on npm (needs the owner's decision: package name, account).
+- Not migrated (see step 2): Timer, Documentation, the 2 preview AI assistants (partly).
 
 ## Environment
 

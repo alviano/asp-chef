@@ -1,4 +1,5 @@
 <script>
+    import {track} from "$lib/track";
 	import {
 		Button,
 		ButtonGroup,
@@ -11,7 +12,6 @@
 	import { onMount, untrack } from 'svelte';
 	import { Base64 } from 'js-base64';
 	import { Utils } from '$lib/utils.js';
-	import { Recipe } from '$lib/recipe';
 	import { LLMs } from '$lib/operations/@LLMs/llms';
 	import { ChatOpenAI } from '@langchain/openai';
 	import { HumanMessage, SystemMessage } from '@langchain/core/messages';
@@ -19,10 +19,10 @@
 	import yaml from 'js-yaml';
 
 	let {
-		id,
+		id: _id,
 		inputData,
 		options = $bindable(),
-		index
+		index: _index,
 	} = $props();
 	let isProcessing = $state.raw(false);
 	let naturalLanguageQuery = $state.raw('');
@@ -30,7 +30,7 @@
 	let queryResults = $state.raw([]);
 	let naturalLanguageAnswer = $state.raw('');
 
-	let default_config = {
+	const default_config = {
 		model: 'qwen/qwen2.5-coder-7b-instruct',
 		temperature: 0,
 		streamUsage: false,
@@ -39,7 +39,7 @@
 		predicate_config: '__llms_config__'
 	};
 
-	let actual_config = {};
+	const actual_config = {};
 
 	// Example queries for user reference
 	const exampleQueries = [
@@ -54,12 +54,6 @@
 
 	function useExampleQuery(query) {
 		naturalLanguageQuery = query;
-	}
-
-	function shortId(dtmi) {
-		if (!dtmi) return dtmi;
-		const parts = dtmi.split(':');
-		return parts[parts.length - 1];
 	}
 
 	async function executeQuery() {
@@ -188,7 +182,7 @@ Now translate this query:`;
 		for (const part of inputData) {
 			try {
 				// Build the program: DTDL facts + helper predicates + generated query
-				let program =
+				const program =
 					part
 						.map((atom) => {
 							if (atom.predicate === options.predicate) {
@@ -259,9 +253,9 @@ Now translate this query:`;
 			return;
 		}
 
-		let config_atoms = [];
+		const config_atoms = [];
 		for (const r of inputData) {
-			let rr = r.filter((a) => a.predicate === default_config.predicate_config);
+			const rr = r.filter((a) => a.predicate === default_config.predicate_config);
 			config_atoms.push(...rr);
 		}
 
@@ -288,7 +282,7 @@ Now translate this query:`;
 		}
 		try {
 			actual_config.api_key = await LLMs.access_api_key(actual_config.server, Utils.ask);
-		} catch (error) {
+		} catch {
 			Utils.snackbar(
 				`[DTDL/Query] Failed to access API key for server ${actual_config.server}. Please make sure you have set it up correctly.`
 			);
@@ -321,7 +315,7 @@ Now translate this query:`;
 	});
 
 	$effect.pre(() => {
-	    inputData;  // dependencies of the legacy `$:` statement
+	    track(inputData);  // dependencies of the legacy `$:` statement
 	    untrack(() => {
 	        if (inputData) {
 	        processInput();
@@ -345,7 +339,7 @@ Now translate this query:`;
 			<div class="mb-3">
 				<div class="form-label fw-bold">Example Queries:</div>
 				<div class="d-flex flex-wrap gap-2">
-					{#each exampleQueries as example}
+					{#each exampleQueries as example, item_index (item_index)}
 						<Button size="sm" color="secondary" outline onclick={() => useExampleQuery(example)}>
 							{example}
 						</Button>
@@ -409,7 +403,7 @@ Now translate this query:`;
 				<div class="mb-3">
 					<h6 class="fw-bold">Query Results ({queryResults.length} facts):</h6>
 					<div class="result-box bg-light p-3 rounded" style="max-height: 400px; overflow-y: auto;">
-						{#each queryResults as atom}
+						{#each queryResults as atom, item_index (item_index)}
 							<div class="result-item mb-1">
 								<code>{atom.str}</code>
 							</div>
