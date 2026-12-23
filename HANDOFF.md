@@ -19,9 +19,11 @@ each based on the previous one:
    `refactor/operation-logic-3` (14 more by hand, parallel loading, Encode). See "Step 2" below.
 3. Lazy loading of the UI: the pipeline (and `/headless`) needs only `*.logic.ts`. `refactor/lazy-ui`, see
    "Step 3" below.
-4. Node/CLI runner: recipe URL + input → output, with clingo-wasm in Node. `refactor/node-runner` (current), see
+4. Node/CLI runner: recipe URL + input → output, with clingo-wasm in Node. `refactor/node-runner`, see
    "Step 4" below.
-5. Versioned recipe format, with migrations, so that old links keep working.
+5. Versioned recipe format, with migrations, so that old links keep working. `refactor/recipe-format` (current), see
+   "Step 5" below.
+5b. Efficiency (asked by the owner before step 6): measure startup and processing, fix the costliest parts.
 6. Then dumbo-svelte 1.0 (needs Tailwind 4 + daisyUI 5; Bootstrap's `.modal` and `.tooltip` hide its dialogs and
    tooltips): either only its non-visual parts, with small Bootstrap replacements for `Tooltip`, `AutoHideBadge`,
    `Confirm`, `Alert`, or the whole app on Tailwind. Recipe URLs stay compatible (`compress`/`uncompress`).
@@ -110,6 +112,16 @@ Open question for the owner: Parse CSV now keeps `50%` as the string `"50%"` (wa
   `LLMs.access_api_key` takes a confirm function (`Utils.ask` in components), and the logic uses `context.api_key`.
   ESLint applies the logic rules to them and to `src/lib/node`.
 - New dependency: `pako` (was already installed, by dumbo-svelte).
+
+## Step 5: what is in place
+
+- Links record the version of the format (`version`, now 1): `core/recipe_format.ts`, `RECIPE_FORMAT_VERSION` and
+  `MIGRATIONS` (`MIGRATIONS[n]` turns version n into n + 1; links without a version are version 0). Every way of
+  reading a recipe migrates it (`decode_recipe_json`: the app, /open, /headless, /safe-open, nested recipes, Node);
+  a link of a newer format is refused with a clear message.
+- To change what an old link would do (rename an operation or an option, change a default): append a migration and
+  increment `RECIPE_FORMAT_VERSION`; never change a published migration. Tests: `core/recipe_format.test.ts`; the
+  README tests open old links (version 0).
 
 ## Known gaps
 

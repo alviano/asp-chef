@@ -38,13 +38,55 @@ export interface RecipeData {
     decode_output: boolean;
 }
 
-/** A serialized recipe (`<recipe>!`, possibly URI-encoded) to its data. */
-export function decode_recipe(serialized_data: string): RecipeData {
+/**
+ * Version of the format of recipes, saved in links (`version`). Links without a version are version 0 (before
+ * versions were introduced): they keep working, through the migrations.
+ */
+export const RECIPE_FORMAT_VERSION = 1;
+
+/**
+ * `MIGRATIONS[n]` turns the JSON of a recipe of version n into version n + 1 (e.g., renaming an operation or an
+ * option, or giving an old default to a new option, so that old links keep their behavior). Append a migration and
+ * increment RECIPE_FORMAT_VERSION when a change would alter what an old link does; never change a published one.
+ */
+export const MIGRATIONS: ((json: any) => any)[] = [
+    // 0 → 1: the version is recorded, nothing else changes
+    (json) => json,
+];
+
+/** The JSON of a recipe, migrated to the current version. */
+export function migrate_recipe_json(json: any, migrations = MIGRATIONS): any {
+    const version = json.version ?? 0;
+    if (!Number.isInteger(version) || version < 0) {
+        throw new Error(`Invalid version of the recipe: ${version}`);
+    }
+    if (version > migrations.length) {
+        throw new Error(`This recipe has version ${version} of the format, ` +
+            `but this ASP Chef knows up to version ${migrations.length}: use a newer ASP Chef`);
+    }
+    for (let from = version; from < migrations.length; from++) {
+        json = migrations[from](json);
+    }
+    return {...json, version: migrations.length};
+}
+
+/** The JSON of a recipe to its serialization (`<recipe>!`), with the current version. */
+export function encode_recipe_json(json: Record<string, unknown>): string {
+    return compress({version: RECIPE_FORMAT_VERSION, ...json}) + '!';
+}
+
+/** A serialized recipe (`<recipe>!`, possibly URI-encoded) to its JSON, migrated to the current version. */
+export function decode_recipe_json(serialized_data: string): any {
     serialized_data = decodeURI(serialized_data);
     if (!serialized_data.endsWith('!')) {
         throw Error('Cannot deserialize. Incomplete string. Must terminate with a bang!');
     }
-    const json = uncompress(serialized_data.slice(0, -1));
+    return migrate_recipe_json(uncompress(serialized_data.slice(0, -1)));
+}
+
+/** A serialized recipe (`<recipe>!`, possibly URI-encoded) to its data. */
+export function decode_recipe(serialized_data: string): RecipeData {
+    const json = decode_recipe_json(serialized_data);
     return {
         recipe: json.recipe || [],
         input: json.encode_input ? json.input : (json.input ? json.input.join(consts.SYMBOLS.MODELS_SEPARATOR) : ''),

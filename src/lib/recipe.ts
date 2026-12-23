@@ -9,7 +9,7 @@ import {Base64} from "js-base64";
 import { dump } from 'js-yaml';
 
 import {type Model, process_input} from "$lib/core/atoms";
-import {expand_short_link} from "$lib/core/recipe_format";
+import {decode_recipe_json, encode_recipe_json, expand_short_link} from "$lib/core/recipe_format";
 import {LLMs} from "$lib/operations/@LLMs/llms";
 import {get_defaults, Option, type OperationContext, type OperationLogic} from "$lib/core/operation";
 
@@ -458,7 +458,7 @@ export class Recipe {
             pause_baking,
             recipe: this.recipe,
         };
-        this.last_serialization = Utils.compress(json) + '%21';
+        this.last_serialization = encode_recipe_json(json).slice(0, -1) + '%21';
         return this.last_serialization;
     }
 
@@ -470,8 +470,8 @@ export class Recipe {
         if (!serialized_data.endsWith('!')) {
             throw Error('Cannot deserialize. Incomplete string. Must terminate with a bang!');
         }
+        const json = decode_recipe_json(serialized_data);  // also migrates old recipes
         this.last_serialization = serialized_data;
-        const json = Utils.uncompress(serialized_data.slice(0, -1));
         recipe.set(json.recipe);
         if (!json.encode_input) {
             json.input = json.input ? json.input.join(consts.SYMBOLS.MODELS_SEPARATOR) : "";
@@ -561,16 +561,11 @@ export class Recipe {
         const json = {
             recipe: this.recipe.slice(start, how_many === 0 ? undefined : start + how_many),
         };
-        return Utils.compress(json) + '%21';
+        return encode_recipe_json(json).slice(0, -1) + '%21';
     }
 
     static extract_recipe_from_serialization(serialized_data: string) {
-        serialized_data = decodeURI(serialized_data);
-        if (!serialized_data.endsWith('!')) {
-            throw Error('Cannot deserialize. Incomplete string. Must terminate with a bang!');
-        }
-        const json = Utils.uncompress(serialized_data.slice(0, -1));
-        return json.recipe;
+        return decode_recipe_json(serialized_data).recipe;
     }
 
     static get number_of_operations() {
