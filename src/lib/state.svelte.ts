@@ -1,7 +1,7 @@
 // Application state shared by components and modules, as runes.
 // The recipe itself is in the `recipe` store of `$lib/stores`: it is replaced as a whole, and must not be proxied
 // (its options are sent to web workers).
-import {browser} from '$app/environment';
+import {browser} from '$app/env';
 import {consts} from '$lib/consts';
 import {v4 as uuidv4} from 'uuid';
 

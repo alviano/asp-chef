@@ -14,7 +14,7 @@ export default defineConfig({
         outDir: 'build-cli',
         target: 'node22',
         emptyOutDir: true,
-        rollupOptions: {
+        rolldownOptions: {
             input: { 'asp-chef': 'src/lib/node/cli.ts', 'clingo-worker': 'src/lib/node/clingo.worker.ts' },
             output: { entryFileNames: '[name].js' },
         },

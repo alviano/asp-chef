@@ -18,7 +18,7 @@
           <p>
             ASP Chef is a simple, intuitive web app for analysing answer sets without having to deal with complex tools or programming languages.
           </p>
-          {#if new URL(page.url).host === new URL(consts.DOMAIN).host}
+          {#if page.url.host === new URL(consts.DOMAIN).host}
             <p>
               Concept, idea and first implementation proudly brought to you by Mario Alviano, Davide Cirimele and Luis Angel Rodriguez Reiners.
               Open source
