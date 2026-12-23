@@ -1,0 +1,28 @@
+import {test} from '@playwright/test';
+import {TestRecipe} from "./utils.js";
+
+test.describe("Remove Errors", () => {
+    let recipe;
+
+    test.beforeEach(async ({ page }) => {
+        recipe = await TestRecipe.create(page);
+    });
+
+    test("removes the models reporting errors", async () => {
+        await recipe.input(`a. § b.`);
+        await recipe.search_models(`:- a.`);
+        await recipe.remove_errors();
+        await recipe.output(`b.`);
+    });
+
+    test("removes only the errors matching the pattern (case-insensitive)", async () => {
+        await recipe.input(`a. § b.`);
+        await recipe.search_models(`:- a.`);
+        await recipe.remove_errors('NO SUCH ERROR');
+        await recipe.output(`
+Error: Expecting 1 models, found 0.
+§
+b.
+        `);
+    });
+});

@@ -228,4 +228,23 @@ data(5, "Margret Marmajuke", 16, "yellow", "31/01/1999").`,
         );
   });
 
+
+    // the first stage gives a query, {{= X : p(X) }}, expanded by a second stage (multi-stage mode only)
+    const TWO_STAGES = `{{= "{" }}{{= "{" }}= X : p(X) }}`;
+
+    test("one stage by default", async () => {
+        await recipe.input(`p(1).`);
+        await recipe.encode(TWO_STAGES);
+        await recipe.expand_mustache_queries();
+        await recipe.select_predicates("__base64__");
+        await recipe.output(`{{= X : p(X) }}`, true, true);
+    });
+
+    test("multi-stage", async () => {
+        await recipe.input(`p(1).`);
+        await recipe.encode(TWO_STAGES);
+        await recipe.expand_mustache_queries({ multi_stage: true });
+        await recipe.select_predicates("__base64__");
+        await recipe.output(`1`, true, true);
+    });
 });

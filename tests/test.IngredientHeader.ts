@@ -1,0 +1,104 @@
+import {expect, test} from '@playwright/test';
+import {TestRecipe, with_d_test_elements} from "./utils.js";
+
+// the buttons in the header of an ingredient (browser only: they edit the recipe in the page)
+test.describe("Ingredient header", () => {
+    let recipe;
+    let page;
+
+    // the ingredient at the given position (the text of its header starts with #index.)
+    function ingredient(index: number) {
+        return page.getByTestId('Operation').nth(index - 1);
+    }
+
+    async function click(index: number, button: string) {
+        await ingredient(index).getByTestId(`IngredientHeader-${button}`).click();
+    }
+
+    // the output in the page (recipe.output also opens the recipe in /headless, leaving the page)
+    async function expect_output(output: string) {
+        await recipe.complete_baking();
+        await with_d_test_elements(page.getByTestId("OutputPanel-textarea"), async location => {
+            await expect(location.locator('.d-test')).toHaveText(output, { timeout: 5000 });
+        });
+    }
+
+    async function expect_ingredients(...operations: string[]) {
+        await expect(page.getByTestId('Operation')).toHaveCount(operations.length);
+        for (const [index, operation] of operations.entries()) {
+            await expect(ingredient(index + 1).getByText(`#${index + 1}. ${operation}`)).toBeVisible();
+        }
+    }
+
+    // #1 keeps a, #2 adds c if a: the output is a. c.
+    test.beforeEach(async ({ page: the_page }) => {
+        page = the_page;
+        recipe = await TestRecipe.create(page);
+        await recipe.input(`a. b.`);
+        await recipe.select_predicates('a');
+        await recipe.search_models(`c :- a.`);
+    });
+
+    test("the recipe as built", async () => {
+        await expect_ingredients('Select Predicates', 'Search Models');
+        await recipe.output(`a. c.`);
+    });
+
+    test("remove", async () => {
+        await click(1, 'remove');
+        await expect_ingredients('Search Models');
+        await recipe.output(`a. c. b.`);
+    });
+
+    test("skip and apply again", async () => {
+        await click(1, 'skip');
+        await expect_output(`a. c. b.`);
+        await click(1, 'skip');
+        await recipe.output(`a. c.`);
+    });
+
+    test("terminate the recipe", async () => {
+        await click(1, 'stop');
+        await recipe.output(`a.`);
+    });
+
+    test("move down and up", async () => {
+        await click(1, 'move-down');
+        await expect_ingredients('Search Models', 'Select Predicates');
+        await expect_output(`a.`);
+        await click(2, 'move-up');
+        await expect_ingredients('Select Predicates', 'Search Models');
+        await recipe.output(`a. c.`);
+    });
+
+    test("the first ingredient can't move up, the last can't move down", async () => {
+        await expect(ingredient(1).getByTestId('IngredientHeader-move-up')).toBeDisabled();
+        await expect(ingredient(2).getByTestId('IngredientHeader-move-down')).toBeDisabled();
+    });
+
+    test("duplicate", async () => {
+        await click(1, 'duplicate');
+        await expect_ingredients('Select Predicates', 'Select Predicates', 'Search Models');
+        await recipe.output(`a. c.`);
+    });
+
+    test("one interceptor at most: a new one replaces the previous", async () => {
+        await click(2, 'interceptor-above');
+        await expect_ingredients('Select Predicates', 'Interceptor', 'Search Models');
+        await click(3, 'interceptor-below');
+        await expect_ingredients('Select Predicates', 'Search Models', 'Interceptor');
+    });
+
+    test("new ingredients are added at the interceptor", async () => {
+        await click(1, 'interceptor-below');
+        await expect_ingredients('Select Predicates', 'Interceptor', 'Search Models');
+        await page.getByTestId('OperationsPanel-list').getByRole('button', { name: 'Nop', exact: true }).click();
+        await expect_ingredients('Select Predicates', 'Nop', 'Interceptor', 'Search Models');
+    });
+
+    test("add an Operations ingredient above", async () => {
+        await click(2, 'operations');
+        await expect_ingredients('Select Predicates', 'Operations', 'Search Models');
+        await recipe.output(`a. c.`);
+    });
+});

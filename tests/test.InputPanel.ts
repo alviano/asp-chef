@@ -36,4 +36,18 @@ test.describe("Input Panel", () => {
         await expect(page.getByTestId("InputPanel-textarea").getByRole('textbox')).toBeFocused();
     });
 
+    test("arrow keys hide and show the panels", async ({ page }) => {
+        await page.locator('body').click({ position: { x: 1, y: 1 } });
+        await page.keyboard.press('Escape');
+        await page.keyboard.press('ArrowLeft');
+        await expect(page.getByTestId('OperationsPanel-list')).toBeHidden();
+        await page.keyboard.press('ArrowLeft');
+        await expect(page.getByTestId('OperationsPanel-list')).toBeVisible();
+        await page.keyboard.press('ArrowRight');
+        await expect(page.getByTestId('InputPanel')).toBeHidden();
+        await expect(page.getByTestId('OutputPanel')).toBeHidden();
+        await page.keyboard.press('ArrowRight');
+        await expect(page.getByTestId('InputPanel')).toBeVisible();
+    });
+
 });

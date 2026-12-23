@@ -154,6 +154,57 @@ export class TestRecipe {
         });
     }
 
+    async union(rules = '') {
+        return this.ingredient('Union', async ingredient => {
+            await ingredient.getByTestId('Union-rules').getByRole('textbox').fill(rules.trim());
+        });
+    }
+
+    async intersection(rules = '') {
+        return this.ingredient('Intersection', async ingredient => {
+            await ingredient.getByTestId('Intersection-rules').getByRole('textbox').fill(rules.trim());
+        });
+    }
+
+    async input_union() {
+        return this.ingredient('Input Union');
+    }
+
+    async input_intersection() {
+        return this.ingredient('Input Intersection');
+    }
+
+    async unique_consecutive() {
+        return this.ingredient('Unique Consecutive');
+    }
+
+    async select_model(model_index: number) {
+        return this.ingredient('Select Model', async ingredient => {
+            // a slider (it can't be filled): its value is set, as by the user, after the input models are counted
+            // (the maximum of the slider is the number of input models)
+            await this.complete_baking();
+            await expect(ingredient.locator('input[type=range]')).toHaveAttribute('max', /^[1-9][0-9]*$/);
+            await expect.poll(async () => Number(await ingredient.locator('input[type=range]').getAttribute('max')))
+                .toBeGreaterThanOrEqual(model_index);
+            await ingredient.locator('input[type=range]').evaluate((input: HTMLInputElement, value) => {
+                input.value = `${value}`;
+                input.dispatchEvent(new Event('input', { bubbles: true }));
+                input.dispatchEvent(new Event('change', { bubbles: true }));
+            }, model_index);
+        });
+    }
+
+    async remove_errors(filter = '') {
+        return this.ingredient('Remove Errors', async ingredient => {
+            await ingredient.getByRole('searchbox').fill(filter);
+        });
+    }
+
+    // Meta Stable Models, Meta Supported Models, Meta Classical Models, Meta Here and There Models
+    async meta_models(semantics: 'Stable' | 'Supported' | 'Classical' | 'Here and There') {
+        return this.ingredient(`Meta ${semantics} Models`);
+    }
+
     async search_models(rules: string, {
         number = 1,
         click_raise_error = false,

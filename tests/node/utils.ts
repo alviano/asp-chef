@@ -168,6 +168,38 @@ export class TestRecipe {
         return this.ingredient('Unwrap', { predicate });
     }
 
+    async union(rules = '') {
+        return this.ingredient('Union', { rules: rules.trim() });
+    }
+
+    async intersection(rules = '') {
+        return this.ingredient('Intersection', { rules: rules.trim() });
+    }
+
+    async input_union() {
+        return this.ingredient('Input Union');
+    }
+
+    async input_intersection() {
+        return this.ingredient('Input Intersection');
+    }
+
+    async unique_consecutive() {
+        return this.ingredient('Unique Consecutive');
+    }
+
+    async select_model(model_index: number) {
+        return this.ingredient('Select Model', { model_index });
+    }
+
+    async remove_errors(filter = '') {
+        return this.ingredient('Remove Errors', { filter });
+    }
+
+    async meta_models(semantics: 'Stable' | 'Supported' | 'Classical' | 'Here and There') {
+        return this.ingredient(`Meta ${semantics} Models`);
+    }
+
     async search_models(rules: string, {
         number = 1,
         click_raise_error = false,

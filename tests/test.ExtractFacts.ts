@@ -37,4 +37,40 @@ b(2,c,"ddd").
         `);
     });
 
+
+    // f(a b) looks like an atom, but it can't be parsed
+    const WITH_ERROR = `See f(a b) and g(1).`;
+    const PARSE_ERROR = 'SyntaxError: Expected "(", ")", ",", or [ \\t\\n] but "b" found.';
+
+    test("errors are skipped by default", async () => {
+        await recipe.input(``);
+        await recipe.encode(WITH_ERROR);
+        await recipe.extract_facts();
+        await recipe.output(`g(1).`);
+    });
+
+    test("errors can be reported", async () => {
+        await recipe.input(``);
+        await recipe.encode(WITH_ERROR);
+        await recipe.extract_facts({ raise_error: true });
+        await recipe.output(`
+${PARSE_ERROR}.
+§
+g(1).
+        `);
+    });
+
+    test("errors can drop the model", async () => {
+        await recipe.input(``);
+        await recipe.encode(WITH_ERROR);
+        await recipe.extract_facts({ block_process: true });
+        await recipe.output(``);
+    });
+
+    test("errors can drop the model, and be reported", async () => {
+        await recipe.input(``);
+        await recipe.encode(WITH_ERROR);
+        await recipe.extract_facts({ block_process: true, raise_error: true });
+        await recipe.output(`${PARSE_ERROR}.`);
+    });
 });
