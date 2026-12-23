@@ -239,10 +239,24 @@ Lint warnings 584 → 125, no errors:
 - Lint: 0 errors, 125 warnings: 64 `any` in shared code (`dtdl.ts`, `recipe.ts`, `recipe_format.ts`...), 19
   `{@html}` (Markdown, sanitized), and a few small ones.
 
+## Node runner, continued (`refactor/node-runner-2`)
+
+- clingo runs in a worker thread (`src/lib/node/clingo.worker.ts`, the same module as the browser's web worker): a run
+  that exceeds the timeout is stopped by terminating the worker (the next run starts a new one), with the browser's
+  message. The timeout is `clingo_timeout` (default 5 s; CLI `-t`), changed by Set Timeout ingredients. The CLI build
+  emits `clingo-worker.js` next to `asp-chef.js`; from the sources (tests), the runner bundles the worker with esbuild.
+  An idle worker does not keep the process alive.
+- JavaScript operations run in Node only if allowed (`allow_javascript`, CLI `--allow-javascript`): unlike the
+  browser's web worker, a worker thread is not a sandbox, the code runs with the rights of the user. They run in a
+  worker thread, as in the browser, stopped at the clingo timeout (the browser has no limit: a CLI must not hang).
+
 ## Known gaps
 
-- In Node: MiniZinc (it imports its solver from a CDN when it runs, which Node refuses), Javascript operations (`run_javascript`), the clingo timeout,
-  the remote clingo server. Operations that only show data do nothing (no UI), as in `/headless`.
+- In Node: MiniZinc (it imports its solver from a CDN when it runs, which Node refuses; the npm package `minizinc`
+  runs in Node, but it is a heavy dependency: the owner's decision), remote JavaScript operations (registered with
+  `@config/Register Javascript`), the remote clingo server. Operations that only show data do nothing (no UI), as in
+  `/headless`.
+- The command line is not published on npm (needs the owner's decision: package name, account).
 - Not migrated (see step 2): Timer, Documentation, the 2 preview AI assistants (partly).
 
 ## Environment

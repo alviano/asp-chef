@@ -9,12 +9,14 @@ export default defineConfig({
         alias: { $lib: fileURLToPath(new URL('./src/lib', import.meta.url)) },
     },
     build: {
-        ssr: 'src/lib/node/cli.ts',
+        // the command line, and the worker running clingo (started by the runner, from the same folder)
+        ssr: true,
         outDir: 'build-cli',
         target: 'node22',
         emptyOutDir: true,
         rollupOptions: {
-            output: { entryFileNames: 'asp-chef.js' },
+            input: { 'asp-chef': 'src/lib/node/cli.ts', 'clingo-worker': 'src/lib/node/clingo.worker.ts' },
+            output: { entryFileNames: '[name].js' },
         },
     },
 });
