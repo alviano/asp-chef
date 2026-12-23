@@ -1,6 +1,6 @@
 <script>
     import {Recipe} from "$lib/recipe";
-    import {Input} from "@sveltestrap/sveltestrap";
+    import {Input} from "$lib/ui";
     import {onDestroy, onMount, tick, untrack} from "svelte";
     import {keydown} from "dumbo-svelte";
     import Popover from "$lib/Popover.svelte";

@@ -8,7 +8,7 @@
 </script>
 
 <script>
-    import { Button, Input, InputGroup, InputGroupText, Modal, ModalBody, ModalHeader } from '@sveltestrap/sveltestrap';
+    import { Button, Input, InputGroup, InputGroupText, Modal, ModalBody, ModalHeader } from '$lib/ui';
     import Operation from '$lib/Operation.svelte';
     import { Utils } from '$lib/utils';
     import { AzureDT } from '$lib/operations/@DTDL/azure_dt';

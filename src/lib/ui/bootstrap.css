@@ -1,0 +1,786 @@
+/*
+ * What the markup of ASP Chef took from Bootstrap 5 (and the Bootswatch Sandstone theme), on Tailwind 4 + daisyUI 5:
+ * the base styles that Tailwind's reset removes, the Bootstrap utility classes used in the markup, and a few
+ * Bootstrap components used as plain classes. The components of $lib/ui use these classes too.
+ */
+
+/* ---------------------------------------------------------------- base (Bootstrap's reboot, Sandstone) */
+@layer base {
+  body {
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    line-height: 1.5;
+    color: #3e3f3a;
+    background-color: #fff;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    margin-top: 0;
+    margin-bottom: 0.5rem;
+    font-weight: 400;
+    line-height: 1.2;
+  }
+  h1 { font-size: 2.5rem; }
+  h2 { font-size: 2rem; }
+  h3 { font-size: 1.75rem; }
+  h4 { font-size: 1.5rem; }
+  h5 { font-size: 1.25rem; }
+  h6 { font-size: 1rem; }
+
+  p, ul, ol, dl, pre, table, blockquote, figure {
+    margin-top: 0;
+    margin-bottom: 1rem;
+  }
+  ul, ol {
+    padding-left: 2rem;
+  }
+  ul { list-style: disc; }
+  ol { list-style: decimal; }
+  ul ul, ol ol, ul ol, ol ul {
+    margin-bottom: 0;
+  }
+
+  a {
+    color: #93c54b;
+    text-decoration: underline;
+  }
+  a:hover {
+    color: #769e3c;
+  }
+
+  b, strong { font-weight: bolder; }
+  small { font-size: 0.875em; }
+  hr {
+    margin: 1rem 0;
+    border-top: 1px solid;
+    opacity: 0.25;
+  }
+
+  code, kbd, pre, samp {
+    font-family: var(--font-mono);
+    font-size: 1em;
+  }
+  code {
+    font-size: 0.875em;
+    color: #e83e8c;
+    overflow-wrap: break-word;
+  }
+  pre {
+    display: block;
+    overflow: auto;
+    font-size: 0.875em;
+  }
+  pre code, a > code {
+    font-size: inherit;
+    color: inherit;
+  }
+
+  table {
+    caption-side: bottom;
+    border-collapse: collapse;
+  }
+  th { text-align: inherit; font-weight: bold; }
+  label { display: inline-block; }
+
+  /* Bootstrap keeps images inline (Tailwind makes them blocks) */
+  img, svg {
+    display: inline;
+    vertical-align: middle;
+  }
+
+  /* Tailwind 4 makes buttons look like text: Bootstrap had a pointer */
+  button:not(:disabled), [role='button']:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+/* ---------------------------------------------------------------- Bootstrap components used as classes */
+@layer components {
+  .input-group {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    width: 100%;
+  }
+  .input-group-text {
+    display: flex;
+    align-items: center;
+    padding: 0.375rem 0.75rem;
+    font-size: 1rem;
+    font-weight: 400;
+    line-height: 1.5;
+    color: #3e3f3a;
+    text-align: center;
+    white-space: nowrap;
+    background-color: #f8f5f0;
+    border: 1px solid #ced4da;
+  }
+  .card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow-wrap: break-word;
+    background-color: #fff;
+    border: 1px solid rgba(223, 215, 202, 0.75);
+  }
+  .card-header {
+    padding: 0.5rem 1rem;
+    margin-bottom: 0;
+    background-color: rgba(248, 245, 240, 0.25);
+    border-bottom: 1px solid rgba(223, 215, 202, 0.75);
+  }
+  .card-body {
+    flex: 1 1 auto;
+    padding: 1rem;
+  }
+  .card-footer {
+    padding: 0.5rem 1rem;
+    background-color: rgba(0, 0, 0, 0.03);
+    border-top: 1px solid rgba(0, 0, 0, 0.125);
+  }
+  .card-title {
+    margin-bottom: 0.5rem;
+  }
+
+  /* Bootstrap's heading classes */
+  .h1, .h2, .h3, .h4, .h5, .h6 {
+    margin-top: 0;
+    margin-bottom: 0.5rem;
+    font-weight: 400;
+    line-height: 1.2;
+  }
+  .h1 { font-size: 2.5rem; }
+  .h2 { font-size: 2rem; }
+  .h3 { font-size: 1.75rem; }
+  .h4 { font-size: 1.5rem; }
+  .h5 { font-size: 1.25rem; }
+  .h6 { font-size: 1rem; }
+
+  .alert-primary, .alert-secondary, .alert-success, .alert-info, .alert-warning, .alert-danger, .alert-light, .alert-dark {
+    color: #fff;
+  }
+  .alert-primary { background-color: #325d88; }
+  .alert-secondary { background-color: #8e8c84; }
+  .alert-success { background-color: #93c54b; }
+  .alert-info { background-color: #29abe0; }
+  .alert-warning { background-color: #f47c3c; }
+  .alert-danger { background-color: #d9534f; }
+  .alert-light { background-color: #f8f5f0; color: #3e3f3a; }
+  .alert-dark { background-color: #3e3f3a; }
+  .alert-heading { color: inherit; }
+  .alert, .bs-alert {
+    position: relative;
+    padding: 1rem;
+    margin-bottom: 1rem;
+    border: 1px solid transparent;
+  }
+
+  .table {
+    width: 100%;
+    margin-bottom: 1rem;
+    vertical-align: top;
+  }
+  .table > :not(caption) > * > * {
+    padding: 0.5rem;
+    border-bottom: 1px solid #dfd7ca;
+  }
+  .table-sm > :not(caption) > * > * {
+    padding: 0.25rem;
+  }
+  .table-bordered > :not(caption) > * > * {
+    border: 1px solid #dfd7ca;
+  }
+
+  /* Sandstone's range: a thin rounded track, a round blue thumb */
+  .form-range {
+    width: 100%;
+    height: 1.5rem;
+    padding: 0;
+    background-color: transparent;
+    appearance: none;
+  }
+  .form-range:focus {
+    outline: 0;
+  }
+  .form-range:focus::-webkit-slider-thumb {
+    box-shadow: 0 0 0 1px #fff, 0 0 0 0.25rem rgba(50, 93, 136, 0.25);
+  }
+  .form-range:focus::-moz-range-thumb {
+    box-shadow: 0 0 0 1px #fff, 0 0 0 0.25rem rgba(50, 93, 136, 0.25);
+  }
+  .form-range::-moz-focus-outer {
+    border: 0;
+  }
+  .form-range::-webkit-slider-thumb {
+    width: 1rem;
+    height: 1rem;
+    margin-top: -0.25rem;
+    background-color: #325d88;
+    border: 0;
+    border-radius: 1rem;
+    appearance: none;
+  }
+  .form-range::-webkit-slider-thumb:active {
+    background-color: #c2cedb;
+  }
+  .form-range::-webkit-slider-runnable-track {
+    width: 100%;
+    height: 0.5rem;
+    color: transparent;
+    cursor: pointer;
+    background-color: #dfd7ca;
+    border-color: transparent;
+    border-radius: 1rem;
+  }
+  .form-range::-moz-range-thumb {
+    width: 1rem;
+    height: 1rem;
+    background-color: #325d88;
+    border: 0;
+    border-radius: 1rem;
+    appearance: none;
+  }
+  .form-range::-moz-range-thumb:active {
+    background-color: #c2cedb;
+  }
+  .form-range::-moz-range-track {
+    width: 100%;
+    height: 0.5rem;
+    color: transparent;
+    cursor: pointer;
+    background-color: #dfd7ca;
+    border-color: transparent;
+    border-radius: 1rem;
+  }
+  .form-range:disabled {
+    pointer-events: none;
+  }
+  .form-range:disabled::-webkit-slider-thumb {
+    background-color: #98978b;
+  }
+  .form-range:disabled::-moz-range-thumb {
+    background-color: #98978b;
+  }
+  .form-check {
+    display: block;
+    min-height: 1.5rem;
+    padding-left: 1.5em;
+    margin-bottom: 0.125rem;
+  }
+  .form-check .form-check-input {
+    float: left;
+    margin-left: -1.5em;
+    margin-top: 0.25em;
+  }
+  .form-switch {
+    padding-left: 2.5em;
+  }
+  .form-switch .form-check-input {
+    margin-left: -2.5em;
+  }
+  .form-label {
+    margin-bottom: 0.5rem;
+  }
+
+  .spinner-border {
+    display: inline-block;
+    width: 2rem;
+    height: 2rem;
+    vertical-align: -0.125em;
+    border: 0.25em solid currentcolor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: bs-spinner-border 0.75s linear infinite;
+  }
+  .spinner-border-sm {
+    width: 1rem;
+    height: 1rem;
+    border-width: 0.2em;
+  }
+  @keyframes bs-spinner-border {
+    to { transform: rotate(360deg); }
+  }
+
+  .dropdown-item {
+    display: block;
+    width: 100%;
+    padding: 0.25rem 1rem;
+    clear: both;
+    color: #3e3f3a;
+    text-align: inherit;
+    white-space: nowrap;
+    background-color: transparent;
+    border: 0;
+    text-decoration: none;
+  }
+  .dropdown-item:hover {
+    background-color: #f8f5f0;
+  }
+
+  .container-fluid {
+    width: 100%;
+    padding-right: 0.75rem;
+    padding-left: 0.75rem;
+    margin-right: auto;
+    margin-left: auto;
+  }
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    margin-right: -0.75rem;
+    margin-left: -0.75rem;
+  }
+
+  /* the gutter: here, so that utilities (p-0, px-2...) win, as in Bootstrap */
+  .row > * {
+    padding-right: 0.75rem;
+    padding-left: 0.75rem;
+  }
+
+  .row.g-3 {
+    margin-right: -0.5rem;
+    margin-left: -0.5rem;
+    row-gap: 1rem;
+  }
+  .row.g-3 > * {
+    padding-right: 0.5rem;
+    padding-left: 0.5rem;
+  }
+  .nav {
+    display: flex;
+    flex-wrap: wrap;
+    padding-left: 0;
+    margin-bottom: 0;
+    list-style: none;
+  }
+  .nav-link {
+    display: block;
+    padding: 0.5rem 0.9rem;
+    color: #93c54b;
+    text-decoration: none;
+  }
+  /* Sandstone: the links of tabs, pills and navbars are small and uppercase (not the navbar itself: the logo) */
+  .nav-tabs .nav-link, .nav-pills .nav-link, .navbar .nav-link {
+    font-size: 13px;
+    line-height: 22px;
+    font-weight: 500;
+    text-transform: uppercase;
+  }
+  .nav-link.disabled {
+    color: #dfd7ca;
+    pointer-events: none;
+    cursor: default;
+  }
+  .nav-tabs {
+    border-bottom: 1px solid #dfd7ca;
+    background-color: #f8f5f0;
+  }
+  .nav-tabs .nav-link {
+    margin-bottom: -1px;
+    color: #8e8c84;
+    border: 1px solid transparent;
+  }
+  .nav-tabs .nav-link.active {
+    color: #3e3f3a;
+    background-color: #fff;
+    border-color: #dfd7ca #dfd7ca #fff;
+  }
+
+  .navbar {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.5rem 0.75rem;
+  }
+  .navbar > .navbar-content {
+    display: flex;
+    flex-wrap: inherit;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .navbar-brand {
+    padding: 0.3125rem 0;
+    margin-right: 1rem;
+    font-size: 1.25rem;
+    color: #fff;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .navbar .nav-link {
+    color: rgba(255, 255, 255, 0.55);
+  }
+  .navbar .nav-link:hover {
+    color: #fff;
+  }
+
+  .progress {
+    display: flex;
+    height: 1rem;
+    overflow: hidden;
+    font-size: 0.75rem;
+    background-color: #dfd7ca;
+  }
+  .progress-bar {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    overflow: hidden;
+    color: #fff;
+    text-align: center;
+    white-space: nowrap;
+    background-color: #325d88;
+    transition: width 0.6s ease;
+  }
+  .progress-bar-striped {
+    background-image: linear-gradient(45deg, rgba(255, 255, 255, 0.15) 25%, transparent 25%, transparent 50%,
+      rgba(255, 255, 255, 0.15) 50%, rgba(255, 255, 255, 0.15) 75%, transparent 75%, transparent);
+    background-size: 1rem 1rem;
+  }
+  .progress-bar-animated {
+    animation: bs-progress-bar-stripes 1s linear infinite;
+  }
+  @keyframes bs-progress-bar-stripes {
+    0% { background-position-x: 1rem; }
+  }
+
+  .btn-close {
+    width: 1em;
+    height: 1em;
+    padding: 0.25em;
+    opacity: 0.5;
+    background: transparent;
+    border: 0;
+    font-size: 1.25rem;
+    line-height: 1;
+  }
+  .btn-close:hover {
+    opacity: 0.75;
+  }
+}
+
+/* ------------------------------------------------- daisyUI components, as in Bootstrap/Sandstone
+ * daisyUI emits its components in the utilities layer: these rules are there too, with doubled classes to win. */
+@layer utilities {
+  /* Sandstone buttons: small, uppercase */
+  .btn.btn {
+    gap: 0.2rem;  /* Bootstrap's buttons are inline: icon and text are a space apart */
+    height: auto;
+    min-height: 0;
+    padding: 0.375rem 0.75rem;
+    font-size: 13px;
+    line-height: 22px;
+    font-weight: 500;
+    text-transform: uppercase;
+    flex-wrap: nowrap;
+  }
+  .btn-sm.btn-sm {
+    padding: 0.25rem 0.5rem;
+  }
+  .btn-lg.btn-lg {
+    padding: 0.5rem 1rem;
+  }
+  .btn-light.btn-light {
+    --btn-color: #f8f5f0;
+    --btn-fg: #3e3f3a;
+  }
+
+
+  /* inputs as in Bootstrap: full width, the same paddings */
+  .input.input, .select.select, .textarea.textarea, .form-control {
+    padding: 0.375rem 0.75rem;
+    font-size: 1rem;
+    line-height: 1.5;
+    border-color: #ced4da;
+    background-color: #fff;
+  }
+  .input.input, .form-control {
+    width: 100%;
+    height: auto;
+  }
+  .select.select {
+    width: 100%;
+    padding-right: 2.25rem;
+    /* daisyUI opts in Chrome's customizable select (base-select), whose text overflows the box */
+    appearance: none;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* switches are round, as in Bootstrap (the theme has square selectors) */
+  .toggle.toggle {
+    --radius-selector: 1rem;
+  }
+  /* Bootstrap: disabled and readonly fields are gray, with dark text (daisyUI fades them) */
+  .input.input:disabled, .input.input[readonly], .select.select:disabled, .textarea.textarea:disabled,
+  .textarea.textarea[readonly] {
+    background-color: #f8f5f0;
+    color: #3e3f3a;
+    opacity: 1;
+    border-color: #ced4da;
+    box-shadow: none;
+  }
+  .form-control {
+    display: block;
+    border: 1px solid #ced4da;
+  }
+
+
+  .input-group > .input.input,
+  .input-group > .select.select,
+  .input-group > .textarea.textarea,
+  .input-group > .form-control {
+    position: relative;
+    flex: 1 1 auto;
+    width: 1%;
+    min-width: 0;
+    height: auto;
+  }
+  .input-group > :not(:first-child) {
+    margin-left: -1px;
+  }
+  .input-group > .input.input:focus,
+  .input-group > .select.select:focus,
+  .input-group > .textarea.textarea:focus {
+    z-index: 3;
+  }
+  .input-group > .btn.btn {
+    height: auto;
+    min-height: 0;
+  }
+
+  .input-group-sm > .input.input,
+  .input-group-sm > .select.select,
+  .input-group-sm > .input-group-text,
+  .input-group-sm > .btn.btn {
+    padding: 0.25rem 0.5rem;
+    font-size: 0.875rem;
+  }
+
+
+  /* Bootstrap's badge: sized by the font (em), not by daisyUI's heights */
+  .badge.badge {
+    height: auto;
+    padding: 0.35em 0.65em;
+    font-size: 0.75em;
+    line-height: 1;
+    border-radius: 0.25rem;
+    font-weight: 700;
+    gap: 0;
+  }
+
+  /* the columns of the grid (after the rule below in specificity: important) */
+  .col { flex: 1 0 0% !important; width: auto !important; }
+  .col-1 { flex: 0 0 auto !important; width: 8.333333% !important; }
+  .col-2 { flex: 0 0 auto !important; width: 16.666667% !important; }
+  .col-3 { flex: 0 0 auto !important; width: 25% !important; }
+  .col-4 { flex: 0 0 auto !important; width: 33.333333% !important; }
+  .col-5 { flex: 0 0 auto !important; width: 41.666667% !important; }
+  .col-6 { flex: 0 0 auto !important; width: 50% !important; }
+  .col-7 { flex: 0 0 auto !important; width: 58.333333% !important; }
+  .col-8 { flex: 0 0 auto !important; width: 66.666667% !important; }
+  .col-9 { flex: 0 0 auto !important; width: 75% !important; }
+  .col-10 { flex: 0 0 auto !important; width: 83.333333% !important; }
+  .col-11 { flex: 0 0 auto !important; width: 91.666667% !important; }
+  .col-12 { flex: 0 0 auto !important; width: 100% !important; }
+  @media (min-width: 768px) {
+    .col-md-1 { flex: 0 0 auto !important; width: 8.333333% !important; }
+    .col-md-2 { flex: 0 0 auto !important; width: 16.666667% !important; }
+    .col-md-3 { flex: 0 0 auto !important; width: 25% !important; }
+    .col-md-4 { flex: 0 0 auto !important; width: 33.333333% !important; }
+    .col-md-5 { flex: 0 0 auto !important; width: 41.666667% !important; }
+    .col-md-6 { flex: 0 0 auto !important; width: 50% !important; }
+    .col-md-8 { flex: 0 0 auto !important; width: 66.666667% !important; }
+    .col-md-9 { flex: 0 0 auto !important; width: 75% !important; }
+    .col-md-12 { flex: 0 0 auto !important; width: 100% !important; }
+  }
+
+  /* columns of a row take its width (also buttons, which daisyUI sizes in this layer) */
+  .row.row > * {
+    flex-shrink: 0;
+    width: 100%;
+    max-width: 100%;
+  }
+
+}
+
+/* ---------------------------------------------------------------- Bootstrap utilities (important, as in Bootstrap) */
+@layer utilities {
+  .d-none { display: none !important; }
+  .d-inline { display: inline !important; }
+  .d-inline-block { display: inline-block !important; }
+  .d-block { display: block !important; }
+  .d-flex { display: flex !important; }
+  .d-inline-flex { display: inline-flex !important; }
+  .d-grid { display: grid !important; }
+  @media print {
+    .d-print-none { display: none !important; }
+  }
+
+  .flex-row { flex-direction: row !important; }
+  .flex-column { flex-direction: column !important; }
+  .flex-wrap { flex-wrap: wrap !important; }
+  .flex-nowrap { flex-wrap: nowrap !important; }
+  .flex-grow-1 { flex-grow: 1 !important; }
+  .flex-shrink-0 { flex-shrink: 0 !important; }
+  .justify-content-start { justify-content: flex-start !important; }
+  .justify-content-end { justify-content: flex-end !important; }
+  .justify-content-center { justify-content: center !important; }
+  .justify-content-between { justify-content: space-between !important; }
+  .justify-content-around { justify-content: space-around !important; }
+  .align-items-start { align-items: flex-start !important; }
+  .align-items-end { align-items: flex-end !important; }
+  .align-items-center { align-items: center !important; }
+  .align-items-stretch { align-items: stretch !important; }
+  .align-content-center { align-content: center !important; }
+  .align-self-center { align-self: center !important; }
+
+  /* Bootstrap's spacing utilities: important (they win over component rules, e.g. the gutter of .row > * and
+     the padding of .btn), with Bootstrap's sizes (3, 4 and 5 are larger than Tailwind's) */
+  .m-0 { margin: 0 !important; }
+  .m-1 { margin: 0.25rem !important; }
+  .m-2 { margin: 0.5rem !important; }
+  .m-3 { margin: 1rem !important; }
+  .m-4 { margin: 1.5rem !important; }
+  .m-5 { margin: 3rem !important; }
+  .m-auto { margin: auto !important; }
+  .mt-0 { margin-top: 0 !important; }
+  .mt-1 { margin-top: 0.25rem !important; }
+  .mt-2 { margin-top: 0.5rem !important; }
+  .mt-3 { margin-top: 1rem !important; }
+  .mt-4 { margin-top: 1.5rem !important; }
+  .mt-5 { margin-top: 3rem !important; }
+  .mt-auto { margin-top: auto !important; }
+  .mb-0 { margin-bottom: 0 !important; }
+  .mb-1 { margin-bottom: 0.25rem !important; }
+  .mb-2 { margin-bottom: 0.5rem !important; }
+  .mb-3 { margin-bottom: 1rem !important; }
+  .mb-4 { margin-bottom: 1.5rem !important; }
+  .mb-5 { margin-bottom: 3rem !important; }
+  .mb-auto { margin-bottom: auto !important; }
+  .ms-0 { margin-left: 0 !important; }
+  .ms-1 { margin-left: 0.25rem !important; }
+  .ms-2 { margin-left: 0.5rem !important; }
+  .ms-3 { margin-left: 1rem !important; }
+  .ms-4 { margin-left: 1.5rem !important; }
+  .ms-5 { margin-left: 3rem !important; }
+  .ms-auto { margin-left: auto !important; }
+  .me-0 { margin-right: 0 !important; }
+  .me-1 { margin-right: 0.25rem !important; }
+  .me-2 { margin-right: 0.5rem !important; }
+  .me-3 { margin-right: 1rem !important; }
+  .me-4 { margin-right: 1.5rem !important; }
+  .me-5 { margin-right: 3rem !important; }
+  .me-auto { margin-right: auto !important; }
+  .mx-0 { margin-left: 0 !important; margin-right: 0 !important; }
+  .mx-1 { margin-left: 0.25rem !important; margin-right: 0.25rem !important; }
+  .mx-2 { margin-left: 0.5rem !important; margin-right: 0.5rem !important; }
+  .mx-3 { margin-left: 1rem !important; margin-right: 1rem !important; }
+  .mx-4 { margin-left: 1.5rem !important; margin-right: 1.5rem !important; }
+  .mx-5 { margin-left: 3rem !important; margin-right: 3rem !important; }
+  .mx-auto { margin-left: auto !important; margin-right: auto !important; }
+  .my-0 { margin-top: 0 !important; margin-bottom: 0 !important; }
+  .my-1 { margin-top: 0.25rem !important; margin-bottom: 0.25rem !important; }
+  .my-2 { margin-top: 0.5rem !important; margin-bottom: 0.5rem !important; }
+  .my-3 { margin-top: 1rem !important; margin-bottom: 1rem !important; }
+  .my-4 { margin-top: 1.5rem !important; margin-bottom: 1.5rem !important; }
+  .my-5 { margin-top: 3rem !important; margin-bottom: 3rem !important; }
+  .my-auto { margin-top: auto !important; margin-bottom: auto !important; }
+  .p-0 { padding: 0 !important; }
+  .p-1 { padding: 0.25rem !important; }
+  .p-2 { padding: 0.5rem !important; }
+  .p-3 { padding: 1rem !important; }
+  .p-4 { padding: 1.5rem !important; }
+  .p-5 { padding: 3rem !important; }
+  .pt-0 { padding-top: 0 !important; }
+  .pt-1 { padding-top: 0.25rem !important; }
+  .pt-2 { padding-top: 0.5rem !important; }
+  .pt-3 { padding-top: 1rem !important; }
+  .pt-4 { padding-top: 1.5rem !important; }
+  .pt-5 { padding-top: 3rem !important; }
+  .pb-0 { padding-bottom: 0 !important; }
+  .pb-1 { padding-bottom: 0.25rem !important; }
+  .pb-2 { padding-bottom: 0.5rem !important; }
+  .pb-3 { padding-bottom: 1rem !important; }
+  .pb-4 { padding-bottom: 1.5rem !important; }
+  .pb-5 { padding-bottom: 3rem !important; }
+  .ps-0 { padding-left: 0 !important; }
+  .ps-1 { padding-left: 0.25rem !important; }
+  .ps-2 { padding-left: 0.5rem !important; }
+  .ps-3 { padding-left: 1rem !important; }
+  .ps-4 { padding-left: 1.5rem !important; }
+  .ps-5 { padding-left: 3rem !important; }
+  .pe-0 { padding-right: 0 !important; }
+  .pe-1 { padding-right: 0.25rem !important; }
+  .pe-2 { padding-right: 0.5rem !important; }
+  .pe-3 { padding-right: 1rem !important; }
+  .pe-4 { padding-right: 1.5rem !important; }
+  .pe-5 { padding-right: 3rem !important; }
+  .px-0 { padding-left: 0 !important; padding-right: 0 !important; }
+  .px-1 { padding-left: 0.25rem !important; padding-right: 0.25rem !important; }
+  .px-2 { padding-left: 0.5rem !important; padding-right: 0.5rem !important; }
+  .px-3 { padding-left: 1rem !important; padding-right: 1rem !important; }
+  .px-4 { padding-left: 1.5rem !important; padding-right: 1.5rem !important; }
+  .px-5 { padding-left: 3rem !important; padding-right: 3rem !important; }
+  .py-0 { padding-top: 0 !important; padding-bottom: 0 !important; }
+  .py-1 { padding-top: 0.25rem !important; padding-bottom: 0.25rem !important; }
+  .py-2 { padding-top: 0.5rem !important; padding-bottom: 0.5rem !important; }
+  .py-3 { padding-top: 1rem !important; padding-bottom: 1rem !important; }
+  .py-4 { padding-top: 1.5rem !important; padding-bottom: 1.5rem !important; }
+  .py-5 { padding-top: 3rem !important; padding-bottom: 3rem !important; }
+  .gap-3 { gap: 1rem !important; }
+
+  .fw-bold { font-weight: 700 !important; }
+  .fw-normal { font-weight: 400 !important; }
+  .fst-italic { font-style: italic !important; }
+  .font-monospace { font-family: var(--font-mono) !important; }
+  .text-muted { color: #8e8c84 !important; }
+  .text-danger { color: #d9534f !important; }
+  .text-dark { color: #3e3f3a !important; }
+  .text-light { color: #f8f5f0 !important; }
+  .text-decoration-none { text-decoration: none !important; }
+  .text-uppercase { text-transform: uppercase !important; }
+  .text-end { text-align: right !important; }
+  .text-start { text-align: left !important; }
+  .small { font-size: 0.875em !important; }
+  .lh-1 { line-height: 1 !important; }
+
+  .bg-light { background-color: #f8f5f0 !important; }
+  .bg-dark { background-color: #8e8c84 !important; }  /* Sandstone */
+  .bg-danger { background-color: #d9534f !important; }
+  .bg-transparent { background-color: transparent !important; }
+
+  .w-25 { width: 25% !important; }
+  .w-50 { width: 50% !important; }
+  .w-75 { width: 75% !important; }
+  .w-100 { width: 100% !important; }
+  .h-100 { height: 100% !important; }
+  .mw-100 { max-width: 100% !important; }
+  .vw-100 { width: 100vw !important; }
+  .vh-100 { height: 100vh !important; }
+  .float-start { float: left !important; }
+  .float-end { float: right !important; }
+
+  .position-static { position: static !important; }
+  .position-relative { position: relative !important; }
+  .position-absolute { position: absolute !important; }
+  .position-fixed { position: fixed !important; }
+  .position-sticky { position: sticky !important; }
+  .start-50 { left: 50% !important; }
+  .translate-middle-x { transform: translateX(-50%) !important; }
+
+  .border { border: 1px solid #dfd7ca; }
+  .border-top { border-top: 1px solid #dfd7ca !important; }
+  .border-end-0 { border-right: 0 !important; }
+  .border-start-0 { border-left: 0 !important; }
+  .border-opacity-25 { border-color: rgb(0 0 0 / 0.25); }
+  .rounded { border-radius: 0.25rem !important; }
+  .rounded-0 { border-radius: 0 !important; }
+  .rounded-3 { border-radius: 0.3rem !important; }
+  .rounded-end { border-top-right-radius: 0.25rem !important; border-bottom-right-radius: 0.25rem !important; }
+  .rounded-circle { border-radius: 50% !important; }
+  .rounded-pill { border-radius: 50rem !important; }
+}

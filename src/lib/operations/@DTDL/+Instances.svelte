@@ -15,7 +15,7 @@
         NavLink,
         Spinner,
         Table
-    } from '@sveltestrap/sveltestrap';
+    } from '$lib/ui';
     import { Base64 } from 'js-base64';
     import { onDestroy, untrack } from 'svelte';
     import { Utils } from '$lib/utils.js';

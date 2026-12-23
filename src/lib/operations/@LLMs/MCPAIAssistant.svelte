@@ -8,7 +8,7 @@
 
 <script lang="ts">
     import {Recipe} from "$lib/recipe";
-    import { Button, Badge, Input, InputGroup, InputGroupText, Collapse } from '@sveltestrap/sveltestrap';
+    import { Button, Badge, Input, InputGroup, InputGroupText, Collapse } from '$lib/ui';
     import Operation from '$lib/Operation.svelte';
     import { onDestroy, untrack } from 'svelte';
     import { recipe as recipeStore } from '$lib/stores';

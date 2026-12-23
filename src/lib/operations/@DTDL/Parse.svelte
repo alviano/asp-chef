@@ -9,7 +9,7 @@
 <script>
     import {DTDL} from "$lib/operations/@DTDL/dtdl.js";
     import {Recipe} from "$lib/recipe";
-    import {Input, InputGroup, InputGroupText} from "@sveltestrap/sveltestrap";
+    import {Input, InputGroup, InputGroupText} from "$lib/ui";
     import Operation from "$lib/Operation.svelte";
 
     let {

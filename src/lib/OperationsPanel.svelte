@@ -1,5 +1,5 @@
 <script>
-    import {Card, CardBody, CardHeader, CardTitle} from "@sveltestrap/sveltestrap";
+    import {Card, CardBody, CardHeader, CardTitle} from "$lib/ui";
     import Nav from '$lib/Nav.svelte';
     import OperationsList from "$lib/operations/+OperationsList.svelte";
     import {Recipe} from "$lib/recipe";

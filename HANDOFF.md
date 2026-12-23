@@ -23,10 +23,10 @@ each based on the previous one:
    "Step 4" below.
 5. Versioned recipe format, with migrations, so that old links keep working. `refactor/recipe-format`, see
    "Step 5" below.
-5b. Efficiency (asked by the owner before step 6): `refactor/efficiency` (current), see "Step 5b" below.
-6. Then dumbo-svelte 1.0 (needs Tailwind 4 + daisyUI 5; Bootstrap's `.modal` and `.tooltip` hide its dialogs and
-   tooltips): either only its non-visual parts, with small Bootstrap replacements for `Tooltip`, `AutoHideBadge`,
-   `Confirm`, `Alert`, or the whole app on Tailwind. Recipe URLs stay compatible (`compress`/`uncompress`).
+5b. Efficiency (asked by the owner before step 6): `refactor/efficiency`, see "Step 5b" below.
+   Steps 1–5b (and the browser tests in Node) are merged into `master` (`4573c84`, pushed).
+6. dumbo-svelte 1.0, the whole app on Tailwind 4 + daisyUI 5, keeping the Sandstone look:
+   `refactor/dumbo-svelte-1` (current), see "Step 6" below.
 
 Open question for the owner: Parse CSV now keeps `50%` as the string `"50%"` (was `real("0.5")`).
 
@@ -141,6 +141,27 @@ Measured with `scripts/measure-performance.mjs` (production build, `vite preview
 - The logic modules are bundled in one file (eager glob in `Recipe.load_operation_components`).
 - The Mustache parser is generated on first use. `/headless` no longer loads an unused clingo from a CDN.
 - Left for step 6: markdown-it with highlight.js (0.9 MB, inside dumbo-svelte) and CodeMirror (0.4 MB, the app).
+
+## Step 6: what is in place
+
+- Bootstrap (CDN CSS/JS, `static/bootstrap.min.css`) and `@sveltestrap/sveltestrap` are gone. The app uses
+  Tailwind 4 (`@tailwindcss/vite`), daisyUI 5 and dumbo-svelte 1.0 (snackbars without `is-` in positions,
+  `error` instead of `danger`).
+- `src/lib/ui/`: the components the app used from sveltestrap, with the same API (props, `isOpen`/`toggle`, `color`
+  with extra classes, `bind:value`/`checked`/`group`), on daisyUI. Imports moved mechanically to `$lib/ui`; logic
+  modules must not import it (ESLint).
+- The look: a daisyUI theme "sandstone" in `src/app.css` (colors, square corners, Roboto), and
+  `src/lib/ui/bootstrap.css`, the Bootstrap classes still in the markup (grid, utilities, input groups, cards,
+  alerts, tables, nav, progress...). daisyUI emits its components in the utilities layer: overrides of `.btn`,
+  `.input`, `.select`, `.badge` are there too, with doubled classes. daisyUI's card, table, navbar, collapse,
+  progress, alert, stat are excluded (Bootstrap's versions are used).
+- `$lib/Popover.svelte` (the help popovers) is rendered in `<body>` with fixed position, kept inside the window;
+  it keeps the `popover` class (tests use it).
+- Pitfalls met (keep in mind when restyling): Bootstrap's spacing utilities are `!important` (so they are here: they
+  must win over component rules); theme radii need a unit (`0rem`: daisyUI computes with them); Sandstone makes only
+  navbar/tab links uppercase; dumbo's `Tooltip` is inline (`class="d-block"` to stretch its content).
+- Checked with screenshots against the Bootstrap version (home, privacy banner, Fortress, Billy the Kid, popovers,
+  options modal, ingredients with selects/switches/ranges).
 
 ## Browser tests in Node
 

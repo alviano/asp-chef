@@ -1,5 +1,5 @@
 <script>
-    import { Row, Button } from "@sveltestrap/sveltestrap";
+    import { Row, Button } from "$lib/ui";
     import { Utils } from "$lib/utils";
 </script>
 

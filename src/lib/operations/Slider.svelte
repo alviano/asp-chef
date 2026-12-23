@@ -8,7 +8,7 @@
 
 <script>
     import {Recipe} from "$lib/recipe";
-    import {Button, Icon, Input, InputGroup, InputGroupText} from "@sveltestrap/sveltestrap";
+    import {Button, Icon, Input, InputGroup, InputGroupText} from "$lib/ui";
     import Operation from "$lib/Operation.svelte";
     import {onDestroy, onMount} from "svelte";
     import {Tooltip} from "dumbo-svelte";
@@ -139,7 +139,7 @@
                 </InputGroup>
             {/if}
             <div class="m-3">
-                <Tooltip value="{options.value} (range {min}..{max})" placement="top">
+                <Tooltip value="{options.value} (range {min}..{max})" placement="top" class="d-block">
                     <Input type="range"
                            min={min}
                            max={max}

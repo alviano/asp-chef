@@ -9,7 +9,7 @@
 
 <script>
     import {Recipe} from "$lib/recipe";
-    import {Input} from "@sveltestrap/sveltestrap";
+    import {Input} from "$lib/ui";
     import Operation from "$lib/Operation.svelte";
 
     let {

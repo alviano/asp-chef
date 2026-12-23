@@ -8,7 +8,7 @@
 
 <script>
     import {Recipe} from "$lib/recipe";
-    import {Button, Input, InputGroup, InputGroupText} from "@sveltestrap/sveltestrap";
+    import {Button, Input, InputGroup, InputGroupText} from "$lib/ui";
     import Operation from "$lib/Operation.svelte";
     import {onDestroy, onMount} from "svelte";
     import Component from "./+Fabric.js.svelte";

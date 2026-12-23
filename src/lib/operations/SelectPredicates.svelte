@@ -7,7 +7,7 @@
 </script>
 
 <script>
-    import {Button, Icon, Input, InputGroup} from "@sveltestrap/sveltestrap";
+    import {Button, Icon, Input, InputGroup} from "$lib/ui";
     import Operation from "$lib/Operation.svelte";
     import {onMount} from "svelte";
     import {Recipe} from "$lib/recipe";

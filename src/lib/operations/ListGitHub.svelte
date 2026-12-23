@@ -11,7 +11,7 @@
     import {consts} from "$lib/consts";
     import {Recipe} from "$lib/recipe";
     import {Utils} from "$lib/utils";
-    import {Button, Icon, Input, InputGroup, InputGroupText} from "@sveltestrap/sveltestrap";
+    import {Button, Icon, Input, InputGroup, InputGroupText} from "$lib/ui";
     import Operation from "$lib/Operation.svelte";
     import {ui} from "$lib/state.svelte";
 

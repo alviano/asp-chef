@@ -5,7 +5,7 @@
     import {Utils} from "$lib/utils.js";
     import {Base64} from "js-base64";
     import {onMount} from "svelte";
-    import {Button} from "@sveltestrap/sveltestrap";
+    import {Button} from "$lib/ui";
 
     let {
         part,

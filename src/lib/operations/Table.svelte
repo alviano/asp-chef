@@ -8,7 +8,7 @@
 
 <script>
     import {Recipe} from "$lib/recipe";
-    import {Button, ButtonGroup, Icon, Input, InputGroup, InputGroupText, Table} from "@sveltestrap/sveltestrap";
+    import {Button, ButtonGroup, Icon, Input, InputGroup, InputGroupText, Table} from "$lib/ui";
     import Operation from "$lib/Operation.svelte";
     import {onDestroy, onMount} from "svelte";
     import Popover from "$lib/Popover.svelte";

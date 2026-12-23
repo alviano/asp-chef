@@ -13,7 +13,7 @@
 </script>
 
 <script>
-    import { Button, Input, InputGroup, InputGroupText, Collapse } from "@sveltestrap/sveltestrap";
+    import { Button, Input, InputGroup, InputGroupText, Collapse } from "$lib/ui";
     import Operation from "$lib/Operation.svelte";
     import AIAssistantChat from "./+AIAssistant.svelte";
 

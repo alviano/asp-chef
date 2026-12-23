@@ -1,4 +1,5 @@
 import { sveltekit } from '@sveltejs/kit/vite';
+import tailwindcss from '@tailwindcss/vite';
 import { svelteTesting } from '@testing-library/svelte/vite';
 import { defineConfig } from 'vite';
 import { fileURLToPath } from 'node:url';
@@ -34,7 +35,7 @@ const config = defineConfig(({ command, mode }) => {
     const isProduction = command === 'build';
 
     return {
-        plugins: [sveltekit(), svelteTesting()],
+        plugins: [tailwindcss(), sveltekit(), svelteTesting()],
         optimizeDeps: {
             exclude: isProduction ? ['swipl-wasm'] : [],
         },

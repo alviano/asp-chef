@@ -17,7 +17,7 @@
         Input,
         InputGroup,
         InputGroupText
-    } from "@sveltestrap/sveltestrap";
+    } from "$lib/ui";
     import Operation from "$lib/Operation.svelte";
     import {onDestroy, onMount} from "svelte";
     import {Dumbo} from "$lib/operations/@dumbo/dumbo.js";

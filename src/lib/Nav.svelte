@@ -1,5 +1,5 @@
 <script>
-  import {Icon, Nav, Navbar, NavbarBrand, NavItem, NavLink} from '@sveltestrap/sveltestrap';
+  import {Icon, Nav, Navbar, NavbarBrand, NavItem, NavLink} from '$lib/ui';
   import Popover from "$lib/Popover.svelte";
   import {consts} from "$lib/consts";
   import {page} from '$app/state';

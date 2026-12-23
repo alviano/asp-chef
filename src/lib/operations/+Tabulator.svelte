@@ -4,7 +4,7 @@
     import {Utils} from "$lib/utils.js";
     import {Base64} from "js-base64";
     import {DateTime} from "luxon";
-    import {Button} from "@sveltestrap/sveltestrap";
+    import {Button} from "$lib/ui";
     import XLSX from "xlsx";
     import jsPDF from "jspdf";
     import {applyPlugin} from "jspdf-autotable";

@@ -1,5 +1,5 @@
 <script>
-  import {Col, Row} from "@sveltestrap/sveltestrap";
+  import {Col, Row} from "$lib/ui";
   /**
    * @typedef {Object} Props
    * @property {import('svelte').Snippet} [children]

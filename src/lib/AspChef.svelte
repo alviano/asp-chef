@@ -1,6 +1,6 @@
 <script>
     import Operations from "$lib/OperationsPanel.svelte";
-    import {Alert, Col, Progress, Row} from "@sveltestrap/sveltestrap";
+    import {Alert, Col, Progress, Row} from "$lib/ui";
     import {Recipe} from "$lib/recipe";
     import InputPanel from "$lib/InputPanel.svelte";
     import OutputPanel from "$lib/OutputPanel.svelte";
@@ -66,7 +66,7 @@
                 return;
             }
             if (count_attempt % 30 === 0) {
-                await Utils.snackbar('Waiting for previous process to terminate...', { position: 'is-bottom-right' });
+                await Utils.snackbar('Waiting for previous process to terminate...', { position: 'bottom-right' });
             }
             await Recipe.abort();
             await Utils.delay(100);
