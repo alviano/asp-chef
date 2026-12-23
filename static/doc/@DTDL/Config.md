@@ -2,7 +2,7 @@ The **@DTDL/Config** operation injects Azure Digital Twins connection configurat
 
 The following options are available:
 
-- **Endpoint**: the Azure Digital Twins instance URL (e.g. `https://myadt.digitaltwins.azure.net`).
+- **Endpoint**: the Azure Digital Twins instance URL (e.g. `https://myadt.api.weu.digitaltwins.azure.net`). It must be on `digitaltwins.azure.net`: your Azure token is not sent to other sites.
 - **API Version**: the Azure DT REST API version to use (default: `2023-10-31`).
 - **Model Filter**: optional DTMI URI to restrict queries to twins of a specific model (e.g. `dtmi:example:Thermostat;1`). When empty, all twins are fetched.
 - **Predicate**: the ASP predicate name used for the configuration facts (default: `__dtdl_azure_config__`).

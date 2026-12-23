@@ -1,5 +1,25 @@
 // src/lib/operations/@DTDL/azure_dt.ts
 
+const AZURE_DT_DOMAIN = '.digitaltwins.azure.net';
+
+/**
+ * The origin of an Azure Digital Twins instance. The endpoint is given by the recipe, which can come from anyone, and
+ * receives the access token of the user: anything that is not on the domain of Azure is refused.
+ */
+export function azure_dt_origin(endpoint: string): string {
+    const text = endpoint.trim();
+    let url: URL;
+    try {
+        url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(text) ? text : `https://${text}`);  // the Azure Portal shows the host name only
+    } catch {
+        throw new Error(`Invalid Azure Digital Twins endpoint: ${endpoint}`);
+    }
+    if (url.protocol !== 'https:' || url.port !== '' || !url.hostname.endsWith(AZURE_DT_DOMAIN)) {
+        throw new Error(`The endpoint must be https://<instance>${AZURE_DT_DOMAIN}, got ${endpoint} (your Azure token was not sent)`);
+    }
+    return url.origin;
+}
+
 export class AzureDT {
     public static STORAGE_CREDENTIALS_KEY() {
         return '@DTDL/Azure credentials';
@@ -14,6 +34,7 @@ export class AzureDT {
     }
 
     public static save_credentials_in_session_storage(tenant_id: string, client_id: string, client_secret: string) {
+        AzureDT.forget_token();
         sessionStorage.setItem(AzureDT.STORAGE_CREDENTIALS_KEY(), JSON.stringify({ tenant_id, client_id, client_secret }));
     }
 
@@ -23,6 +44,7 @@ export class AzureDT {
     }
 
     public static remove_credentials() {
+        AzureDT.forget_token();
         sessionStorage.removeItem(AzureDT.STORAGE_CREDENTIALS_KEY());
         localStorage.removeItem(AzureDT.STORAGE_CREDENTIALS_KEY());
     }
@@ -34,6 +56,12 @@ export class AzureDT {
     // Token cache in memory (does not persist across reloads)
     private static _token: string | null = null;
     private static _token_expires_at: number = 0;
+
+    // the token of the previous credentials must not be used with the new ones
+    private static forget_token() {
+        AzureDT._token = null;
+        AzureDT._token_expires_at = 0;
+    }
 
     public static async get_token(): Promise<string> {
         const now = Date.now();
@@ -72,8 +100,9 @@ export class AzureDT {
 
     // Query all twins (handles pagination via continuationToken)
     public static async query_twins(endpoint: string, api_version: string, query: string): Promise<any[]> {
+        const origin = azure_dt_origin(endpoint);
         const token = await AzureDT.get_token();
-        const url = `${endpoint}/query?api-version=${api_version}`;
+        const url = `${origin}/query?api-version=${encodeURIComponent(api_version)}`;
         let results: any[] = [];
         let continuationToken: string | null = null;
 
@@ -108,6 +137,7 @@ export class AzureDT {
         let results: any[] = [];
         let continuationToken: string | null = null;
         let pageCount = 0;
+        const origin = azure_dt_origin(endpoint);
 
         do {
             if (pageCount >= 1000) {
@@ -116,7 +146,7 @@ export class AzureDT {
             pageCount++;
 
             const token = await AzureDT.get_token();
-            let url = `${endpoint}/digitaltwins/${encodeURIComponent(twin_id)}/relationships?api-version=${api_version}`;
+            let url = `${origin}/digitaltwins/${encodeURIComponent(twin_id)}/relationships?api-version=${encodeURIComponent(api_version)}`;
             if (continuationToken) url += `&continuationToken=${encodeURIComponent(continuationToken)}`;
 
             const response = await fetch(url, {
@@ -147,8 +177,9 @@ export class AzureDT {
         twin_id: string,
         patches: Array<{ op: string; path: string; value: any }>
     ): Promise<void> {
+        const origin = azure_dt_origin(endpoint);
         const token = await AzureDT.get_token();
-        const url = `${endpoint}/digitaltwins/${encodeURIComponent(twin_id)}?api-version=${api_version}`;
+        const url = `${origin}/digitaltwins/${encodeURIComponent(twin_id)}?api-version=${encodeURIComponent(api_version)}`;
 
         const response = await fetch(url, {
             method: 'PATCH',

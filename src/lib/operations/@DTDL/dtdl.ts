@@ -2,16 +2,16 @@ import { parse_relaxed_json } from '$lib/core/helpers';
 
 export class DTDL {
     public static escapeString(str: string) {
-        return str.replace(/"/g, '\\"');
+        return str.replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/"/g, '\\"');
     }
 
     private static mapLocalizableStringProperty(
         id: string,
         name: string,
-        value: string,
+        value: string | Record<string, string>,
         res: string[]
     ) {
-        const the_value = typeof value === 'string' ? value : value['en']; // we only support English
+        const the_value = typeof value === 'string' ? value : value['en'] ?? Object.values(value)[0] ?? ''; // English, if given
         res.push(`${name}(${id}, "${DTDL.escapeString(the_value)}").`);
     }
 
@@ -20,9 +20,10 @@ export class DTDL {
             return `"${schema}"`;
         }
         if (schema['@id']) {
-            return schema['@id'];
+            return `"${schema['@id']}"`;
         }
-        return `(${ownerId}, ${name})`;
+        // names are constants (as they always were), but a capitalized name would be a variable
+        return `(${ownerId}, ${/^[A-Z]/.test(name) ? `"${name}"` : name})`;
     }
 
     private static mapMetadata(obj: any, id: string, res: string[]) {
@@ -261,7 +262,7 @@ export class DTDL {
         }
 
         if (iface.schemas?.length) {
-            iface.schemas.forEach((schema) => this.processSchema(null, schema, res));
+            iface.schemas.forEach((schema) => this.processSchema(this.schemaId(schema), schema, res));
         }
     }
 

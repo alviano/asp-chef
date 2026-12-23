@@ -195,6 +195,13 @@ export class Utils {
         return worker;
     }
 
+    /** Start loading clingo, if it runs in the browser, without waiting for it: a failure is reported by the first run. */
+    static preload_clingo() {
+        if (!settings.clingo_remote_on) {
+            this._clingo_loaded_worker().catch(() => { /* the first run tries again */ });
+        }
+    }
+
     static async __remote_clingo(endpoint, data = {}) {
         return fetch(`${settings.server_url}/clingo/${endpoint}/`, {
             method: 'POST',
