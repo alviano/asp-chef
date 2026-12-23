@@ -14,6 +14,7 @@
     import {onDestroy, onMount} from "svelte";
     import {v4 as uuidv4} from "uuid";
     import OptionsModal from "$lib/OptionsModal.svelte";
+    import Welcome from "$lib/Welcome.svelte";
     import SafelyLoadRecipeModal from "$lib/SafelyLoadRecipeModal.svelte";
     import Javascript from "$lib/operations/Javascript.svelte";
     import RecipeOperation from "$lib/operations/Recipe.svelte";
@@ -165,7 +166,7 @@
 </script>
 
 <Card class="p-0">
-    <CardHeader>
+    <CardHeader data-testid="RecipePanel-header">
         <CardTitle class="h4">
             Recipe
             <span class="float-end">
@@ -362,6 +363,9 @@
         </CardTitle>
     </CardHeader>
     <CardBody class="p-0" style="background-color: lightgray;">
+        {#if items.length === 0 && ui.recipe_input === '' && !settings.tour && settings.privacy_policy && !ui.tour}
+            <Welcome />
+        {/if}
         <section style="padding-bottom: 20em;" {@attach fromAction(dndzone, () => ({items, dragDisabled, flipDurationMs}))} onconsider={handleDndConsider} onfinalize={handleDndFinalize}>
             {#each items as item, index (item.id)}
                 <div animate:flip="{{duration: flipDurationMs}}" class={{'mt-1': ui.show_ingredient_headers && !item.options.hide_header}}>

@@ -251,6 +251,32 @@ export interface GitHubEnvironment {
     github_api_token?: string | null;
 }
 
+/**
+ * Fetch from the API of GitHub. Without a token, it accepts 60 requests per hour from an IP address (e.g., of a whole
+ * classroom): when it refuses, a file is taken from the addresses that serve public files. They can be a few minutes
+ * (raw) or hours (jsDelivr) behind, so they are not the first choice; the headers, with the token, are not sent to them.
+ */
+export async function fetch_github(env: Pick<GitHubEnvironment, 'fetch'>, url: string, init: RequestInit = {}): Promise<Response> {
+    const response = await env.fetch(url, init);
+    const { origin, pathname } = new URL(url);
+    const [, user, repo, file] = pathname.match(/^\/repos\/([^/]+)\/([^/]+)\/contents\/(.+)$/) ?? [];
+    if (![403, 429].includes(response.status) || origin !== consts.GITHUB_API_DOMAIN || !file) {
+        return response;
+    }
+    for (const address of [
+        `${consts.GITHUB_RAW_DOMAIN}/${user}/${repo}/HEAD/${file}`,
+        `${consts.CDN_JSDELIVER_DOMAIN}/gh/${user}/${repo}/${file}`,
+    ]) {
+        try {
+            const other = await env.fetch(address);
+            if (other.status === 200) {
+                return other;
+            }
+        } catch { /* not reachable: try the next one */ }
+    }
+    return response;
+}
+
 async function fetch_github_content_internal(env: GitHubEnvironment, url, predicate, errors) {
     const headers: Record<string, string> = {
         Accept: 'application/vnd.github.raw+json'
@@ -259,7 +285,7 @@ async function fetch_github_content_internal(env: GitHubEnvironment, url, predic
     if (env.github_api_token && new URL(url).origin === consts.GITHUB_API_DOMAIN) {
         headers['Authorization'] = `Bearer ${env.github_api_token}`;
     }
-    const response = await env.fetch(url, {headers});
+    const response = await fetch_github(env, url, {headers});
     if (response.status !== 200) {
         const json = await response.json();
         errors.push(json.message || json);

@@ -13,6 +13,11 @@
   </NavbarBrand>
   <Nav class="ms-auto" navbar>
     <NavItem>
+      <Popover title="Tour" value="Cook a small recipe, step by step (in a new tab).">
+        <NavLink href="/?tour" target="_blank"><Icon name="signpost-split" /></NavLink>
+      </Popover>
+    </NavItem>
+    <NavItem>
       <Popover title="About">
         {#snippet value()}
             <div>
