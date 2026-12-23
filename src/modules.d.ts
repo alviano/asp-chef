@@ -8,7 +8,3 @@ declare module '*.pegjs' {
     export default parser;
 }
 
-// clingo-wasm, loaded from a CDN by the /headless page
-interface Window {
-    clingo: any;
-}

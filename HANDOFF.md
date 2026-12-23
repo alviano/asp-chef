@@ -305,6 +305,17 @@ median of 5. Earlier measures used `vite preview`, which serves other HTML (see 
 - Two kinds of jobs, in parallel: `checks` (unit tests, lint, build, type check) and `e2e`, the browser tests in 4 parts
   (`playwright test --shard=n/4`), each on its own runner. Before, one job took 12 minutes, 10 of them for these tests.
 
+## clingo 5.8.1 (`feature/clingo-wasm-0.6`)
+
+- clingo-wasm 0.6.0 (it was 0.1.1, clingo 5.6.2). `src/lib/clingo.module.ts` no longer contains a copy of the Emscripten
+  module: it only runs the one of the package, imported by path (the package does not export it).
+- What the wrapper takes care of: `--output=...` needs `--outf=3`; a wrong option gives an exit status and no JSON; an
+  error in Lua code crashes the instance, which is loaded again. `ClingoCalls` skips the witnesses that are only bounds.
+  To update clingo-wasm, change its version and run `src/lib/clingo.module.test.ts` and the full suite.
+- `clingo.wasm` is an asset of the worker, with a hash in its name (`static/dist/clingo.wasm`, a link, is gone): it always
+  matches the code that loads it, also in pages opened before a deploy, and browsers keep it.
+- The search can find another model first, when a recipe asks for one of many.
+
 ## Known gaps
 
 - In Node: MiniZinc (it imports its solver from a CDN when it runs, which Node refuses; the npm package `minizinc`

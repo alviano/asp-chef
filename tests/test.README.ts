@@ -28,21 +28,22 @@ test.describe("README", () => {
     });
 
     test("recipe link for Buttons and Scissors", async () => {
+        // one of many solutions: another version of clingo can give another one (e.g., the cuts in another order)
         await recipe.page.goto('/#eJzVWEmbokoW/UG9AdR65aIXyCQIYSFz7ARTRof30GT49X0CNFOzsl71975cdK9EIuLGHc+5l5fOOMfHBb+T9G/6IeN2y0W/zr+/UqHitks/Nw/kNXbmdaKRxgzwfNxUycR+jZeLIpH4IhZmHA0JZ7p6YxXK625pVNSZX6KgupqTRRcLRk0D7mJV7TXUprwu0yQulNRyxFaX9dTi2yuRxF6X8a4T+3GPnRJH7HTZH/aSXBTYXgIZeI91L8WZTs+bnAYz6LCpQqG6Jkuf04szlxz9ypSMkkJfqvn7eOJzH9Y6rJ0TzcvX1eUP/VCVenHKrcATrF7s1oFysfpNQSSOs3qLMwO1In10WQektHqjiAK9o27ZsPvjyaJKDiq3DeZXJsPT1C4RvNTmSXBbH9aSTv/20hn9Tps30OMQBW1PnSaPwkUTL8t8fdx0u8Cr9SM5xZPk/f9hU0XCvKT+vEkOfrkNSLZjeufGPhSMDHcJRJ3vR1/gLD+v4sNgdxkKY7zio52vDzSLl4TZ3tNwkTGd44nO5LieosobR8ddcx7x53fqT3cV+pGfm8s63waQlevTteY1NDDKtcQ19KDwprspLDm9rF2sSXxJ5GRKAm8W9dhXWDnufU00v4vCzTkWpsO9NFC7SEhTN4B98MfX+CurtsHuxPLZKsSGxXoXtBWTh73nl4N38royXedcGnVpb8pKjf/ITZZH7WtytE7207pe2+N6vgs3HHQ/BRLXm2pZv+/Lotv/WlfT9Ecu9iZydbDn6F+ig98hN1qmC+oC/rce9B3zNhTUfowX4RAb1OSmf7Qb8RzzHDVFg805ElSOOrCpmu+jg9pTN+JC/jvzM/Ilew0F/zrkTbDZ4/e60/wr8wk9qHUi+PO9077lPT2Q3BJIZSHvo8JuqMNxUYE6CYyKFOKFuFVmBbSyZHsaFWn3ad4LPuqccLr6oF94i/uSxXzG7PkDMUDeiY/5mCXLRf0CW4AdPLM1gf677uE/wxStKpA7QxyDzrjHgsm/x40999vwXOkV/2yfvMvWLiw8KBfSAxccVtdVZqKOkZ8XUqSN1SetJW/gCyP7hX2oGXLSFZ7VVg09WL00O61CzFg86zyZbF6TNx+z2KpNorWzB9zpt9p88vD/RIPquF2ipgrgpwRbj/Ajy4/cuERhtofMKllayNmza/b6WZdPF335lscsL5P4eEGd+M1KVq5mZZ33jvjNdBYfzrO9U/Z+3KtaZ1NauLo8BRY3aXyYc5CLmInYy7UrB3KRw9HR51CD15Wa1oHTyqYsjjpoBrBi8xrnb7l/04VUMXIVZ7qVLNaWM7zvUd9VxPyTpy2TweojueUMcOgEHcY7n84rtekqw96XySLbhvpp1AN1JmXRqsuUVUWildPS2zNdsTX15gMfNSiJKex6l6kS6Mv2NengGylzV+4liXPskxYPNd5SU7HqwRfv60N+QYYRlB7zn6LLHPw3vXpctd04HGr8UUZ92khnN5BK6Hx7dpivWpfZteZv+kmkAEddd8uLYnTiN12xj3e5G+kzmcmfHp+e4fe/Vtg72t3Kxk0u9uNZzH44Cxl+mOuy+EnsxQK4wANn/thUxg8X/vCV78CzRQOM6lYKdVyOgy83P1ierEIu1V2m0y0vwKljLKbXwEnqO6YmmnpGjAf/MR+Pe5Ih19j/wBG/62p5NN9lIGfTI8uhv5HB1t9lSExG+ijjL5ft5ZrfyTiyZ++O09IiMroHnaSFNfhdgk1SksJf0cc7TO8f3/Gvv7vjmV/uuXfjl481qFoXi+X5W73iWZu97qRFsQvt8TyL8dhzsbi/yQ67dm+q3+uHM/ec+Gus1QFTr7uAz2mI/qBQwLEGao8M2HvH5G0wayBzH4Vk4BfUEuM25LD1iO1vPdgjhjM8Dfk5uJyAXzb7cMBSvwA27u/9HFXnY28ZzLg3HgyfexAK3AbPlCTnJpa7K0zX7iy5vERu1K8dbkpksV3LVRn1YkN6+9MeJNaqktn5FTx17zN/4uihR9mNWCzB1iOT6TM/dJB72QaDLkMcBu4J1Cnz0bjfeOKyqPCmVBY5y/Uu4GMetoPLNuBqvV+j/6Kyjs7TEmigtODzz3vUr+Wytx5lq/lnKmQcs8sC9iNveOBuP+gtzOsR51v4xh5y8+1d3ubMHwP+s3ljwH6rphPkTDB92kskcP1BvVLBe37vtMhHo4m1D+/z9oj9szuf0S67svxajbXDMGXA9lhT0T83p9t7Vh9sbewt8oz1ZMhx1jezPqqsUSeprtHpSvYaVu/0WJ6IK57x/s7RDzEHxwy2JSfwLPqPO2bc5bQZesR6JQ1cegaWDzrdbbA74KfKuGJxeMEeXTqlliu+3Qts+RPzE/qHCufKdJD5KUe3HjvzLpdxxoAjj7p6P/nq93rVEXrFWPpo1y2WinW8n6VHtueuL8MgOlupZbrKRfRfo//+Tv8bv93jIpuDbHA5q0V+fsMym+25xhP7E+y0b7g4O6609hwf6pPttBKTsQtm5TY0WJ9S0cGX4gPOZwtT0Wtf+oW/clZDMz6GH5IcswfDB/Tx6HH6h5oZZ211niX8gG89sCMDlnIMW99r7Wtnvn3I1ZilznSY8YGXst5HLma2ABiqRRcik5zmfIb5HXP8riKHaELcCDhic0QasYGGRjbgA2zTyx0wdHH66nmNuB6b167jnGNk4AueycUch3MfMPWQvM06j/cld2wD5jD97v8HvyAX2fuXwK9jhl2P64jly3KYlerbXMxwKn/yXQE/MZzQPPgp7dcBZgfZwHTLYc61OzNgcaM5dXU+csv+U99Vt15UWtjvsfW/ZvY9Ps9e6wo4PuSusXu2IwGHeODHRWm6+oSyGU8ueeKA8w9WixzIiZtyJFD4KNCbKP/UDsxcrL7K1HvkduZjRe3oxL8M3P0ldrG7NnvUCbg6RU9iDTWSYGaND+Bs5MKnuV6wmU7hqaYgNphv3QR22rO1w2cUdpmuOCV90lu9cUCv0H1u5wbY3FZfZEcVhUaxZbrlz7xOXGuy1vyKCNaFalZrMV4falQFB+oX6ibdWosw56sFkXfF/8iMWmCuq9mcBl4Hxw1zp8v6Wx31BjzlXjiltvPWA55/wNFqPvI0apFhaD/IiG4yxhnkxjuYVcAZyX2O8G59AuqoOflS3bJvNJirftuTA7uH7zyDzqqNfrfpTaz/szvtYW3k+p9nU8xidODWN775v+mrG0ujBXWtKXKQJwXDOntiCd5lrRll1HGd5frAZvYt1D9EvfJZX72E/CE3KWZQj4++pL++++ajzWMOvds67vtvv3nevpP9jmufv3/2kQBcdNUs6vgC88YMPppRN4WP/NJy+ILKm5Lx59r1WusXs8f4TcR+ws8vqtnmiVuKc/zxO2GImIch9+//ABDnTE4=!');
         await recipe.page.reload();
         await recipe.output(`
 11   
 4 4 5 5
 4 2 4 5
-2 1 5 4
 1 5 2 4
-3 1 3 3
-1 1 1 3
+2 1 5 4
+3 5 5 3
+5 1 5 2
 2 3 4 1
 2 2 2 5
-3 5 5 3
+1 1 1 3
+3 1 3 3
 1 4 3 4
-5 1 5 2
         `);
     });
 

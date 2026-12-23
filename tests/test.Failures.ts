@@ -11,6 +11,8 @@ function link_of(input: string, recipe: unknown[] = []) {
     return compress({ version: 1, input: [input], recipe }) + '%21';
 }
 
+const CLINGO_WASM = /\/clingo[^/]*\.wasm/;    // its name has a hash in the build
+
 async function expect_output(page, output: string | RegExp, timeout = 15000) {
     await with_d_test_elements(page.getByTestId("OutputPanel-textarea"), async location => {
         await expect(location.locator('.d-test')).toHaveText(output, { timeout });
@@ -88,7 +90,7 @@ test.describe("Failures", () => {
     });
 
     test("loading clingo does not count toward the timeout", async ({ page }) => {
-        await page.context().route('**/clingo.wasm', async route => {
+        await page.context().route(CLINGO_WASM, async route => {
             await new Promise(resolve => setTimeout(resolve, 6500));    // the timeout is 5 seconds
             await route.continue();
         });
@@ -97,11 +99,11 @@ test.describe("Failures", () => {
     });
 
     test("clingo that cannot be loaded is reported, and loaded by the next run", async ({ page }) => {
-        await page.context().route('**/clingo.wasm', route => route.abort());
+        await page.context().route(CLINGO_WASM, route => route.abort());
         const recipe = await TestRecipe.create(page);
         await recipe.input('a.');
         await expect_output(page, /Cannot load clingo/);
-        await page.context().unroute('**/clingo.wasm');
+        await page.context().unroute(CLINGO_WASM);
         await recipe.input('b.');
         await expect_output(page, 'b.');
     });
@@ -111,6 +113,15 @@ test.describe("Failures", () => {
         await recipe.input('a.');
         await recipe.search_models('{x(1..60)}. :- #sum{X,X : x(X)} != 911. :- #count{X : x(X)} != 31. p(X,Y,Z,W) :- X=1..300, Y=1..300, Z=1..300, W=1..300.');
         await expect_output(page, /TIMEOUT 5 seconds/, 25000);
+        await page.getByTestId('SearchModels-rules').getByRole('textbox').fill('c.');
+        await expect_output(page, 'a. c.');
+    });
+
+    test("an error in Lua code is reported, and clingo works again", async ({ page }) => {
+        const recipe = await TestRecipe.create(page);
+        await recipe.input('a.');
+        await recipe.search_models('#script (lua)\nfunction f() error("boom") end\n#end.\nb(@f()).');
+        await expect_output(page, /is there an error in the Lua code/);
         await page.getByTestId('SearchModels-rules').getByRole('textbox').fill('c.');
         await expect_output(page, 'a. c.');
     });

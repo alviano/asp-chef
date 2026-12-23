@@ -9,7 +9,6 @@ import { abbreviate, add_copy_button, delay } from 'dumbo-svelte/misc';
 import { uncompress } from 'dumbo-svelte/compress';
 import { dom_purify, render_inline_markdown, render_markdown, render_markdown_async } from '$lib/markdown.svelte';
 import AsyncLock from 'async-lock';
-// import {run} from 'clingo-wasm'
 import ClingoWorker from '$lib/clingo.worker?worker';
 import JavascriptWorker from '$lib/javascript.worker?worker';
 import {settings, ui} from "$lib/state.svelte";
@@ -259,7 +258,8 @@ export class Utils {
         const timeout_ref = this._start_clingo_timeout(timeout);
         try {
             return await new Promise((resolve, reject) => {
-                worker.onmessage = ({ data }) => resolve(data.result);
+                worker.onmessage = ({ data }) => data.type === 'result' ? resolve(data.result) :
+                    reject(new Error(`clingo failed (${data.error})`));
                 worker.onerror = (event) => {
                     this._clingo_discard_worker();
                     reject(new Error(`clingo failed (${event.message || 'the web worker failed'})`));
