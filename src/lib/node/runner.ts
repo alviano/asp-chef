@@ -27,13 +27,16 @@ async function clingo_worker_source(): Promise<{ source: string | URL, eval: boo
     if (!import.meta.url.endsWith('.ts')) {
         return { source: new URL('./clingo-worker.js', import.meta.url), eval: false };
     }
-    const { build } = await import('esbuild');
+    // bundled by Vite, as for the command line (CommonJS: workers given as code are scripts)
+    const { build } = await import('vite');
     const bundle = await build({
-        entryPoints: [fileURLToPath(new URL('./clingo.worker.ts', import.meta.url))],
-        bundle: true, platform: 'node', format: 'cjs', write: false, logLevel: 'silent',
-        external: ['./clingo'],     // a fallback of clingo.module that is not used (the module is given the wasm)
-    });
-    return { source: bundle.outputFiles[0].text, eval: true };
+        configFile: false, logLevel: 'silent',
+        build: {
+            ssr: fileURLToPath(new URL('./clingo.worker.ts', import.meta.url)), write: false, minify: false,
+            rollupOptions: { output: { format: 'cjs' } },
+        },
+    }) as { output: { code: string }[] };
+    return { source: bundle.output[0].code, eval: true };
 }
 
 /**

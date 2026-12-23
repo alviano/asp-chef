@@ -244,11 +244,21 @@ Lint warnings 584 → 125, no errors:
 - clingo runs in a worker thread (`src/lib/node/clingo.worker.ts`, the same module as the browser's web worker): a run
   that exceeds the timeout is stopped by terminating the worker (the next run starts a new one), with the browser's
   message. The timeout is `clingo_timeout` (default 5 s; CLI `-t`), changed by Set Timeout ingredients. The CLI build
-  emits `clingo-worker.js` next to `asp-chef.js`; from the sources (tests), the runner bundles the worker with esbuild.
+  emits `clingo-worker.js` next to `asp-chef.js`; from the sources (tests), the runner bundles the worker with Vite's `build`.
   An idle worker does not keep the process alive.
 - JavaScript operations run in Node only if allowed (`allow_javascript`, CLI `--allow-javascript`): unlike the
   browser's web worker, a worker thread is not a sandbox, the code runs with the rights of the user. They run in a
   worker thread, as in the browser, stopped at the clingo timeout (the browser has no limit: a CLI must not hang).
+
+## A static site (`refactor/static-adapter`)
+
+- `@sveltejs/adapter-static` instead of `adapter-netlify`: no server functions on Netlify (the Netlify adapter
+  added one, `sveltekit-render`, which served every page, only to return the shell of the app: `ssr = false`).
+  `build/` is plain files; every path that is not a file gets `index.html` (`[[redirects]]` in `netlify.toml`, which
+  also keeps the one-year cache of `/_app/immutable/*`). adapter-static 3.x: 4.x is for SvelteKit 3.
+- Checked on the build, served as Netlify will: `/`, `/headless#...`, `/open#;...`, `/safe-open#...`, `/docs`, `/doc`,
+  `/privacy-policy`, an unknown path (the app's 404 page). `vite preview` serves the build too (without the Netlify
+  rules: unknown paths are a 404 of the server).
 
 ## Known gaps
 
