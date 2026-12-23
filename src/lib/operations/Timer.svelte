@@ -1,44 +1,12 @@
 <script module>
-    import {Option, Recipe} from "$lib/recipe";
-    import {Utils} from "$lib/utils";
+    import * as logic from "./Timer.logic";
 
-    const operation = "Timer";
-    export const default_extra_options = {
-        seconds: Option(5, "The interval in seconds for the timer", "number"),
-        output_predicate: Option("__timer__", "Predicate to wrap the timer value in", "predicate_name"),
-        active: Option(true, "Whether the timer is currently active", "boolean"),
-    };
-
-    const intervals = new Map();
-
-    Recipe.register_operation_type(operation, async (input, options, index, id) => {
-        options.seconds = Math.max(options.seconds, 1);
-        if (!options.active || !intervals.has(id) || intervals.get(id).seconds !== options.seconds) {
-            if (intervals.has(id)) {
-                clearInterval(intervals.get(id).interval);
-                intervals.delete(id);
-            }
-            if (options.active) {
-                const interval = setInterval(() => {
-                    Recipe.invalidate_cached_output(index);
-                    if (!Recipe.edit_operation(id, index, options)) {
-                        clearTimeout(interval);
-                    }
-                }, options.seconds * 1000);
-                intervals.set(id, {
-                    interval,
-                    seconds: options.seconds,
-                });
-            }
-        }
-        const date = new Date();
-        return options.output_predicate ? input.map(part => [...part, Utils.parse_atom(`${options.output_predicate}(${date.getHours()}, ${date.getMinutes()}, ${date.getSeconds()})`)]) : input;
-    });
-
-    Recipe.new_uncachable_operation_type(operation);
+    const operation = logic.operation;
+    export const default_extra_options = logic.default_extra_options;
 </script>
 
 <script>
+    import {Recipe} from "$lib/recipe";
     import {Button, Input, InputGroup, InputGroupText} from "$lib/ui";
     import Operation from "$lib/Operation.svelte";
 

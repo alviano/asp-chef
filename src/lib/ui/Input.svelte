@@ -25,27 +25,40 @@
         children,
         ...rest
     }: Props = $props();
+
+    // in a group, the name for screen readers is the text before the input (unless it has a label)
+    function name_from_group(element: HTMLElement) {
+        if (element.hasAttribute('aria-label') || element.closest('label')?.textContent.trim()) {
+            return;
+        }
+        const texts = [...element.closest('.input-group')?.querySelectorAll('.input-group-text') ?? []]
+            .filter(text => text.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING);
+        const name = texts.at(-1)?.textContent.trim();
+        if (name) {
+            element.setAttribute('aria-label', name);
+        }
+    }
 </script>
 
 {#if type === 'select'}
-    <select bind:this={inner} bind:value class={['select', className]} {...rest}>{@render children?.()}</select>
+    <select {@attach name_from_group} bind:this={inner} bind:value class={['select', className]} {...rest}>{@render children?.()}</select>
 {:else if type === 'textarea'}
-    <textarea bind:this={inner} bind:value class={['textarea', className]} {...rest}></textarea>
+    <textarea {@attach name_from_group} bind:this={inner} bind:value class={['textarea', className]} {...rest}></textarea>
 {:else if type === 'range'}
-    <input bind:this={inner} type="range" bind:value class={['form-range', className]} {...rest} />
+    <input {@attach name_from_group} bind:this={inner} type="range" bind:value class={['form-range', className]} {...rest} />
 {:else if type === 'switch' || type === 'checkbox'}
     <label class="d-inline-flex align-items-center gap-2">
-        <input bind:this={inner} type="checkbox" bind:checked
+        <input {@attach name_from_group} bind:this={inner} type="checkbox" bind:checked
                class={[type === 'switch' ? 'toggle toggle-sm' : 'checkbox checkbox-sm', className]} {...rest} />
         {#if label}<span>{label}</span>{/if}
     </label>
 {:else if type === 'radio'}
     <label class="d-inline-flex align-items-center gap-2">
-        <input bind:this={inner} type="radio" bind:group {value} class={['radio radio-sm', className]} {...rest} />
+        <input {@attach name_from_group} bind:this={inner} type="radio" bind:group {value} class={['radio radio-sm', className]} {...rest} />
         {#if label}<span>{label}</span>{/if}
     </label>
 {:else if type === 'number'}
-    <input bind:this={inner} type="number" bind:value class={['input', className]} {...rest} />
+    <input {@attach name_from_group} bind:this={inner} type="number" bind:value class={['input', className]} {...rest} />
 {:else}
-    <input bind:this={inner} {type} bind:value class={['input', className]} {...rest} />
+    <input {@attach name_from_group} bind:this={inner} {type} bind:value class={['input', className]} {...rest} />
 {/if}

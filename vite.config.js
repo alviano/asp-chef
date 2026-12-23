@@ -27,7 +27,7 @@ const browser_tests_in_node = {
     },
 };
 const BROWSER_ONLY_TESTS = [
-    'test.ts', 'test.DTDLGenerate.ts', 'test.DTDLInstances.ts', 'test.PrivacyPolicy.ts', 'test.InputPanel.ts', 'test.OptionEdits.ts', 'test.RunesInterop.ts',
+    'test.Accessibility.ts', 'test.ts', 'test.DTDLGenerate.ts', 'test.DTDLInstances.ts', 'test.PrivacyPolicy.ts', 'test.InputPanel.ts', 'test.OptionEdits.ts', 'test.RunesInterop.ts',
     'test.Settings.ts', 'test.Smoke.ts',
     'test.Markdown.ts',  // checks the rendered page
     'test.Table.ts',     // sorting is done in the table, not in the output of the operation
@@ -35,6 +35,7 @@ const BROWSER_ONLY_TESTS = [
     'test.MiniZinc.ts',  // MiniZinc runs in the browser only
     'test.Javascript.ts',    // the web worker of the browser (in Node: src/lib/node/runner.test.ts)
     'test.Libraries.ts',     // stylesheets of the page
+    'test.Timer.ts',     // the recipe runs again
     'test.IngredientHeader.ts', 'test.Routes.ts', 'test.Failures.ts',   // buttons and pages of the app
 ];
 

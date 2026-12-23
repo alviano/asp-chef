@@ -202,7 +202,7 @@ Now translate this query:`;
 					res.push(...atoms);
 				});
 			} catch (error) {
-				throw new Error(`ASP execution error: ${error.message}`);
+				throw new Error(`ASP execution error: ${error.message}`, { cause: error });
 			}
 		}
 

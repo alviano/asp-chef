@@ -5,6 +5,7 @@
     interface Props {
         value?: number;
         max?: number;
+        label?: string;     // name for screen readers
         color?: string;
         bar?: boolean;
         multi?: boolean;
@@ -17,7 +18,7 @@
     }
 
     let {
-        value = 0, max = 100, color = undefined, bar = false, multi = false, animated = false, striped = false,
+        value = 0, max = 100, label = 'Progress', color = undefined, bar = false, multi = false, animated = false, striped = false,
         class: className = '', style = '', children, ...rest
     }: Props = $props();
 
@@ -32,7 +33,7 @@
 {#snippet the_bar()}
     <div class={['progress-bar', COLORS[color] ?? '', (striped || animated) && 'progress-bar-striped',
                  animated && 'progress-bar-animated', bar && className]}
-         style="width: {percent}%; {bar ? style : ''}" role="progressbar" aria-valuenow={value} aria-valuemin={0}
+         style="width: {percent}%; {bar ? style : ''}" role="progressbar" aria-label={label} aria-valuenow={value} aria-valuemin={0}
          aria-valuemax={max} {...(bar ? rest : {})}>
         {@render children?.()}
     </div>

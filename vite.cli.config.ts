@@ -14,8 +14,8 @@ function npm_package(): Plugin {
         name: 'npm-package',
         generateBundle(_options, bundle) {
             const app = JSON.parse(read('./package.json'));
-            // vite is imported only when running from the sources (tests); clingo-wasm is found by path, not imported
-            const names = new Set(['clingo-wasm']);
+            // vite is imported only when running from the sources (tests); clingo-wasm and minizinc are found by path, not imported
+            const names = new Set(['clingo-wasm', 'minizinc']);
             for (const chunk of Object.values(bundle)) {
                 if (chunk.type !== 'chunk') continue;
                 for (const name of [...chunk.imports, ...chunk.dynamicImports]) {

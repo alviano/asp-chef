@@ -43,7 +43,7 @@
 </script>
 
 {#if id !== undefined}
-    <Card style="{ui.show_ingredient_headers && !options.hide_header ? 'border-top: 3px solid black;' : 'border: 0px;'} {options.stop ? 'border-bottom: 3px solid red;' : ''} {options.apply ? '' : 'border-left: 3px dashed #f47c3c; border-right: 3px dashed #f47c3c;'}"
+    <Card style="{ui.show_ingredient_headers && !options.hide_header ? 'border-top: 3px solid black;' : 'border: 0px;'} {options.stop ? 'border-bottom: 3px solid red;' : ''} {options.apply ? '' : 'border-left: 3px dashed #bb480b; border-right: 3px dashed #bb480b;'}"
           data-testid="Operation">
         {#if ui.show_ingredient_headers && !options.hide_header}
             <IngredientHeader {id} {operation} {index} {options} />

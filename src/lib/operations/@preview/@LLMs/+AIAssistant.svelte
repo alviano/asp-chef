@@ -124,8 +124,8 @@
      onscroll={handleScroll}>
 
     {#if messages.length === 0}
-        <div class="h-100 d-flex flex-column align-items-center justify-content-center text-muted opacity-50">
-            <span style="font-size: 3rem;">🤖</span>
+        <div class="h-100 d-flex flex-column align-items-center justify-content-center text-muted">
+            <span class="opacity-50" style="font-size: 3rem;">🤖</span>
             <p class="small mt-2 fw-bold">Sous-Chef ready. Ask for assistance.</p>
         </div>
     {/if}

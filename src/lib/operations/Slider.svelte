@@ -140,7 +140,7 @@
             {/if}
             <div class="m-3">
                 <Tooltip value="{options.value} (range {min}..{max})" placement="top" class="d-block">
-                    <Input type="range"
+                    <Input type="range" aria-label={options.label || 'Value'}
                            min={min}
                            max={max}
                            bind:value={options.value}

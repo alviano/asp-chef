@@ -166,7 +166,7 @@
         {/if}
     </InputGroup>
     <InputGroup>
-        <Input type="text" value="Predicate mapping" disabled={true} />
+        <Input type="text" aria-label="Section" value="Predicate mapping" disabled={true} />
         <Button onclick={(event) => { event.preventDefault(); remove_predicates_not_in_template(options.template_name); }}>
             <Icon name="trash" class="me-2" />
             Remove predicates not in the template
@@ -176,7 +176,7 @@
         {#each predicate_mapping as [predicate, new_name], index (index)}
             <InputGroup>
                 <InputGroupText></InputGroupText>
-                <Input value={predicate} disabled={true} />
+                <Input aria-label="Predicate" value={predicate} disabled={true} />
                 <Input type="text"
                        value={new_name}
                        placeholder="A new predicate name"

@@ -189,7 +189,7 @@
         </InputGroup>
     {/if}
     <InputGroup>
-        <Input type="text" value="Predicate mapping" disabled={true} />
+        <Input type="text" aria-label="Section" value="Predicate mapping" disabled={true} />
         {#if options.locked}
             <Button onclick={edit_recipe}>
                 Edit recipe
@@ -224,7 +224,7 @@
                        invalid={source && !Utils.is_valid_predicate(source)}
                 />
                 {#if !options.locked}
-                    <Button onclick={(event) => { event.preventDefault(); remove_predicate_mapping(index); }}>
+                    <Button aria-label="Remove" onclick={(event) => { event.preventDefault(); remove_predicate_mapping(index); }}>
                         <Icon name="trash" />
                     </Button>
                 {/if}

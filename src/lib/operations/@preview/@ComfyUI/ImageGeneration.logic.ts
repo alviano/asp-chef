@@ -94,8 +94,6 @@ async function generate_images(context, configuration_atom, index, part, multist
             const ws = new WebSocket(`${new URL("/ws", ws_base).toString()}?clientId=${encodeURIComponent(client_id)}`);
             ws.binaryType = "arraybuffer";
 
-            let timeout_handle;
-
             const cleanup = () => {
                 clearTimeout(timeout_handle);
             };
@@ -116,7 +114,7 @@ async function generate_images(context, configuration_atom, index, part, multist
                 }
             };
 
-            timeout_handle = setTimeout(() => {
+            const timeout_handle = setTimeout(() => {
                 if (done) {
                     return;
                 }

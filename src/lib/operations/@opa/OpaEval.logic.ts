@@ -19,7 +19,8 @@ export async function apply(input: Model[], options: Options<typeof default_extr
 
     for (const part of input) {
         try {
-            let { policy, json, policy_name, idx, key, allow, output_predicate } = options;
+            const { policy_name, idx, key, allow } = options;
+            let { policy, json, output_predicate } = options;
 
             part.forEach((atom) => {
                 if (atom.predicate === options.policy) {

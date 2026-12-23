@@ -44,14 +44,15 @@ export class DTDL {
         }
 
         switch (schema['@type']) {
-            case 'Array':
+            case 'Array': {
                 const elemSchemaId = this.schemaId(schema.elementSchema, id, 'element');
                 res.push(`array(${id}, ${elemSchemaId}).`);
                 this.mapMetadata(schema, id, res);
                 DTDL.processSchema(elemSchemaId, schema.elementSchema, res);
                 break;
+            }
 
-            case 'Enum':
+            case 'Enum': {
                 const valueSchemaId = this.schemaId(schema.valueSchema, id, 'value');
                 res.push(`enum(${id}, ${valueSchemaId}).`);
                 this.mapMetadata(schema, id, res);
@@ -68,8 +69,9 @@ export class DTDL {
                     });
                 }
                 break;
+            }
 
-            case 'Map':
+            case 'Map': {
                 // const mapKeySchemaId = this.schemaId(schema.mapKey.schema, id, 'key')   // must be string, let's skip it
                 const mapValueSchemaId = this.schemaId(schema.mapValue.schema, id, 'value');
                 // res.push(`map(${id}, ${mapKeySchemaId}, ${mapValueSchemaId}).`);
@@ -78,6 +80,7 @@ export class DTDL {
                 // DTDL.processSchema(mapKeySchemaId, schema.mapKey.schema, res);   // must be string
                 DTDL.processSchema(mapValueSchemaId, schema.mapValue.schema, res);
                 break;
+            }
 
             case 'Object':
                 res.push(`object(${id}).`);

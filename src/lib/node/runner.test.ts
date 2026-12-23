@@ -47,6 +47,40 @@ describe('Node runner', () => {
         expect(format_models(report.output).split('\n§\n').sort()).toEqual(['a.\nb.', 'a.\nb.\nc.', 'a.\nc.']);
     });
 
+    it('MiniZinc has the same version in Node and in the browser (CDN)', async () => {
+        const { readFileSync } = await import('node:fs');
+        const { version } = JSON.parse(readFileSync('node_modules/minizinc/package.json', 'utf8'));
+        expect(readFileSync('src/lib/operations/MiniZinc.logic.ts', 'utf8')).toContain(`npm/minizinc@${version}/dist/`);
+    });
+
+    describe('MiniZinc', () => {
+        const minizinc = (model: string, options = {}) => ingredient('MiniZinc', {model, ...options});
+
+        it('computes solutions from the input', async () => {
+            const report = await run([minizinc('int: n; var 1..n: x; constraint x * 2 > n; solve satisfy;', {number: 0})],
+                '__input__(n, value). __input__(n, 3).');
+            expect(report.errors).toEqual([]);
+            expect(format_models(report.output)).toBe('__output__("x",value).\n__output__("x",2).\n§\n__output__("x",value).\n__output__("x",3).');
+        }, 30000);
+
+        it('reports errors, and runs again', async () => {
+            expect((await run([minizinc('bad bad;')], 'a.')).errors[0]).toMatch(/^#1\. MiniZinc: syntax error/);
+            expect(format_models((await run([minizinc('var {4}: x;')], 'a.')).output)).toContain('__output__("x",4)');
+        }, 30000);
+
+        it('is stopped after the timeout', async () => {
+            const report = await run([minizinc(`array[1..13] of var 1..12: p;
+                constraint forall(i, j in 1..13 where i < j)(p[i] != p[j]); solve satisfy;`)], 'a.', false, 1);
+            expect(report.errors).toEqual(['#1. MiniZinc: TIMEOUT 1 seconds (it can be increased with a Set Timeout ingredient)']);
+        }, 30000);
+    });
+
+    it('Timer gives the time, once', async () => {
+        const report = await run([ingredient('Timer')], 'a.');
+        expect(report.errors).toEqual([]);
+        expect(format_models(report.output)).toMatch(/^a\.\n__timer__\(\d+,\d+,\d+\)\.$/);
+    });
+
     it('applies the ingredients in order, skips the ones not applied, stops at stop', async () => {
         const report = await run([
             ingredient('Search Models', {rules: 'b :- a.'}),

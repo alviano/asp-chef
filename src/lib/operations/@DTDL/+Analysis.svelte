@@ -318,7 +318,7 @@
         text-transform: uppercase;
     }
     .output :global(th) {
-        background-color: #777;
+        background-color: #666;
         color: white;
         font-size: 0.85em;
     }

@@ -613,7 +613,7 @@
                     aVal = a[sortCol] ?? '';
                     bVal = b[sortCol] ?? '';
                 }
-                let cmp = 0;
+                let cmp;
                 if (aVal === '' && bVal === '') cmp = 0;
                 else if (aVal === '') cmp = -1;
                 else if (bVal === '') cmp = 1;
@@ -991,7 +991,7 @@
                     >
                         <div style="font-weight:bold; margin-bottom:0.5em; color:#0d6efd;">
                             {detailTwinId}
-                            <span style="font-weight:normal; color:#888; font-size:0.9em;"
+                            <span style="font-weight:normal; color: #666; font-size:0.9em;"
                                 >— {detailTwin['$metadata']?.['$model'] || ''}</span
                             >
                             <button
@@ -1004,7 +1004,7 @@
                             <!-- Left: properties -->
                             <div style="flex:1; min-width:180px;">
                                 <div
-                                    style="font-size:0.8em; color:#888; text-transform:uppercase; margin-bottom:0.3em;"
+                                    style="font-size:0.8em; color: #666; text-transform:uppercase; margin-bottom:0.3em;"
                                 >
                                     Properties
                                 </div>
@@ -1015,7 +1015,7 @@
                             <!-- Right: correlated ASP facts -->
                             <div style="flex:2; min-width:220px;">
                                 <div
-                                    style="font-size:0.8em; color:#888; text-transform:uppercase; margin-bottom:0.3em;"
+                                    style="font-size:0.8em; color: #666; text-transform:uppercase; margin-bottom:0.3em;"
                                 >
                                     ASP Facts
                                 </div>
@@ -1028,13 +1028,13 @@
                                                   ? '#6c757d'
                                                   : '#198754'};">{fact}</span
                                         >
-                                        <span style="color:#bbb; font-size:0.85em; margin-left:6px;"
+                                        <span style="color: #666; font-size:0.85em; margin-left:6px;"
                                             >← {source}</span
                                         >
                                     </div>
                                 {/each}
                                 {#if detailFacts.length === 0}
-                                    <em style="color:#aaa;">No correlated facts.</em>
+                                    <em style="color: #666;">No correlated facts.</em>
                                 {/if}
                             </div>
                         </div>
@@ -1046,7 +1046,7 @@
         <!-- Tab: Relationships -->
         {#if activeTab === 'relationships'}
             {#if relationships.length === 0}
-                <em style="font-size: 0.9em; color: #888;">
+                <em style="font-size: 0.9em; color: #666;">
                     {#if fetchRelationships}
                         No relationships found. Press Refresh to reload.
                     {:else}
@@ -1069,7 +1069,7 @@
                                 <tr>
                                     <td><code>{rel['$sourceId']}</code></td>
                                     <td
-                                        ><span style="color:#6c757d;"
+                                        ><span style="color: #666;"
                                             >{rel['$relationshipName']}</span
                                         ></td
                                     >
@@ -1163,7 +1163,7 @@
                     {/if}
                 </Button>
                 {#if twins.length === 0}
-                    <span style="font-size:0.82em; color:#888;">Load twins first.</span>
+                    <span style="font-size:0.82em; color: #666;">Load twins first.</span>
                 {:else if rulesFactCount > 0}
                     <span style="font-size:0.82em; color:#198754;"
                         >✓ {rulesFactCount} derived fact{rulesFactCount !== 1 ? 's' : ''}</span
@@ -1199,7 +1199,7 @@
                 style="font-size: 0.82em; background: #f8f9fa; padding: 0.75em; border-radius: 4px; overflow-x: auto;">{get_asp_facts()}</pre>
         {/if}
     {:else if !isLoading && !errorMessage}
-        <em style="font-size: 0.9em; color: #888;"
+        <em style="font-size: 0.9em; color: #666;"
             >No instances loaded. Press Refresh to fetch twins from Azure DT.</em
         >
     {/if}
@@ -1289,7 +1289,7 @@ dtdl_property_value("twinId", "propertyName", value).</pre>
 
 <style>
     :global(.instances-table th) {
-        background-color: #777;
+        background-color: #666;
         color: white;
         font-size: 0.85em;
         white-space: nowrap;

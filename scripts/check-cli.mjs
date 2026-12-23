@@ -37,6 +37,9 @@ try {
     equal('CSV', run(link(`__base64__("${base64('x,1\ny,2')}").`, [
         { operation: 'Parse CSV', options: { ...common, decode_predicate: '__base64__', output_predicate: '__cell__', separator: ',', echo_encoded_content: false } },
     ])).split('\n').sort().join(' '), '__cell__(1,1,"x"). __cell__(1,2,1). __cell__(2,1,"y"). __cell__(2,2,2).');
+    equal('MiniZinc', run(link('__input__(n, value). __input__(n, 3).', [
+        { operation: 'MiniZinc', options: { ...common, model: 'int: n; var 1..n: x; constraint x > 2; solve satisfy;', number: 0, raises: true, decode_predicate: '__base64__', input_predicate: '__input__', output_predicate: '__output__', echo: false } },
+    ])), '__output__("x",value).\n__output__("x",3).');
     // a library of the package's dependencies, loaded on use
     equal('SWI Prolog', run(link(`__program__("${base64('p(1). p(2).')}"). __query__("${base64('p(X), X > 1')}").`, [
         { operation: '@preview/SWI Prolog', options: { ...common, program_predicate: '__program__', query_predicate: '__query__', output_predicate: '__answer__', multistage: false } },

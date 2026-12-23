@@ -1,0 +1,45 @@
+import {expect, test} from '@playwright/test';
+import {readFileSync} from 'node:fs';
+import {createRequire} from 'node:module';
+import {compress} from 'dumbo-svelte/compress';
+
+/*
+ * Names for screen readers, structure and contrast of the colors of the pages, checked by axe (WCAG 2.1 A and AA).
+ */
+
+const AXE = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
+
+const common = { stop: false, apply: true, show: true, readonly: false, hide_header: false, height: 100 };
+const recipe = [
+    { id: '1', operation: 'Search Models', options: { ...common, rules: 'b.', number: 1, raises: true,
+        input_as_constraints: false, decode_predicate: '__base64__', echo_encoded_content: false } },
+    { id: '2', operation: 'Table', options: common },
+    { id: '4', operation: 'Unique', options: { ...common, ignored_predicates: [] } },
+    { id: '5', operation: 'Set Configuration', options: { ...common, value: 'auto' } },
+    { id: '6', operation: 'Select Model', options: { ...common, model_index: 1 } },
+    { id: '3', operation: '@preview/@LLMs/Local AI Assistant', options: common },
+];
+
+for (const [name, path] of Object.entries({
+    'home page': `/#${compress({ version: 1, input: ['a.'], recipe })}%21`,
+    'privacy policy': '/privacy-policy',
+    'documentation': '/docs',
+})) {
+    test(`Accessibility of the ${name}`, async ({ page }) => {
+        await page.goto(path);
+        if (name === 'home page') {
+            await expect(page.getByTestId('SearchModels-models')).toBeVisible({ timeout: 15000 });
+            await expect(page.locator('.cm-content').first()).toBeVisible();
+        } else {
+            await expect(page.locator('h1, h2, h3').first()).toBeVisible({ timeout: 15000 });
+        }
+        await page.evaluate(AXE);
+        const problems = await page.evaluate(async () => {
+            const { violations } = await (window as unknown as { axe: typeof import('axe-core') }).axe.run(document, {
+                runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'],
+            });
+            return violations.flatMap(({ id, nodes }) => nodes.map(node => `${id}: ${node.html.slice(0, 200)}`));
+        });
+        expect(problems).toEqual([]);
+    });
+}

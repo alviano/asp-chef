@@ -37,25 +37,15 @@ export default [
         // Baseline: rules violated by existing code are warnings, to be fixed gradually (mostly by the runes migration).
         // Any other rule of the recommended configs is an error, so new violations fail `npm run lint`.
         rules: {
-            '@typescript-eslint/ban-ts-comment': 'warn',
             '@typescript-eslint/no-explicit-any': 'warn',
-            '@typescript-eslint/no-this-alias': 'warn',
             '@typescript-eslint/no-unused-expressions': 'warn',  // dependency reads in `$effect.pre` (ex `$:` statements)
             // `_` marks what is unused on purpose (parameters of a shared signature, placeholders, omitted properties)
             '@typescript-eslint/no-unused-vars': ['warn', {
                 argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_', ignoreRestSiblings: true,
             }],
-            'no-case-declarations': 'warn',
-            'no-empty': 'warn',
-            'no-useless-assignment': 'warn',
-            'no-useless-escape': 'warn',
-            'prefer-const': 'warn',
-            'prefer-rest-params': 'warn',
-            'prefer-spread': 'warn',
-            'preserve-caught-error': 'warn',
             'svelte/no-at-html-tags': 'warn',
             'svelte/no-dom-manipulating': 'warn',
-            'svelte/no-navigation-without-resolve': 'warn',
+            'svelte/no-navigation-without-resolve': 'off',     // the app is at the root of its site (no base path)
             'svelte/no-reactive-reassign': 'warn',
             'svelte/no-useless-mustaches': 'warn',
             'svelte/prefer-svelte-reactivity': 'warn',
