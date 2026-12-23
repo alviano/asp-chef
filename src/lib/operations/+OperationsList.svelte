@@ -9,6 +9,7 @@
     import {v4 as uuidv4} from "uuid";
     import Javascript from "$lib/operations/Javascript.svelte";
     import RecipeOperation from "$lib/operations/Recipe.svelte";
+    import Operation from "$lib/Operation.svelte";
 
     /**
      * @typedef {Object} Props
@@ -21,8 +22,8 @@
 
     let filter = $state('');
     let filter_focused = $state(false);
-    let components = $state.raw([]);  // component constructors: never proxy them
-    let component_to_add = $state.raw(null);
+    let operations = $state.raw([]);  // names of operations (their components are loaded when added)
+    let operation_to_add = $state.raw(null);
 
     $effect.pre(() => {
         if (filter === 'TEST-3faf3fb6-5c02-451a-be19-2a55708d5194') {
@@ -30,18 +31,18 @@
         }
     });
 
-    async function load_components(filter) {
-        components = Recipe.operation_components(filter);
+    async function load_operations(filter) {
+        operations = Recipe.operations(filter);
     }
 
     async function add_operation(component_index) {
-        if (component_index >= components.length) {
+        if (component_index >= operations.length) {
             Utils.snackbar("Invalid selection");
             return;
         }
-        component_to_add = components[component_index];
+        operation_to_add = operations[component_index];
         await tick();
-        component_to_add = null;
+        operation_to_add = null;
     }
 
     async function onkeydown(event) {
@@ -91,7 +92,7 @@
 
     $effect.pre(() => {
         const the_filter = filter;
-        untrack(() => load_components(the_filter));
+        untrack(() => load_operations(the_filter));
     });
 </script>
 
@@ -119,28 +120,29 @@
     />
 </Popover>
 <div {style}>
-    {#each components as component, number}
-        {#if Recipe.is_remote_javascript_operation(component)}
+    {#each operations as operation, number}
+        {#if Recipe.is_remote_javascript_operation(operation)}
             <Javascript id={undefined} options={undefined} {index} add_to_recipe={undefined}
-                    keybinding={keybinding(number, filter_focused)} remote_name={component} />
-        {:else if Recipe.is_remote_recipe_operation(component)}
+                    keybinding={keybinding(number, filter_focused)} remote_name={operation} />
+        {:else if Recipe.is_remote_recipe_operation(operation)}
             <RecipeOperation id={undefined} options={undefined} {index} add_to_recipe={undefined}
-                    keybinding={keybinding(number, filter_focused)} remote_name={component} />
+                    keybinding={keybinding(number, filter_focused)} remote_name={operation} />
         {:else}
-            {@const OperationComponent = component}
-            <OperationComponent id={undefined} options={undefined} {index} add_to_recipe={undefined}
-                          keybinding={keybinding(number, filter_focused)} />
+            <!-- the button to add the operation: its component is not needed (loaded when the ingredient is shown) -->
+            <Operation id={undefined} {operation} {index} add_to_recipe={undefined}
+                       default_extra_options={Recipe.operation_default_extra_options(operation)}
+                       keybinding={keybinding(number, filter_focused)} />
         {/if}
     {/each}
 </div>
 
-{#if component_to_add}
-    {#if Recipe.is_remote_javascript_operation(component_to_add)}
-        <Javascript id={undefined} options={undefined} {index} add_to_recipe={true} keybinding={undefined} remote_name={component_to_add} />
-    {:else if Recipe.is_remote_recipe_operation(component_to_add)}
-        <RecipeOperation id={undefined} options={undefined} {index} add_to_recipe={true} keybinding={undefined} remote_name={component_to_add} />
+{#if operation_to_add}
+    {#if Recipe.is_remote_javascript_operation(operation_to_add)}
+        <Javascript id={undefined} options={undefined} {index} add_to_recipe={true} keybinding={undefined} remote_name={operation_to_add} />
+    {:else if Recipe.is_remote_recipe_operation(operation_to_add)}
+        <RecipeOperation id={undefined} options={undefined} {index} add_to_recipe={true} keybinding={undefined} remote_name={operation_to_add} />
     {:else}
-        {@const ComponentToAdd = component_to_add}
-        <ComponentToAdd id={undefined} options={undefined} {index} add_to_recipe={true} keybinding={undefined} />
+        <Operation id={undefined} operation={operation_to_add} {index} add_to_recipe={true} keybinding={undefined}
+                   default_extra_options={Recipe.operation_default_extra_options(operation_to_add)} />
     {/if}
 {/if}

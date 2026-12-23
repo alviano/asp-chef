@@ -5,6 +5,7 @@
     "scripts": {
         "dev": "vite dev --port 5188",
         "build": "vite build",
+        "build:cli": "vite build -c vite.cli.config.ts",
         "preview": "vite preview",
         "pretest": "playwright install chromium",
         "test": "playwright test",
@@ -79,6 +80,7 @@
         "locally-unique-id-generator": "^0.1.8",
         "lodash": "^4.17.23",
         "luxon": "^3.7.2",
+        "pako": "^3.0.3",
         "pegjs": "^0.10.0",
         "qrious": "^4.0.2",
         "really-relaxed-json": "^0.3.2",

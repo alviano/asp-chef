@@ -1,58 +1,13 @@
 <script module>
-    import {Option, Recipe} from "$lib/recipe";
-    import {Base64} from "js-base64";
+    // the logic of the operation is in Confetti.logic.ts
+    import * as logic from "./Confetti.logic";
 
-    const operation = "@deprecated/Confetti";
-    export const default_extra_options = {
-        height: Option(200, "Height of the configuration editor", "number"),
-        config_predicate: Option('__confetti__', "Predicate to trigger confetti with (JSON terms)", "predicate_name"),
-        echo: Option(false, "Include the original atom in the output", "boolean"),
-        config: Option(`{
-  "particleCount": 100,
-  "spread": 70,
-  "origin": { "y": 0.6 }
-}`, "Default confetti configuration (JSON)", "string"),
-    };
-
-    let confetti = null;
-    Recipe.register_operation_type(operation, async (input, options, index) => {
-        if (confetti === null) {
-            try {
-                const {confetti: the_confetti} = (await import("https://esm.run/tsparticles-confetti@2.12.0/tsparticles.confetti.bundle.min.js"));
-                confetti = the_confetti;
-            } catch (error) {
-                console.error(error);
-                return input;
-            }
-        }
-
-        const res = [];
-        let config = options.config;
-        try {
-            input.forEach(part => {
-                const model = [];
-                part.forEach(atom => {
-                    if (options.config_predicate && atom.predicate === options.config_predicate) {
-                        confetti(JSON.parse(Base64.decode(atom.terms[0].string)));
-                        if (!options.echo) {
-                            return;
-                        }
-                    }
-                    model.push(atom);
-                })
-                res.push(model);
-            });
-            if (config) {
-                confetti(JSON.parse(config));
-            }
-        } catch (error) {
-            Recipe.set_errors_at_index(index, "Error: " + error, res);
-        }
-        return res;
-    });
+    const operation = logic.operation;
+    export const default_extra_options = logic.default_extra_options;
 </script>
 
 <script>
+    import {Recipe} from "$lib/recipe";
     import {Button, Input, InputGroup, InputGroupText} from "@sveltestrap/sveltestrap";
     import Operation from "$lib/Operation.svelte";
     import CodeMirror from "$lib/CodeMirror.svelte";

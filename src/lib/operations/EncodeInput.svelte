@@ -1,40 +1,13 @@
 <script module>
-    import {Option, Recipe} from "$lib/recipe";
-    import {Utils} from "$lib/utils";
-    import {Base64} from "js-base64";
-    import {consts} from "$lib/consts";
+    // the logic of the operation is in EncodeInput.logic.ts
+    import * as logic from "./EncodeInput.logic";
 
-    const operation = "Encode Input";
-    export const default_extra_options = {
-        predicate: Option('__base64__', "Predicate to wrap the encoded input in", "predicate_name"),
-        echo_input: Option(false, "Include the original input in the output", "boolean"),
-    };
-
-    Recipe.register_operation_type(operation, async (input, options, index) => {
-        const mapper = atom => atom.str + '.';
-        const content = Base64.encode(input.map(part => part.map(mapper).join('\n')).join('\n' + consts.SYMBOLS.MODELS_SEPARATOR + '\n'));
-        const encoded_content = `${options.predicate}("${content}").`;
-
-        if (!options.echo_input) {
-            const model = await Utils.search_model(encoded_content);
-            return [Utils.parse_atoms(model)];
-        }
-
-        const res = [];
-        for (const part of input) {
-            try {
-                const program = part.map(mapper).join('\n') + encoded_content;
-                const model = await Utils.search_model(program);
-                res.push(Utils.parse_atoms(model));
-            } catch (error) {
-                Recipe.set_errors_at_index(index, error, res);
-            }
-        }
-        return res;
-    });
+    const operation = logic.operation;
+    export const default_extra_options = logic.default_extra_options;
 </script>
 
 <script>
+    import {Recipe} from "$lib/recipe";
     import {Button, Input, InputGroup, InputGroupText} from "@sveltestrap/sveltestrap";
     import Operation from "$lib/Operation.svelte";
 

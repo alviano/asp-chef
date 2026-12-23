@@ -4,12 +4,9 @@
     import {consts} from "$lib/consts";
     import {Base64} from "js-base64";
 
+    // clingo runs in the web worker of Utils, as in the app (a copy loaded from a CDN was never used)
     async function load_operations_and_clingo() {
         await Recipe.load_operation_components();
-        while (window.clingo === undefined) {
-            await Utils.delay(100);
-        }
-        await window.clingo.init(`${window.location.origin}/dist/clingo.wasm`);
     }
 
     async function process() {
@@ -37,9 +34,6 @@
     const processing = loading.then(process);
 </script>
 
-<svelte:head>
-    <script src="https://cdn.jsdelivr.net/npm/clingo-wasm@0.1.1"></script>
-</svelte:head>
 
 {#await loading}
     Loading...

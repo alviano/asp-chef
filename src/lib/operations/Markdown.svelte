@@ -1,28 +1,16 @@
 <script module>
-    import {Option, Recipe} from "$lib/recipe";
+    // the logic of the operation is in Markdown.logic.ts
+    import * as logic from "./Markdown.logic";
 
-    const operation = "Markdown";
-    export const default_extra_options = {
-        predicate: Option("__base64__", "Predicate containing the Markdown content (a Base64-encoded string)", "predicate_name"),
-        multistage: Option(false, "Reiterated expansion of Mustache queries in content", "boolean"),
-        echo: Option(false, "Include content in output", "boolean"),
-        show_model_index: Option(false, "Show model index above content", "boolean"),
-    };
-
-    const listeners = new Map();
-
-    Recipe.register_operation_type(operation, async (input, options, index, id) => {
-        try {
-            await listeners.get(id)(input);
-        } catch (error) { /* component not mounted, possibly because of headless mode */ }
-        return options.echo ? input : input.map(model => model.filter(atom => atom.predicate !== options.predicate));
-    });
+    const operation = logic.operation;
+    export const default_extra_options = logic.default_extra_options;
 </script>
 
 <script>
     import {Button, Input, InputGroup, InputGroupText} from "@sveltestrap/sveltestrap";
     import Operation from "$lib/Operation.svelte";
-    import {onDestroy, onMount} from "svelte";
+    import {Recipe} from "$lib/recipe";
+    import {onMount} from "svelte";
     import Markdown from "./+Markdown.svelte";
 
     let {
@@ -40,13 +28,11 @@
     }
 
     onMount(() => {
-        listeners.set(id, (input) => {
-            models = input;
-        });
-    });
-
-    onDestroy(() => {
-        listeners.set(id, null);
+        if (id !== undefined) {
+            return Recipe.show_in_view(id, (input) => {
+                models = input;
+            });
+        }
     });
 </script>
 

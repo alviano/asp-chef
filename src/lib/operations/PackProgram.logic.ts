@@ -1,0 +1,29 @@
+import {Option, type OperationContext} from "$lib/core/operation";
+import {type Model, parse_atom} from "$lib/core/atoms";
+import {Base64} from "js-base64";
+
+export const operation = "Pack Program";
+export const default_extra_options = {
+    decode_predicate: Option('__base64__', "Predicate to wrap the packed program in (Base64)", "predicate_name"),
+};
+
+export async function apply(input: Model[], options: any, context: OperationContext): Promise<Model[]> {
+    const res = [];
+    for (const part of input) {
+        try {
+            const input_part = [];
+            part.forEach(atom => {
+                if (atom.predicate === options.decode_predicate) {
+                    input_part.push(Base64.decode(atom.terms[0].string))
+                } else {
+                    input_part.push(atom.str + '.');
+                }
+            });
+            const encoded_term = Base64.encode(input_part.join('\n'));
+            res.push([parse_atom(`${options.decode_predicate}("${encoded_term}")`)]);
+        } catch (error) {
+            context.error(error, res);
+        }
+    }
+    return res;
+}

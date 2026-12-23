@@ -76,6 +76,8 @@
                 return;
             }
             processing = true;
+            // components are loaded lazily: their views must be mounted to receive data (e.g., Image Capture)
+            await Recipe.load_components_of_recipe();
             output_value = await Recipe.process(recipe_input, encode_input);
             process_timeout = null;
             processing = false;

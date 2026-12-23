@@ -1,22 +1,14 @@
 <script module>
-    import {Option, Recipe} from "$lib/recipe";
-    import {Utils} from "$lib/utils";
+    // the logic of the operation is in SetHTTPCachePolicy.logic.ts
+    import * as logic from "./SetHTTPCachePolicy.logic";
 
-    const values = Utils.browser_cache_policy_values;
-
-    const operation = "Set HTTP Cache Policy";
-    export const default_extra_options = {
-        value: Option('default', "The browser cache policy for HTTP requests (e.g., default, no-store, reload)", Object.keys(values).join('|')),
-    };
-
-    Recipe.register_operation_type(operation, async (input, options) => {
-        Utils.browser_cache_policy = options.value;
-        return input;
-    });
-    Recipe.new_uncachable_operation_type(operation);
+    const operation = logic.operation;
+    export const default_extra_options = logic.default_extra_options;
+    const values = logic.values;
 </script>
 
 <script>
+    import {Recipe} from "$lib/recipe";
     import {Input} from "@sveltestrap/sveltestrap";
     import Operation from "$lib/Operation.svelte";
 

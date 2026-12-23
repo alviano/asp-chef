@@ -1,27 +1,13 @@
 <script module>
-    import {Option, Recipe} from "$lib/recipe";
-    import {Utils} from "$lib/utils";
+    // the logic of the operation is in Index.logic.ts
+    import * as logic from "./Index.logic";
 
-    const operation = "Index";
-    export const default_extra_options = {
-        predicate: Option('__index__', "Predicate to wrap each atom with its index", "predicate_name"),
-    };
-
-    Recipe.register_operation_type(operation, async (input, options, index) => {
-        const res = [];
-        for (const part of input) {
-            try {
-                const atoms = part.map((atom, index) => `${options.predicate}(${index + 1}, ${atom.str})`);
-                res.push(Utils.parse_atoms(atoms));
-            } catch (error) {
-                Recipe.set_errors_at_index(index, error, res);
-            }
-        }
-        return res;
-    });
+    const operation = logic.operation;
+    export const default_extra_options = logic.default_extra_options;
 </script>
 
 <script>
+    import {Recipe} from "$lib/recipe";
     import {Input} from "@sveltestrap/sveltestrap";
     import Operation from "$lib/Operation.svelte";
 

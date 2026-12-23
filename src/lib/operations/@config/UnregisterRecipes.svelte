@@ -1,16 +1,13 @@
 <script module>
-    import {Recipe} from "$lib/recipe";
+    // the logic of the operation is in UnregisterRecipes.logic.ts
+    import * as logic from "./UnregisterRecipes.logic";
 
-    const operation = "@config/Unregister Recipes";
-    export const default_extra_options = {
-    };
-
-    Recipe.register_operation_type(operation, async (input, options, index, id) => {
-        return input;
-    });
+    const operation = logic.operation;
+    export const default_extra_options = logic.default_extra_options;
 </script>
 
 <script>
+    import {Recipe} from "$lib/recipe";
     import {untrack} from "svelte";
     import {Button, Input, InputGroup, InputGroupText} from "@sveltestrap/sveltestrap";
     import Operation from "$lib/Operation.svelte";
@@ -28,7 +25,7 @@
     let operations = $state.raw();
 
     function get_operations() {
-        operations = Recipe.operation_components(filter).filter(operation => Recipe.is_remote_recipe_operation(operation));
+        operations = Recipe.operations(filter).filter(operation => Recipe.is_remote_recipe_operation(operation));
     }
 
     function unregister(operation) {

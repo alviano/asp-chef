@@ -1,19 +1,13 @@
 <script module>
-    import {Option, Recipe} from "$lib/recipe";
-    import {Utils} from "$lib/utils";
+    // the logic of the operation is in SetTimeout.logic.ts
+    import * as logic from "./SetTimeout.logic";
 
-    const operation = "Set Timeout";
-    export const default_extra_options = {
-        seconds: Option(30, "The maximum time in seconds for a Clingo execution", "number"),
-    };
-
-    Recipe.register_operation_type(operation, async (input, options) => {
-        Utils.clingo_timeout = options.seconds;
-        return input;
-    });
+    const operation = logic.operation;
+    export const default_extra_options = logic.default_extra_options;
 </script>
 
 <script>
+    import {Recipe} from "$lib/recipe";
     import {Input} from "@sveltestrap/sveltestrap";
     import Operation from "$lib/Operation.svelte";
 

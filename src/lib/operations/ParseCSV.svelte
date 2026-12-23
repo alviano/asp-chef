@@ -1,79 +1,13 @@
 <script module>
-    import {Option, Recipe} from "$lib/recipe";
-    import {Utils} from "$lib/utils";
-    import XLSX from "xlsx";
-    import {Base64} from "js-base64";
-    import {consts} from "$lib/consts";
+    // the logic of the operation is in ParseCSV.logic.ts
+    import * as logic from "./ParseCSV.logic";
 
-    const operation = "Parse CSV";
-    export const default_extra_options = {
-        decode_predicate: Option('__base64__', "Predicate containing the Base64-encoded CSV content to parse", "predicate_name"),
-        echo_encoded_content: Option(false, "Include the original encoded atom in the output", "boolean"),
-        separator: Option('TAB', "Separator for the CSV content (TAB, SPACE, or custom)", "string"),
-        output_predicate: Option('__cell__', "Predicate to use for the generated cell facts", "predicate_name"),
-    };
-
-    function csv2facts(content, options) {
-        let separator = options.separator;
-        if (separator === 'TAB') {
-            separator = '\t';
-        } else if (separator === 'SPACE') {
-            separator = ' ';
-        } else if (separator === 'COMMA') {
-            separator = ',';
-        } else if (separator === '') {
-            separator = consts.SYMBOLS.MODELS_SEPARATOR;
-            content = content.split('\n').map(line => line.split('').join(separator)).join('\n');
-        }
-
-        const csv = XLSX.read(content, {
-            type: "string",
-            FS: separator,
-            dense: true,
-        });
-        const data = csv.Sheets[csv.SheetNames[0]]["!data"];
-        return data.map((row_data, row) => {
-            return row_data.map((value, col) => {
-                return `${options.output_predicate}(${row + 1},${col + 1},${cell2term(value)}).`;
-            }).join('\n');
-        }).join('\n');
-    }
-
-    const NUMBER = /^[-+]?(\d+(\.\d*)?|\.\d+)([eE][-+]?\d+)?$/;
-
-    // Numbers written as numbers are mapped to integers or real("..."); anything else is a string as written
-    // (xlsx also reads booleans, errors like #N/A, and dates, which would be turned into serial numbers).
-    function cell2term(value) {
-        const text = value.t === 's' ? value.v : (value.w ?? String(value.v));
-        if (value.t === 'n' && NUMBER.test(text.trim())) {
-            return Number.isInteger(value.v) ? value.v : `real("${value.v}")`;
-        }
-        return '"' + text.replaceAll('\\', '\\\\').replaceAll('"', '\\"').replaceAll('\n', '\\n') + '"';
-    }
-
-    Recipe.register_operation_type(operation, async (input, options, index) => {
-        const mapper = atom => atom.str + '.';
-        const res = [];
-        for (const part of input) {
-            try {
-                const program = part.map(atom => {
-                     if (atom.predicate === options.decode_predicate) {
-                        const content = Base64.decode(atom.terms[0].string);
-                        return csv2facts(content, options) + (options.echo_encoded_content ? '\n' + mapper(atom) : '');
-                    }
-                    return mapper(atom);
-                }).join('\n');
-                const model = await Utils.search_model(program);
-                res.push(Utils.parse_atoms(model));
-            } catch (error) {
-                Recipe.set_errors_at_index(index, error, res);
-            }
-        }
-        return res;
-    });
+    const operation = logic.operation;
+    export const default_extra_options = logic.default_extra_options;
 </script>
 
 <script>
+    import {Recipe} from "$lib/recipe";
     import {Button, Input, InputGroup, InputGroupText} from "@sveltestrap/sveltestrap";
     import Operation from "$lib/Operation.svelte";
 

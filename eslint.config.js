@@ -9,7 +9,7 @@ import svelteConfig from './svelte.config.js';
 export default [
     {
         ignores: [
-            'build/', '.svelte-kit/', '.netlify/', 'node_modules/', 'static/', 'test-results/', 'extras/',
+            'build/', 'build-cli/', '.svelte-kit/', '.netlify/', 'node_modules/', 'static/', 'test-results/', 'extras/',
             'src/lib/clingo.module.ts'  // adapted from clingo-wasm, keep it close to upstream
         ]
     },
@@ -65,6 +65,28 @@ export default [
         rules: {
             'prefer-const': 'off',
             'svelte/prefer-const': 'warn'
+        }
+    },
+    {
+        // the logic of operations runs without UI (unit tests, Node): see src/lib/core/operation.ts
+        files: ['src/lib/core/**/*.ts', 'src/lib/node/**/*.ts', 'src/lib/operations/**/*.logic.ts',
+            // helpers imported by the logic of operations
+            'src/lib/operations/@dumbo/dumbo.ts', 'src/lib/operations/@opa/opa.ts', 'src/lib/operations/@DTDL/dtdl.ts',
+            'src/lib/operations/@LLMs/llms.ts'],
+        ignores: ['**/*.test.ts'],
+        rules: {
+            'no-restricted-globals': ['error',
+                ...['window', 'document', 'localStorage', 'sessionStorage', 'navigator', 'location'].map(name => ({
+                    name, message: 'Logic must get the environment from its OperationContext.',
+                })),
+            ],
+            'no-restricted-imports': ['error', {
+                patterns: [
+                    {group: ['*.svelte', 'svelte', 'svelte/*', '@sveltestrap/*', 'dumbo-svelte', '@codemirror/*'], message: 'Logic must not depend on the UI.'},
+                    {group: ['$lib/recipe', '$lib/utils', '$lib/stores', '$lib/state.svelte', '$lib/*.svelte'], message: 'Logic must get the environment from its OperationContext.'},
+                    {group: ['*?worker'], message: 'Logic must use OperationContext.clingo.'},
+                ],
+            }],
         }
     }
 ];

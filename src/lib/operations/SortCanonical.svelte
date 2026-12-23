@@ -1,14 +1,9 @@
 <script module>
-    import {Recipe} from "$lib/recipe";
-    import _ from 'lodash';
+    // the logic of the operation is in SortCanonical.logic.ts
+    import * as logic from "./SortCanonical.logic";
 
-    const operation = "Sort Canonical";
-    export const default_extra_options = {
-    };
-
-    Recipe.register_operation_type(operation, async (input) => {
-        return input.map(model => _.sortBy(model, atom => atom.str));
-    });
+    const operation = logic.operation;
+    export const default_extra_options = logic.default_extra_options;
 </script>
 
 <script>

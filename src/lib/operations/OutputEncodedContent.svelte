@@ -1,26 +1,14 @@
 <script module>
-    import {Option, Recipe} from "$lib/recipe";
+    // the logic of the operation is in OutputEncodedContent.logic.ts
+    import * as logic from "./OutputEncodedContent.logic";
 
-    const operation = "Output Encoded Content";
-    export const default_extra_options = {
-        height: Option(200, "Height of the output container", "number"),
-        predicate: Option('__base64__', "Predicate containing the Base64-encoded content to display", "predicate_name"),
-        echo: Option(false, "Include the original encoded atom in the output", "boolean"),
-        readable_names: Option(true, "Rewrite opaque compiler variables to short display names (SDL ASP/MiniZinc)", "boolean"),
-        minizinc: Option(false, "Use MiniZinc naming rules when Readable is on", "boolean"),
-    };
-
-    const listeners = new Map();
-
-    Recipe.register_operation_type(operation, async (input, options, index, id) => {
-        try {
-            listeners.get(id)(input);
-        } catch (error) { /* component not mounted, possibly because of headless mode */ }
-        return options.echo ? input : input.map(model => model.filter(atom => atom.predicate !== options.predicate));
-    });
+    const operation = logic.operation;
+    export const default_extra_options = logic.default_extra_options;
 </script>
 
 <script>
+    import {Recipe} from "$lib/recipe";
+    import {Option} from "$lib/recipe";
     import {Button, Input, InputGroup, InputGroupText} from "@sveltestrap/sveltestrap";
     import Operation from "$lib/Operation.svelte";
     import {onDestroy, onMount} from "svelte";
@@ -82,7 +70,7 @@
     }
 
     onMount(() => {
-        listeners.set(id, (input) => {
+        Recipe.show_in_view(id, (input) => {
             rawOutput = input.map(model => model.filter(atom => atom.predicate === options.predicate).map(atom => {
                 return Base64.decode(atom.terms[0].string);
             }).join('\n')).join(consts.SYMBOLS.MODELS_SEPARATOR);
@@ -91,7 +79,7 @@
     });
 
     onDestroy(() => {
-        listeners.set(id, null);
+        Recipe.hide_view(id);
     });
 </script>
 

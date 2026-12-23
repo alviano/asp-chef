@@ -9,6 +9,7 @@
     import Popover from "$lib/Popover.svelte";
     import {Utils} from "$lib/utils";
     import Nop from "$lib/operations/Nop.svelte";
+    import LazyOperation from "$lib/LazyOperation.svelte";
     import {onDestroy, onMount} from "svelte";
     import {v4 as uuidv4} from "uuid";
     import OptionsModal from "$lib/OptionsModal.svelte";
@@ -361,11 +362,9 @@
                     {:else if Recipe.is_remote_recipe_operation(item.operation)}
                         <RecipeOperation remote_name={item.operation} id={item.id} bind:options={() => reactive_options(item.options), (options) => Recipe.edit_operation(item.id, index, options)} {index} add_to_recipe={undefined} keybinding={undefined} />
                     {:else if Recipe.has_operation_type(item.operation)}
-                        {@const SvelteComponent = Recipe.operation_component(item.operation)}
-                        <SvelteComponent id={item.id} bind:options={() => reactive_options(item.options), (options) => Recipe.edit_operation(item.id, index, options)} {index} add_to_recipe={undefined} keybinding={undefined} />
+                        <LazyOperation operation={item.operation} id={item.id} bind:options={() => reactive_options(item.options), (options) => Recipe.edit_operation(item.id, index, options)} {index} add_to_recipe={undefined} keybinding={undefined} />
                     {:else if Recipe.has_operation_type(`@deprecated/${item.operation}`)}
-                        {@const SvelteComponent_1 = Recipe.operation_component(`@deprecated/${item.operation}`)}
-                        <SvelteComponent_1 id={item.id} bind:options={() => reactive_options(item.options), (options) => Recipe.edit_operation(item.id, index, options)} {index} add_to_recipe={undefined} keybinding={undefined} />
+                        <LazyOperation operation={`@deprecated/${item.operation}`} id={item.id} bind:options={() => reactive_options(item.options), (options) => Recipe.edit_operation(item.id, index, options)} {index} add_to_recipe={undefined} keybinding={undefined} />
                     {:else}
                         <Nop id={item.id} bind:options={() => reactive_options(item.options), (options) => Recipe.edit_operation(item.id, index, options)} index={index} add_to_recipe={undefined} keybinding={undefined} />
                         <div class="alert-warning" style="color: white" data-fix-ingredient-index={index}>

@@ -1,32 +1,13 @@
 <script module>
-    import {Option, Recipe} from "$lib/recipe";
-    import {Utils} from "$lib/utils";
+    // the logic of the operation is in ExtensionalRelation.logic.ts
+    import * as logic from "./ExtensionalRelation.logic";
 
-    const operation = "Extensional Relation";
-    export const default_extra_options = {
-        height: Option(200, "Height of the editor", "number"),
-        predicate: Option('__edb__', "Predicate for the extensional relation", "predicate_name"),
-        instances: Option('', "Instances of the extensional relation (one per line)", "string"),
-    };
-
-    Recipe.register_operation_type(operation, async (input, options, index) => {
-        const facts = options.instances.split('\n').map(line => `${options.predicate}(${line}).`).join('\n');
-        const mapper = atom => atom.str + '.';
-        const res = [];
-        for (const part of input) {
-            try {
-                const program = part.map(mapper).join('\n') + '\n' + facts;
-                const model = await Utils.search_model(program);
-                res.push(Utils.parse_atoms(model));
-            } catch (error) {
-                Recipe.set_errors_at_index(index, error, res);
-            }
-        }
-        return res;
-    });
+    const operation = logic.operation;
+    export const default_extra_options = logic.default_extra_options;
 </script>
 
 <script>
+    import {Recipe} from "$lib/recipe";
     import {Input, InputGroup, InputGroupText} from "@sveltestrap/sveltestrap";
     import Operation from "$lib/Operation.svelte";
     import CodeMirror from "$lib/CodeMirror.svelte";

@@ -1,25 +1,13 @@
 <script module>
-    import {Option, Recipe} from "$lib/recipe";
+    // the logic of the operation is in RegisterJavascript.logic.ts
+    import * as logic from "./RegisterJavascript.logic";
 
-    const operation = "@config/Register Javascript";
-    export const default_extra_options = {
-        local: Option('__local__', "Predicate containing the local Javascript code (Base64)", "predicate_name"),
-        url: Option('__url__', "Predicate or URL(s) of the Javascript operation to register", "string"),
-        prefix: Option('user', "Prefix for the remote operation name", "string"),
-    };
-
-    const listeners = new Map();
-
-    Recipe.register_operation_type(operation, async (input, options, index, id) => {
-        try {
-            await listeners.get(id)(input);
-        } catch (error) { /* component not mounted, possibly because of headless mode */ }
-
-        return input;
-    });
+    const operation = logic.operation;
+    export const default_extra_options = logic.default_extra_options;
 </script>
 
 <script>
+    import {Recipe} from "$lib/recipe";
     import {Button, Input, InputGroup, InputGroupText} from "@sveltestrap/sveltestrap";
     import Operation from "$lib/Operation.svelte";
     import {onDestroy, onMount} from "svelte";
@@ -81,13 +69,13 @@
     }
 
     onMount(() => {
-        listeners.set(id, (the_input) => {
+        Recipe.show_in_view(id, (the_input) => {
             input = the_input;
         });
     });
 
     onDestroy(() => {
-        listeners.set(id, null);
+        Recipe.hide_view(id);
     });
 </script>
 

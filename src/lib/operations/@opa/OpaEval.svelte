@@ -1,67 +1,13 @@
 <script module>
-    import { Option, Recipe } from '$lib/recipe';
-    import { Base64 } from 'js-base64';
-    import { Utils } from '$lib/utils';
-    import { Opa } from '$lib/operations/@opa/opa';
-    import {settings} from "$lib/state.svelte";
+    // the logic of the operation is in OpaEval.logic.ts
+    import * as logic from "./OpaEval.logic";
 
-    const operation = '@opa/Opa Eval';
-    export const default_extra_options = {
-        policy: Option('__policy__', "Predicate containing the Opa policy (a Base64-encoded string)", "predicate_name"),
-        json: Option('__json__', "Predicate containing the JSON input (a Base64-encoded string)", "predicate_name"),
-        policy_name: Option('policy', "Name of the policy to evaluate", "string"),
-        idx: Option(1, "Index of the term containing the JSON input", "number"),
-        key: Option('data', "Key to use for the JSON input in the Opa evaluation", "string"),
-        allow: Option(false, "Whether to only return the 'allow' result", "boolean"),
-        output_predicate: Option('__opa_eval__', "Predicate to use for the output", "predicate_name")
-    };
-
-    Recipe.register_operation_type(operation, async (input, options, index, id) => {
-        const res = [];
-
-        for (const part of input) {
-            try {
-                let { policy, json, policy_name, idx, key, allow, output_predicate } = options;
-
-                part.forEach((atom) => {
-                    if (atom.predicate === options.policy) {
-                        policy = Base64.decode(atom.terms[0].string);
-                    } else if (atom.predicate === options.json) {
-                        if (isNaN(idx) || idx < 1) {
-                            throw new Error('Index variable must be a number greater or equal to 0');
-                        }
-                        json = Base64.decode(atom.terms[idx - 1].string);
-                    } else if (atom.predicate === options.output_predicate) {
-                        output_predicate = atom.terms[0].string;
-                    }
-                });
-
-                if (!policy_name) {
-                    throw new Error('Policy name must be a non-empty string');
-                }
-
-                const accepted_inputs = await Opa.fetch('opa-eval/', {
-                    uuid: settings.clingo_remote_uuid,
-                    policy,
-                    json,
-                    key,
-                    policy_name,
-                    allow
-                });
-
-                const encoded_output = Utils.parse_atom(
-                    `${output_predicate}("${Base64.encode(accepted_inputs['result'])}")`
-                );
-                res.push([encoded_output]);
-            } catch (error) {
-                Recipe.set_errors_at_index(index, error, res);
-            }
-        }
-        return res;
-    });
+    const operation = logic.operation;
+    export const default_extra_options = logic.default_extra_options;
 </script>
 
 <script>
+    import {Recipe} from "$lib/recipe";
     import { Button, Input, InputGroup, InputGroupText } from '@sveltestrap/sveltestrap';
     import Operation from '$lib/Operation.svelte';
 

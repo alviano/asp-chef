@@ -1,50 +1,13 @@
 <script module>
-    import {Option, Recipe} from "$lib/recipe";
-    import {Base64} from "js-base64";
-    import {Utils} from "$lib/utils";
+    // the logic of the operation is in RegexSubstitution.logic.ts
+    import * as logic from "./RegexSubstitution.logic";
 
-    const operation = "Regex Substitution";
-    export const default_extra_options = {
-        decode_predicate: Option('__base64__', "Predicate to decode from Base64 before applying substitution", "predicate_name"),
-        pattern: Option('', "Regex pattern to search for", "string"),
-        pattern_flags: Option('', "Regex flags (e.g., 'g', 'i', 'm')", "string"),
-        replacement: Option('', "Replacement string", "string"),
-    };
-
-    Recipe.register_operation_type(operation, async (input, options, index) => {
-        if (!options.decode_predicate || !options.pattern) {
-            return input;
-        }
-
-        let pattern, replacement;
-        try {
-            pattern = new RegExp(options.pattern.replaceAll("\\t", "\t").replaceAll("\\n", "\n").replaceAll("\\r", "\r"), options.pattern_flags);
-            replacement = options.replacement.replaceAll("\\t", "\t").replaceAll("\\n", "\n").replaceAll("\\r", "\r");
-        } catch (error) {
-            Recipe.set_errors_at_index(index, error, []);
-            return [];
-        }
-
-        const res = [];
-        for (const part of input) {
-            try {
-                res.push(part.map(atom => {
-                    if (atom.predicate !== options.decode_predicate) {
-                        return atom;
-                    }
-                    const content = Base64.decode(atom.terms[0].string);
-                    const encoded_content = Base64.encode(content.replace(pattern, replacement));
-                    return Utils.parse_atom(`${options.decode_predicate}("${encoded_content}")`);
-                }));
-            } catch (error) {
-                Recipe.set_errors_at_index(index, error, res);
-            }
-        }
-        return res;
-    });
+    const operation = logic.operation;
+    export const default_extra_options = logic.default_extra_options;
 </script>
 
 <script>
+    import {Recipe} from "$lib/recipe";
     import {Input, InputGroup, InputGroupText} from "@sveltestrap/sveltestrap";
     import Operation from "$lib/Operation.svelte";
 

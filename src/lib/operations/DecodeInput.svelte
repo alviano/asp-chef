@@ -1,36 +1,13 @@
 <script module>
-    import {Option, Recipe} from "$lib/recipe";
-    import {Base64} from "js-base64";
-    import {consts} from "$lib/consts";
+    // the logic of the operation is in DecodeInput.logic.ts
+    import * as logic from "./DecodeInput.logic";
 
-    const operation = "Decode Input";
-    export const default_extra_options = {
-        predicate: Option('__base64__', "Predicate containing the Base64-encoded input to decode", "predicate_name"),
-        echo: Option(false, "Include the original atom in the output", "boolean"),
-        include_others: Option(false, "Include other atoms (not matching the predicate) in the output", "boolean"),
-    };
-
-    Recipe.register_operation_type(operation, async (input, options, index) => {
-        const mapper = atom => atom.str + '.';
-
-        const expanded = input.map(part => part.map(atom => {
-            if (atom.predicate === options.predicate) {
-                return Base64.decode(atom.terms[0].string) + (options.echo ? '\n' + mapper(atom) : '');
-            } else if (options.include_others) {
-                return mapper(atom);
-            }
-        }).join('\n')).join('\n' + consts.SYMBOLS.MODELS_SEPARATOR + '\n');
-
-        try {
-            return await Recipe.process_input(expanded, false);
-        } catch (error) {
-            Recipe.set_errors_at_index(index, error);
-            return [];
-        }
-    });
+    const operation = logic.operation;
+    export const default_extra_options = logic.default_extra_options;
 </script>
 
 <script>
+    import {Recipe} from "$lib/recipe";
     import {Button, Input, InputGroup, InputGroupText} from "@sveltestrap/sveltestrap";
     import Operation from "$lib/Operation.svelte";
 

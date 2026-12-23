@@ -1,54 +1,14 @@
 <script module>
-    import { Option, Recipe } from '$lib/recipe';
-    import { LLMs } from '$lib/operations/@LLMs/llms';
-    import { Utils } from '$lib/utils';
+    // the logic of the operation is in Config.logic.ts
+    import * as logic from "./Config.logic";
 
-    const operation = '@LLMs/Config';
-    export const default_extra_options = {
-        server_type: Option(LLMs.SERVER_TYPES()[0], "The LLM server type", Object.keys(LLMs.SERVER_TYPES()).join('|')),
-        server: Option(LLMs.DEFAULT_SERVER(), "The LLM server URL", "string"),
-        endpoint: Option('/chat/completions', "The LLM server endpoint", "string"),
-        model: Option('openai/gpt-oss-120b', "The LLM model to use", "string"),
-        temperature: Option(20, "The temperature for the LLM (0-100)", "number"),
-        predicate: Option('__llms_config__', "The predicate to use for the configuration facts", "predicate_name")
-    };
-
-    Recipe.register_operation_type(operation, async (input, options, index, id) => {
-        const facts = [];
-        if (options.server) {
-            facts.push(
-                Utils.parse_atom(`${options.predicate}(server, "${LLMs.encode_string(options.server)}")`)
-            );
-            facts.push(
-                Utils.parse_atom(
-                    `${options.predicate}(server_type, "${LLMs.encode_string(options.server_type)}")`
-                )
-            );
-        }
-        if (options.endpoint) {
-            facts.push(
-                Utils.parse_atom(
-                    `${options.predicate}(endpoint, "${LLMs.encode_string(options.endpoint)}")`
-                )
-            );
-        }
-        if (options.model) {
-            facts.push(
-                Utils.parse_atom(`${options.predicate}(model, "${LLMs.encode_string(options.model)}")`)
-            );
-        }
-        if (options.temperature || options.temperature === 0) {
-            facts.push(
-                Utils.parse_atom(
-                    `${options.predicate}(temperature, "${LLMs.encode_string(options.temperature)}")`
-                )
-            );
-        }
-        return input.map((part) => [...part, ...facts]);
-    });
+    const operation = logic.operation;
+    export const default_extra_options = logic.default_extra_options;
 </script>
 
 <script>
+    import { LLMs } from '$lib/operations/@LLMs/llms';
+    import {Recipe} from "$lib/recipe";
     import { Input, InputGroup, InputGroupText } from '@sveltestrap/sveltestrap';
     import Operation from '$lib/Operation.svelte';
 

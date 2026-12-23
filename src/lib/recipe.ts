@@ -1,4 +1,5 @@
 import {get} from "svelte/store";
+import {tick} from "svelte";
 import {Utils} from "$lib/utils";
 import {recipe} from "$lib/stores";
 import {settings, snapshot, ui} from "$lib/state.svelte";
@@ -7,43 +8,20 @@ import {v4 as uuidv4} from 'uuid';
 import {Base64} from "js-base64";
 import { dump } from 'js-yaml';
 
-/**
- * An atom (or term) as produced by the parser in utils.ts.
- * Atoms carry `predicate`, terms carry `functor`/`string`/`number`; code may move between the two.
- */
-export interface Atom {
-    str: string;
-    predicate?: string;
-    functor?: string;
-    terms?: Atom[];
-    string?: string;
-    number?: number;
-    strongly_negated?: boolean;
-}
+import {type Model, process_input} from "$lib/core/atoms";
+import {decode_recipe_json, encode_recipe_json, expand_short_link} from "$lib/core/recipe_format";
+import {LLMs} from "$lib/operations/@LLMs/llms";
+import {get_defaults, Option, type OperationContext, type OperationLogic} from "$lib/core/operation";
 
-export type Model = Atom[];
+// moved to $lib/core (no UI), re-exported for existing code
+export type {Atom, Model} from "$lib/core/atoms";
+export {Option};
+export type {DefaultExtraOption, DefaultExtraOptions} from "$lib/core/operation";
 
 export interface Ingredient {
     id: string;
     operation: string;
     options: any;
-}
-
-export interface DefaultExtraOption {
-    default: any;
-    description: string;
-    type: string;
-}
-
-/** Default options of an operation; groups of options can be nested (e.g., `at_terms` in IntrospectionTerms). */
-export type DefaultExtraOptions = { [key: string]: DefaultExtraOption | DefaultExtraOptions };
-
-export function Option(default_value: any, description: string, type: string) {
-    return {
-        default: default_value,
-        description,
-        type,
-    } as DefaultExtraOption;
 }
 
 export class Recipe {
@@ -59,6 +37,12 @@ export class Recipe {
     private static cached_output = [];
     private static aborted = false;
     private static stores = new Map();
+    // UI of ingredients that receive data from the logic of their operation (OperationContext.show), by id
+    private static views = new Map<string, (...data: unknown[]) => unknown>();
+    // data sent to ingredients whose UI was not mounted yet (components are loaded lazily): given to their view later
+    private static pending_views = new Map<string, unknown[]>();
+    // components of operations, loaded when first needed (operation_component, load_operation_component)
+    private static _component_loaders = new Map<string, () => Promise<any>>();
 
     private static get recipe() {
         return get(recipe);
@@ -75,47 +59,80 @@ export class Recipe {
         return res;
     }
 
+    /** The component of an operation, if it is already loaded (see `load_operation_component`). */
     static operation_component(operation_type: string) {
         return this._operation_components.get(this.operation_type_filename(operation_type));
     }
 
-    static operation_components(filter: string) {
-        const res = [];
-        this._sort_operation_keys()
-        for (const key of this._operation_keys) {
-            if (String(key).match(new RegExp(filter, 'i'))) {
-                res.push(this.operation_component(key));
+    /** The component of an operation, loaded if needed; undefined for unknown operations. */
+    static async load_operation_component(operation_type: string) {
+        const key = this.operation_type_filename(operation_type);
+        if (!this._operation_components.has(key)) {
+            const loader = this._component_loaders.get(key);
+            if (loader === undefined) {
+                return undefined;
             }
+            const component = await loader();
+            this._operation_components.set(key, component.default);
         }
-        return res;
+        return this._operation_components.get(key);
     }
 
+    /** Load the components of the ingredients of the recipe (and wait until they are mounted). */
+    static async load_components_of_recipe() {
+        await Promise.all(this.recipe.map(ingredient => Promise.all([
+            this.load_operation_component(ingredient.operation),
+            this.load_operation_component(`@deprecated/${ingredient.operation}`),
+        ])));
+        await tick();
+    }
+
+    /**
+     * Load the operations: their logic (Name.logic.ts), and the components of the operations without a logic module
+     * (they register their operation). The other components are loaded when needed (`load_operation_component`).
+     */
     static async load_operation_components(feedback = (processed, total, file, skip, error) => { /* empty */ }) {
-        const map = Object.entries(import.meta.glob([
+        const prefix = '/src/lib/operations/'.length;
+        // eager: the logic modules are small and all needed at startup (one file instead of more than 100 requests);
+        // large libraries are imported by them when an operation runs
+        const logic_modules = Object.entries(import.meta.glob<OperationLogic>('/src/lib/operations/**/*.logic.ts',
+            {eager: true})).map(([path, logic]) => [path, async () => logic] as const);
+        const keys_with_logic = new Set(logic_modules.map(([path]) => path.slice(prefix, -'.logic.ts'.length)));
+        const components = Object.entries(import.meta.glob([
           '/src/lib/operations/**/*.svelte',
           '!**/+*.svelte'
         ]));
-        this._remote_javascript_operations = new Map(Object.entries(settings.registered_javascript));
-        this._remote_recipe_operations = new Map(Object.entries(settings.registered_recipes));
-        let total = map.length + this._remote_javascript_operations.size + this._remote_recipe_operations.size;
-        let processed = 0;
-        feedback(processed, total, '', true, null);
-        const promises = [];
-        for (const [key, value] of map) {
-            const the_key = key.slice(20, -7);
-            const skip = false;  // WAS: the_key.startsWith('+');  // files starting with + are already filtered out
-            if (skip) {
-                total--;
-            } else {
-                promises.push((value as any)().then(component => {
-                    this._operation_components.set(the_key, component.default);
-                                        this._operation_default_extra_options.set(the_key, component.default_extra_options);
-                    processed++;
-                    feedback(processed, total, the_key, skip, null);
-                }));
+        const eager_components = [];
+        for (const [path, loader] of components) {
+            const key = path.slice(prefix, -'.svelte'.length);
+            this._component_loaders.set(key, loader as () => Promise<any>);
+            if (!keys_with_logic.has(key)) {
+                eager_components.push(key);
             }
         }
-        await Promise.all(promises);
+        this._remote_javascript_operations = new Map(Object.entries(settings.registered_javascript));
+        this._remote_recipe_operations = new Map(Object.entries(settings.registered_recipes));
+        const total = logic_modules.length + eager_components.length +
+            this._remote_javascript_operations.size + this._remote_recipe_operations.size;
+        let processed = 0;
+        feedback(processed, total, '', true, null);
+        await Promise.all([
+            ...logic_modules.map(async ([path, load]) => {
+                const logic = await load();
+                this.register_operation_logic(logic);
+                this._operation_default_extra_options.set(this.operation_type_filename(logic.operation),
+                    logic.default_extra_options);
+                processed++;
+                feedback(processed, total, path.slice(prefix, -'.logic.ts'.length), false, null);
+            }),
+            ...eager_components.map(async key => {
+                const component = await this._component_loaders.get(key)();
+                this._operation_components.set(key, component.default);
+                this._operation_default_extra_options.set(key, component.default_extra_options);
+                processed++;
+                feedback(processed, total, key, false, null);
+            }),
+        ]);
 
         for (const [key, value] of [...this._remote_javascript_operations.entries()]) {
             let err = null;
@@ -190,6 +207,93 @@ export class Recipe {
     ) {
         this._operation_types.set(operation, apply);
         this._operation_doc.set(operation, this.markdown_doc(operation));
+    }
+
+    /** Register an operation whose logic is in a `Name.logic.ts` module (see `$lib/core/operation`). */
+    static register_operation_logic(logic: OperationLogic) {
+        this.register_operation_type(logic.operation, (input, options, index, id) =>
+            logic.apply(input, options, this.operation_context(index, id)));
+        if (logic.uncachable) {
+            this.new_uncachable_operation_type(logic.operation);
+        }
+    }
+
+    /** The environment of the logic of an operation, in the browser. */
+    static operation_context(index: number, id: string): OperationContext {
+        return {
+            index,
+            id,
+            show: async (...data) => {
+                const view = this.views.get(id);
+                if (view === undefined) {
+                    this.pending_views.set(id, data);  // the component is not mounted (yet)
+                    return undefined;
+                }
+                try {
+                    return await view?.(...data);
+                } catch (error) {
+                    // as before the logic was separated: a failure of the UI does not stop the recipe
+                    console.error(`#${index + 1}. view of the ingredient failed:`, error);
+                }
+            },
+            error: (error, result = null) => this.set_errors_at_index(index, error as string, result),
+            notify: (message, options) => Utils.snackbar(message, options),
+            clingo: Utils,
+            config: {
+                get clingo_timeout() { return Utils.clingo_timeout; },
+                set clingo_timeout(value) { Utils.clingo_timeout = value; },
+                change_clingo_option: (key, value) => Utils.change_clingo_option(key, value),
+                get cache_policy() { return Utils.browser_cache_policy; },
+                set cache_policy(value) { Utils.browser_cache_policy = value; },
+                get remote_uuid() { return settings.clingo_remote_uuid; },
+                get github_api_token() { return localStorage.getItem('github-api-token'); },
+                get server_url() { return settings.server_url; },
+            },
+            fetch: (url, init = {}) => fetch(url, {cache: Utils.browser_cache_policy, ...init}),
+            fetch_github_content: (url, predicate = null, url_is_public = false) =>
+                Utils.fetch_github_content(url, predicate, url_is_public),
+            expand_mustache_queries: (part, message, multistage = false) =>
+                Utils.expand_mustache_queries(part, message, index, multistage),
+            store: {
+                set: (key, models) => this.store(key, models),
+                get: (key) => this.restore(key),
+            },
+            invalidate_cached_output: () => this.invalidate_cached_output(index),
+            run_javascript: (code, input, options) => Utils.worker_run(code, input, options),
+            api_key: (server) => LLMs.access_api_key(server, Utils.ask),
+        };
+    }
+
+    /** Stop receiving the data of ingredient `id` (an alternative to the function returned by `show_in_view`). */
+    static hide_view(id: string) {
+        this.views.delete(id);
+    }
+
+    /**
+     * Receive the data that the logic of the operation of ingredient `id` sends to its UI (OperationContext.show).
+     * Data sent before (e.g., while the component was loading) is received after the next update of the page.
+     * Returns the function to stop receiving it (call it when the component is destroyed).
+     */
+    static show_in_view(id: string, view: (...data: any[]) => unknown) {
+        this.views.set(id, view);
+        if (this.pending_views.has(id)) {
+            const data = this.pending_views.get(id);
+            this.pending_views.delete(id);
+            tick().then(async () => {
+                if (this.views.get(id) === view) {
+                    try {
+                        await view(...data);
+                    } catch (error) {
+                        console.error(`view of ingredient ${id} failed:`, error);
+                    }
+                }
+            });
+        }
+        return () => {
+            if (this.views.get(id) === view) {
+                this.views.delete(id);
+            }
+        };
     }
 
     static async operation_doc(operation: string, short = false, markdown = false, default_extra_options = false) : Promise<string> {
@@ -357,7 +461,7 @@ export class Recipe {
             pause_baking,
             recipe: this.recipe,
         };
-        this.last_serialization = Utils.compress(json) + '%21';
+        this.last_serialization = encode_recipe_json(json).slice(0, -1) + '%21';
         return this.last_serialization;
     }
 
@@ -369,8 +473,8 @@ export class Recipe {
         if (!serialized_data.endsWith('!')) {
             throw Error('Cannot deserialize. Incomplete string. Must terminate with a bang!');
         }
+        const json = decode_recipe_json(serialized_data);  // also migrates old recipes
         this.last_serialization = serialized_data;
-        const json = Utils.uncompress(serialized_data.slice(0, -1));
         recipe.set(json.recipe);
         if (!json.encode_input) {
             json.input = json.input ? json.input.join(consts.SYMBOLS.MODELS_SEPARATOR) : "";
@@ -390,55 +494,8 @@ export class Recipe {
     }
 
     static async expand_if_short_link(recipe_url: string, include_domain = true) : Promise<string> {
-        const the_recipe_url = new URL(recipe_url);
-        const parts = Utils.split_with_limit(the_recipe_url.pathname, "/", 3);
-        if (parts.length === 3 && parts[1] === "s") {
-            const path = decodeURIComponent(parts[2]).replace(/\+/g, ' ');
-
-            let input = null;
-            let user_repo = `${consts.SHORT_LINKS_DEFAULT_USERNAME}/${consts.SHORT_LINKS_DEFAULT_REPOSITORY}`;
-            let hash = the_recipe_url.hash;
-            if (hash) {
-                hash = hash.substring(1);
-                const input__user_repo = Utils.split_with_limit(hash, ";", 2);
-                if (input__user_repo.length === 2) {
-                    input = input__user_repo[0];
-                    user_repo = input__user_repo[1] || user_repo;
-                } else {
-                    user_repo = hash;
-                }
-            }
-
-            const url = `${consts.GITHUB_API_DOMAIN}/repos/${user_repo}/contents/${path}.url`;
-            const options = {
-                headers: {
-                    Accept: "application/vnd.github.raw+json",
-                }
-            };
-            if (settings.github_api_token) {
-                options.headers["Authorization"] = `Bearer ${settings.github_api_token}`;
-            }
-            const response = await fetch(url, options);
-            if (response.status !== 200) {
-                throw new Error(`Cannot load ${url}` + (settings.github_api_token ? "\nIs the GitHub token valid?" : ""));
-            }
-            const contentType = response.headers.get("content-type");
-            let content;
-            if (contentType.startsWith("application/json")) {
-                const json = await response.json();
-                content = Base64.decode(json.content)
-            } else {
-                content = await response.text();
-            }
-            const expanded_url = new URL(content);
-            if (input) {
-                return `${include_domain ? consts.DOMAIN : ''}/open#${input};${expanded_url.hash.substring(1)}`;
-            } else {
-                return `${include_domain ? consts.DOMAIN : ''}/${expanded_url.hash}`;
-            }
-        } else {
-            return recipe_url;
-        }
+        return expand_short_link(recipe_url, {fetch, github_api_token: settings.github_api_token},
+            include_domain ? consts.DOMAIN : '');
     }
 
     static async shorten_link(recipe_url: string) : Promise<string> {
@@ -507,16 +564,11 @@ export class Recipe {
         const json = {
             recipe: this.recipe.slice(start, how_many === 0 ? undefined : start + how_many),
         };
-        return Utils.compress(json) + '%21';
+        return encode_recipe_json(json).slice(0, -1) + '%21';
     }
 
     static extract_recipe_from_serialization(serialized_data: string) {
-        serialized_data = decodeURI(serialized_data);
-        if (!serialized_data.endsWith('!')) {
-            throw Error('Cannot deserialize. Incomplete string. Must terminate with a bang!');
-        }
-        const json = Utils.uncompress(serialized_data.slice(0, -1));
-        return json.recipe;
+        return decode_recipe_json(serialized_data).recipe;
     }
 
     static get number_of_operations() {
@@ -565,6 +617,10 @@ export class Recipe {
     static async process(input: string, encode_input: boolean): Promise<Model[]> {
         this.aborted = false;
         Utils.reset_config();
+        const ids = new Set(this.recipe.map(ingredient => ingredient.id));
+        for (const id of [...this.pending_views.keys()].filter(id => !ids.has(id))) {
+            this.pending_views.delete(id);  // removed ingredients
+        }
         let where = 'Input';
         ui.processing_index = -1;
         try {
@@ -610,14 +666,12 @@ export class Recipe {
     }
 
     static get_defaults(options: any) : any {
-        return Object.fromEntries(
-            Object.entries(options).map(([key, value]: [string, any]) => {
-                if (value && typeof value === 'object' && value.default === undefined) {
-                    return [key, this.get_defaults(value)];
-                }
-                return [key, (value && typeof value === 'object' && 'default' in value) ? value.default : value];
-            })
-        );
+        return get_defaults(options);
+    }
+
+    /** The schema of the extra options of an operation (an empty object for unknown operations). */
+    static operation_default_extra_options(operation: string) {
+        return this._operation_default_extra_options.get(this.operation_type_filename(operation)) || {};
     }
 
     static operation_default_options(operation: string) {
@@ -704,15 +758,7 @@ export class Recipe {
     }
 
     static async process_input(input: string, encode: boolean) {
-        if (encode) {
-            return [[await Utils.parse_atom(`__base64__("${Base64.encode(input)}")`)]];
-        }
-        const res = [];
-        for (const part of input.split(consts.SYMBOLS.MODELS_SEPARATOR)) {
-            const atoms = await Utils.parse_answer_set(part);
-            res.push(atoms);
-        }
-        return res;
+        return process_input(Utils, input, encode);
     }
 
     static swap_operations(index_1: number, index_2: number) {

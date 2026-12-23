@@ -1,37 +1,13 @@
 <script module>
-    import {Option, Recipe} from "$lib/recipe";
-    import _ from 'lodash';
+    // the logic of the operation is in SortbyPredicateorArgument.logic.ts
+    import * as logic from "./SortbyPredicateorArgument.logic";
 
-    const operation = "Sort by Predicate or Argument";
-    export const default_extra_options = {
-        sort_index: Option(0, "The index of the argument to sort by (0 for predicate)", "number"),
-        descending: Option(false, "Whether to sort in descending order", "boolean"),
-    };
-
-    Recipe.register_operation_type(operation, async (input, options) => {
-        const comparator = options.sort_index === 0 ?
-            [atom => atom.predicate] :
-            [atom => {
-                if (!atom.terms) {
-                    return undefined;
-                }
-                const term = atom.terms[options.sort_index - 1];
-                if (term === undefined) {
-                    return undefined
-                } else if (term.number !== undefined) {
-                    return term.number;
-                } else {
-                    return term.str;
-                }
-            }];
-        const mapper = options.descending ?
-            model => _.sortBy(model, comparator).reverse() :
-            model => _.sortBy(model, comparator);
-        return input.map(mapper);
-    });
+    const operation = logic.operation;
+    export const default_extra_options = logic.default_extra_options;
 </script>
 
 <script>
+    import {Recipe} from "$lib/recipe";
     import Operation from "$lib/Operation.svelte";
     import {Button, Input, InputGroup, InputGroupText} from "@sveltestrap/sveltestrap";
 

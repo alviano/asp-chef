@@ -1,33 +1,15 @@
 <!-- src/lib/operations/@DTDL/Config.svelte -->
 <script module>
-    import { Option, Recipe } from '$lib/recipe';
-    import { Utils } from '$lib/utils';
-    import { DTDL } from '$lib/operations/@DTDL/dtdl';
+    // the logic of the operation is in Config.logic.ts
+    import * as logic from "./Config.logic";
 
-    const operation = '@DTDL/Config';
-    export const default_extra_options = {
-        endpoint: Option('', 'Azure Digital Twins endpoint URL (e.g. https://myadt.digitaltwins.azure.net)', 'string'),
-        api_version: Option('2023-10-31', 'Azure DT API version', 'string'),
-        model_filter: Option('', 'Filter instances by DTDL model ID (optional)', 'string'),
-        predicate: Option('__dtdl_azure_config__', 'Predicate used for configuration facts', 'predicate_name'),
-    };
-
-    Recipe.register_operation_type(operation, async (input, options, index, id) => {
-        const facts = [];
-        if (options.endpoint) {
-            facts.push(Utils.parse_atom(`${options.predicate}(endpoint, "${DTDL.escapeString(options.endpoint)}")`));
-        }
-        if (options.api_version) {
-            facts.push(Utils.parse_atom(`${options.predicate}(api_version, "${DTDL.escapeString(options.api_version)}")`));
-        }
-        if (options.model_filter) {
-            facts.push(Utils.parse_atom(`${options.predicate}(model_filter, "${DTDL.escapeString(options.model_filter)}")`));
-        }
-        return input.map((part) => [...part, ...facts]);
-    });
+    const operation = logic.operation;
+    export const default_extra_options = logic.default_extra_options;
 </script>
 
 <script>
+    import { DTDL } from '$lib/operations/@DTDL/dtdl';
+    import {Recipe} from "$lib/recipe";
     import { Input, InputGroup, InputGroupText, Modal, ModalBody, ModalHeader } from '@sveltestrap/sveltestrap';
     import Operation from '$lib/Operation.svelte';
 

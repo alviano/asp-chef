@@ -1,34 +1,13 @@
 <script module>
-    import {Option, Recipe} from "$lib/recipe";
+    // the logic of the operation is in UniqueConsecutive.logic.ts
+    import * as logic from "./UniqueConsecutive.logic";
 
-    const operation = "Unique Consecutive";
-    export const default_extra_options = {
-        ignored_predicates: Option([], "List of predicates to ignore when checking for consecutive uniqueness", "predicate_name[]"),
-    };
-
-    const listeners = new Map();
-
-    Recipe.register_operation_type(operation, async (input, options, index, id) => {
-        try {
-            listeners.get(id)(input);
-        } catch (error) { /* component not mounted, possibly because of headless mode */ }
-
-        const res = [];
-        let previous_model = null;
-        for (let index = 0; index < input.length; index++) {
-            const part = input[index];
-            const key = part.filter(atom => !options.ignored_predicates.includes(atom.predicate))
-                .map(atom => atom.str).toString();
-            if (previous_model !== key) {
-                res.push(part);
-            }
-            previous_model = key;
-        }
-        return res;
-    });
+    const operation = logic.operation;
+    export const default_extra_options = logic.default_extra_options;
 </script>
 
 <script>
+    import {Recipe} from "$lib/recipe";
     import Operation from "$lib/Operation.svelte";
     import {onDestroy, onMount} from "svelte";
     import {Utils} from "$lib/utils";
@@ -59,13 +38,13 @@
     }
 
     onMount(() => {
-        listeners.set(id, (input) => {
+        Recipe.show_in_view(id, (input) => {
             input_predicates = Utils.predicates(input);
         });
     });
 
     onDestroy(() => {
-        listeners.delete(id);
+        Recipe.hide_view(id);
     });
 </script>
 

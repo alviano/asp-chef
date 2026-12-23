@@ -21,14 +21,15 @@ function operation_names(dir = OPERATIONS_DIR): string[] {
             if (!EXCLUDED_DIRS.includes(entry.name)) {
                 res.push(...operation_names(join(dir, entry.name)));
             }
-        } else if (entry.name.endsWith('.svelte') && !entry.name.startsWith('+')) {
+        } else if ((entry.name.endsWith('.svelte') || entry.name.endsWith('.logic.ts')) && !entry.name.startsWith('+')) {
+            // the name is in Name.logic.ts for operations whose logic is separated from the UI, in Name.svelte otherwise
             const match = readFileSync(join(dir, entry.name), 'utf8').match(/const operation = (["'])(.+?)\1;/);
             if (match) {
                 res.push(match[2]);
             }
         }
     }
-    return res.sort();
+    return [...new Set(res)].sort();
 }
 
 // errors not related to operations (e.g., service worker is not available in the dev server)

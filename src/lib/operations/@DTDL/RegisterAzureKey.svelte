@@ -1,13 +1,10 @@
 <!-- src/lib/operations/@DTDL/RegisterAzureKey.svelte -->
 <script module>
-    import { Option, Recipe } from '$lib/recipe';
+    // the logic of the operation is in RegisterAzureKey.logic.ts
+    import * as logic from "./RegisterAzureKey.logic";
 
-    const operation = '@DTDL/Register Azure Key';
-    export const default_extra_options = {};
-
-    Recipe.register_operation_type(operation, async (input, options, index, id) => {
-        return input;
-    });
+    const operation = logic.operation;
+    export const default_extra_options = logic.default_extra_options;
 </script>
 
 <script>

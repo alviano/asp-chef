@@ -1,25 +1,14 @@
 <script module>
-    import {Recipe} from "$lib/recipe";
-    import {Utils} from "$lib/utils";
-    import {LLMs} from "$lib/operations/@LLMs/llms";
+    // the logic of the operation is in UnregisterAPIKeys.logic.ts
+    import * as logic from "./UnregisterAPIKeys.logic";
 
-
-    const operation = "@LLMs/Unregister API Keys";
-    export const default_extra_options = {
-    };
-
-    const listeners = new Map();
-
-    Recipe.register_operation_type(operation, async (input, options, index, id) => {
-        try {
-            listeners.get(id)(input);
-        } catch (error) { /* component not mounted, possibly because of headless mode */ }
-        return input;
-    });
-
+    const operation = logic.operation;
+    export const default_extra_options = logic.default_extra_options;
 </script>
 
 <script>
+    import {LLMs} from "$lib/operations/@LLMs/llms";
+    import {Utils} from "$lib/utils";
     import {Button, Input, InputGroup} from "@sveltestrap/sveltestrap";
     import Operation from "$lib/Operation.svelte";
 

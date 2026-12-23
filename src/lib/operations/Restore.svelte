@@ -1,26 +1,13 @@
 <script module>
-    import {Option, Recipe} from "$lib/recipe";
+    // the logic of the operation is in Restore.logic.ts
+    import * as logic from "./Restore.logic";
 
-    const operation = "Restore";
-    export const default_extra_options = {
-        store: Option('', "Name of the storage to restore models from", "string"),
-        echo: Option(false, "Include the current input models in the output (concatenated)", "boolean"),
-    };
-
-    Recipe.register_operation_type(operation, async (input, options, index) => {
-        try {
-            let restored = Recipe.restore(options.store);
-            return options.echo ?
-                input.flatMap(part => restored.map(restored_part => [...part, ...restored_part])) :
-                restored;
-        } catch (error) {
-            Recipe.set_errors_at_index(index, error, []);
-            return [];
-        }
-    });
+    const operation = logic.operation;
+    export const default_extra_options = logic.default_extra_options;
 </script>
 
 <script>
+    import {Recipe} from "$lib/recipe";
     import {Button, Input, InputGroup, InputGroupText} from "@sveltestrap/sveltestrap";
     import Operation from "$lib/Operation.svelte";
 

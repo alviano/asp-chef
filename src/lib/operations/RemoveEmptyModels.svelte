@@ -1,23 +1,13 @@
 <script module>
-    import {Option, Recipe} from "$lib/recipe";
+    // the logic of the operation is in RemoveEmptyModels.logic.ts
+    import * as logic from "./RemoveEmptyModels.logic";
 
-    const operation = "Remove Empty Models";
-    export const default_extra_options = {
-        ignored_predicates: Option([], "List of predicates to ignore when checking if a model is empty", "predicate_name[]"),
-    };
-
-    const listeners = new Map();
-
-    Recipe.register_operation_type(operation, async (input, options, index, id) => {
-        try {
-            listeners.get(id)(input);
-        } catch (error) { /* component not mounted, possibly because of headless mode */ }
-
-        return input.filter(part => part.filter(atom => !options.ignored_predicates.includes(atom.predicate)).length > 0);
-    });
+    const operation = logic.operation;
+    export const default_extra_options = logic.default_extra_options;
 </script>
 
 <script>
+    import {Recipe} from "$lib/recipe";
     import Operation from "$lib/Operation.svelte";
     import {Input, InputGroup, Label} from "@sveltestrap/sveltestrap";
     import {onDestroy, onMount} from "svelte";
@@ -48,13 +38,13 @@
     }
 
     onMount(() => {
-        listeners.set(id, (input) => {
+        Recipe.show_in_view(id, (input) => {
             input_predicates = Utils.predicates(input);
         });
     });
 
     onDestroy(() => {
-        listeners.delete(id);
+        Recipe.hide_view(id);
     });
 </script>
 

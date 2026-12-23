@@ -1,28 +1,17 @@
 <script module>
-    import {Option, Recipe} from "$lib/recipe";
-    import {Utils} from "$lib/utils";
+    // the logic of the operation is in SelectPredicates.logic.ts
+    import * as logic from "./SelectPredicates.logic";
 
-    const operation = "Select Predicates";
-    export const default_extra_options = {
-        predicates: Option([], "List of predicates to include in the output", "predicate_name[]"),
-        other_predicates: Option([], "List of other predicates seen in the input", "predicate_name[]"),
-    };
-
-    const listeners = new Map();
-
-    Recipe.register_operation_type(operation, async (input, options, index, id) => {
-        try {
-            listeners.get(id)(input);
-        } catch (error) { /* component not mounted, possibly because of headless mode */ }
-        const included_predicates = new Set(options.predicates);
-        return input.map(model => model.filter(atom => included_predicates.has(atom.predicate || 'CONSTANTS')));
-    });
+    const operation = logic.operation;
+    export const default_extra_options = logic.default_extra_options;
 </script>
 
 <script>
     import {Button, Icon, Input, InputGroup} from "@sveltestrap/sveltestrap";
     import Operation from "$lib/Operation.svelte";
-    import {onDestroy, onMount} from "svelte";
+    import {onMount} from "svelte";
+    import {Recipe} from "$lib/recipe";
+    import {Utils} from "$lib/utils";
 
     let {
         id,
@@ -71,16 +60,10 @@
 
     onMount(() => {
         if (id !== undefined) {
-            listeners.set(id, (input) => {
+            return Recipe.show_in_view(id, (input) => {
                 program_predicates = new Set(Utils.predicates(input));
                 input_predicates = Array.from([...new Set([...program_predicates, ...options.predicates, ...other_predicates()])]).sort();
             });
-        }
-    });
-
-    onDestroy(() => {
-        if (id !== undefined) {
-            listeners.delete(id);
         }
     });
 </script>

@@ -1,46 +1,13 @@
 <script module>
-    import {Option, Recipe} from "$lib/recipe";
-    import {Utils} from "$lib/utils";
-    import {Base64} from "js-base64";
+    // the logic of the operation is in Optimize.logic.ts
+    import * as logic from "./Optimize.logic";
 
-    const operation = "Optimize";
-    export const default_extra_options = {
-        height: Option(200, "Height of the rules editor", "number"),
-        rules: Option('', "Optimization rules to add to the program", "string"),
-        number: Option(1, "Number of models to search for", "number"),
-        raises: Option(true, "Whether to report errors regarding the expected number of models", "boolean"),
-        input_as_constraints: Option(false, "Treat input atoms as integrity constraints", "boolean"),
-        decode_predicate: Option('__base64__', "Predicate to decode from Base64 and whose content must be added to the program", "predicate_name"),
-        echo_encoded_content: Option(false, "Include the original encoded atom in the program", "boolean"),
-        cost_predicate: Option('__costs__', "Predicate to use for outputting costs of the optimal models", "predicate_name"),
-    };
-
-    Recipe.register_operation_type(operation, async (input, options, index) => {
-        const mapper = options.input_as_constraints ?
-            atom => `:- not ${atom.str}.` :
-            atom => atom.str + '.';
-        const res = [];
-        for (const part of input) {
-            try {
-                const program = part.map(atom => {
-                    if (atom.predicate === options.decode_predicate) {
-                        return Base64.decode(atom.terms[0].string) + (options.echo_encoded_content ? '\n' + atom.str + '.' : '');
-                    }
-                    return mapper(atom);
-                }).join('\n') + options.rules;
-                const models = await Utils.search_optimal_models(program, options.number, options.raises, options.cost_predicate);
-                models.forEach(model => {
-                    res.push(Utils.parse_atoms(model));
-                });
-            } catch (error) {
-                Recipe.set_errors_at_index(index, error, res);
-            }
-        }
-        return res;
-    });
+    const operation = logic.operation;
+    export const default_extra_options = logic.default_extra_options;
 </script>
 
 <script>
+    import {Recipe} from "$lib/recipe";
     import {Button, Input, InputGroup, InputGroupText} from "@sveltestrap/sveltestrap";
     import Operation from "$lib/Operation.svelte";
     import CodeMirror from "$lib/CodeMirror.svelte";

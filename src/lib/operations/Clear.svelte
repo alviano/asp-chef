@@ -1,13 +1,9 @@
 <script module>
-    import {Recipe} from "$lib/recipe";
+    // the logic of the operation is in Clear.logic.ts
+    import * as logic from "./Clear.logic";
 
-    const operation = "Clear";
-    export const default_extra_options = {
-    };
-
-    Recipe.register_operation_type(operation, async () => {
-        return [[]];
-    });
+    const operation = logic.operation;
+    export const default_extra_options = logic.default_extra_options;
 </script>
 
 <script>

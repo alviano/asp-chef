@@ -1,16 +1,9 @@
 <script module>
-    import {Recipe} from "$lib/recipe";
-    import _ from 'lodash';
+    // the logic of the operation is in ReverseModels.logic.ts
+    import * as logic from "./ReverseModels.logic";
 
-    const operation = "Reverse Models";
-    export const default_extra_options = {
-    };
-
-    const listeners = new Map();
-
-    Recipe.register_operation_type(operation, async (input) => {
-        return _.reverse(input);
-    });
+    const operation = logic.operation;
+    export const default_extra_options = logic.default_extra_options;
 </script>
 
 <script>

@@ -1,17 +1,13 @@
 <script module>
-    import {Recipe} from "$lib/recipe";
+    // the logic of the operation is in Store.logic.ts
+    import * as logic from "./Store.logic";
 
-    const operation = "Store";
-    export const default_extra_options = {
-    };
-
-    Recipe.register_operation_type(operation, async (input, options, index, id) => {
-        Recipe.store(id, input);
-        return input;
-    });
+    const operation = logic.operation;
+    export const default_extra_options = logic.default_extra_options;
 </script>
 
 <script>
+    import {Recipe} from "$lib/recipe";
     import {Button, Icon, Input, InputGroup, InputGroupText} from "@sveltestrap/sveltestrap";
     import Operation from "$lib/Operation.svelte";
     import {Tooltip} from "dumbo-svelte";

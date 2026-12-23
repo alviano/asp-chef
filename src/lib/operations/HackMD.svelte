@@ -1,44 +1,15 @@
 <script module>
-    import {Option, Recipe} from "$lib/recipe";
-    import {Utils} from "$lib/utils";
-    import {Base64} from "js-base64";
-    import {consts} from "$lib/consts";
+    // the logic of the operation is in HackMD.logic.ts
+    import * as logic from "./HackMD.logic";
 
-    const operation = "HackMD";
-    export const default_extra_options = {
-        predicate: Option('__base64__', "Predicate to wrap the fetched HackMD content in", "predicate_name"),
-        url: Option('', "URL of the HackMD note to fetch content from", "string"),
-    };
-
-    const HACK_MD_DOMAIN = consts.HACK_MD_DOMAIN;
-
-    Recipe.register_operation_type(operation, async (input, options, index) => {
-        if (options.url === '') {
-            return input;
-        } else  if (!options.url.startsWith(`${HACK_MD_DOMAIN}/`)) {
-            Recipe.set_errors_at_index(index, `Error: invalid URL, must point to ${HACK_MD_DOMAIN}. Forward input.`);
-            return input;
-        }
-
-        let res = input;
-        try {
-            const url = Utils.public_url_hack_md(options.url);
-            const response = await fetch(url, {
-                cache: Utils.browser_cache_policy,
-            });
-            const text = await response.text();
-            const content = Base64.encode(text);
-            const encoded_content = `${options.predicate}("${content}")`;
-            const atom = Utils.parse_atom(encoded_content);
-            res = res.map(part => [...part, atom]);
-        } catch (error) {
-            Recipe.set_errors_at_index(index, error, res);
-        }
-        return res;
-    });
+    const operation = logic.operation;
+    export const default_extra_options = logic.default_extra_options;
+    const HACK_MD_DOMAIN = logic.HACK_MD_DOMAIN;
 </script>
 
 <script>
+    import {Recipe} from "$lib/recipe";
+    import {Utils} from "$lib/utils";
     import {Button, Icon, Input, InputGroup, InputGroupText} from "@sveltestrap/sveltestrap";
     import Operation from "$lib/Operation.svelte";
     import {ui} from "$lib/state.svelte";

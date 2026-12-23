@@ -1,14 +1,9 @@
 <script module>
-    import {Recipe} from "$lib/recipe";
-    import _ from "lodash";
+    // the logic of the operation is in SortbyIncreasingSize.logic.ts
+    import * as logic from "./SortbyIncreasingSize.logic";
 
-    const operation = "Sort by Increasing Size";
-    export const default_extra_options = {
-    };
-
-    Recipe.register_operation_type(operation, async (input) => {
-        return _.sortBy(input, [model => model.length])
-    });
+    const operation = logic.operation;
+    export const default_extra_options = logic.default_extra_options;
 </script>
 
 <script>

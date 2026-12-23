@@ -1,46 +1,16 @@
 <script module>
-    import {Option, Recipe} from "$lib/recipe";
-    import {Base64} from "js-base64";
-    import {Utils} from "$lib/utils";
-    import {Dumbo} from "$lib/operations/@dumbo/dumbo";
+    // the logic of the operation is in TemplateDocumentation.logic.ts
+    import * as logic from "./TemplateDocumentation.logic";
 
-    const operation = "@dumbo/Template Documentation";
-    export const default_extra_options = {
-        height: Option(500, "Height of the result container", "number"),
-        filter: Option("", "Regex filter for template names", "string"),
-        show_rules: Option(false, "Whether to show template rules in the documentation", "boolean"),
-        output_predicate: Option("", "Predicate to wrap the generated documentation in", "predicate_name"),
-        custom_template_input_predicate: Option("", "Custom predicate for template input (overrides default)", "predicate_name"),
-    };
-
-    const listeners = new Map();
-
-    Recipe.register_operation_type(operation, async (input, options, index, id) => {
-        try {
-            await listeners.get(id)(input, options);
-        } catch (error) { /* component not mounted, possibly because of headless mode */ }
-
-
-        if (!options.output_predicate) {
-            return input;
-        }
-
-        const templates = await Dumbo.fetch_core_templates();
-        const new_atoms = [];
-        for (let template of templates.filter(template => template.match(new RegExp(options.filter, 'i')))) {
-            const doc = Dumbo.core_template_documentation(template);
-            const rules = Dumbo.core_template_program(template);
-            const content = Base64.encode(
-                `## ${template}\n\n${doc}` + (options.show_rules ? `\n\n#### Template Rules\n\n\`\`\`\n${rules}\n\`\`\`` : '')
-            );
-            const encoded_content = `${options.output_predicate}("${content}")`;
-            new_atoms.push(Utils.parse_atom(encoded_content));
-        }
-        return input.map(part => [...part, ...new_atoms]);
-    });
+    const operation = logic.operation;
+    export const default_extra_options = logic.default_extra_options;
 </script>
 
 <script>
+    import {Base64} from "js-base64";
+    import {Dumbo} from "$lib/operations/@dumbo/dumbo";
+    import {Recipe} from "$lib/recipe";
+    import {Utils} from "$lib/utils";
     import {Button, Input, InputGroup, InputGroupText} from "@sveltestrap/sveltestrap";
     import Operation from "$lib/Operation.svelte";
     import {onDestroy, onMount, tick} from "svelte";
@@ -65,13 +35,13 @@
     onMount(async () => {
         if (id !== undefined) {
             try {
-                templates = await Dumbo.fetch_core_templates();
+                templates = await Dumbo.fetch_core_templates(Recipe.operation_context(index, id));
             } catch (error) {
                 Utils.snackbar(`Cannot fetch core templates from the server: ${error.message}`);
             }
         }
 
-        listeners.set(id, async (input, options) => {
+        Recipe.show_in_view(id, async (input, options) => {
             if (!output_div) {
                 return;
             }
@@ -83,7 +53,7 @@
             try {
                 localCustomTemplates = new Map();
                 if (program.length > 0) {
-                    const response = await Dumbo.fetch('template/parse-custom-template/', { program: program.join('\n') });
+                    const response = await Dumbo.fetch(Recipe.operation_context(index, id), 'template/parse-custom-template/', { program: program.join('\n') });
                     for (const [name, template] of Object.entries(response)) {
                         const predicates = template.predicates.map(pred => `\`${pred}\``).join(', ');
                         template.documentation = `__Predicates:__ ${predicates}\n\n` + template.documentation.replaceAll('\n', '\n\n').replaceAll('\\n', '\n');
@@ -101,7 +71,7 @@
     });
 
     onDestroy(() => {
-        listeners.set(id, null);
+        Recipe.hide_view(id);
     });
 </script>
 

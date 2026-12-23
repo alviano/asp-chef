@@ -1,64 +1,165 @@
-# Handoff: Svelte 5 migration and follow-ups
+# Handoff: separating the logic of operations from their UI
 
 Notes for continuing this work on another machine or in another Claude Code session.
 Give this file to the new session ("read HANDOFF.md and continue"). Delete it once the work is merged.
 
-## Branches
+## History
 
-Each branch is based on the previous one; none of them is merged into `master`.
+The Svelte 5 migration (runes everywhere, shared state in `src/lib/state.svelte.ts`, dumbo-svelte 0.6, bindable
+options) is merged into `master` (`7d2e34b`), and its branches are deleted. `SVELTE5_MIGRATION.md` has the rules
+learned during the migration: read it before changing components.
 
-| Branch | Content |
-|---|---|
-| `svelte5/phase-0-tooling` | Working Playwright, vitest, ESLint flat config, usable svelte-check, smoke tests, CI |
-| `svelte5/phase-1-spike` | `Operation`, `Filter`, `Output` in runes mode (legacy and runes operations coexist) |
-| `svelte5/phase-2-shell` | App shell (`AspChef`, panels, modals, layout) in runes mode |
-| `svelte5/phase-3-operations` | All ~155 operations in runes mode |
-| `svelte5/phase-4-stores` | Stores replaced by `$state` (`src/lib/state.svelte.ts`), runes forced by config, known bugs fixed, type check with 0 errors and required in CI |
-| `svelte5/deps-cleanup` | Unused dependencies removed, d3 versions pinned, build/test tools moved to devDependencies |
-| `dumbo-svelte-0.6` | dumbo-svelte 0.3.1 → 0.6, DTDL Generate "Send to Pipeline" fixed, no `binding_property_non_reactive` warnings (current work) |
+## Plan (decided by the owner)
 
-`SVELTE5_MIGRATION.md` has the rules learned during the migration (runes pitfalls, `migrate()` bugs, shared state).
-Read it before changing components.
+Separate the logic of each operation from its UI first, then adopt dumbo-svelte 1.0 on top. One branch per step,
+each based on the previous one:
 
-## Current state of `dumbo-svelte-0.6`
+1. `refactor/operation-logic`: infrastructure, and 5 pilot operations with unit tests.
+2. Migrate the other operations: `refactor/operation-logic-2` (111 operations, with a script) and
+   `refactor/operation-logic-3` (14 more by hand, parallel loading, Encode). See "Step 2" below.
+3. Lazy loading of the UI: the pipeline (and `/headless`) needs only `*.logic.ts`. `refactor/lazy-ui`, see
+   "Step 3" below.
+4. Node/CLI runner: recipe URL + input → output, with clingo-wasm in Node. `refactor/node-runner`, see
+   "Step 4" below.
+5. Versioned recipe format, with migrations, so that old links keep working. `refactor/recipe-format`, see
+   "Step 5" below.
+5b. Efficiency (asked by the owner before step 6): `refactor/efficiency` (current), see "Step 5b" below.
+6. Then dumbo-svelte 1.0 (needs Tailwind 4 + daisyUI 5; Bootstrap's `.modal` and `.tooltip` hide its dialogs and
+   tooltips): either only its non-visual parts, with small Bootstrap replacements for `Tooltip`, `AutoHideBadge`,
+   `Confirm`, `Alert`, or the whole app on Tailwind. Recipe URLs stay compatible (`compress`/`uncompress`).
 
-- dumbo-svelte 0.6 (the last Bootstrap release; 1.0 moved to Tailwind and daisyUI, see below).
-  `src/lib/dumbo.ts` (typed re-exports) was removed: 0.6 has correct types.
-  `svelte-awesome` removed (only old dumbo-svelte needed it); `locally-unique-id-generator` added (imported by
-  `Popover.svelte` and `+TreeSpider.svelte`, it came only through old dumbo-svelte).
-- `@DTDL/Generate`: "Send to Pipeline" stores the DTDL in the new option `dtdl`; the operation adds
-  `__base64__("<DTDL>")` (the `predicate` option) to every model, as `Encode` does. Test: `tests/test.DTDLGenerate.ts`.
-- Operations receive a reactive view of their options (`reactive_options` in `src/lib/state.svelte.ts`, used by
-  `RecipePanel.svelte`); `Recipe.edit_operation` stores a plain `snapshot`. This removes the
-  `binding_property_non_reactive` warnings, and `tests/test.Smoke.ts` now fails on that warning.
-- Operations declare `options = $bindable()` and `RecipePanel.svelte` passes `bind:options` (getter/setter): without
-  it, every `options.x = ...` in an operation warns `ownership_invalid_mutation` (see `SVELTE5_MIGRATION.md`).
-  `tests/test.Smoke.ts` "Editing options" fails on that warning.
-- `src/app.css`: `overflow: hidden` on `html` and `body`, so that popovers (attached to `<body>`) sticking out of the
-  window don't make the page scrollable (horizontal scrollbar when hovering the operations panel).
-- Markdown: `qrcode/1` links are matched by their `href="qrcode"` attribute, not by `${VITE_DOMAIN}/qrcode`, so QR
-  codes are shown whatever the port of the dev server.
-- CSP: `font-src` also allows `data:` (fonts injected by the browser or an extension were reported as violations).
-- Full E2E run with these changes (except the Markdown/CSP fixes, checked by `tests/test.Markdown.ts` afterwards):
-  280 passed, 2 flaky (`OptionEdits` k parameter, `ParseCSV` empty separator: passed on retry and with `retries: 0`
-  when run alone; the machine was loaded by other browser checks).
+Open question for the owner: Parse CSV now keeps `50%` as the string `"50%"` (was `real("0.5")`).
 
-## Next steps (decided or proposed)
+## Step 1: what is in place
 
-1. Commit the work in progress on `dumbo-svelte-0.6` (E2E suite passed, see above).
-2. dumbo-svelte 1.0, still to choose (1.0 needs Tailwind 4 + daisyUI 5; Bootstrap's `.modal` and `.tooltip` hide its
-   dialogs and tooltips):
-   - use 1.0 only for non-visual parts (keybindings, markdown, compression, svelte-sonner snackbar) and replace
-     `Tooltip`, `AutoHideBadge`, `Confirm`, `Alert` with small Bootstrap components in asp-chef; translate the
-     snackbar positions (`is-top-left` → `top-left`);
-   - or move the whole app to Tailwind and daisyUI (large).
-   Recipe URLs stay compatible: `compress`/`uncompress` produce the same format.
-3. Proposed evolution (not started):
-   - separate the logic of each operation (`Name.ts`) from its UI (`Name.svelte`): unit tests, a Node/CLI runner,
-     lazy loading of operations (all are loaded at startup today);
-   - version the recipe format, with migrations, so that old links keep working;
-   - generate option forms from the `Option(...)` definitions.
-4. Open question for the owner: Parse CSV now keeps `50%` as the string `"50%"` (was `real("0.5")`).
+- `src/lib/core/atoms.ts`: `Atom`, `Model`, the atom parser, `parse_atom(s)`, `predicates`, `rename_predicate`,
+  `is_valid_predicate` (moved from `utils.ts`; `Utils.*` and `$lib/recipe` keep the old names as re-exports).
+- `src/lib/core/operation.ts`: `Option`, `get_defaults`, and the contract of the logic of an operation:
+  `OperationLogic` (`operation`, `default_extra_options`, `apply(input, options, context)`) and `OperationContext`
+  (`index`, `id`, `show(data)` to the UI, `error(error, result?)`, `clingo`, `fetch` with the cache policy).
+- `Recipe.load_operation_components` registers every `src/lib/operations/**/*.logic.ts` (before the components);
+  `Recipe.operation_context` is the browser context; components receive `show` data with
+  `Recipe.show_in_view(id, callback)`, which returns the function to call on destroy (return it from `onMount`).
+- ESLint forbids UI imports (`svelte`, `*.svelte`, sveltestrap, dumbo-svelte, `$lib/recipe`, `$lib/utils`,
+  `$lib/state.svelte`, workers) in `src/lib/core/` and `*.logic.ts`.
+- Pilots: `Unique`, `Select Predicates`, `Markdown` (with `show`), `Search Models` (clingo, errors), `npm` (fetch).
+  Unit tests next to them (`*.logic.test.ts`, `npm run test:unit`), with `test_context()` from
+  `src/lib/core/testing.ts` (records `shown` and `errors`; clingo and fetch are given by the test).
+- `tests/test.Smoke.ts` reads operation names from `.logic.ts` too.
+
+## How to migrate an operation
+
+1. Move the module script of `Name.svelte` to `Name.logic.ts`: `export const operation`, `default_extra_options`
+   and `export async function apply(input, options, context)` (the old `(input, options, index, id)` callback).
+2. Replace the environment with the context: `listeners.get(id)(x)` → `await context.show(x)`;
+   `Recipe.set_errors_at_index(index, e, res)` → `context.error(e, res)`; `Utils.search_model(s)` →
+   `context.clingo.search_model(s)`; `fetch(url, {cache: Utils.browser_cache_policy})` → `context.fetch(url)`;
+   `Utils.parse_atom(s)` → `parse_atom(s)` from `$lib/core/atoms`.
+3. In `Name.svelte`, the module script becomes `import * as logic from "./Name.logic"`, `const operation =
+   logic.operation`, `export const default_extra_options = logic.default_extra_options` (not `export {x}` of an
+   import: eslint-plugin-svelte reports it); the instance script imports what the module script imported for it
+   (`Recipe`, `Utils`, `consts`, ...), and `listeners.set(id, f)` becomes
+   `onMount(() => { if (id !== undefined) return Recipe.show_in_view(id, f); })`.
+4. Add `Name.logic.test.ts`.
+
+## Step 2: what is in place
+
+- 130 operations have their logic in `Name.logic.ts`. Not migrated (they register their callback in the `.svelte` as
+  before, which still works): `Timer` (re-runs the recipe by editing it), `Documentation` (reads the registry of
+  operations), `Recipe` (nested recipes: needs a pipeline runner in core, step 4), and the previews
+  `@preview/@LLMs/LocalAIAssistant`, `@preview/@LLMs/RemoteAIAssistant` (they register from their component).
+- The context also has: `notify`, more `clingo` calls, `config` (clingo timeout and options, cache policy,
+  `remote_uuid`, `github_api_token`), `store`, `expand_mustache_queries`, `fetch_github_content`,
+  `invalidate_cached_output`, `run_javascript`; `show(...data)` returns what the view returns (Image Capture);
+  `uncachable` exported by the logic. `process_input` and the cache policies are in core.
+- Helpers of a logic module that need the environment take `context` as first parameter. A component that calls
+  such a helper must pass `Recipe.operation_context(index, id)` (Graph): calls from plain-JS components are not
+  checked for the number of arguments.
+- ESLint forbids, in logic: UI imports (also `@codemirror/*`), `$lib/recipe|utils|state.svelte`, workers, and the
+  globals `window`, `document`, `localStorage`, `sessionStorage`, `navigator`, `location`.
+- Operations are loaded with their logic in parallel (loading logic first made the startup slower, and
+  `tests/test.OptionEdits.ts` time out after a reload: its `reload` now waits for the ingredient).
+
+## Step 3: what is in place
+
+- `Recipe.load_operation_components` loads the logic modules, and only the components of the 5 operations without a
+  logic module (they register their operation). The registry (names, default extra options, documentation) comes from
+  the logic modules. `/headless` and `/docs` load no other component.
+- The other components are loaded when first needed: `Recipe.load_operation_component(name)` (async),
+  `Recipe.operation_component(name)` (sync, undefined until loaded). `$lib/LazyOperation.svelte` renders the component
+  of an ingredient (recipe panel, nested recipes), binding `options` through.
+- The list of operations renders a plain `Operation` button from the registry (no component), and adds an ingredient
+  with the default options (`Recipe.operation_default_extra_options`).
+- Before processing, `AspChef` waits for the components of the ingredients (`Recipe.load_components_of_recipe`), so
+  their views are mounted (Image Capture uses what its view returns). As a safety net (e.g., ingredients of nested
+  recipes), data shown to an ingredient whose view is not mounted yet is kept and given to the view when it registers
+  (`show_in_view`, after the next update of the page).
+
+## Step 4: what is in place
+
+- Command line: `npm run build:cli` (Vite, `vite.cli.config.ts`, output in `build-cli/`, ignored by git), then
+  `node build-cli/asp-chef.js <recipe link> [-i <file>|-] [-e] [--json] [-s <server url>] [-v]` (`--help`). It needs
+  the `node_modules` of the repository at run time (dependencies are not bundled). Exit status 2 when ingredients
+  report errors.
+- `src/lib/node/runner.ts`: `node_clingo_run` (the same Emscripten module as the web worker, `clingo.module.ts`, with
+  the wasm of clingo-wasm), `load_operations` (a logic module that fails is reported, not fatal), `run_recipe_in_node`
+  (the context in Node). Tests: `src/lib/node/runner.test.ts` (real operations, real clingo).
+- Moved to core, with `Utils` delegating (same names for the components): `core/clingo.ts` (the clingo calls, on top of a
+  function running clingo), `core/mustache.ts` (the Mustache engine and its grammar, unchanged),
+  `core/recipe_format.ts` (`compress`/`uncompress`, as in dumbo-svelte; decoding links, short links),
+  `core/pipeline.ts` (`run_recipe`, output formats), `fetch_github_content` in `core/helpers.ts`.
+- The helpers of operations are UI-free: `Dumbo.fetch` and `Opa.fetch` take the context (`config.server_url`, new);
+  `LLMs.access_api_key` takes a confirm function (`Utils.ask` in components), and the logic uses `context.api_key`.
+  ESLint applies the logic rules to them and to `src/lib/node`.
+- New dependency: `pako` (was already installed, by dumbo-svelte).
+
+## Step 5: what is in place
+
+- Links record the version of the format (`version`, now 1): `core/recipe_format.ts`, `RECIPE_FORMAT_VERSION` and
+  `MIGRATIONS` (`MIGRATIONS[n]` turns version n into n + 1; links without a version are version 0). Every way of
+  reading a recipe migrates it (`decode_recipe_json`: the app, /open, /headless, /safe-open, nested recipes, Node);
+  a link of a newer format is refused with a clear message.
+- To change what an old link would do (rename an operation or an option, change a default): append a migration and
+  increment `RECIPE_FORMAT_VERSION`; never change a published migration. Tests: `core/recipe_format.test.ts`; the
+  README tests open old links (version 0).
+
+## Step 5b: what is in place
+
+Measured with `scripts/measure-performance.mjs` (production build, `vite preview`, Chromium, median of 5):
+
+| | before (step 5) | after |
+|---|---|---|
+| startup (operations listed) | 2.06 s | 0.78 s |
+| JavaScript at startup | 14.1 MB, 184 files | 1.6 MB, 44 files |
+| `/headless`, Aquarium recipe | 2.54 s | 0.88 s |
+| large recipe (Fortress) in the app | 1.41 s | 0.31 s |
+
+- Large libraries are imported when an operation runs: SWI-Prolog (6.7 MB), xlsx (Parse/Generate CSV), MiniZinc
+  (from a CDN), ajv (DTDL). Keep it so: a static import in a logic module is loaded at startup.
+- The 2 preview AI assistants have logic modules: their components (with web-llm, 5.8 MB) are loaded only when used.
+  They also no longer re-register their operation (each one gets its own input).
+- The logic modules are bundled in one file (eager glob in `Recipe.load_operation_components`).
+- The Mustache parser is generated on first use. `/headless` no longer loads an unused clingo from a CDN.
+- Left for step 6: markdown-it with highlight.js (0.9 MB, inside dumbo-svelte) and CodeMirror (0.4 MB, the app).
+
+## Browser tests in Node
+
+`npm run test:unit` runs two vitest projects: `unit` (`src/**/*.test.ts`) and `recipes`, the browser tests
+`tests/test.*.ts` run in Node (115 tests, a few seconds). `vite.config.js` maps their imports of `@playwright/test` and
+`./utils.js` to `tests/node/`: there, `TestRecipe` has the methods of `tests/utils.ts`, each one adding an ingredient
+with the options that the browser test sets through the UI, and `output` runs the recipe with the Node runner
+(texts compared as Playwright's `toHaveText` does: whitespace collapsed). When a helper is added to `tests/utils.ts`,
+add it to `tests/node/utils.ts` too. Tests that look at the page stay browser-only (`BROWSER_ONLY_TESTS`).
+The Node runner now adds errors to the output as the browser does (`context.error(error, result)`).
+
+## Known gaps
+
+- In Node: MiniZinc (it imports its solver from a CDN when it runs, which Node refuses), Javascript operations (`run_javascript`), the clingo timeout,
+  the remote clingo server. Operations that only show data do nothing (no UI), as in `/headless`.
+- `Recipe.process` in the browser does not use `core/pipeline.ts` yet (it has the cache of outputs, and the
+  processing index for the UI).
+- Not migrated (see step 2): Timer, Documentation, Recipe (nested recipes), the 2 preview AI assistants. A recipe
+  with a nested recipe fails in Node with "Unknown operation".
 
 ## Environment
 
@@ -83,5 +184,7 @@ Read it before changing components.
 ## Working agreements with the owner
 
 - Commit only when asked; one branch per step, based on the previous one.
+- `master` has a fix the refactor branches don't have (`7f93fbe`: Node 24 on Netlify, `VITE_DOMAIN` in CI): merge
+  `master` into the last branch before merging it back.
 - Never commit `static/js_ATTEMPT_TO_CHANGE_CLINGO/` (an untracked experiment of the owner).
 - Don't stop a dev server you didn't start.

@@ -1,6 +1,34 @@
 import { sveltekit } from '@sveltejs/kit/vite';
 import { svelteTesting } from '@testing-library/svelte/vite';
 import { defineConfig } from 'vite';
+import { fileURLToPath } from 'node:url';
+
+// The browser tests (tests/test.*.ts) also run in Node, with the recipe run by the Node runner: these files stand in for
+// '@playwright/test' and tests/utils.js. Tests that look at the page itself stay in the browser only.
+const in_node = (file) => fileURLToPath(new URL(`tests/node/${file}`, import.meta.url));
+const browser_tests_in_node = {
+    name: 'browser-tests-in-node',
+    enforce: 'pre',
+    resolveId(id, importer) {
+        if (!importer || !/\/tests\/test\.[^/]*\.ts$/.test(importer)) {
+            return null;
+        }
+        if (id === '@playwright/test') {
+            return in_node('playwright.ts');
+        }
+        if (id === './utils.js') {
+            return in_node('utils.ts');
+        }
+        return null;
+    },
+};
+const BROWSER_ONLY_TESTS = [
+    'test.ts', 'test.DTDLGenerate.ts', 'test.InputPanel.ts', 'test.OptionEdits.ts', 'test.RunesInterop.ts',
+    'test.Settings.ts', 'test.Smoke.ts',
+    'test.Markdown.ts',  // checks the rendered page
+    'test.Table.ts',     // sorting is done in the table, not in the output of the operation
+    'test.Recipe.ts',    // nested recipes have no logic module yet
+];
 
 const config = defineConfig(({ command, mode }) => {
     const isProduction = command === 'build';
@@ -11,10 +39,28 @@ const config = defineConfig(({ command, mode }) => {
             exclude: isProduction ? ['swipl-wasm'] : [],
         },
         test: {
-            include: ['src/**/*.{test,spec}.{js,ts}'],
-            environment: 'jsdom',
-            globals: true,
-            setupFiles: ['@testing-library/jest-dom/vitest']
+            projects: [
+                {
+                    extends: true,
+                    test: {
+                        name: 'unit',
+                        include: ['src/**/*.{test,spec}.{js,ts}'],
+                        environment: 'jsdom',
+                        globals: true,
+                        setupFiles: ['@testing-library/jest-dom/vitest'],
+                    },
+                },
+                {
+                    extends: true,
+                    plugins: [browser_tests_in_node],
+                    test: {
+                        name: 'recipes',
+                        include: ['tests/test.*.ts'],
+                        exclude: BROWSER_ONLY_TESTS.map(file => `tests/${file}`),
+                        environment: 'node',
+                    },
+                },
+            ],
         }
     };
 });

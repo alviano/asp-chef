@@ -1,0 +1,15 @@
+import {Option, type OperationContext} from "$lib/core/operation";
+import {type Model} from "$lib/core/atoms";
+
+export const operation = "Billboard.js";
+export const default_extra_options = {
+    predicate: Option("__chart__", "Predicate containing the chart configuration (a Base64-encoded JSON)", "predicate_name"),
+    multistage: Option(false, "Reiterated expansion of Mustache queries in chart configuration", "boolean"),
+    echo: Option(false, "Include chart configuration in output", "boolean"),
+    show_model_index: Option(false, "Show model index above chart", "boolean"),
+};
+
+export async function apply(input: Model[], options: any, context: OperationContext): Promise<Model[]> {
+    await context.show(input);
+    return options.echo ? input : input.map(part => part.filter(atom => atom.predicate !== options.predicate));
+}

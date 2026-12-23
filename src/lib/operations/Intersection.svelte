@@ -1,38 +1,13 @@
 <script module>
-    import {Option, Recipe} from "$lib/recipe";
-    import {Utils} from "$lib/utils";
-    import {Base64} from "js-base64";
+    // the logic of the operation is in Intersection.logic.ts
+    import * as logic from "./Intersection.logic";
 
-    const operation = "Intersection";
-    export const default_extra_options = {
-        height: Option(200, "Height of the rules editor", "number"),
-        rules: Option('', "Rules to use for computing the intersection", "string"),
-        decode_predicate: Option('__base64__', "Predicate to decode (Base64) before adding it to the program", "predicate_name"),
-        echo_encoded_content: Option(false, "Include the original encoded atom in the program", "boolean"),
-    };
-
-    Recipe.register_operation_type(operation, async (input, options, index) => {
-        const mapper = atom => atom.str + '.';
-        const res = [];
-        for (const part of input) {
-            try {
-                const program = part.map(atom => {
-                    if (atom.predicate === options.decode_predicate) {
-                        return Base64.decode(atom.terms[0].string) + (options.echo_encoded_content ? '\n' + mapper(atom) : '');
-                    }
-                    return mapper(atom);
-                }).join('\n') + options.rules;
-                const consequences = await Utils.cautious_consequences(program);
-                res.push(Utils.parse_atoms(consequences));
-            } catch (error) {
-                Recipe.set_errors_at_index(index, error, res);
-            }
-        }
-        return res;
-    });
+    const operation = logic.operation;
+    export const default_extra_options = logic.default_extra_options;
 </script>
 
 <script>
+    import {Recipe} from "$lib/recipe";
     import {Button, Input, InputGroup, InputGroupText} from "@sveltestrap/sveltestrap";
     import Operation from "$lib/Operation.svelte";
     import CodeMirror from "$lib/CodeMirror.svelte";

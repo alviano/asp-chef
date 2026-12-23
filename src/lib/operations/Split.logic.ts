@@ -1,0 +1,25 @@
+import {Option, type OperationContext} from "$lib/core/operation";
+import {type Model, parse_atoms} from "$lib/core/atoms";
+
+export const operation = "Split";
+export const default_extra_options = {
+    predicate: Option('__model__', "Predicate to split models by (models will be grouped by its second term)", "predicate_name"),
+};
+
+export async function apply(input: Model[], options: any, context: OperationContext): Promise<Model[]> {
+    const res = [];
+    for (let part_index = 0; part_index < input.length; part_index++) {
+        const part = input[part_index];
+        try {
+            const models = await context.clingo.search_models(part.map(atom => `${atom.str}.`).join('\n') + `
+{${options.predicate}'(Index) : ${options.predicate}(Index)} = 1.
+#show.
+#show Atom : ${options.predicate}'(Index), ${options.predicate}(Index, Atom).
+            `, 0, false);
+            res.push(...models.map(model => parse_atoms(model)));
+        } catch (error) {
+            context.error(error, res);
+        }
+    }
+    return res;
+}

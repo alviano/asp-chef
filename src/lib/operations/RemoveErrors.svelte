@@ -1,21 +1,13 @@
 <script module>
-    import {Option, Recipe} from "$lib/recipe";
+    // the logic of the operation is in RemoveErrors.logic.ts
+    import * as logic from "./RemoveErrors.logic";
 
-    const operation = "Remove Errors";
-    export const default_extra_options = {
-        filter: Option("", "Regex pattern to filter error messages (if matched, error is NOT removed)", "string"),
-    };
-
-    Recipe.register_operation_type(operation, async (input, options) => {
-        return input.filter(part =>
-            part.length !== 1 ||
-            !String(part[0].str).startsWith('Error: ') ||
-            !String(part[0].str).match(new RegExp(options.filter, 'i'))
-        );
-    });
+    const operation = logic.operation;
+    export const default_extra_options = logic.default_extra_options;
 </script>
 
 <script>
+    import {Recipe} from "$lib/recipe";
     import Operation from "$lib/Operation.svelte";
     import {Input} from "@sveltestrap/sveltestrap";
 

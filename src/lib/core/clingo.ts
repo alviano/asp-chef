@@ -1,0 +1,113 @@
+// Calls to clingo used by the operations, on top of a function that runs clingo (in a web worker, on a remote
+// server, or in Node). Moved from utils.ts: the code is unchanged.
+import { lua_lib } from '$lib/core/helpers';
+import type { Clingo } from '$lib/core/operation';
+
+/** The JSON output of clingo (`--outf=2`), as given by clingo-wasm. */
+export type ClingoOutput = any;
+
+/** Run clingo on `program`, computing `number` models (0 for all), with additional command-line options. */
+export type ClingoRun = (program: string, number?: number, options?: string[]) => Promise<ClingoOutput>;
+
+export class ClingoCalls implements Clingo {
+    constructor(private run: ClingoRun) {}
+
+    async search_model(program: string) {
+        const result = await this.run(program);
+        if (result.Result === 'ERROR') {
+            throw new Error(result.Error);
+        } else if (result.Models.Number === 0) {
+            throw new Error('NO MODEL');
+        } else {
+            return result.Call[0].Witnesses[0].Value;
+        }
+    }
+
+    async search_models(
+        program: string,
+        number: number,
+        raises: boolean,
+        include_lua_chef_lib = false
+    ) {
+        const result = await this.run(
+            include_lua_chef_lib ? `${lua_lib()}\n${program}` : program,
+            number
+        );
+        if (result.Result === 'ERROR') {
+            throw new Error(result.Error);
+        } else if (raises && result.Models.Number !== number) {
+            throw new Error(`Expecting ${number} models, found ${result.Models.Number}`);
+        } else if (result.Call[0].Witnesses) {
+            return result.Call[0].Witnesses.map((witness) => witness.Value);
+        } else {
+            return [];
+        }
+    }
+
+    async search_optimal_models(
+        program: string,
+        number: number,
+        raises: boolean,
+        cost_predicate = ''
+    ) {
+        const result = await this.run(program, number, ['--opt-mode=optN']);
+        if (result.Result === 'ERROR') {
+            throw new Error(result.Error);
+        }
+        const actual_number =
+            result.Models.Optimal !== undefined ? result.Models.Optimal : result.Models.Number;
+        if (raises) {
+            if (actual_number !== number) {
+                throw new Error(
+                    `Expecting ${number} optimal models, found ${result.Models.Optimal}`
+                );
+            }
+        }
+        const res = result.Call[0].Witnesses.slice(
+            result.Call[0].Witnesses.length - actual_number
+        ).map((witness) => witness.Value);
+        if (number !== 0) {
+            while (res.length > number) {
+                res.shift();
+            }
+        }
+        if (cost_predicate && result.Models.Costs) {
+            const costs = result.Models.Costs.join(',');
+            const end = result.Models.Costs.length <= 1 ? ',' : '';
+            const cost_atom = `${cost_predicate}((${costs}${end}))`;
+            res.forEach((model) => model.push(cost_atom));
+        }
+        return res;
+    }
+
+    async cautious_consequences(program: string) {
+        const result = await this.run(program, 0, ['--enum-mode=cautious']);
+        if (result.Result === 'ERROR') {
+            throw new Error(result.Error);
+        } else if (result.Result === 'UNSATISFIABLE') {
+            throw new Error('NO MODEL');
+        } else {
+            return result.Call[0].Witnesses[result.Call[0].Witnesses.length - 1].Value;
+        }
+    }
+
+    async brave_consequences(program: string) {
+        const result = await this.run(program, 0, ['--enum-mode=brave']);
+        if (result.Result === 'ERROR') {
+            throw new Error(result.Error);
+        } else if (result.Result === 'UNSATISFIABLE') {
+            throw new Error('NO MODEL');
+        } else {
+            return result.Call[0].Witnesses[result.Call[0].Witnesses.length - 1].Value;
+        }
+    }
+
+    async reify_program(program: string) {
+        const result = await this.run(program, 1, ['--output=reify']);
+        if (result.Result === 'ERROR') {
+            throw new Error(result.Error);
+        } else {
+            return result.atoms.map((atom) => atom.slice(0, -1));
+        }
+    }
+}

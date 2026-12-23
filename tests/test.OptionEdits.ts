@@ -13,6 +13,8 @@ test.describe("Option edits", () => {
     async function reload(page) {
         await page.waitForTimeout(300);     // the URL is updated after a short delay
         await page.reload();
+        // generous timeout: after a reload, all operations are loaded again (slow when tests run in parallel)
+        await expect(page.getByTestId('Operation').first()).toBeVisible({ timeout: 15000 });
         return page.getByTestId('Operation').first();
     }
 

@@ -1,28 +1,13 @@
 <script module>
-    import { Recipe } from '$lib/recipe';
-    import { Base64 } from 'js-base64';
-    import { Utils } from '$lib/utils.js';
-    import {Option} from "$lib/recipe";
-    const operation = '@DTDL/Analysis';
-    export const default_extra_options = {
-        predicate: Option("__base64__", "Predicate containing the Markdown content (a Base64-encoded string)", "predicate_name"),
-        prefix: Option('', "Prefix to add to all output lines (e.g., for better formatting in the console)", "string"),
-    };
-    const listeners = new Map();
+    // the logic of the operation is in Analysis.logic.ts
+    import * as logic from "./Analysis.logic";
 
-    Recipe.register_operation_type(operation, async (input, options, index, id) => {
-        try {
-            await listeners.get(id)(input);
-        } catch (error) {
-            /* component not mounted, possibly because of headless mode */
-        }
-        return options.echo
-            ? input
-            : input.map((model) => model.filter((atom) => atom.predicate !== options.predicate));
-    });
+    const operation = logic.operation;
+    export const default_extra_options = logic.default_extra_options;
 </script>
 
 <script>
+    import {Recipe} from "$lib/recipe";
     import Operation from '$lib/Operation.svelte';
     import { onMount, onDestroy } from 'svelte';
     import AnalysisView from './+Analysis.svelte';
@@ -38,13 +23,13 @@
     let inputData = $state.raw([]);
 
     onMount(() => {
-        listeners.set(id, (input) => {
+        Recipe.show_in_view(id, (input) => {
             inputData = input;
         });
     });
 
     onDestroy(() => {
-        listeners.set(id, null);
+        Recipe.hide_view(id);
     });
 </script>
 

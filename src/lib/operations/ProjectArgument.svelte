@@ -1,34 +1,13 @@
 <script module>
-    import {Option, Recipe} from "$lib/recipe";
-    import {Utils} from "$lib/utils";
+    // the logic of the operation is in ProjectArgument.logic.ts
+    import * as logic from "./ProjectArgument.logic";
 
-    const operation = "Project Argument";
-    export const default_extra_options = {
-        index: Option(1, "Index of the argument to project (remove) from each atom", "number"),
-    };
-
-    Recipe.register_operation_type(operation, async (input, options, index) => {
-        const mapper =
-            atom => {
-                return atom.terms ? `${atom.predicate}(` + atom.terms.filter(
-                    (term, index) => index + 1 !== options.index
-                ).map(term => term.str).join(',') + ').' : atom.str + '.'
-            }
-        ;
-        const res = [];
-        for (const part of input) {
-            try {
-                const model = await Utils.search_model(part.map(mapper).join('\n'));
-                res.push(Utils.parse_atoms(model));
-            } catch (error) {
-                Recipe.set_errors_at_index(index, error, res);
-            }
-        }
-        return res;
-    });
+    const operation = logic.operation;
+    export const default_extra_options = logic.default_extra_options;
 </script>
 
 <script>
+    import {Recipe} from "$lib/recipe";
     import Operation from "$lib/Operation.svelte";
     import {Input, InputGroup, InputGroupText} from "@sveltestrap/sveltestrap";
 

@@ -1,37 +1,16 @@
 <script module>
-    import {Option, Recipe} from "$lib/recipe";
+    // the logic of the operation is in Unique.logic.ts
+    import * as logic from "./Unique.logic";
 
-    const operation = "Unique";
-    export const default_extra_options = {
-        ignored_predicates: Option([], "List of predicates to ignore when checking for model uniqueness", "predicate_name[]"),
-    };
-
-    const listeners = new Map();
-
-    Recipe.register_operation_type(operation, async (input, options, index, id) => {
-        try {
-            listeners.get(id)(input);
-        } catch (error) { /* component not mounted, possibly because of headless mode */ }
-
-        const res = [];
-        const models = new Set();
-        for (let index = 0; index < input.length; index++) {
-            const part = input[index];
-            const key = part.filter(atom => !options.ignored_predicates.includes(atom.predicate))
-                .map(atom => atom.str).toString();
-            if (!models.has(key)) {
-                models.add(key);
-                res.push(part);
-            }
-        }
-        return res;
-    });
+    const operation = logic.operation;
+    export const default_extra_options = logic.default_extra_options;
 </script>
 
 <script>
     import Operation from "$lib/Operation.svelte";
-    import {onDestroy, onMount} from "svelte";
+    import {onMount} from "svelte";
     import {Utils} from "$lib/utils";
+    import {Recipe} from "$lib/recipe";
     import {Input, InputGroup, Label} from "@sveltestrap/sveltestrap";
 
     let {
@@ -59,13 +38,11 @@
     }
 
     onMount(() => {
-        listeners.set(id, (input) => {
-            input_predicates = Utils.predicates(input);
-        });
-    });
-
-    onDestroy(() => {
-        listeners.delete(id);
+        if (id !== undefined) {
+            return Recipe.show_in_view(id, (input) => {
+                input_predicates = Utils.predicates(input);
+            });
+        }
     });
 </script>
 
