@@ -1,4 +1,4 @@
-The **Set Timeout** operation sets the timeout for subsequent calls to clingo.
+The **Set Timeout** operation sets the timeout for subsequent calls to clingo, MiniZinc and Javascript operations.
 
 An error is generated if the timeout is reached. Note that some extra time is required to recover the system, and refreshing the page is also required in some cases.
 
@@ -14,7 +14,7 @@ Solving ASP problems can sometimes take a significant amount of time, especially
 
 #### How it works
 
-The operation sets a global limit for any *subsequent* operations that invoke the Clingo solver (like **Search Models**, **Optimize**, or **Intersection**).
+The operation sets a global limit for any *subsequent* operations that invoke the Clingo solver (like **Search Models**, **Optimize**, or **Intersection**), and for **MiniZinc** and **Javascript** operations.
 
 If the solver does not return a result within the specified number of seconds:
 1.  The solving process is forcibly terminated.

@@ -21,6 +21,7 @@ url,
 week.
 
 If the worker is terminated while executing the code given in the ingredient (for example, due to a change in the recipe), an `Error: Terminated` is reported.
+The execution is also stopped after the timeout of clingo, `5 seconds` by default (including the time to download libraries and data): it can be increased with a **Set Timeout** ingredient.
 
 The _input_ is an array of models. A _model_ is an array of atoms.  
 An _atom_ is an object with properties `predicate` (a string), `terms` (an array of terms) and `str` (a string).  

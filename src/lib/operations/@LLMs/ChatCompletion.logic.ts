@@ -45,9 +45,19 @@ async function call_server(context, server_type, server, api_key, endpoint, mode
             ...props,
         }),
     });
-    const json = await response.json();
+    const text = await response.text();
+    let json;
+    try {
+        json = JSON.parse(text);
+    } catch {
+        throw new Error(`${operation}: the server did not answer with JSON (status ${response.status})`);
+    }
     if (json.error) {
-        throw new Error(`${operation}: ${json.error.message}`);
+        // an object with a message (OpenAI) or a string (Ollama)
+        throw new Error(`${operation}: ${json.error.message ?? (typeof json.error === 'string' ? json.error : JSON.stringify(json.error))}`);
+    }
+    if (json.choices?.[0]?.message === undefined && json.message?.content === undefined) {
+        throw new Error(`${operation}: unexpected answer of the server (status ${response.status}): ${text.substring(0, 200)}`);
     }
     return json;
 }
