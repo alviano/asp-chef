@@ -16,7 +16,7 @@
 	import { ChatOpenAI } from '@langchain/openai';
 	import { HumanMessage, SystemMessage } from '@langchain/core/messages';
 	import queryProgram from '$lib/operations/@DTDL/res/query.lp?raw';
-	import yaml from 'js-yaml';
+	import { dump } from 'js-yaml';
 
 	let {
 		id: _id,
@@ -307,7 +307,7 @@ Now translate this query:`;
 			results: queryResults.map((a) => a.str),
 			answer: naturalLanguageAnswer
 		};
-		const yamlContent = yaml.dump(data);
+		const yamlContent = dump(data);
 		Utils.download(yamlContent, 'dtdl-query-results.yaml');
 	}
 

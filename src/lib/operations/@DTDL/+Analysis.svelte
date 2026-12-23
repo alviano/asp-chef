@@ -6,7 +6,7 @@
     import { Utils } from '$lib/utils.js';
     import { Recipe } from '$lib/recipe';
     import Popover from '$lib/Popover.svelte';
-    import yaml from 'js-yaml';
+    import { dump } from 'js-yaml';
     import analysisProgram from '$lib/operations/@DTDL/res/analysis.lp?raw';
 
     let {
@@ -155,7 +155,7 @@
     >
         <Button
             class="m-1"
-            onclick={() => Utils.download(yaml.dump(analysisData), `analysis_${id}.yaml`)}
+            onclick={() => Utils.download(dump(analysisData), `analysis_${id}.yaml`)}
             ><i class="bi bi-download"></i> <span>Analysis Yaml</span></Button
         >
     </Popover>

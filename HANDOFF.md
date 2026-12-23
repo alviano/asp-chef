@@ -96,6 +96,9 @@ each based on the previous one (the branch names below are gone; the commits are
 
 ## Step 4: what is in place
 
+- npm package `asp-chef`: it is `build-cli/`, with the `package.json` made by `vite.cli.config.ts`; `npm run check:cli`
+  installs and runs it. A tag `vX.Y.Z` equal to the version in `package.json` publishes it (job `publish` of `ci.yml`,
+  npm trusted publishing). ApexCharts stays at 5: check the license of later versions before updating it.
 - Command line: `npm run build:cli` (Vite, `vite.cli.config.ts`, output in `build-cli/`, ignored by git), then
   `node build-cli/asp-chef.js <recipe link> [-i <file>|-] [-e] [--json] [-s <server url>] [-v]` (`--help`). It needs
   the `node_modules` of the repository at run time (dependencies are not bundled). Exit status 2 when ingredients

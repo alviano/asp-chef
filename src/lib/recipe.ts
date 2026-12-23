@@ -577,7 +577,7 @@ export class Recipe {
         return dump(this.recipe.slice(start, how_many === 0 ? undefined : start + how_many).map(map_fun), {
                     indent: 2,
                     lineWidth: -1, // Don't wrap lines
-                    quotingType: '"'
+                    quoteStyle: 'double'
                 });
     }
 

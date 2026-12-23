@@ -38,6 +38,11 @@ const IGNORED_PAGE_ERRORS = [/ServiceWorker/];
 // Svelte warnings (in the console, only in development) that point to a bug in an operation
 const FAILING_WARNINGS = [/binding_property_non_reactive/, /ownership_invalid_mutation/, /state_proxy_equality_mismatch/];
 
+// their libraries include core-js, that tests `[, 1].includes(undefined, 1)` when loaded: Svelte ignores the second
+// argument, and gives this warning by mistake
+const CORE_JS_OPERATIONS = ['Billboard.js', '@vis.js/Graph2d', '@vis.js/Network', '@vis.js/Timeline'];
+const CORE_JS_WARNING = /state_proxy_equality_mismatch/;
+
 // page errors and failing warnings of the page, collected while the test runs
 function collect_errors(page): string[] {
     const errors: string[] = [];
@@ -73,7 +78,7 @@ test.describe("Smoke", () => {
             await recipe.ingredient(operation);
             await page.waitForTimeout(1000);
 
-            expect(errors).toEqual([]);
+            expect(errors.filter(error => !(CORE_JS_OPERATIONS.includes(operation) && CORE_JS_WARNING.test(error)))).toEqual([]);
         });
     }
 });
