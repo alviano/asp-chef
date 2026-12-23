@@ -1,6 +1,5 @@
 import {Option, type OperationContext} from "$lib/core/operation";
 import {type Model, parse_atoms} from "$lib/core/atoms";
-import XLSX from "xlsx";
 import {Base64} from "js-base64";
 import {consts} from "$lib/consts";
 
@@ -11,6 +10,12 @@ export const default_extra_options = {
     separator: Option('TAB', "Separator for the CSV content (TAB, SPACE, or custom)", "string"),
     output_predicate: Option('__cell__', "Predicate to use for the generated cell facts", "predicate_name"),
 };
+
+// xlsx is large: loaded when the operation first runs, not when the app starts
+let XLSX;
+async function load_xlsx() {
+    XLSX ??= (await import("xlsx")).default;
+}
 
 function csv2facts(content, options) {
     let separator = options.separator;
@@ -51,6 +56,7 @@ function cell2term(value) {
 }
 
 export async function apply(input: Model[], options: any, context: OperationContext): Promise<Model[]> {
+    await load_xlsx();
     const mapper = atom => atom.str + '.';
     const res = [];
     for (const part of input) {

@@ -21,9 +21,9 @@ each based on the previous one:
    "Step 3" below.
 4. Node/CLI runner: recipe URL + input → output, with clingo-wasm in Node. `refactor/node-runner`, see
    "Step 4" below.
-5. Versioned recipe format, with migrations, so that old links keep working. `refactor/recipe-format` (current), see
+5. Versioned recipe format, with migrations, so that old links keep working. `refactor/recipe-format`, see
    "Step 5" below.
-5b. Efficiency (asked by the owner before step 6): measure startup and processing, fix the costliest parts.
+5b. Efficiency (asked by the owner before step 6): `refactor/efficiency` (current), see "Step 5b" below.
 6. Then dumbo-svelte 1.0 (needs Tailwind 4 + daisyUI 5; Bootstrap's `.modal` and `.tooltip` hide its dialogs and
    tooltips): either only its non-visual parts, with small Bootstrap replacements for `Tooltip`, `AutoHideBadge`,
    `Confirm`, `Alert`, or the whole app on Tailwind. Recipe URLs stay compatible (`compress`/`uncompress`).
@@ -123,9 +123,28 @@ Open question for the owner: Parse CSV now keeps `50%` as the string `"50%"` (wa
   increment `RECIPE_FORMAT_VERSION`; never change a published migration. Tests: `core/recipe_format.test.ts`; the
   README tests open old links (version 0).
 
+## Step 5b: what is in place
+
+Measured with `scripts/measure-performance.mjs` (production build, `vite preview`, Chromium, median of 5):
+
+| | before (step 5) | after |
+|---|---|---|
+| startup (operations listed) | 2.06 s | 0.78 s |
+| JavaScript at startup | 14.1 MB, 184 files | 1.6 MB, 44 files |
+| `/headless`, Aquarium recipe | 2.54 s | 0.88 s |
+| large recipe (Fortress) in the app | 1.41 s | 0.31 s |
+
+- Large libraries are imported when an operation runs: SWI-Prolog (6.7 MB), xlsx (Parse/Generate CSV), MiniZinc
+  (from a CDN), ajv (DTDL). Keep it so: a static import in a logic module is loaded at startup.
+- The 2 preview AI assistants have logic modules: their components (with web-llm, 5.8 MB) are loaded only when used.
+  They also no longer re-register their operation (each one gets its own input).
+- The logic modules are bundled in one file (eager glob in `Recipe.load_operation_components`).
+- The Mustache parser is generated on first use. `/headless` no longer loads an unused clingo from a CDN.
+- Left for step 6: markdown-it with highlight.js (0.9 MB, inside dumbo-svelte) and CodeMirror (0.4 MB, the app).
+
 ## Known gaps
 
-- In Node: MiniZinc (imports its solver from a CDN), Javascript operations (`run_javascript`), the clingo timeout,
+- In Node: MiniZinc (it imports its solver from a CDN when it runs, which Node refuses), Javascript operations (`run_javascript`), the clingo timeout,
   the remote clingo server. Operations that only show data do nothing (no UI), as in `/headless`.
 - `Recipe.process` in the browser does not use `core/pipeline.ts` yet (it has the cache of outputs, and the
   processing index for the UI).

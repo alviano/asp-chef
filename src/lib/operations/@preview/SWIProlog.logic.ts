@@ -1,6 +1,5 @@
 import {Option, type OperationContext} from "$lib/core/operation";
 import {type Model, parse_atom} from "$lib/core/atoms";
-import SWIPL from "swipl-wasm";
 import {Base64} from "js-base64";
 
 export const operation = "@preview/SWI Prolog";
@@ -12,6 +11,8 @@ export const default_extra_options = {
 };
 
 async function answer(program, query) {
+    // swipl-wasm is large: loaded when the operation runs, not when the app starts
+    const { default: SWIPL } = await import("swipl-wasm");
     const swipl = await SWIPL({ arguments: ["-q"] });
     // any: the declarations of swipl-wasm lack load_string(), Query.close() and the iteration of queries
     const prolog = swipl.prolog as any;

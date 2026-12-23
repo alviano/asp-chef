@@ -81,7 +81,12 @@ LiteralContent
   = val:$( (!"{{" .)+ ) { return { type: "Text", value: val } }
 `;
 
-const MUSTACHE_PARSER = peg.generate(MUSTACHE_GRAMMAR);
+// generated on first use: recipes without Mustache queries don't need it
+let mustache_parser = null;
+function MUSTACHE_PARSER() {
+    mustache_parser ??= peg.generate(MUSTACHE_GRAMMAR);
+    return mustache_parser;
+}
 
 export class MustacheEngine {
     constructor(
@@ -116,7 +121,7 @@ export class MustacheEngine {
     async __process_mustache(part, message, index) {
         let ast;
         try {
-            ast = MUSTACHE_PARSER.parse(message);
+            ast = MUSTACHE_PARSER().parse(message);
         } catch (e) {
             throw new Error(`#${index}. Parse Error: ${e.message}`);
         }

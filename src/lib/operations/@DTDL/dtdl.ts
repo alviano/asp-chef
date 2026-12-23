@@ -1,5 +1,3 @@
-import Ajv from 'ajv';
-import addFormats from 'ajv-formats';
 import { parse_relaxed_json } from '$lib/core/helpers';
 
 export class DTDL {
@@ -268,6 +266,8 @@ export class DTDL {
     }
 
     private static async validateDtdl(dtdlDocument: object) {
+        // ajv is loaded when a DTDL document is validated, not when the app starts
+        const [{ default: Ajv }, { default: addFormats }] = await Promise.all([import('ajv'), import('ajv-formats')]);
         const ajv: any = new Ajv({ allErrors: true });
         addFormats(ajv);
 

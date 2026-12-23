@@ -1,18 +1,15 @@
 <script module>
-    import { Recipe, Option } from "$lib/recipe";
+    import { Recipe } from "$lib/recipe";
     import { CreateServiceWorkerMLCEngine, prebuiltAppConfig } from "@mlc-ai/web-llm";
     import { writable } from "svelte/store";
     import { AIAssistantUtils } from "./ai_assistant";
     import {ui} from "$lib/state.svelte";
 
-    const operation = "@preview/@LLMs/Local AI Assistant";
 
-    export const default_extra_options = {
-        system_prompt: Option(AIAssistantUtils.localSystemPrompt, "System prompt for the local LLM", "string"),
-        model: Option("Qwen3-1.7B-q4f16_1-MLC", "The model ID to use", "string"),
-        ...AIAssistantUtils.common_extra_options(),
-        repetition_penalty: Option(1.1, "Repetition penalty", "number")
-    };
+    // the logic of the operation is in LocalAIAssistant.logic.ts
+    import * as logic from "./LocalAIAssistant.logic";
+    const operation = logic.operation;
+    export const default_extra_options = logic.default_extra_options;
 
     const availableModels = prebuiltAppConfig.model_list.map(m => m.model_id);
 
@@ -47,7 +44,6 @@
         }
     }
 
-    Recipe.register_operation_type(operation, async (input) => input);
 </script>
 
 <script>
@@ -85,10 +81,10 @@
 
     let input_of_operation = [];
 
-    Recipe.register_operation_type(operation, async (input) => {
+    // the input, shown by the logic of the operation
+    $effect(() => Recipe.show_in_view(id, (input) => {
         input_of_operation = input;
-        return input;
-    });
+    }));
 
 
 

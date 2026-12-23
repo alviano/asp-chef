@@ -1,21 +1,15 @@
 <script module>
-    import { Recipe, Option } from "$lib/recipe";
+    import { Recipe } from "$lib/recipe";
     import { LLMs } from "$lib/operations/@LLMs/llms";
     import { Utils } from "$lib/utils";
     import { AIAssistantUtils } from "./ai_assistant";
     import {ui} from "$lib/state.svelte";
 
-    const operation = "@preview/@LLMs/Remote AI Assistant";
-    export const default_extra_options = {
-        system_prompt: Option(AIAssistantUtils.remoteSystemPrompt,"System prompt for the remote assistant","string"),
-        server_type: Option("Groq", "Server type (Groq, OpenAI, Ollama, OpenRouter)", "string"),
-        server: Option("https://api.groq.com/openai/v1", "The LLM server URL", "string"),
-        endpoint: Option("chat/completions", "API endpoint", "string"),
-        model: Option("openai/gpt-oss-120b", "Model ID", "string"),
-        ...AIAssistantUtils.common_extra_options()
-    };
+    // the logic of the operation is in RemoteAIAssistant.logic.ts
+    import * as logic from "./RemoteAIAssistant.logic";
+    const operation = logic.operation;
+    export const default_extra_options = logic.default_extra_options;
 
-    Recipe.register_operation_type(operation, async (input) => input);
 </script>
 
 <script>
@@ -32,10 +26,10 @@
     } = $props();
 
     let input_of_operation = [];
-    Recipe.register_operation_type(operation, async (input) => {
+    // the input, shown by the logic of the operation
+    $effect(() => Recipe.show_in_view(id, (input) => {
         input_of_operation = input;
-        return input;
-    });
+    }));
 
     let isTuningOpen = $state.raw(false);
     let messages = $state([]);

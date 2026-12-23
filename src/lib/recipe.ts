@@ -93,7 +93,10 @@ export class Recipe {
      */
     static async load_operation_components(feedback = (processed, total, file, skip, error) => { /* empty */ }) {
         const prefix = '/src/lib/operations/'.length;
-        const logic_modules = Object.entries(import.meta.glob<OperationLogic>('/src/lib/operations/**/*.logic.ts'));
+        // eager: the logic modules are small and all needed at startup (one file instead of more than 100 requests);
+        // large libraries are imported by them when an operation runs
+        const logic_modules = Object.entries(import.meta.glob<OperationLogic>('/src/lib/operations/**/*.logic.ts',
+            {eager: true})).map(([path, logic]) => [path, async () => logic] as const);
         const keys_with_logic = new Set(logic_modules.map(([path]) => path.slice(prefix, -'.logic.ts'.length)));
         const components = Object.entries(import.meta.glob([
           '/src/lib/operations/**/*.svelte',
