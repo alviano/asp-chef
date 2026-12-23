@@ -41,6 +41,6 @@
                     lineWrapping={true}
                     onchange={edit}
         />
-        <pre class="d-test">{options.content}</pre>
+        <pre class="d-test">{options.rules}</pre>
     </div>
 </Operation>

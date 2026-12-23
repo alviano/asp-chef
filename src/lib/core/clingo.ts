@@ -58,14 +58,11 @@ export class ClingoCalls implements Clingo {
             result.Models.Optimal !== undefined ? result.Models.Optimal : result.Models.Number;
         if (raises) {
             if (actual_number !== number) {
-                throw new Error(
-                    `Expecting ${number} optimal models, found ${result.Models.Optimal}`
-                );
+                throw new Error(`Expecting ${number} optimal models, found ${actual_number}`);
             }
         }
-        const res = result.Call[0].Witnesses.slice(
-            result.Call[0].Witnesses.length - actual_number
-        ).map((witness) => witness.Value);
+        const witnesses = result.Call[0].Witnesses ?? [];   // none if there are no models
+        const res = witnesses.slice(witnesses.length - actual_number).map((witness) => witness.Value);
         if (number !== 0) {
             while (res.length > number) {
                 res.shift();

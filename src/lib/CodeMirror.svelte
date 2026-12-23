@@ -19,7 +19,8 @@
 </script>
 
 {#if consts.TESTING}
-    <textarea class="w-100 vh-100" bind:this={textarea} bind:value></textarea>
+    <!-- in tests, a plain textarea: like the editor, it reports changes (to save them in the recipe) -->
+    <textarea class="w-100 vh-100" bind:this={textarea} bind:value oninput={() => props.onchange?.(value)}></textarea>
 {:else}
     <CodeMirror bind:value onready={handle_ready} {...props} />
 {/if}

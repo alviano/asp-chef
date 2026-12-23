@@ -40,17 +40,24 @@
         edit();
     }
 
+    // the value of a bool option: "true" is true, anything else (e.g., "false" or no value) is false
+    function to_bool(value) {
+        return typeof value === "boolean" ? value : String(value ?? "").trim().toLowerCase() === "true";
+    }
+
     function set_options(describe) {
         the_options = describe.map(option => {
             const [name, type, placeholder, value] = Utils.split_with_limit(option, '|', 4);
             if (!(name in options.options)) {
-                options.options[name] = value;
+                options.options[name] = type !== "bool" ? value : to_bool(value);
+            } else if (type === "bool" && typeof options.options[name] !== "boolean") {
+                options.options[name] = to_bool(options.options[name]);
             }
             return {
                 name,
                 type: TYPES.includes(type) ? type : "text",
                 placeholder,
-                default: type !== "bool" ? value : !!value
+                default: type !== "bool" ? value : to_bool(value)
             };
         });
     }

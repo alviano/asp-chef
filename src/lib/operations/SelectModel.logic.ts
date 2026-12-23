@@ -12,5 +12,5 @@ export async function apply(input: Model[], options: Options<typeof default_extr
     if (options.model_index <= input.length) {
         return [input[options.model_index - 1]];
     }
-    throw('Error: invalid index ' + options.model_index);
+    throw new Error('invalid index ' + options.model_index);
 }

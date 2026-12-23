@@ -77,14 +77,19 @@ export class LLMs {
         return `${str}`.replaceAll('\\"', '"');
     }
 
-    public static add_temperature(server_type, temperature, props) {
+    // the temperature of @LLMs/Config (0-100) in the range of the server type (OpenRouter if not given)
+    public static scale_temperature(server_type, temperature) {
         const max = {
             Groq: 2.0,
             Ollama: 1.0,
             OpenAI: 1.0,
             OpenRouter: 2.0,
         };
-        const value = (max[server_type] * Math.max(0, Math.min(100, Number(temperature)))) / 100;
+        return ((max[server_type] ?? max.OpenRouter) * Math.max(0, Math.min(100, Number(temperature) || 0))) / 100;
+    }
+
+    public static add_temperature(server_type, temperature, props) {
+        const value = LLMs.scale_temperature(server_type, temperature);
         if (server_type === 'Groq' || server_type === 'OpenAI' || server_type === 'OpenRouter') {
             props.temperature = value;
         } else /* if (server_type === "Ollama") */ {

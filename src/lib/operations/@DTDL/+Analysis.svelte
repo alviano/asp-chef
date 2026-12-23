@@ -102,7 +102,7 @@
                 const program =
                     part
                         .map((atom) => {
-                            if (atom.predicate === options.decode_predicate) {
+                            if (atom.predicate === options.predicate) {
                                 return (
                                     Base64.decode(atom.terms[0].string) +
                                     (options.echo_encoded_content ? '\n' + atom.str + '.' : '')

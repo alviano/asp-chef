@@ -20,7 +20,7 @@ Results can be downloaded in JSON or YAML format.
 An OpenRouter-compatible API key is required: register it with **@LLMs/Register API Key** (for server `https://openrouter.ai/api/v1`, unless another server is configured).
 
 The atoms of `__base64__` are removed from the output, unless option `echo` is true (default false); the other atoms are forwarded unchanged.
-The option `predicate_config` (default `__llms_config__`) is currently not used: the configuration is always read from `__llms_config__`.
+The configuration of the LLM is read from the atoms of the predicate given by option `predicate_config` (default `__llms_config__`), as produced by **@LLMs/Config**.
 
 §§§§
 

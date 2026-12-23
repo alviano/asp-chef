@@ -110,7 +110,7 @@ import {
 
         for (const model of inputData) {
             for (const atom of model) {
-                if (atom.predicate !== default_config.predicate_config) continue;
+                if (atom.predicate !== (options.predicate_config || default_config.predicate_config)) continue;
 
                 if (atom.terms[0].functor === 'server_type') {
                     actual_config.server_type = LLMs.decode_string(atom.terms[1].string);
@@ -249,7 +249,7 @@ import {
 
     async function extractEntities(description) {
         const llm = new ChatOpenRouter(actual_config.model, {
-            temperature: actual_config.temperature || 0,
+            temperature: LLMs.scale_temperature(actual_config.server_type, actual_config.temperature || 0),
             apiKey: actual_config.api_key,
             streamUsage: actual_config.stream_usage || false,
         });
@@ -416,7 +416,7 @@ dtmi_id(I, ID) :-
 
     async function generateDTDLJSON(extracted, constraints) {
         const llm = new ChatOpenRouter(actual_config.model, {
-            temperature: actual_config.temperature || 0,
+            temperature: LLMs.scale_temperature(actual_config.server_type, actual_config.temperature || 0),
             apiKey: actual_config.api_key,
             streamUsage: actual_config.stream_usage || false,
         });

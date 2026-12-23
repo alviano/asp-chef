@@ -20,7 +20,7 @@ If no DTDL was sent, the input is forwarded unchanged.
 
 LLM mode requires an OpenRouter-compatible API key registered with **@LLMs/Register API Key** (for server `https://openrouter.ai/api/v1`, unless another server is configured).
 Server, model and temperature can be set by an **@LLMs/Config** ingredient placed before this operation (predicate `__llms_config__`).
-The options `predicate_config` and `echo` are currently not used.
+The configuration of the LLM is read from the atoms of the predicate given by option `predicate_config` (default `__llms_config__`), as produced by **@LLMs/Config**. The option `echo` is currently not used.
 
 §§§§
 

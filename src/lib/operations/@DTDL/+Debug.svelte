@@ -78,7 +78,7 @@
 
         const chat = new ChatOpenAI({
             model: actual_config.model || default_config.model,
-            temperature: parseFloat(actual_config.temperature || default_config.temperature || 0),
+            temperature: LLMs.scale_temperature(actual_config.server_type, actual_config.temperature || default_config.temperature || 0),
             streamUsage: actual_config.streamUsage || default_config.streamUsage || false,
             apiKey: actual_config.api_key,
             configuration: {

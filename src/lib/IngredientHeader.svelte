@@ -58,22 +58,22 @@
             </Popover>
             <ButtonGroup>
                 <Popover title="Operations" value="Add Operations ingredient above ingredient #{index + 1}.">
-                    <Button size="sm" onclick={() => Recipe.add_operation('Operations', Recipe.common_default_options(), index)}>
+                    <Button size="sm" onclick={() => Recipe.add_operation('Operations', Recipe.common_default_options(), index)} data-testid="IngredientHeader-operations">
                         <Icon name="box-arrow-up" />
                     </Button>
                 </Popover>
                 <Popover title="Duplicate operation" value="Add a copy of ingredient #{index + 1} below it.">
-                    <Button size="sm" onclick={() => Recipe.duplicate_operation(index)}><Icon name="box-arrow-down" /></Button>
+                    <Button size="sm" onclick={() => Recipe.duplicate_operation(index)} data-testid="IngredientHeader-duplicate"><Icon name="box-arrow-down" /></Button>
                 </Popover>
             </ButtonGroup>
             <ButtonGroup>
                 <Popover title="Interceptor above" value="Add Interceptor ingredient above ingredient #{index + 1}.">
-                    <Button size="sm" onclick={() => Recipe.add_operation('Interceptor', Recipe.common_default_options(), index)}>
+                    <Button size="sm" onclick={() => Recipe.add_operation('Interceptor', Recipe.common_default_options(), index)} data-testid="IngredientHeader-interceptor-above">
                         <Icon name="box-arrow-in-up" />
                     </Button>
                 </Popover>
                 <Popover title="Interceptor below" value="Add Interceptor ingredient below ingredient #{index + 1}.">
-                    <Button size="sm" onclick={() => Recipe.add_operation('Interceptor', Recipe.common_default_options(), index + 1)}>
+                    <Button size="sm" onclick={() => Recipe.add_operation('Interceptor', Recipe.common_default_options(), index + 1)} data-testid="IngredientHeader-interceptor-below">
                         <Icon name="box-arrow-in-down" />
                     </Button>
                 </Popover>
@@ -120,7 +120,7 @@
                             <p>Activate <Badge color="warning"><Icon name="skip-forward" /></Badge> to skip the ingredient.</p>
                         </div>
                     {/snippet}
-                    <Button size="sm" color={options.apply ? "secondary" : "warning"} outline={options.apply} onclick={() => Recipe.toggle_apply_operation(index)}>
+                    <Button size="sm" color={options.apply ? "secondary" : "warning"} outline={options.apply} onclick={() => Recipe.toggle_apply_operation(index)} data-testid="IngredientHeader-skip">
                         <Icon name="skip-forward" />
                     </Button>
                 </Popover>
@@ -130,15 +130,15 @@
                             <p>The recipe is terminated after applying an ingredient with the <strong>pause button</strong> <Badge color="danger"><Icon name="pause-fill" /></Badge> active.</p>
                         </div>
                     {/snippet}
-                    <Button size="sm" color={options.stop ? "danger" : "secondary"} outline={!options.stop} onclick={() => Recipe.toggle_stop_at_operation(index)}><Icon name="pause-fill" /></Button>
+                    <Button size="sm" color={options.stop ? "danger" : "secondary"} outline={!options.stop} onclick={() => Recipe.toggle_stop_at_operation(index)} data-testid="IngredientHeader-stop"><Icon name="pause-fill" /></Button>
                 </Popover>
             </ButtonGroup>
             <ButtonGroup>
                 <Popover title="Move operation up" value="Move ingredient #{index + 1} up in the recipe.">
-                    <Button size="sm" disabled={index <= 0} onclick={() => Recipe.swap_operations(index - 1, index)}><Icon name="arrow-up" /></Button>
+                    <Button size="sm" disabled={index <= 0} onclick={() => Recipe.swap_operations(index - 1, index)} data-testid="IngredientHeader-move-up"><Icon name="arrow-up" /></Button>
                 </Popover>
                 <Popover title="Move operation down" value="Move ingredient #{index + 1} down in the recipe.">
-                    <Button size="sm" disabled={index + 1 >= $recipe.length} onclick={() => Recipe.swap_operations(index, index + 1)}><Icon name="arrow-down" /></Button>
+                    <Button size="sm" disabled={index + 1 >= $recipe.length} onclick={() => Recipe.swap_operations(index, index + 1)} data-testid="IngredientHeader-move-down"><Icon name="arrow-down" /></Button>
                 </Popover>
             </ButtonGroup>
         </span>

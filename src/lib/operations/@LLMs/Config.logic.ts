@@ -4,7 +4,7 @@ import { LLMs } from '$lib/operations/@LLMs/llms';
 
 export const operation = '@LLMs/Config';
 export const default_extra_options = {
-    server_type: Option(LLMs.SERVER_TYPES()[0], "The LLM server type", Object.keys(LLMs.SERVER_TYPES()).join('|')),
+    server_type: Option(LLMs.SERVER_TYPES()[0], "The LLM server type", LLMs.SERVER_TYPES().join('|')),
     server: Option(LLMs.DEFAULT_SERVER(), "The LLM server URL", "string"),
     endpoint: Option('/chat/completions', "The LLM server endpoint", "string"),
     model: Option('openai/gpt-oss-120b', "The LLM model to use", "string"),
