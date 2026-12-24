@@ -56,10 +56,40 @@ test.describe("Failures", () => {
         await expect_output(page, 'b.');
     });
 
+    test("a link whose ingredients have no id, or the same id, is opened", async ({ page }) => {
+        const ingredient = (id?: string) => ({
+            id, operation: 'Union', options: {
+                stop: false, apply: true, show: true, readonly: false, hide_header: false,
+                height: 100, rules: 'a.', decode_predicate: '__base64__', echo_encoded_content: false,
+            },
+        });
+        const recipe = [ingredient(), ingredient(), ingredient('x'), ingredient('x')];
+        await page.goto(`/#${compress({ version: 1, input: ['a.'], recipe })}%21`);
+        await expect(page.getByTestId('Operation')).toHaveCount(4);
+        await expect_output(page, 'a.');
+    });
+
+    test("an ingredient whose interface fails does not take down the page, and can be removed", async ({ page }) => {
+        const options = { stop: false, apply: true, show: true, readonly: false, hide_header: false };
+        // without at_terms, which its interface needs
+        const recipe = [{ id: 'x', operation: 'Introspection Terms', options }, { id: 'y', operation: 'Union', options: {
+            ...options, height: 100, rules: 'a.', decode_predicate: '__base64__', echo_encoded_content: false,
+        } }];
+        await page.goto(`/#${compress({ version: 1, input: ['a.'], recipe })}%21`);
+        await expect(page.getByTestId('LazyOperation-failed')).toContainText('The interface of Introspection Terms failed', { timeout: 15000 });
+        await expect(page.getByTestId('Operation')).toHaveCount(1);
+        await page.getByRole('button', { name: 'Accept and close' }).click();
+        await page.getByRole('button', { name: 'Remove ingredient' }).click();
+        await expect(page.getByTestId('LazyOperation-failed')).toHaveCount(0);
+        await expect_output(page, 'a.');
+    });
+
     for (const [name, link] of [
         ['corrupted', 'garbage%21'],
         ['truncated', link_of('a.').slice(0, -10)],
         ['malformed', compress({ version: 1, input: ['a.'], recipe: 'x' }) + '%21'],
+        ['wrong input', compress({ version: 1, encode_input: true, input: ['a.'], recipe: [] }) + '%21'],
+        ['missing options', compress({ version: 1, input: ['a.'], recipe: [{ id: 'x', operation: 'Union' }] }) + '%21'],
     ]) {
         test(`a ${name} link is reported, and the app works`, async ({ page }) => {
             await page.goto(`/#${link}`);

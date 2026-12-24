@@ -17,7 +17,7 @@
     let {
         type = 'text',
         value = $bindable(),
-        checked = $bindable(false),
+        checked = $bindable(),      // no default: binding a missing option (as in old links) would be an error
         group = $bindable(),
         label = undefined,
         inner = $bindable(),

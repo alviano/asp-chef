@@ -18,7 +18,7 @@ export function compress(object: unknown): string {
 }
 
 /** The inverse of `compress`. */
-export function uncompress(base64data: string): any {
+export function uncompress(base64data: string): unknown {
     const encoded = inflate(Base64.toUint8Array(base64data));
     // the deflated data is the ASCII text of a Base64 string
     return JSON.parse(Base64.decode(new TextDecoder().decode(encoded)));
@@ -27,7 +27,18 @@ export function uncompress(base64data: string): any {
 export interface Ingredient {
     id: string;
     operation: string;
-    options: any;
+    /** The common options (apply, stop, show...) and those of the operation (see `Options` in core/operation). */
+    options: Record<string, unknown>;
+}
+
+/** A JSON object whose content is not known (yet): links come from anyone. */
+export type JSONObject = Record<string, unknown>;
+
+/** The JSON of a recipe, checked (see `check_recipe_json`); also the options of the page, as `show_help`. */
+export interface RecipeJSON extends JSONObject {
+    recipe: Ingredient[];
+    /** Text if `encode_input`, otherwise the list of the models. */
+    input?: string | string[];
 }
 
 export interface RecipeData {
@@ -49,54 +60,84 @@ export const RECIPE_FORMAT_VERSION = 1;
  * option, or giving an old default to a new option, so that old links keep their behavior). Append a migration and
  * increment RECIPE_FORMAT_VERSION when a change would alter what an old link does; never change a published one.
  */
-export const MIGRATIONS: ((json: any) => any)[] = [
+export const MIGRATIONS: ((json: JSONObject) => JSONObject)[] = [
     // 0 → 1: the version is recorded, nothing else changes
     (json) => json,
 ];
 
+function is_object(value: unknown): value is JSONObject {
+    return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Refuse a recipe that would break the page after opening it. As above, messages do not echo what is in the link.
+ * Unknown operations and missing options of an operation are accepted: the recipe opens, and the ingredient can be fixed.
+ */
+function check_recipe_json(json: JSONObject): RecipeJSON {
+    const recipe = json.recipe === undefined ? [] : json.recipe;
+    if (!Array.isArray(recipe)) {
+        throw new Error('Invalid recipe (its ingredients must be a list)');
+    }
+    recipe.forEach((ingredient: unknown, index) => {
+        if (!is_object(ingredient) || typeof ingredient.operation !== 'string' || !is_object(ingredient.options)) {
+            throw new Error(`Invalid recipe (ingredient #${index + 1} must have an operation and its options)`);
+        }
+    });
+    // no input: missing or empty
+    if (json.input && (json.encode_input ? typeof json.input !== 'string' : !Array.isArray(json.input))) {
+        throw new Error(`Invalid recipe (its input must be ${json.encode_input ? 'text' : 'a list of models'})`);
+    }
+    return {...json, recipe} as RecipeJSON;
+}
+
+/** The input in the JSON of a recipe, as text. */
+export function input_of(json: RecipeJSON): string {
+    return Array.isArray(json.input) ? json.input.join(consts.SYMBOLS.MODELS_SEPARATOR) : json.input || '';
+}
+
 /** The JSON of a recipe, migrated to the current version. */
-export function migrate_recipe_json(json: any, migrations = MIGRATIONS): any {
+export function migrate_recipe_json(json: unknown, migrations = MIGRATIONS): JSONObject {
+    if (!is_object(json)) {
+        throw new Error('Invalid recipe (it must be an object)');
+    }
     const version = json.version ?? 0;
     // the value is not echoed in the messages: it comes from the link, so it could be anything (e.g. HTML meant to
     // be injected into a page that shows the error). Only after this check is `version` known to be a safe integer.
-    if (!Number.isInteger(version) || version < 0) {
+    if (typeof version !== 'number' || !Number.isInteger(version) || version < 0) {
         throw new Error('Invalid version of the recipe (it must be a non-negative integer)');
     }
     if (version > migrations.length) {
         throw new Error(`This recipe needs a newer ASP Chef (its format is ahead of version ${migrations.length})`);
     }
+    let migrated: JSONObject = json;
     for (let from = version; from < migrations.length; from++) {
-        json = migrations[from](json);
+        migrated = migrations[from](migrated);
     }
-    return {...json, version: migrations.length};
+    return {...migrated, version: migrations.length};
 }
 
 /** The JSON of a recipe to its serialization (`<recipe>!`), with the current version. */
-export function encode_recipe_json(json: Record<string, unknown>): string {
+export function encode_recipe_json(json: JSONObject): string {
     return compress({version: RECIPE_FORMAT_VERSION, ...json}) + '!';
 }
 
 /** A serialized recipe (`<recipe>!`, possibly URI-encoded) to its JSON, migrated to the current version. */
-export function decode_recipe_json(serialized_data: string): any {
+export function decode_recipe_json(serialized_data: string): RecipeJSON {
     serialized_data = decodeURI(serialized_data);
     if (!serialized_data.endsWith('!')) {
         throw Error('Cannot deserialize. Incomplete string. Must terminate with a bang!');
     }
-    const json = migrate_recipe_json(uncompress(serialized_data.slice(0, -1)));
-    if (json.recipe !== undefined && !Array.isArray(json.recipe)) {
-        throw new Error('Invalid recipe (its ingredients must be a list)');
-    }
-    return {...json, recipe: json.recipe ?? []};
+    return check_recipe_json(migrate_recipe_json(uncompress(serialized_data.slice(0, -1))));
 }
 
 /** A serialized recipe (`<recipe>!`, possibly URI-encoded) to its data. */
 export function decode_recipe(serialized_data: string): RecipeData {
     const json = decode_recipe_json(serialized_data);
     return {
-        recipe: json.recipe || [],
-        input: json.encode_input ? json.input : (json.input ? json.input.join(consts.SYMBOLS.MODELS_SEPARATOR) : ''),
-        encode_input: json.encode_input || false,
-        decode_output: json.decode_output || false,
+        recipe: json.recipe,
+        input: input_of(json),
+        encode_input: Boolean(json.encode_input),
+        decode_output: Boolean(json.decode_output),
     };
 }
 
@@ -111,7 +152,11 @@ export function decode_recipe_hash(hash: string): RecipeData {
     }
     const replacement = hash.slice(0, separator);
     const data = decode_recipe(hash.slice(separator + 1));
-    data.input = replacement ? uncompress(replacement).input : '';
+    const input = replacement ? (uncompress(replacement) as JSONObject | null)?.input : '';
+    if (typeof input !== 'string') {
+        throw new Error('Invalid input in the link (it must be text)');
+    }
+    data.input = input;
     return data;
 }
 

@@ -355,7 +355,7 @@ export class TestRecipe {
         const defaults = get_defaults(this.loaded.operations.get('Introspection Terms').default_extra_options);
         return this.ingredient('Introspection Terms', {
             encode_predicate: predicate,
-            at_terms: {...defaults.at_terms, ...at_terms},
+            at_terms: {...defaults.at_terms as Record<string, string>, ...at_terms},
         });
     }
 

@@ -1,5 +1,5 @@
 import {get} from "svelte/store";
-import {tick} from "svelte";
+import {type Component, tick} from "svelte";
 import {Utils} from "$lib/utils";
 import {recipe} from "$lib/stores";
 import {settings, snapshot, ui} from "$lib/state.svelte";
@@ -8,9 +8,9 @@ import {v4 as uuidv4} from 'uuid';
 import {Base64} from "js-base64";
 
 import {type Model, process_input} from "$lib/core/atoms";
-import {decode_recipe_json, encode_recipe_json, expand_short_link} from "$lib/core/recipe_format";
+import {decode_recipe_json, encode_recipe_json, expand_short_link, type Ingredient, input_of} from "$lib/core/recipe_format";
 import {LLMs} from "$lib/operations/@LLMs/llms";
-import {get_defaults, Option, type OperationContext, type OperationLogic} from "$lib/core/operation";
+import {type DefaultExtraOptions, get_defaults, Option, type OperationContext, type OperationLogic} from "$lib/core/operation";
 import {RecipeError, run_ingredients, run_recipe} from "$lib/core/pipeline";
 
 // moved to $lib/core (no UI), re-exported for existing code
@@ -18,10 +18,12 @@ export type {Atom, Model} from "$lib/core/atoms";
 export {Option};
 export type {DefaultExtraOption, DefaultExtraOptions} from "$lib/core/operation";
 
-export interface Ingredient {
-    id: string;
-    operation: string;
-    options: any;
+export type {Ingredient};
+
+/** The module of a component of an operation. */
+interface OperationComponent {
+    default: Component;
+    default_extra_options?: DefaultExtraOptions;
 }
 
 export class Recipe {
@@ -46,7 +48,7 @@ export class Recipe {
     // data sent to ingredients whose UI was not mounted yet (components are loaded lazily): given to their view later
     private static pending_views = new Map<string, unknown[]>();
     // components of operations, loaded when first needed (operation_component, load_operation_component)
-    private static _component_loaders = new Map<string, () => Promise<any>>();
+    private static _component_loaders = new Map<string, () => Promise<OperationComponent>>();
 
     private static get recipe() {
         return get(recipe);
@@ -117,7 +119,7 @@ export class Recipe {
         const eager_components = [];
         for (const [path, loader] of components) {
             const key = path.slice(prefix, -'.svelte'.length);
-            this._component_loaders.set(key, loader as () => Promise<any>);
+            this._component_loaders.set(key, loader as () => Promise<OperationComponent>);
             if (!keys_with_logic.has(key)) {
                 eager_components.push(key);
             }
@@ -519,24 +521,31 @@ export class Recipe {
             throw Error('Cannot deserialize. Incomplete string. Must terminate with a bang!');
         }
         const json = decode_recipe_json(serialized_data);  // also migrates old recipes
-        if (!json.encode_input) {
-            json.input = json.input ? json.input.join(consts.SYMBOLS.MODELS_SEPARATOR) : "";
-        }
         // nothing changes if the link is broken (the lines above throw)
         this.last_serialization = serialized_data;
-        recipe.set(json.recipe);
+        recipe.set(this.with_unique_ids(json.recipe));
         return {
-            input: json.input,
-            encode_input: json.encode_input || false,
-            decode_output: json.decode_output || false,
+            input: input_of(json),
+            encode_input: Boolean(json.encode_input),
+            decode_output: Boolean(json.decode_output),
             show_help: json.show_help !== false,
             show_operations: json.show_operations !== false,
             show_io_panel: json.show_io_panel !== false,
             show_ingredient_details: json.show_ingredient_details !== false,
-            readonly_ingredients: json.readonly_ingredients || false,
+            readonly_ingredients: Boolean(json.readonly_ingredients),
             show_ingredient_headers: json.show_ingredient_headers !== false,
-            pause_baking: json.pause_baking || false,
+            pause_baking: Boolean(json.pause_baking),
         };
+    }
+
+    /** Links written by other tools can miss the ids or repeat them: the page needs a different id for each ingredient. */
+    private static with_unique_ids(ingredients: Ingredient[]): Ingredient[] {
+        const ids = new Set<string>();
+        return ingredients.map(ingredient => {
+            const id = ingredient.id && !ids.has(ingredient.id) ? ingredient.id : uuidv4();
+            ids.add(id);
+            return {...ingredient, id};
+        });
     }
 
     static async expand_if_short_link(recipe_url: string, include_domain = true) : Promise<string> {
@@ -591,7 +600,7 @@ export class Recipe {
 
         static async ingredients_to_yaml(start: number, how_many = 0) {
         const { dump } = await import('js-yaml');  // loaded on use
-                const map_fun = (ingredient: any) => {
+                const map_fun = (ingredient: Ingredient) => {
                         const options = structuredClone(ingredient.options);
                         delete options['stop'];
                         delete options['apply'];
@@ -627,6 +636,11 @@ export class Recipe {
 
     static get number_of_ingredients() {
         return this.recipe.length;
+    }
+
+    /** Whether the ingredient at `index` has this id (those of a nested recipe are not in the recipe). */
+    static is_ingredient(id: string, index: number) {
+        return id !== undefined && this.recipe[index]?.id === id;
     }
 
     static id_of_ingredient(index: number) {
@@ -712,7 +726,7 @@ export class Recipe {
         }
     }
 
-    static async apply_operation_type(index: number, ingredient: any, input: Model[]) {
+    static async apply_operation_type(index: number, ingredient: Ingredient, input: Model[]) {
         if (this._operation_types.has(ingredient.operation)) {
             return await this._operation_types.get(ingredient.operation)(input, ingredient.options, index, ingredient.id);
         }
@@ -722,7 +736,7 @@ export class Recipe {
         throw Error('Unknown operation: ' + ingredient.operation);
     }
 
-    static get_defaults(options: any) : any {
+    static get_defaults(options: DefaultExtraOptions) {
         return get_defaults(options);
     }
 
@@ -739,7 +753,7 @@ export class Recipe {
         };
     }
 
-    static async add_operation(operation: string, options: any, index: number = undefined) {
+    static async add_operation(operation: string, options: Ingredient['options'], index: number = undefined) {
         if (this.is_remote_recipe_operation(operation)) {
             const recipe = Recipe.get_remote_recipe_operation(operation);
             options = {
@@ -781,7 +795,7 @@ export class Recipe {
         return ingredient.id;
     }
 
-    static edit_operation(id: string, index: number, options: any) {
+    static edit_operation(id: string, index: number, options: Ingredient['options']) {
         this.invalidate_cached_output(index);
         // a plain copy: operations edit a reactive view of their options (see reactive_options), which must not
         // reach the recipe (it is sent to web workers); the new object also gets a new view

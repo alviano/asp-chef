@@ -144,6 +144,12 @@ each based on the previous one (the branch names below are gone; the commits are
 - To change what an old link would do (rename an operation or an option, change a default): append a migration and
   increment `RECIPE_FORMAT_VERSION`; never change a published migration. Tests: `core/recipe_format.test.ts`; the
   README tests open old links (version 0).
+- Links come from anyone: `decode_recipe_json` checks the recipe after the migrations (`check_recipe_json`: ingredients
+  with an operation and options, input of the right kind) and refuses it with a message; without the check, the page
+  crashed ("500 Internal Error"). Missing or repeated ids are replaced when the page opens the link (`with_unique_ids`).
+  Missing options are not filled with the defaults, which could change what an old link computes: the interface must
+  accept `undefined` (no fallback in `$bindable`, if bound to an option). If an interface fails anyway, the boundary in
+  `LazyOperation` shows the error in place of that ingredient only.
 
 ## Step 5b: what is in place
 
