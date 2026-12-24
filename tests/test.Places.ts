@@ -118,10 +118,17 @@ test.describe("Places of Input and Output", () => {
         const input = page.getByTestId('Place-input-go'), output = page.getByTestId('Place-output-go');
         await expect(input).toHaveText('Input is after #29');
         await expect(output).toHaveText('Output is after #30');
-        await expect.poll(async () => Math.abs((await input.boundingBox()).y - (await output.boundingBox()).y)).toBeGreaterThan(30);
+        const input_is_above = () => expect.poll(async () => (await output.boundingBox()).y - (await input.boundingBox()).y).toBeGreaterThan(30);
+        await input_is_above();
         await input.click();
         await expect(page.getByTestId('PlaceLine-input')).toBeInViewport();
         await expect(input).toHaveCount(0);
+
+        await open(page, { recipe: nops, input_after: 1, output_after: 2 });
+        await page.locator('#recipe_panel_column').evaluate(column => { column.scrollTop = column.scrollHeight; });
+        await expect(input).toHaveText('Input is after #1');
+        await expect(output).toHaveText('Output is after #2');
+        await input_is_above();
     });
 
     test("the pointer is a closed hand while something is dragged", async ({ page }) => {

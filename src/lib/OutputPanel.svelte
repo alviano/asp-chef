@@ -29,8 +29,7 @@
     {#if !plain}
     <CardHeader>
         <CardTitle>
-            {#if ui.output_place === 'recipe'}<PlaceGrip panel="output" />{/if}
-            Output
+            {#if ui.output_place === 'recipe'}<PlaceGrip panel="output" named />{:else}Output{/if}
             <span class="float-end">
                 {#if errors.length > 0}
                     <Popover title="Errors in the Recipe">

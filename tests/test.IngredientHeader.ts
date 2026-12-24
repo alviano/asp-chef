@@ -116,6 +116,50 @@ test.describe("Ingredient header", () => {
         await expect(page.getByTestId('IngredientHeader-move-down')).toBeDisabled();
     });
 
+    test("the help opens on request only, and closes with its button, Escape and a click outside", async () => {
+        const help = page.getByTestId('IngredientHelp');
+        const button = ingredient(2).getByTestId('IngredientHeader-help');
+        await ingredient(2).getByText('#2. Search Models').hover();
+        await page.waitForTimeout(600);     // more than the pause of the popovers
+        await expect(page.locator('.help-popover')).toHaveCount(0);
+        await button.click();
+        await expect(help).toContainText('replaces each model in input');
+        await expect(help).toBeInViewport({ ratio: 1 });
+        await button.click();
+        await expect(help).toHaveCount(0);
+        await button.click();
+        await page.keyboard.press('Escape');
+        await expect(help).toHaveCount(0);
+        await expect(button).toBeFocused();
+        await click(1, 'help-entry');
+        await expect(help).toContainText('Select Predicates');
+        await page.locator('#recipe_panel_column').click({ position: { x: 3, y: 3 } });
+        await expect(help).toHaveCount(0);
+        await button.click();
+        const link = help.getByRole('link', { name: 'Full documentation' });
+        const docs = await page.context().newPage();
+        await docs.goto(await link.evaluate((a: HTMLAnchorElement) => a.href));
+        await expect(docs.getByRole('heading', { name: 'Search Models', exact: true })).toBeVisible({ timeout: 15000 });
+        await docs.close();
+    });
+
+    test("the title bar shows a hand, not its buttons; it is dragged by the name, too", async () => {
+        const title = ingredient(2).getByText('#2. Search Models');
+        await title.hover();
+        const cursor = (locator) => locator.evaluate(element => getComputedStyle(element).cursor);
+        expect(await cursor(title)).toBe('grab');
+        expect(await cursor(ingredient(2).getByTestId('IngredientHeader-menu'))).toBe('pointer');
+        const [first, second] = [await ingredient(1).boundingBox(), await title.boundingBox()];
+        const x = second.x + second.width - 10;
+        await page.mouse.move(x, second.y + second.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(x, second.y - 10, { steps: 5 });
+        await page.mouse.move(x, first.y + 10, { steps: 15 });
+        await page.waitForTimeout(500);
+        await page.mouse.up();
+        await expect_ingredients('Search Models', 'Select Predicates');
+    });
+
     test("duplicate", async () => {
         await click(1, 'duplicate');
         await expect_ingredients('Select Predicates', 'Select Predicates', 'Search Models');

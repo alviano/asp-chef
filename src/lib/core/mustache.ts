@@ -4,7 +4,7 @@ import orderBy from 'lodash/orderBy';
 import { Base64 } from 'js-base64';
 import { JSONPath } from 'jsonpath-plus';
 import MUSTACHE_PARSER from './mustache.pegjs';  // the grammar, compiled at build time
-import { type Model, parse_atoms } from '$lib/core/atoms';
+import { error_of, type Model, parse_atoms } from '$lib/core/atoms';
 import type { Clingo } from '$lib/core/operation';
 
 export class MustacheEngine {
@@ -59,6 +59,10 @@ export class MustacheEngine {
                 continue;
             }
 
+            const failure = error_of(part);
+            if (failure) {      // not a program: clingo would only report a syntax error, hiding what went wrong
+                throw new Error(`An ingredient above failed: ${failure[0].str}`);
+            }
             const code = this.__reconstruct_code(node.code || node.terms);
             const program = this.__build_asp_program(part, node, code);
             const models = await this.clingo.search_models(program, 1, true, true);

@@ -250,16 +250,21 @@
     }
 
     // Use the d3-force simulation to locate the node
+    function draggable_node(x, y) {
+        const node = simulation?.find(transform.invertX(x), transform.invertY(y), defaults.node_radius);
+        return node && !(node.undraggable ?? defaults.node_undraggable) ? node : null;
+    }
+
+    // the hand on the nodes that can be dragged
+    function show_cursor(event) {
+        if (event.buttons === 0) {
+            canvas.style.cursor = draggable_node(event.offsetX, event.offsetY) ? 'grab' : '';
+        }
+    }
+
     function drag_subject(currentEvent) {
-        const node = simulation.find(
-            transform.invertX(currentEvent.x),
-            transform.invertY(currentEvent.y),
-            defaults.node_radius
-        );
+        const node = draggable_node(currentEvent.x, currentEvent.y);
         if (node) {
-            if (node.undraggable === true || (defaults.node_undraggable === true && node.undraggable === undefined)) {
-                return null;
-            }
             node.x = transform.applyX(node.x);
             node.y = transform.applyY(node.y);
         }
@@ -267,6 +272,7 @@
     }
 
     function drag_started(currentEvent) {
+        canvas.style.cursor = 'grabbing';
         if (!currentEvent.active) {
             simulation.alphaTarget(0.3).restart();
         }
@@ -286,6 +292,7 @@
     }
 
     function drag_ended(currentEvent) {
+        canvas.style.cursor = 'grab';
         copy_layout_to_clipboard();
 
         if (!currentEvent.active) {
@@ -331,20 +338,6 @@
             .force('collide', d3.forceCollide().radius((node) => (node.radius || defaults.node_radius) * 2))
             .on("tick", simulationUpdate);
 
-        // select node
-        // d3.select(context.canvas).on("mousemove", (event) => {
-        //     if (graph.selected_node === null) {
-        //         const node = simulation.find(
-        //             transform.invertX(event.offsetX),
-        //             transform.invertY(event.offsetY),
-        //             defaults.node_radius
-        //         );
-        //         if (node !== graph.selected_node) {
-        //             graph.selected_node = node;
-        //         }
-        //     }
-        // });
-
         d3.select(canvas)
             .call(
                 d3
@@ -372,5 +365,5 @@
 </script>
 
 <Card style="height: {max_height}px;">
-    <canvas bind:this={canvas}></canvas>
+    <canvas bind:this={canvas} onpointermove={show_cursor}></canvas>
 </Card>
