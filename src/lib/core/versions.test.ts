@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { compress } from '$lib/core/recipe_format';
-import { address_of_link } from '$lib/core/versions';
+import { compress, uncompress } from '$lib/core/recipe_format';
+import { address_in_v2, address_of_link } from '$lib/core/versions';
 
 const link = (json: object) => `#${compress(json)}%21`;
 const V1 = 1, V2 = 2;
@@ -30,5 +30,19 @@ describe('address_of_link', () => {
             expect(address_of_link(hash, V1)).toBeUndefined();
             expect(address_of_link(hash, V2)).toBeUndefined();
         }
+    });
+});
+
+describe('address_in_v2', () => {
+    it('is the same recipe, with version 2', () => {
+        const json = {version: 1, input: ['a.'], show_help: false, recipe: [{id: 'x', operation: 'Nop', options: {}}]};
+        const address = address_in_v2(link(json).slice(1));
+        expect(address).toMatch(/^\/v2\/#.*%21$/);
+        expect(uncompress(address.slice('/v2/#'.length, -'%21'.length))).toEqual({...json, version: 2});
+        expect(address_of_link(address.slice('/v2/'.length), V2)).toBeUndefined();     // it stays in v2
+    });
+
+    it('is an empty recipe, if there is none', () => {
+        expect(uncompress(address_in_v2('').slice('/v2/#'.length, -'%21'.length))).toEqual({version: 2, recipe: []});
     });
 });

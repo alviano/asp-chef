@@ -2,7 +2,7 @@
 //
 //   /v1/   recipes of version 0 and 1 (or without a version): the app as it was before 2.0
 //   /v2/   recipes from version 2
-import { uncompress, RECIPE_FORMAT_VERSION } from '$lib/core/recipe_format';
+import { compress, uncompress, RECIPE_FORMAT_VERSION } from '$lib/core/recipe_format';
 
 export const V1_ADDRESS = '/v1';
 export const V2_ADDRESS = '/v2';
@@ -31,4 +31,11 @@ export function address_of_link(hash: string, current = RECIPE_FORMAT_VERSION): 
     } catch {
         return undefined;
     }
+}
+
+/** The address that opens a copy of a recipe (`<recipe>!`) in v2: the same recipe, saved with version 2. */
+export function address_in_v2(serialized_recipe: string): string {
+    const recipe = decodeURI(serialized_recipe);
+    const json = recipe ? uncompress(recipe.slice(0, -1)) as object : {recipe: []};
+    return `${V2_ADDRESS}/#${compress({...json, version: 2})}%21`;
 }

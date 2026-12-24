@@ -1,5 +1,6 @@
 <script>
     import {Recipe} from "$lib/recipe";
+    import {address_in_v2} from "$lib/core/versions";
     import {flip} from "svelte/animate";
     import {dndzone} from "svelte-dnd-action";
     import {fromAction} from "svelte/attachments";
@@ -36,6 +37,10 @@
         Utils.forget_downloads();   // the user may have changed a file on GitHub
         reload_recipe();
         Utils.snackbar("Recipe reloaded!", { position: "top-left" });
+    }
+
+    function open_in_v2() {
+        window.open(address_in_v2(new URL(Recipe.as_url()).hash.slice(1)), '_blank', 'noopener');
     }
 
     async function copy_to_clipboard() {
@@ -361,6 +366,19 @@
                         <Button size="sm" onclick={_reload_recipe}><Icon name="arrow-repeat" /></Button>
                     </Popover>
                 </ButtonGroup>
+                {#if import.meta.env.VITE_ALL_VERSIONS === 'true'}
+                    <ButtonGroup>
+                        <Popover title="Open in the new version">
+                            {#snippet value()}
+                                <div>
+                                    <p>Open a copy of the recipe with ASP Chef 2, in a new tab.</p>
+                                    <p>The link of this recipe does not change: it still opens this version.</p>
+                                </div>
+                            {/snippet}
+                            <Button size="sm" onclick={open_in_v2} data-testid="RecipePanel-open-in-v2" aria-label="Open in the new version"><Icon name="stars" /></Button>
+                        </Popover>
+                    </ButtonGroup>
+                {/if}
             </span>
         </CardTitle>
     </CardHeader>
