@@ -5,7 +5,7 @@
     import renderMathInElement from 'katex/dist/contrib/auto-render.mjs';
     import 'katex/dist/katex.min.css';
     import QRious from "qrious";
-    import {view_errors} from "$lib/view_errors";
+    import {view_errors} from "$lib/view_errors.svelte";
 
     let {
         part,

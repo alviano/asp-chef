@@ -19,7 +19,7 @@
     import {Base64} from "js-base64";
     import {onMount} from "svelte";
     import newUniqueId from 'locally-unique-id-generator';
-    import {view_errors} from "$lib/view_errors";
+    import {view_errors} from "$lib/view_errors.svelte";
 
     let {
         part,
