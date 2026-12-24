@@ -322,6 +322,17 @@ median of 5. Earlier measures used `vite preview`, which serves other HTML (see 
 - Two kinds of jobs, in parallel: `checks` (unit tests, lint, build, type check) and `e2e`, the browser tests in 4 parts
   (`playwright test --shard=n/4`), each on its own runner. Before, one job took 12 minutes, 10 of them for these tests.
 
+### Live site, every day (`.github/workflows/live.yml`)
+
+- `scripts/check-live.mjs [origin]` opens the published site in Chromium: a small recipe, `/s` and every short link in it
+  (tutorials must show their text, and their videos must be reachable), and `npx asp-chef@latest`. The tests run on the
+  code of the repository, so they cannot see a problem of the published site (as `/s` broken with every test passing).
+- What fails is tried again after 3 minutes (`RETRY_SECONDS`); if it still fails, the job fails and GitHub notifies.
+  Pictures of the failures are in the artifact `live-site`. It is not a required check of `master`.
+- GitHub disables scheduled workflows after 60 days without activity in the repository: enable it again from Actions.
+- `scripts/install-browser.sh`: an attempt stopped by `timeout` left `apt-get` (root) running with the lock of dpkg, so the
+  next attempts failed at once; now it is stopped before trying again.
+
 ## clingo 5.8.1 (`feature/clingo-wasm-0.6`)
 
 - clingo-wasm 0.6.0 (it was 0.1.1, clingo 5.6.2). `src/lib/clingo.module.ts` no longer contains a copy of the Emscripten

@@ -1,0 +1,42 @@
+name: Live site
+
+# The site as visitors see it (the app, the examples, the tutorials, the command on npm): GitHub sends an email when it
+# fails. To run it now: Actions > Live site > Run workflow.
+on:
+  schedule:
+    - cron: '17 5 * * *'    # every day, 5:17 UTC (not on the hour, when GitHub delays or skips jobs)
+  workflow_dispatch:
+  pull_request:            # only those changing this check
+    paths: ['.github/workflows/live.yml', 'scripts/check-live.mjs', 'scripts/install-browser.sh']
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: github.repository == 'alviano/asp-chef'    # not in forks
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: Install Playwright browser
+        run: scripts/install-browser.sh chromium
+
+      - name: Check the live site
+        run: node scripts/check-live.mjs
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: live-site
+          path: test-results/live/
+          if-no-files-found: ignore
+          retention-days: 7
