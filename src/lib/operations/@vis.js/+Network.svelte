@@ -3,7 +3,7 @@
     import {Utils} from "$lib/utils";
     import {Base64} from "js-base64";
     import {onMount} from "svelte";
-    import {view_errors} from "$lib/view_errors";
+    import {view_errors} from "$lib/view_errors.svelte";
 
     let {
         part,

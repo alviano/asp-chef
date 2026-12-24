@@ -1,6 +1,7 @@
 <script>
     import CodeMirror from "svelte-codemirror-editor";
     import {consts} from "$lib/consts";
+    import {tick} from "svelte";
 
     // no default value: binding a missing option (as in old links) would be an error
     let {value = $bindable(), onready = undefined, label = undefined, ...props} = $props();
@@ -15,6 +16,16 @@
         view = editor_view;
         view.contentDOM.setAttribute('aria-label', name);
         onready?.(editor_view);
+        show_missed_change(editor_view, value);
+    }
+
+    // svelte-codemirror-editor ignores the first change of the value, if it comes while the editor is being mounted
+    // (e.g., the input written by the tour): the editor would show the old text, and typing would restore it
+    async function show_missed_change(editor_view, mounted_value) {
+        await tick();
+        if (value !== mounted_value) {
+            editor_view.dispatch({changes: {from: 0, to: editor_view.state.doc.length, insert: value ?? ''}});
+        }
     }
 
     // consts.TESTING can flip at runtime (see +OperationsList.svelte), so focus whatever is actually mounted
