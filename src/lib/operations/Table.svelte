@@ -10,6 +10,7 @@
     import {Recipe} from "$lib/recipe";
     import {Button, ButtonGroup, Icon, Input, InputGroup, InputGroupText, Table} from "$lib/ui";
     import Operation from "$lib/Operation.svelte";
+    import Options from "$lib/Options.svelte";
     import {onDestroy, onMount} from "svelte";
     import Popover from "$lib/Popover.svelte";
 
@@ -57,15 +58,16 @@
     onDestroy(() => {
         Recipe.hide_view(id);
     });
+
+    const fields = [
+        {key: 'hide_search', label: 'Search bar', help: "Above the table", inverted: true},
+        {key: 'hide_model_index', label: 'Model numbers', help: "A title above the table of each model", inverted: true},
+        {key: 'hide_sort_buttons', label: 'Sort buttons', help: "In the first row: they add an ingredient that sorts", inverted: true},
+    ];
 </script>
 
 <Operation {id} {operation} {options} {index} {default_extra_options} {add_to_recipe} {keybinding}>
-    <InputGroup>
-        <InputGroupText>UI Elements</InputGroupText>
-        <Button outline={options.hide_search} onclick={() => { options.hide_search = !options.hide_search; edit(); }}>Search</Button>
-        <Button outline={options.hide_model_index} onclick={() => { options.hide_model_index = !options.hide_model_index; edit(); }}>Model Index</Button>
-        <Button outline={options.hide_sort_buttons} onclick={() => { options.hide_sort_buttons = !options.hide_sort_buttons; edit(); }}>Sort Buttons</Button>
-    </InputGroup>
+    <Options {id} bind:options defaults={default_extra_options} {fields} onedit={edit} />
     {#snippet output()}
         <div >
             {#if !options.hide_search}

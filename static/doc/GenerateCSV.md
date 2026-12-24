@@ -20,8 +20,8 @@ It then organizes these values into a grid and generates a CSV string.
 #### Configuration
 
 *   **Separator:** Choose between `TAB` (the default), `COMMA`, `SPACE`, or a custom character (like `;`).
-*   **Encode Predicate:** The resulting CSV string is Base64-encoded and wrapped in this predicate (default: `__base64__`).
-*   **Echo Input:** If true (default false), the `__cell__` facts are kept in the output model; otherwise, they are removed. The other facts of the model are always kept, and the newly generated Base64 fact is added.
+*   **Predicate for the CSV:** The resulting CSV string is Base64-encoded and wrapped in this predicate (default: `__base64__`).
+*   **Keep the input:** If true (default false), the `__cell__` facts are kept in the output model; otherwise, they are removed. The other facts of the model are always kept, and the newly generated Base64 fact is added.
 
 #### Example
 

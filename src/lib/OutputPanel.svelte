@@ -1,7 +1,6 @@
 <script>
-    import CodeMirror from "$lib/CodeMirror.svelte";
+    import ModelsView from "$lib/ModelsView.svelte";
     import {Button, Card, CardBody, CardHeader, CardTitle} from "$lib/ui";
-    import {AutoHideBadge} from "dumbo-svelte";
     import Popover from "$lib/Popover.svelte";
     import {Utils} from "$lib/utils";
     import {consts} from "$lib/consts";
@@ -60,9 +59,8 @@
     {/if}
     {/if}
     <CardBody class="p-0">
-        {#if !plain}<AutoHideBadge color="warning">readonly</AutoHideBadge>{/if}
         <div data-testid="OutputPanel-textarea">
-            <CodeMirror label="Output" bind:value={text_value} readonly placeholder="NO MODELS" lineWrapping={true} />
+            <ModelsView models={value} open_first={3} decode={ui.decode_output} text={text_value} />
             <pre class="d-test">{text_value}</pre>
         </div>
     </CardBody>

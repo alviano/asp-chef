@@ -71,8 +71,10 @@
     const flipDurationMs = 300;
     async function handleDndConsider(e) {
         items = e.detail.items;
+        document.body.classList.add('dragging');
     }
     async function handleDndFinalize(e) {
+        document.body.classList.remove('dragging');
         for (let index = 0; index < $recipe.length; index++) {
             if ($recipe[index]?.id !== e.detail.items[index]?.id) {
                 Recipe.invalidate_cached_output(index);
@@ -107,7 +109,7 @@
         {#if small_bars && items.length > 0 && items[0].operation !== INTERCEPTOR}
             <div class="recipe-start"><IngredientGap index={-1} /></div>
         {/if}
-        <section id="recipe_ingredients" style="padding-bottom: {output && ui.output_after === undefined ? 0 : '20em'};" {@attach fromAction(dndzone, () => ({items, dragDisabled, flipDurationMs}))} onconsider={handleDndConsider} onfinalize={handleDndFinalize}>
+        <section id="recipe_ingredients" style="padding-bottom: {output && ui.output_after === undefined ? 0 : '20em'};" {@attach fromAction(dndzone, () => ({items, dragDisabled, flipDurationMs, useCursorForDetection: true}))} onconsider={handleDndConsider} onfinalize={handleDndFinalize}>
             {#each items as item, index (item.id)}
                 <div animate:flip="{{duration: flipDurationMs}}"
                      class={['ingredient-item', ui.show_ingredient_headers && !item.options.hide_header && 'ingredient-place']}>

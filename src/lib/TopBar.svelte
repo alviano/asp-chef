@@ -192,7 +192,7 @@
             {label: 'Open a link safely', icon: 'envelope-open', key: 'S', onclick: shortcuts.S,
                 help: 'Load a recipe from a link without baking it.'},
             reload_entry,
-            {label: FIND, icon: 'search', onclick: () => { ui.palette = {}; }},
+            {label: FIND, icon: 'search', onclick: () => { ui.palette = {commands: true}; }},
         ]},
         {title: 'Show', entries: [
             {label: 'Operations', key: 'ArrowLeft', checked: show_operations, onclick: () => { show_operations = !show_operations; }},

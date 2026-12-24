@@ -93,6 +93,7 @@ export function start_drag(panel: Panel, event: PointerEvent) {
         y = event.clientY;
         if (drag.panel === undefined) {
             drag.panel = panel;
+            document.body.classList.add('dragging');
             follow();
         }
     };
@@ -106,6 +107,7 @@ export function start_drag(panel: Panel, event: PointerEvent) {
             drop_at(panel, position_at(y));
         }
         drag.panel = undefined;
+        document.body.classList.remove('dragging');
     };
     const escape = (event: KeyboardEvent) => {
         if (event.key === 'Escape') {

@@ -14,6 +14,11 @@ export function insertion_index(recipe: Ingredient[], index?: number): number {
     return index ?? (interceptor === -1 ? recipe.length : interceptor);
 }
 
+/** The place above the ingredient that is before `index` (for the start of the recipe: after the first one). */
+export function other_side(index: number): number {
+    return index === 0 ? 1 : index - 1;
+}
+
 /** E.g., "after #1. Search Models": where an ingredient added at `index` goes. */
 export function describe_place(recipe: Ingredient[], index: number): string {
     if (index === 0) {

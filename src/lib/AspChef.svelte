@@ -33,11 +33,16 @@
     let process_timeout = $state(null);
     let processing = $state(false);
 
+    let update_url_counter = 0;
     async function update_url(recipe_input, encode_input, decode_output) {
         if (recipe_unsubscribe === null) {
             return;
         }
-        await Utils.delay(consts.UPDATE_URL_DELAY)
+        const id = ++update_url_counter;
+        await Utils.delay(consts.UPDATE_URL_DELAY);
+        if (id !== update_url_counter) {
+            return;     // the last change writes the link, with all of them
+        }
         location.hash = Recipe.serialize(recipe_input, {
             name: ui.recipe_name,
             encode_input,
@@ -105,7 +110,7 @@
                 process_timeout = null;
                 processing = false;
             }
-        }, first_run ? 0 : settings.baking_delay);
+        }, first_run ? 0 : Recipe.is_quick() ? Math.min(settings.baking_delay, consts.QUICK_BAKING_DELAY) : settings.baking_delay);
     }
 
     let recipe_unsubscribe = null;
@@ -258,7 +263,8 @@
         setTimeout(() => load_markdown(), 0);
         recipe_unsubscribe = recipe.subscribe(async (the_recipe) => {
             follow_recipe(the_recipe);
-            await update_url(ui.recipe_input, ui.encode_input, ui.decode_output);
+            void update_url(ui.recipe_input, ui.encode_input, ui.decode_output);
+            await null;     // the first call comes before `recipe_unsubscribe` is set
             await delayed_process(ui.recipe_input, ui.encode_input, ui.decode_output, ui.pause_baking);
         });
     }

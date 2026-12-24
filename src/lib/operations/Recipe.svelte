@@ -84,7 +84,7 @@
                 stores.set(ingredient.id, Recipe.id_of_ingredient(index + ingredient_index + 1));
             } else if (ingredient.operation === 'Restore') {
                 const the_options = JSON.parse(JSON.stringify(ingredient.options));
-                the_options.store = stores.get(ingredient.options.store);
+                the_options.store = stores.get(ingredient.options.store) ?? ingredient.options.store;
                 Recipe.edit_operation(id, index + ingredient_index + 1, the_options);
             }
         }

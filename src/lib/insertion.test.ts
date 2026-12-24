@@ -1,4 +1,4 @@
-import {describe_place, insertion_index} from "./insertion";
+import {describe_place, other_side, insertion_index} from "./insertion";
 import {first_sentence, search} from "./palette";
 
 const recipe = (...operations: string[]) => operations.map((operation, index) => ({id: String(index), operation, options: {}}));
@@ -38,4 +38,8 @@ describe('the search of operations', () => {
         expect(first_sentence('Decodes `__base64__` and `__x__`.')).toBe('Decodes __base64__ and __x__');
         expect(first_sentence('')).toBe('');
     });
+});
+
+test("the other side of an ingredient", () => {
+    expect([0, 1, 3].map(other_side)).toEqual([1, 0, 2]);
 });

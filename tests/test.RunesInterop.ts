@@ -1,5 +1,5 @@
 import {expect, test} from '@playwright/test';
-import {TestRecipe} from "./utils.js";
+import {open_options, TestRecipe} from "./utils.js";
 
 /*
  * Behaviors at risk while operations are migrated from legacy Svelte syntax to runes:
@@ -19,7 +19,9 @@ test.describe("Runes interop", () => {
         const ingredient = await recipe.ingredient('Output');
         const container = ingredient.getByTestId('Output-textarea');
         await expect(container).toHaveCSS('height', '200px');
-        await ingredient.getByRole('spinbutton').fill('300');
+        for (let i = 0; i < 5; i++) {
+            await ingredient.getByTestId('HeightGrip').press('ArrowDown');
+        }
         await expect(container).toHaveCSS('height', '300px');
     });
 
@@ -34,9 +36,9 @@ test.describe("Runes interop", () => {
 
     test("toggling the edit controls from the header hides the controls but not the output", async () => {
         const ingredient = await recipe.ingredient('Output');
-        await expect(ingredient.getByRole('spinbutton')).toBeVisible();
+        await expect(ingredient.getByTestId('HeightGrip')).toBeVisible();
         await choose(ingredient, 'readonly');
-        await expect(ingredient.getByRole('spinbutton')).toHaveCount(0);
+        await expect(ingredient.getByTestId('HeightGrip')).toHaveCount(0);
         await expect(ingredient.getByTestId('Output-textarea')).toBeVisible();
     });
 
@@ -71,15 +73,16 @@ test.describe("Runes interop", () => {
     test("options edited in an operation drive its own UI and survive re-rendering (Set Optimization Strategy)", async ({ page }) => {
         const ingredient = await recipe.ingredient('Set Optimization Strategy');
         const algorithm = ingredient.getByRole('combobox').first();
-        await expect(ingredient.getByText('Shrinking')).toBeVisible();
+        await open_options(ingredient);
+        await expect(ingredient.getByText('Shrinking', { exact: true })).toBeVisible();
         await algorithm.selectOption('bb,lin');
-        await expect(ingredient.getByText('Shrinking')).toHaveCount(0);
+        await expect(ingredient.getByText('Shrinking', { exact: true })).toHaveCount(0);
         await page.getByTestId('InputPanel-textarea').getByRole('textbox').fill('a.');   // re-bakes the recipe
         await recipe.complete_baking();
         await expect(algorithm).toHaveValue('bb,lin');
-        await expect(ingredient.getByText('Shrinking')).toHaveCount(0);
+        await expect(ingredient.getByText('Shrinking', { exact: true })).toHaveCount(0);
         await algorithm.selectOption('usc,oll');
-        await expect(ingredient.getByText('Shrinking')).toBeVisible();
+        await expect(ingredient.getByText('Shrinking', { exact: true })).toBeVisible();
         await ingredient.getByRole('checkbox').nth(1).check();
         await expect(ingredient.getByRole('checkbox').nth(1)).toBeChecked();
     });

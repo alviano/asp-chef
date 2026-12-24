@@ -5,6 +5,8 @@
     import ModelsPeek from "$lib/ModelsPeek.svelte";
     import {Recipe} from "$lib/recipe";
     import {ui} from "$lib/state.svelte";
+    import {SHORTCUT} from "$lib/shortcut";
+    import {RESTORE, STORE, store_above, store_name} from "$lib/stored";
     import {recipe} from "$lib/stores";
     import {Icon} from "$lib/ui";
 
@@ -13,13 +15,19 @@
     const place = $derived(index === -1 ? 'at the start' : `after #${index + 1}`);
 
     // If the recipe stops after the ingredient at `index`, that line is below: what is added here is above it.
-    async function add_interceptor() {
+    async function add_here(operation: string, options: Record<string, any>) {
         const previous = $recipe[index]?.id;
-        const id = await Recipe.add_operation(INTERCEPTOR, Recipe.common_default_options(), index + 1);
+        const id = await Recipe.add_operation(operation, options, index + 1);
         if (previous !== undefined) {
             Recipe.move_stop(previous, id);
         }
     }
+
+    const add_interceptor = () => add_here(INTERCEPTOR, Recipe.common_default_options());
+    const add_store = () => add_here(STORE, Recipe.operation_default_options(STORE));
+
+    const store = $derived(store_above($recipe, index + 1));
+    const add_restore = () => add_here(RESTORE, {...Recipe.operation_default_options(RESTORE), store: $recipe[store].id, echo: true});
 
     function swap() {
         const [first, second] = [$recipe[index], $recipe[index + 1]];
@@ -35,13 +43,23 @@
         <ModelCount {index} bind:open />
     {/if}
     <span class="gap-buttons">
-        <button type="button" class="gap-add" title="Add an ingredient here" aria-label="Add an ingredient {place}"
+        <button type="button" class="gap-add" title="Add an ingredient here ({SHORTCUT} adds after the ingredient in use, twice: above it)" aria-label="Add an ingredient {place}"
                 onclick={() => { ui.palette = {index: index + 1}; }}>
             <Icon name="plus-lg" />
         </button>
         {#if index !== -1 && index + 1 < $recipe.length}
             <button type="button" title="Swap these two ingredients" aria-label="Swap #{index + 1} and #{index + 2}" onclick={swap}>
                 <Icon name="arrow-down-up" />
+            </button>
+        {/if}
+        <button type="button" class="gap-add" title="Store the models here, to use them again below" aria-label="Store the models {place}"
+                onclick={add_store} data-testid="IngredientGap-store">
+            <Icon name="bookmark-plus" />
+        </button>
+        {#if store !== -1}
+            <button type="button" class="gap-add" title="Restore here the models of {store_name($recipe, store)}: they are added to those of this place"
+                    aria-label="Restore the models of #{store + 1} {place}" onclick={add_restore} data-testid="IngredientGap-restore">
+                <Icon name="reply" />
             </button>
         {/if}
         <button type="button" class="gap-add" title="New ingredients go here, from now on" aria-label="New ingredients go {place}"
@@ -99,6 +117,7 @@
 
     @media (hover: hover) {
         .gap-buttons {
+            isolation: isolate;     /* showing them while the recipe scrolls costs less */
             opacity: 0;
         }
 

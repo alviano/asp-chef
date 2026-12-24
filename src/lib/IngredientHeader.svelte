@@ -184,6 +184,7 @@
     /* seen when the pointer (or the focus) is in the ingredient; always on touch screens */
     @media (hover: hover) {
         .ingredient-hover-actions {
+            isolation: isolate;     /* showing them while the recipe scrolls costs less */
             opacity: 0;
         }
 

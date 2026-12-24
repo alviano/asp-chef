@@ -21,6 +21,8 @@ export const consts = {
   BAKING_DELAY_MAX_VALUE: 10_000,
   BAKING_DELAY_DEFAULT_VALUE: 1_000,
   UPDATE_URL_DELAY: 50,
+  QUICK_BAKING_TIME: 300,      // ms: the recipes that take less run almost at once after a change
+  QUICK_BAKING_DELAY: 200,
   HACK_MD_DOMAIN: "https://hackmd.io",
   GITHUB_DOMAIN: "https://github.com",
   GITHUB_API_DOMAIN: "https://api.github.com",

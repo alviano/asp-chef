@@ -1,5 +1,7 @@
 <script lang="ts">
     // Where the recipe stops, if that place is out of view: a button at the top or at the bottom of the recipe that goes there.
+    import {follow_page} from "$lib/follow";
+    import {pill_top} from "$lib/pills";
     import {Icon} from "$lib/ui";
 
     let {index}: {index: number} = $props();   // of the ingredient that stops the recipe
@@ -19,25 +21,14 @@
         }
         const above = target.bottom <= column.top + 8;
         const left = column.left + column.width / 2;
-        let top = above ? column.top + 8 : column.bottom - 44;
-        // in a narrow window, next to the button of the interceptor there is no room
-        const other = document.querySelector('[data-testid="Interceptor-go"]')?.getBoundingClientRect();
-        if (other && pill && Math.abs(other.top - top) < 8 && other.right + 8 > left - pill.offsetWidth / 2) {
-            top += above ? 40 : -40;
-        }
+        const width = pill?.offsetWidth ?? 0;
+        const top = pill_top('RecipePanel-stop-go', column, above, left - width / 2, width);
         if (position?.left !== left || position.top !== top || position.above !== above) {
             position = {left, top, above};
         }
     }
 
-    // before each frame, as in InterceptorWire
-    $effect(() => {
-        let frame = requestAnimationFrame(function follow() {
-            place();
-            frame = requestAnimationFrame(follow);
-        });
-        return () => cancelAnimationFrame(frame);
-    });
+    $effect(() => follow_page(place));
 </script>
 
 {#if position}

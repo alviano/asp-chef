@@ -29,7 +29,7 @@ test.describe("Places of Input and Output", () => {
     }
 
     const item = (page, index: number) => page.locator('#recipe_ingredients > *').nth(index);
-    const text = (page, panel: 'Input' | 'Output') => page.getByTestId(`${panel}Panel`).locator('.cm-content');
+    const text = (page, panel: 'Input' | 'Output') => page.getByTestId(`${panel}Panel`).locator(panel === 'Input' ? '.cm-content' : '.atoms');
 
     async function drag(page, grip, y: number) {
         const box = await grip.boundingBox();
@@ -62,7 +62,7 @@ test.describe("Places of Input and Output", () => {
         await page.getByRole('button', { name: 'Recipe menu' }).click();
         await expect(page.getByRole('menuitemcheckbox', { name: 'Output', exact: true })).toHaveAttribute('aria-checked', 'false');
         await page.getByRole('menuitemcheckbox', { name: 'Output', exact: true }).click();
-        await expect(text(page, 'Output')).toHaveText('a.b.', { timeout: 15000 });
+        await expect(text(page, 'Output')).toHaveText('a. b.', { timeout: 15000 });
         await choose(page, 'Input', 'At the side');
         await expect(page.locator('.io-column').getByTestId('InputPanel')).toBeVisible();
     });
@@ -112,9 +112,38 @@ test.describe("Places of Input and Output", () => {
         }
     });
 
+    test("a line out of view has a button that goes there", async ({ page }) => {
+        const nops = Array.from({ length: 30 }, (_, i) => nop(`${i + 1}`));
+        await open(page, { recipe: nops, input_after: 29, output_after: 30 });
+        const input = page.getByTestId('Place-input-go'), output = page.getByTestId('Place-output-go');
+        await expect(input).toHaveText('Input is after #29');
+        await expect(output).toHaveText('Output is after #30');
+        await expect.poll(async () => Math.abs((await input.boundingBox()).y - (await output.boundingBox()).y)).toBeGreaterThan(30);
+        await input.click();
+        await expect(page.getByTestId('PlaceLine-input')).toBeInViewport();
+        await expect(input).toHaveCount(0);
+    });
+
+    test("the pointer is a closed hand while something is dragged", async ({ page }) => {
+        await open(page, { input_after: 1 });
+        await expect(text(page, 'Output')).toHaveText('a. b.', { timeout: 15000 });     // nothing moves any more
+        const cursor = (x: number, y: number) => page.evaluate(([x, y]) => getComputedStyle(document.elementFromPoint(x, y)).cursor, [x, y]);
+        for (const grip of [page.getByRole('button', { name: 'Move Input' }), page.locator('.ingredient-header .drag').first()]) {
+            await grip.hover();     // waits until it is still
+            const box = await grip.boundingBox();
+            const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+            expect(await cursor(x, y)).toBe('grab');
+            await page.mouse.down();
+            await page.mouse.move(x, y + 15, { steps: 5 });
+            await expect.poll(() => cursor(x, y + 15)).toBe('grabbing');
+            await page.mouse.up();
+            await expect(page.locator('body')).not.toHaveClass(/dragging/);
+        }
+    });
+
     test("in the recipe, the panels are dragged; the data does not change", async ({ page }) => {
         await open(page, { input_place: 'recipe', output_place: 'recipe' });
-        await expect(text(page, 'Output')).toHaveText('a.b.', { timeout: 15000 });
+        await expect(text(page, 'Output')).toHaveText('a. b.', { timeout: 15000 });
         await drag(page, page.getByRole('button', { name: 'Move Input' }), await middle(item(page, 1)) + 5);
         await expect(item(page, 1).getByTestId('InputPanel')).toBeVisible();
         await expect(text(page, 'Input')).toHaveText('a.');
