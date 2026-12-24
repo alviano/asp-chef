@@ -54,6 +54,16 @@ export class Recipe {
     // components of operations, loaded when first needed (operation_component, load_operation_component)
     private static _component_loaders = new Map<string, () => Promise<OperationComponent>>();
 
+    // how long each ingredient took, by id: Infinity if it did not finish (e.g., it was stopped by a change)
+    private static durations = new Map<string, number>();
+
+    /** Whether what has to be computed again took a short time in the last run: there is no need to wait for more changes. */
+    static is_quick(): boolean {
+        const time = (this.recipe as Ingredient[]).reduce((sum, {id, options}, index) =>
+            sum + (options.apply && this.cached_output[index] === undefined ? this.durations.get(id) ?? 0 : 0), 0);
+        return time < consts.QUICK_BAKING_TIME;
+    }
+
     private static get recipe() {
         return get(recipe);
     }
@@ -741,6 +751,10 @@ export class Recipe {
             this.pending_views.delete(id);  // removed ingredients
         }
         ui.processing_index = -1;
+        for (const id of [...this.durations.keys()].filter(id => !ids.has(id))) {
+            this.durations.delete(id);
+        }
+        let start = 0;
         try {
             return await run_recipe(this.recipe, input, encode_input, {
                 clingo: Utils,
@@ -751,13 +765,19 @@ export class Recipe {
                     cached_output: (index, ingredient) => this.uncachable_operations_types.has(ingredient.operation) ?
                         undefined : this.cached_output[index],
                     computing: (index, ingredient) => {
+                        start = performance.now();
+                        this.durations.set(ingredient.id, Infinity);
                         this.set_errors_at_index(index, undefined);
                         if (ingredient.options.apply) {
                             this.cached_output[index + 1] = undefined;
                             ui.outputs[index + 1] = undefined;
                         }
                     },
-                    computed: (index, _ingredient, output) => {
+                    computed: (index, ingredient, output) => {
+                        if (this.aborted) {
+                            return;     // it was stopped: its output is an error, or partial
+                        }
+                        this.durations.set(ingredient.id, performance.now() - start);
                         if (index < this.stale_from) {
                             this.cached_output[index] = output;
                             ui.outputs[index] = {models: output.length};

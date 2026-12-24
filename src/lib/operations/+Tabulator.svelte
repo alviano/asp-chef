@@ -9,7 +9,7 @@
     import XLSX from "xlsx";
     import jsPDF from "jspdf";
     import {applyPlugin} from "jspdf-autotable";
-    import {view_errors} from "$lib/view_errors";
+    import {view_errors} from "$lib/view_errors.svelte";
 
     let {
         part,

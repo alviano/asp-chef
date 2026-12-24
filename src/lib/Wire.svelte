@@ -1,6 +1,7 @@
 <script lang="ts">
     // A dashed line from something beside the recipe to a line in the recipe, in the space between the columns: it never goes
     // over the ingredients. If the line in the recipe is out of view, it ends in a button that goes there (or just ends).
+    import {follow_page} from "$lib/follow";
     import {pill_top} from "$lib/pills";
     import {Icon} from "$lib/ui";
 
@@ -60,15 +61,9 @@
         }
     }
 
-    // Many things move it (scrolling, sizes, animations, dragging, the pointer): it is placed again before each frame.
+    // Many things move it (scrolling, sizes, animations, dragging, the pointer).
     // Not with a ResizeObserver: those of the ingredients change the sizes, and the browser reports a loop.
-    $effect(() => {
-        let frame = requestAnimationFrame(function follow() {
-            place();
-            frame = requestAnimationFrame(follow);
-        });
-        return () => cancelAnimationFrame(frame);
-    });
+    $effect(() => follow_page(place));
 </script>
 
 {#if path}

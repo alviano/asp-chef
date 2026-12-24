@@ -10,7 +10,7 @@
     import {go_to_ingredient} from "$lib/go_to";
     import {Recipe} from "$lib/recipe";
     import {ui} from "$lib/state.svelte";
-    import {STORE} from "$lib/stored";
+    import {STORE, store_name} from "$lib/stored";
     import {recipe} from "$lib/stores";
     import {Button} from "$lib/ui";
     import Operation from "$lib/Operation.svelte";
@@ -34,7 +34,7 @@
         }
         const models = ui.outputs[position]?.models;
         const note = position > index ? 'below' : !options.apply ? 'skipped' : models === undefined ? '' : `${models} ${models === 1 ? 'model' : 'models'}`;
-        return [{id, position, usable: position < index && options.apply, text: `#${position + 1}. Store${note && ` (${note})`}`}];
+        return [{id, position, usable: position < index && options.apply, text: `${store_name($recipe, position)}${note && ` (${note})`}`}];
     }));
     const chosen = $derived(stores.find(store => store.id === options.store));
 
@@ -61,7 +61,7 @@
     <Options {id} bind:options defaults={default_extra_options} {fields} onedit={edit} />
     {#if chosen?.position > index}
         <div class="px-3 pb-2">
-            <Button size="sm" onclick={move_below} data-testid="Restore-move">Move this ingredient below #{chosen.position + 1}. Store</Button>
+            <Button size="sm" onclick={move_below} data-testid="Restore-move">Move this ingredient below {store_name($recipe, chosen.position)}</Button>
         </div>
     {/if}
 </Operation>

@@ -6,7 +6,7 @@
     import {Recipe} from "$lib/recipe";
     import {ui} from "$lib/state.svelte";
     import {SHORTCUT} from "$lib/shortcut";
-    import {RESTORE, STORE, store_above} from "$lib/stored";
+    import {RESTORE, STORE, store_above, store_name} from "$lib/stored";
     import {recipe} from "$lib/stores";
     import {Icon} from "$lib/ui";
 
@@ -57,7 +57,7 @@
             <Icon name="bookmark-plus" />
         </button>
         {#if store !== -1}
-            <button type="button" class="gap-add" title="Restore here the models of #{store + 1}. Store: they are added to those of this place"
+            <button type="button" class="gap-add" title="Restore here the models of {store_name($recipe, store)}: they are added to those of this place"
                     aria-label="Restore the models of #{store + 1} {place}" onclick={add_restore} data-testid="IngredientGap-restore">
                 <Icon name="reply" />
             </button>
@@ -117,6 +117,7 @@
 
     @media (hover: hover) {
         .gap-buttons {
+            isolation: isolate;     /* showing them while the recipe scrolls costs less */
             opacity: 0;
         }
 

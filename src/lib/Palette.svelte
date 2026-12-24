@@ -231,8 +231,6 @@
         max-height: 55vh;
         padding: 0.5rem;
         overflow-y: auto;
-        scrollbar-width: thin;
-        scrollbar-color: var(--color-placeholder) transparent;
     }
 
     .palette-title {

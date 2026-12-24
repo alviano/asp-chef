@@ -10,6 +10,8 @@ This operation acts as a "named checkpoint" in your recipe, allowing you to save
 
 When the recipe execution reaches a **Store** ingredient, it takes the current set of models and saves them in a global memory map using the ingredient's unique **ID**. The ID is assigned automatically and cannot be chosen; **Copy ID** is for recipes written by hand.
 
+The **Name** is optional: **Restore** shows it in its list, in place of "Store".
+
 #### Usage Scenario: Branching and Merging
 
 1.  **Store**: Save the results of an initial computation (the bookmark between two ingredients adds a **Store** there).

@@ -30,6 +30,8 @@ test.describe("Buttons of Store and Restore", () => {
         const store = await recipe.store();
         await store.getByTestId('Store-add').click();
         await expect(page.getByTestId('Restore-store').locator('option:checked')).toContainText('#1. Store');
+        await store.getByTestId('Store-name').fill('initial facts');
+        await expect(page.getByTestId('Restore-store').locator('option:checked')).toHaveText('#1. initial facts (1 model)');
         await recipe.store();
         await recipe.ingredient('Restore');
         await expect(page.getByTestId('Restore-store').last().locator('option:checked')).toContainText('#3. Store');

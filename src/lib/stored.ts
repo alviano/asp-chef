@@ -9,6 +9,12 @@ export function store_above(ingredients: Ingredient[], index: number): number {
     return ingredients.slice(0, index).findLastIndex(({operation, options}) => operation === STORE && options.apply);
 }
 
+/** How the ingredient at `position` is called: "#1. Store", or "#1. initial facts" if it has a name. */
+export function store_name(ingredients: Ingredient[], position: number): string {
+    const {operation, options} = ingredients[position];
+    return `#${position + 1}. ${(operation === STORE && `${options.name ?? ''}`.trim()) || operation}`;
+}
+
 /** The positions of the ingredients that restore the models of the Store with this id. */
 export function restores_of(ingredients: Ingredient[], id: string): number[] {
     return ingredients.flatMap(({operation, options}, index) => operation === RESTORE && options.store === id ? [index] : []);
@@ -27,7 +33,7 @@ export function restore_problem(ingredients: Ingredient[], index: number, store:
     if (position === -1) {
         return "The Store of these models is not in the recipe.";
     }
-    const name = `#${position + 1}. ${ingredients[position].operation}`;
+    const name = store_name(ingredients, position);
     if (position > index) {
         return `${name} must be above this ingredient.`;
     }

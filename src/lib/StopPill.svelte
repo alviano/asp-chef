@@ -1,5 +1,6 @@
 <script lang="ts">
     // Where the recipe stops, if that place is out of view: a button at the top or at the bottom of the recipe that goes there.
+    import {follow_page} from "$lib/follow";
     import {pill_top} from "$lib/pills";
     import {Icon} from "$lib/ui";
 
@@ -27,14 +28,7 @@
         }
     }
 
-    // before each frame, as in InterceptorWire
-    $effect(() => {
-        let frame = requestAnimationFrame(function follow() {
-            place();
-            frame = requestAnimationFrame(follow);
-        });
-        return () => cancelAnimationFrame(frame);
-    });
+    $effect(() => follow_page(place));
 </script>
 
 {#if position}

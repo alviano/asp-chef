@@ -62,6 +62,7 @@
   --color-link: #4c6b20;
   --color-link-hover: #2f4512;
   --color-code: #a3195b;
+  --color-scrollbar: #cbc8bf;
   --color-variable: #6b3fa0;          /* of ASP programs */
   --color-hover: #efede8;
   --color-on: #e9efdf;                /* what is active (green), and the tints of messages */
@@ -127,25 +128,49 @@ pre.scroll div:has(button:first-child) {
   display: none;
 }
 
-/* width */
-::-webkit-scrollbar {
-  width: 10px;
+/*
+  Scrollbars: a thin rounded line, without track and arrows; darker and thicker under the pointer.
+  Chrome ignores ::-webkit-scrollbar where scrollbar-color or scrollbar-width are set, also inherited (daisyUI sets
+  the color on :root): they are for the browsers without ::-webkit-scrollbar (Firefox).
+*/
+@supports selector(::-webkit-scrollbar) {
+  *, ::before, ::after, :root:root {
+    scrollbar-color: auto;
+    scrollbar-width: auto;
+  }
 }
 
-/* Track */
-::-webkit-scrollbar-track {
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-scrollbar) transparent;
+  }
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner {
   background: transparent;
 }
 
-/* Handle */
-::-webkit-scrollbar-thumb {
-  background: var(--color-field);
-  border-radius: 5px;
+::-webkit-scrollbar-button {
+  display: none;
 }
 
-/* Handle on hover */
-::-webkit-scrollbar-thumb:hover {
-  background: var(--color-secondary);
+/* the transparent border makes it thinner than the space where it can be grabbed */
+::-webkit-scrollbar-thumb {
+  min-height: 2rem;
+  background: var(--color-scrollbar) padding-box;
+  border: 3px solid transparent;
+  border-radius: 99px;
+}
+
+::-webkit-scrollbar-thumb:hover, ::-webkit-scrollbar-thumb:active {
+  background-color: var(--color-placeholder);
+  border-width: 2px;
 }
 
 .inputButton{
