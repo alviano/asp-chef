@@ -42,6 +42,7 @@
   const open = $derived(ui.show_help && (isOpen ?? active) && target !== null);
 
   const GAP = 8;
+  const PAUSE = 250;
 
   function place() {
     if (!target || !box) {
@@ -99,16 +100,20 @@
     if (!element) {
       return;
     }
+    // not at once: the pointer goes over many elements while it moves
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    const show_soon = () => { timeout = setTimeout(show, PAUSE); };
     const show = () => active = true;
-    const hide = () => active = false;
+    const hide = () => { clearTimeout(timeout); active = false; };
     const toggle = () => active = !active;
-    const events: [string, () => void][] = trigger === 'hover' ? [['mouseenter', show], ['mouseleave', hide]]
+    const events: [string, () => void][] = trigger === 'hover' ? [['mouseenter', show_soon], ['mouseleave', hide]]
         : trigger === 'focus' ? [['focusin', show], ['focusout', hide]]
         : [['click', toggle]];
     for (const [event, handler] of events) {
       element.addEventListener(event, handler);
     }
     return () => {
+      clearTimeout(timeout);
       for (const [event, handler] of events) {
         element.removeEventListener(event, handler);
       }
