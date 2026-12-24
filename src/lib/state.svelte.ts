@@ -1,6 +1,7 @@
 // Application state shared by components and modules, as runes.
 // The recipe itself is in the `recipe` store of `$lib/stores`: it is replaced as a whole, and must not be proxied
 // (its options are sent to web workers).
+import type {Place} from "$lib/view";
 import {browser} from '$app/env';
 import {consts} from '$lib/consts';
 import {v4 as uuidv4} from 'uuid';
@@ -10,6 +11,8 @@ export const ui = $state({
     pause_baking: false,
     show_ingredient_details: true,
     show_ingredient_headers: true,
+    input_place: 'side' as Place,
+    output_place: 'side' as Place,
     show_help: true,
     readonly_ingredients: false,
     drag_disabled: true,

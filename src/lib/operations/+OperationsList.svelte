@@ -11,7 +11,7 @@
     import RecipeOperation from "$lib/operations/Recipe.svelte";
     import Operation from "$lib/Operation.svelte";
     import AddOperation from "$lib/AddOperation.svelte";
-    import {describe_place, interceptor_index} from "$lib/insertion";
+    import {interceptor_index} from "$lib/insertion";
     import {ui} from "$lib/state.svelte";
     import {recipe} from "$lib/stores";
 
@@ -24,6 +24,7 @@
     /** @type {Props} */
     let { index, style = '' } = $props();
 
+    let list = $state();
     let filter = $state('');
     let filter_focused = $state(false);
     let operations = $state.raw([]);  // names of operations (their components are loaded when added)
@@ -40,6 +41,9 @@
 
     async function load_operations(filter) {
         operations = Recipe.operations(filter);
+        if (list) {
+            list.scrollTop = 0;     // from the first one found
+        }
     }
 
     async function add_operation(component_index) {
@@ -131,11 +135,8 @@
 {#if index === undefined && !filter && !filter_focused}
     <button type="button" class="operations-shortcut" title="Find an operation or a command" onclick={() => { ui.palette = {}; }}>{shortcut}</button>
 {/if}
-{#if interceptor !== -1}
-    <div class="operations-place" data-testid="OperationsPanel-place">Goes {describe_place($recipe, interceptor)}</div>
-{/if}
 </div>
-<div class="operations-list" {style}>
+<div class="operations-list" {style} bind:this={list}>
     {#each operations as operation, number (operation)}
         {#if Recipe.is_remote_javascript_operation(operation)}
             <Javascript id={undefined} options={undefined} {index} add_to_recipe={undefined}

@@ -1,4 +1,5 @@
 import {INTERCEPTOR} from "$lib/insertion";
+import {decode_places, encode_places, type Place, type View} from "$lib/view";
 import {get} from "svelte/store";
 import {type Component, tick} from "svelte";
 import {Utils} from "$lib/utils";
@@ -485,13 +486,15 @@ export class Recipe {
         };
     }
 
-    static serialize(input: string, {
+    /** The recipe as in the part of a link after `#`. */
+    private static encode(input: string, {
         name = '',
         encode_input = false,
         decode_output = false,
         show_help = true,
         show_operations = true,
-        show_io_panel = true,
+        input_place = 'side' as Place,
+        output_place = 'side' as Place,
         show_ingredient_details = true,
         readonly_ingredients = false,
         show_ingredient_headers = true,
@@ -504,15 +507,32 @@ export class Recipe {
             decode_output,
             show_help,
             show_operations,
-            show_io_panel,
+            ...encode_places(input_place, output_place),
             show_ingredient_details,
             readonly_ingredients,
             show_ingredient_headers,
             pause_baking,
             recipe: this.recipe,
         };
-        this.last_serialization = encode_recipe_json(json).slice(0, -1) + '%21';
+        return encode_recipe_json(json).slice(0, -1) + '%21';
+    }
+
+    static serialize(...args: Parameters<typeof this.encode>) {
+        this.last_serialization = this.encode(...args);
         return this.last_serialization;
+    }
+
+    /** A link to the recipe shown in another way: the current link (and what the user sees) does not change. */
+    static link_with_view(view: Partial<View>) {
+        const res = new URL(location.toString());
+        res.hash = this.encode(ui.recipe_input, {
+            name: ui.recipe_name,
+            encode_input: ui.encode_input,
+            decode_output: ui.decode_output,
+            pause_baking: ui.pause_baking,
+            ...view,
+        });
+        return res.toString();
     }
 
     static deserialize(serialized_data: string) {
@@ -534,7 +554,7 @@ export class Recipe {
             decode_output: Boolean(json.decode_output),
             show_help: json.show_help !== false,
             show_operations: json.show_operations !== false,
-            show_io_panel: json.show_io_panel !== false,
+            ...decode_places(json),
             show_ingredient_details: json.show_ingredient_details !== false,
             readonly_ingredients: Boolean(json.readonly_ingredients),
             show_ingredient_headers: json.show_ingredient_headers !== false,
@@ -798,6 +818,11 @@ export class Recipe {
         if (operation === INTERCEPTOR) {
             if (interceptor_index !== -1) {
                 this.invalidate_cached_output(interceptor_index);
+                // the previous interceptor is removed: if the recipe stops there, it still does
+                const previous = the_recipe.findIndex((ingredient, _index) => ingredient.operation === INTERCEPTOR && _index !== index);
+                if (the_recipe[previous].options.stop && previous > 0) {
+                    the_recipe[previous - 1].options = {...the_recipe[previous - 1].options, stop: true};
+                }
             }
             recipe.set(the_recipe.filter((ingredient, _index) => ingredient.operation !== INTERCEPTOR || _index === index));
         } else {
@@ -914,6 +939,19 @@ export class Recipe {
     static toggle_stop_at_operation(index: number) {
         this.invalidate_cached_output(index);
         this._toggle_common_option(index, 'stop');
+    }
+
+    /** The recipe stops after `to` instead of after `from` (ids), if it stops there: e.g., `to` was added above that line. */
+    static move_stop(from: string, to: string) {
+        const the_recipe = this.recipe as Ingredient[];
+        const [index, other] = [from, to].map(id => the_recipe.findIndex(ingredient => ingredient.id === id));
+        if (index === -1 || other === -1 || !the_recipe[index].options.stop) {
+            return;
+        }
+        this.invalidate_cached_output(Math.min(index, other));
+        the_recipe[index].options = {...the_recipe[index].options, stop: false};
+        the_recipe[other].options = {...the_recipe[other].options, stop: true};
+        recipe.set(the_recipe);
     }
 
     static toggle_apply_operation(index: number) {

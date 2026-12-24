@@ -224,6 +224,67 @@ body [data-sonner-toaster][data-sonner-theme='light'] {
   height: 100%;
 }
 
+#recipe_panel_column {
+  position: relative;
+}
+
+.recipe-io {
+  padding: 0.625rem 0.75rem 0;
+}
+
+.recipe-io-end {
+  padding-bottom: 20em;
+}
+
+.recipe-io > .card {
+  overflow: hidden;
+  border: 1px solid var(--color-base-300);
+  border-radius: var(--radius-box);
+}
+
+.recipe-page .recipe-io {
+  padding-inline: 1rem;
+}
+
+/* pages can be read on a phone: one column, that scrolls as a whole */
+@media (max-width: 48rem) {
+  .app-page-view {
+    height: 100dvh;
+    overflow-y: auto;
+  }
+
+  .app-page-view .app-columns {
+    flex: none;
+    flex-direction: column;
+  }
+
+  .app-page-view .app-column {
+    min-width: 0 !important;
+    max-width: none !important;
+    width: 100%;
+    height: auto;
+    overflow: visible !important;
+  }
+
+  .app-page-view .io-column {
+    border-top: 1px solid var(--color-base-300);
+    border-left: none;
+  }
+
+  .app-page-view .io-column > div {
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  .app-page-view #recipe_ingredients {
+    padding-bottom: 1.5rem !important;
+  }
+
+  .app-page-view .recipe-io-end {
+    padding-bottom: 2rem;
+  }
+}
+
 .io-column {
   border-left: 1px solid var(--color-base-300);
 }
@@ -263,6 +324,10 @@ body [data-sonner-toaster][data-sonner-theme='light'] {
 
 .recipe-editable #recipe_ingredients {
   padding-top: 0.625rem;
+}
+
+.recipe-editable .recipe-start + #recipe_ingredients {
+  padding-top: 0;
 }
 
 #recipe_panel_column:not(.recipe-page) .ingredient-item:not(.ingredient-place) {
@@ -435,12 +500,22 @@ body [data-sonner-toaster][data-sonner-theme='light'] {
   pointer-events: none;
 }
 
-/* always visible: the list goes under it */
+/* the filter is always visible: only the list scrolls */
+.operations-column > .card, .operations-column .card-body {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
 .operations-column .operations-filter {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  background-color: var(--color-base-100);
+  flex: none;
+}
+
+.operations-column .operations-list {
+  flex: 1;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: scroll;
 }
 
 .operations-intercepted .input.input {
@@ -455,12 +530,6 @@ body [data-sonner-toaster][data-sonner-theme='light'] {
 .operations-intercepted + .operations-list .operation-button.btn.btn:is(:hover, :focus-visible) {
   color: var(--color-warning);
   background-color: var(--color-warning-soft);
-}
-
-.operations-place {
-  padding: 0.25rem 0.625rem 0;
-  font-size: 0.75rem;
-  color: var(--color-warning);
 }
 
 .operations-shortcut {

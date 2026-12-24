@@ -4,10 +4,18 @@
     import ModelsPeek from "$lib/ModelsPeek.svelte";
     import {Recipe} from "$lib/recipe";
     import {ui} from "$lib/state.svelte";
+    import {recipe} from "$lib/stores";
     import {Icon} from "$lib/ui";
 
     let {index}: {index: number} = $props();
     let open = $state(false);
+
+    function remove() {
+        if (index > 0) {    // if the recipe stops here, it still does
+            Recipe.move_stop($recipe[index].id, $recipe[index - 1].id);
+        }
+        Recipe.remove_operation(index);
+    }
 </script>
 
 <div class="interceptor-line" data-testid="Interceptor">
@@ -21,7 +29,7 @@
     <span aria-hidden="true" class="drag" title="Drag to move"
           onmouseenter={() => { ui.drag_disabled = false; }} onmouseleave={() => { ui.drag_disabled = true; }}><Icon name="grip-vertical" /></span>
     <button type="button" title="New ingredients go to the end of the recipe" aria-label="Remove the line: new ingredients go to the end"
-            onclick={() => Recipe.remove_operation(index)} data-testid="Interceptor-remove"><Icon name="x-lg" /></button>
+            onclick={remove} data-testid="Interceptor-remove"><Icon name="x-lg" /></button>
 </div>
 {#if open}
     <ModelsPeek {index} />

@@ -22,6 +22,9 @@
         Recipe.fix_operation(id, index, operation);
     }
 
+    // Input and Output, if they are in the recipe
+    let {before = undefined, after = undefined} = $props();
+
     // Not $state: a deep proxy would give operations proxies of their options, so that edits would not reach the
     // recipe store and options could not be sent to web workers.
     let items = $state.raw([]);
@@ -55,8 +58,8 @@
     // the space after an ingredient; the interceptor has its own line, and ingredients without title bar are together
     function has_gap(index) {
         const item = items[index], next = items[index + 1];
-        return item.operation !== INTERCEPTOR && next?.operation !== INTERCEPTOR
-            && !(item.options.hide_header && next?.options.hide_header);
+        return item.operation !== INTERCEPTOR && (item.options.stop ||
+            (next?.operation !== INTERCEPTOR && !(item.options.hide_header && next?.options.hide_header)));
     }
 
     const flipDurationMs = 300;
@@ -93,7 +96,11 @@
         {#if items.length === 0 && ui.recipe_input === '' && !settings.tour && settings.privacy_policy && !ui.tour}
             <Welcome />
         {/if}
-        <section id="recipe_ingredients" style="padding-bottom: 20em;" {@attach fromAction(dndzone, () => ({items, dragDisabled, flipDurationMs}))} onconsider={handleDndConsider} onfinalize={handleDndFinalize}>
+        {#if before}<div class="recipe-io">{@render before()}</div>{/if}
+        {#if small_bars && items.length > 0 && items[0].operation !== INTERCEPTOR}
+            <div class="recipe-start"><IngredientGap index={-1} /></div>
+        {/if}
+        <section id="recipe_ingredients" style="padding-bottom: {after ? 0 : '20em'};" {@attach fromAction(dndzone, () => ({items, dragDisabled, flipDurationMs}))} onconsider={handleDndConsider} onfinalize={handleDndFinalize}>
             {#each items as item, index (item.id)}
                 <div animate:flip="{{duration: flipDurationMs}}"
                      class={['ingredient-item', ui.show_ingredient_headers && !item.options.hide_header && 'ingredient-place']}>
@@ -139,16 +146,18 @@
                         </div>
                     {/if}
                     </div>
+                    {#if small_bars && has_gap(index)}
+                        <IngredientGap {index} />
+                    {/if}
                     {#if item.options.stop && ui.show_ingredient_headers}
                         <div class="recipe-stop" data-testid="RecipePanel-stop">
                             <Icon name="pause-fill" />The recipe stops here
                             <Button size="sm" outline onclick={() => Recipe.toggle_stop_at_operation(index)}>Go on</Button>
                         </div>
-                    {:else if small_bars && has_gap(index)}
-                        <IngredientGap {index} />
                     {/if}
                 </div>
             {/each}
         </section>
+        {#if after}<div class="recipe-io recipe-io-end">{@render after()}</div>{/if}
     </CardBody>
 </Card>

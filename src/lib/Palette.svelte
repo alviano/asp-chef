@@ -44,12 +44,18 @@
     async function choose(position: number) {
         const operation = operations[position], command = found_commands[position - operations.length];
         const index = place;
+        // from the + after an ingredient: above the line where the recipe stops, if any
+        const previous = ui.palette?.index === undefined ? undefined : $recipe[index - 1]?.id;
+        const length = $recipe.length;
         close();
         if (operation !== undefined) {
             to_add = {operation, index};
             await tick();
             to_add = undefined;
             await tick();
+            if (previous !== undefined && $recipe.length > length) {
+                Recipe.move_stop(previous, $recipe[index].id);
+            }
             document.getElementById('recipe_ingredients')?.children[index]?.scrollIntoView({behavior: 'smooth', block: 'nearest'});
         } else if (command?.href) {
             window.open(command.href, '_blank');
@@ -144,7 +150,7 @@
         <button type="button" class="palette-close" title="Close (Esc)" aria-label="Close" onclick={close} data-testid="Palette-close"><Icon name="x-lg" /></button>
     </div>
     {#if operations.length > 0}
-        <div class="palette-title palette-place" id="palette-place" data-testid="Palette-place">Goes {describe_place($recipe, place)}</div>
+        <div class="palette-title palette-place" id="palette-place" data-testid="Palette-place">The new ingredient goes {describe_place($recipe, place)}</div>
     {/if}
     <div class="palette-results" id="palette-results" role="listbox" aria-label="Results" bind:this={list}>
         {#if operations.length > 0}

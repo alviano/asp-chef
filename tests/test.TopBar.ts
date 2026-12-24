@@ -108,7 +108,8 @@ test.describe("Top bar", () => {
         await open(page, { name: 'Shared' });
         await page.waitForTimeout(500);
         await page.getByRole('button', { name: 'Share the recipe' }).click();
-        await page.getByRole('menuitem', { name: 'Copy link' }).click();
+        await page.getByRole('button', { name: 'Copy link' }).click();
         await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(page.url());
+        await expect(page.getByRole('heading', { name: 'Share' })).toHaveCount(0);
     });
 });

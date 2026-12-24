@@ -132,12 +132,10 @@ test.describe("Ingredient header", () => {
     test("one interceptor at most: a new one replaces the previous", async () => {
         await click(2, 'interceptor-above');
         await expect_interceptor(2);
-        await expect(page.getByTestId('OperationsPanel-place')).toHaveText('Goes after #1. Select Predicates');
         await click(2, 'interceptor-below');    // the line is not an Operation
         await expect_interceptor(3);
         await page.getByTestId('Interceptor-remove').click();
         await expect(page.getByTestId('Interceptor')).toHaveCount(0);
-        await expect(page.getByTestId('OperationsPanel-place')).toHaveCount(0);
         await expect_ingredients('Select Predicates', 'Search Models');
     });
 
