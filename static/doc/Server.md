@@ -17,6 +17,12 @@ The operation sends an HTTP POST request to the specified **URL** for each model
   - `options`: the options configured in the ingredient (a string).
 - **Response**: The server is expected to return a JSON object with a property `models`, an array of models, each model being an array of atoms (strings). The models replace the input model.
 
+- **Errors**: The server can reply with a property `error` (a string) instead of `models`: it is shown on the ingredient.
+
+#### A Server on Your Computer
+
+The first time, the browser asks for the permission to access a server on your computer (`localhost`): allow it, otherwise the server cannot be reached. The permission can be changed later in the settings of the site, next to its address.
+
 #### Use Cases: Offloading Computation
 
 *   **Remote Solving**: Send your program and facts to a high-performance cluster running a specialized version of Clingo or another solver.

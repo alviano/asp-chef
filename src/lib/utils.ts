@@ -262,7 +262,8 @@ export class Utils {
             return data;
         } catch (error) {
             throw new Error(`The remote clingo server ${settings.server_url} failed (${error}). ` +
-                'Is it running? Remote clingo can be disabled in the header of the recipe.', { cause: error });
+                'Is it running, and did you allow this site to access it? It needs clingo and bubblewrap (bwrap) installed. ' +
+                'Remote clingo can be disabled in the header of the recipe.', { cause: error });
         } finally {
             clearTimeout(timeout_ref);
         }

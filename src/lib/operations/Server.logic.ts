@@ -1,5 +1,6 @@
 import {Option, type OperationContext, type Options} from "$lib/core/operation";
 import {type Model, parse_atoms} from "$lib/core/atoms";
+import {ask_server} from "$lib/core/ask_server";
 import {Base64} from "js-base64";
 
 export const operation = "Server";
@@ -10,21 +11,13 @@ export const default_extra_options = {
     echo_encoded_content: Option(false, "Whether to include the original encoded content in the output", "boolean"),
 };
 
-async function call_server(context, options, input_part, decoded_input) {
-    const response = await context.fetch(options.url, {
-        method: "POST",
-        mode: "cors",
-        cache: context.config.cache_policy,
-        credentials: "same-origin",
-        headers: new Headers([["Content-Type", "application/json"]]),
-        body: JSON.stringify({
-            input_part: input_part,
-            decoded_input: decoded_input,
-            options: options.options,
-        }),
-    });
-    const json = await response.json();
-    return json.models;
+async function call_server(context: OperationContext, options: Options<typeof default_extra_options>, input_part: string[], decoded_input: string[]): Promise<string[][]> {
+    const { models } = await ask_server(context, options.url, { input_part, decoded_input, options: options.options },
+        { cache: context.config.cache_policy }) ?? {};
+    if (!Array.isArray(models)) {
+        throw new Error('The reply of the server has no models (it must be an object with a property "models", a list of lists of atoms)');
+    }
+    return models;
 }
 
 export async function apply(input: Model[], options: Options<typeof default_extra_options>, context: OperationContext): Promise<Model[]> {
