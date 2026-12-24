@@ -34,6 +34,8 @@ describe('the search of operations', () => {
         expect(first_sentence('The **Graph** operation shows one model in `input` as a graph. More.\n\nOther.'))
             .toBe('Shows one model in input as a graph');
         expect(first_sentence('Opens [this](https://example.org) for\nyou.')).toBe('Opens this for you');
+        expect(first_sentence('__This is bold!__')).toBe('This is bold!');
+        expect(first_sentence('Decodes `__base64__` and `__x__`.')).toBe('Decodes __base64__ and __x__');
         expect(first_sentence('')).toBe('');
     });
 });

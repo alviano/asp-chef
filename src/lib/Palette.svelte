@@ -8,11 +8,9 @@
     import {recipe} from "$lib/stores";
     import {Icon, Modal} from "$lib/ui";
     import type {MenuEntry} from "$lib/ui/Menu.svelte";
-    import {tick} from "svelte";
+    import {tick, untrack} from "svelte";
 
     let {commands}: {commands: MenuEntry[]} = $props();
-
-    const MAX_OPERATIONS = 12;      // more are not useful: type to find them
 
     let text = $state('');
     let selected = $state(0);
@@ -20,10 +18,9 @@
     let list: HTMLElement | undefined = $state();
 
     const place = $derived(insertion_index($recipe, ui.palette?.index));
-    const all_operations = $derived(ui.palette && !ui.readonly_ingredients ? search(Recipe.operations(''), name => name, text) : []);
-    const operations = $derived(all_operations.slice(0, MAX_OPERATIONS));
+    const operations = $derived(ui.palette && !ui.readonly_ingredients ? search(Recipe.operations(''), name => name, text) : []);
     // from the + only an operation makes sense
-    const found_commands = $derived(ui.palette?.index === undefined && (text.trim() || ui.readonly_ingredients)
+    const found_commands = $derived(ui.palette && ui.palette.index === undefined
         ? search(commands, command => command.label, text) : []);
     const number_of_results = $derived(operations.length + found_commands.length);
 
@@ -35,7 +32,9 @@
 
     // after the dialog is moved to its place in the page (it would lose the focus)
     function focus(node: HTMLElement) {
-        tick().then(() => node.focus());
+        if (!matchMedia('(pointer: coarse)').matches) {     // on a touch screen, the keyboard would cover the list
+            tick().then(() => node.focus());
+        }
     }
 
     function close() {
@@ -104,17 +103,33 @@
         }
     });
 
-    const describe = async (operation: string) => first_sentence(await Recipe.operation_doc(operation, true, true));
+    // the descriptions are downloaded when their operations are in view
+    const descriptions: Record<string, string> = $state({});
+    function describe(operation: string) {
+        return (node: HTMLElement) => {
+            if (untrack(() => operation in descriptions)) {
+                return;
+            }
+            const observer = new IntersectionObserver(async (entries) => {
+                if (entries.some(entry => entry.isIntersecting)) {
+                    observer.disconnect();
+                    descriptions[operation] = await Recipe.operation_doc(operation, true, true).then(first_sentence, () => '');
+                }
+            }, {root: list, rootMargin: '200px'});
+            observer.observe(node);
+            return () => observer.disconnect();
+        };
+    }
 </script>
 
 <svelte:window onkeydowncapture={on_window_keydown} />
 
-{#snippet result(position: number, name: string, help: Promise<string> | undefined, key: string | undefined)}
+{#snippet result(position: number, name: string, is_operation: boolean, key: string | undefined)}
     <!-- svelte-ignore a11y_click_events_have_key_events (the keys are those of the field) -->
     <div role="option" tabindex="-1" id="palette-{position}" aria-selected={selected === position} class="palette-result"
          onclick={() => choose(position)} onpointermove={() => { selected = position; }}>
         <span class="palette-name">{name}</span>
-        <span class="palette-help">{#await help then text}{text}{:catch}{/await}</span>
+        {#if is_operation}<span class="palette-help" {@attach describe(name)}>{descriptions[name] ?? ''}</span>{/if}
         {#if selected === position}<span class="palette-key">Enter</span>{:else if key}<span class="palette-key">{key}</span>{/if}
     </div>
 {/snippet}
@@ -126,16 +141,16 @@
                placeholder={ui.readonly_ingredients ? 'Find a command' : ui.palette?.index === undefined ? 'Find an operation or a command' : 'Find an operation'}
                aria-label="Find" role="combobox" aria-expanded="true" aria-controls="palette-results" autocomplete="off" spellcheck="false"
                aria-activedescendant={number_of_results ? `palette-${selected}` : undefined} data-testid="Palette-search" />
-        <span class="palette-key">Esc</span>
+        <button type="button" class="palette-close" title="Close (Esc)" aria-label="Close" onclick={close} data-testid="Palette-close"><Icon name="x-lg" /></button>
     </div>
+    {#if operations.length > 0}
+        <div class="palette-title palette-place" id="palette-place" data-testid="Palette-place">Goes {describe_place($recipe, place)}</div>
+    {/if}
     <div class="palette-results" id="palette-results" role="listbox" aria-label="Results" bind:this={list}>
         {#if operations.length > 0}
             <div role="group" aria-labelledby="palette-place">
-                <div class="palette-title palette-place" id="palette-place" data-testid="Palette-place">
-                    Goes {describe_place($recipe, place)}
-                </div>
                 {#each operations as operation, position (operation)}
-                    {@render result(position, operation, describe(operation), undefined)}
+                    {@render result(position, operation, true, undefined)}
                 {/each}
             </div>
         {/if}
@@ -143,14 +158,12 @@
             <div role="group" aria-labelledby="palette-commands" class="palette-commands">
                 <div class="palette-title" id="palette-commands">Commands</div>
                 {#each found_commands as command, position (command.label)}
-                    {@render result(operations.length + position, command.label, undefined, command.key)}
+                    {@render result(operations.length + position, command.label, false, command.key)}
                 {/each}
             </div>
         {/if}
     </div>
-    {#if all_operations.length > MAX_OPERATIONS}
-        <p class="palette-more">{all_operations.length - MAX_OPERATIONS} more operations: type to find them.</p>
-    {:else if number_of_results === 0}
+    {#if number_of_results === 0}
         <p class="palette-more">Nothing found.</p>
     {/if}
 </Modal>
@@ -193,6 +206,8 @@
         max-height: 55vh;
         padding: 0.5rem;
         overflow-y: auto;
+        scrollbar-width: thin;
+        scrollbar-color: var(--color-placeholder) transparent;
     }
 
     .palette-title {
@@ -202,6 +217,7 @@
     }
 
     .palette-place {
+        padding: 0.625rem 1.25rem 0;
         color: var(--color-warning);
     }
 
@@ -249,8 +265,17 @@
         color: var(--color-secondary);
     }
 
-    .palette-commands .palette-help {
-        display: none;
+    .palette-close {
+        width: 2rem;
+        height: 2rem;
+        margin-right: -0.5rem;
+        border-radius: var(--radius-field);
+        color: var(--color-secondary);
+        cursor: pointer;
+    }
+
+    .palette-close:hover {
+        background-color: var(--color-hover);
     }
 
     .palette-key {

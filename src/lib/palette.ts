@@ -18,6 +18,7 @@ export function first_sentence(markdown: string): string {
     const text = markdown.trim().split(/\n\s*\n/)[0]
         .replace(/^The \*\*.+?\*\* (operation|ingredient) /, '')
         .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+        .replace(/(?<!\w)__([^_]*\s[^_]*)__/g, '$1')     // bold, not predicates as __base64__
         .replace(/[*`\\]/g, '')
         .replace(/\s+/g, ' ')
         .split(/\.(?:\s|$)/)[0];

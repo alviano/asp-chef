@@ -50,6 +50,45 @@ test.describe("Adding ingredients", () => {
         await expect(page.getByTestId('Palette-search')).toHaveCount(0);
     });
 
+    test("the search is usable without the keyboard: every operation is listed, and it can be closed", async ({ page }) => {
+        await open(page);
+        const gap = page.getByTestId('IngredientGap').first();
+        await gap.hover();
+        await gap.getByRole('button', { name: 'Add an ingredient after #1' }).click();
+        const options = page.getByRole('option');
+        expect(await options.count()).toBeGreaterThan(100);
+        await expect(options.first()).toContainText('Shows input models in charts');
+        await page.getByTestId('Palette-close').click();
+        await expect(options).toHaveCount(0);
+
+        await gap.hover();
+        await gap.getByRole('button', { name: 'Add an ingredient after #1' }).click();
+        await page.getByRole('listbox').hover();
+        const unique = page.getByRole('option').filter({ has: page.getByText('Unique', { exact: true }) });
+        await expect(unique).not.toBeInViewport();
+        await expect(async () => {
+            await page.mouse.wheel(0, 500);
+            await expect(unique).toBeInViewport({ timeout: 100 });
+        }).toPass();
+        await expect(unique).toContainText(/^Unique \w+/);
+        await unique.click();
+        await expect(names(page)).toHaveText([/#1. Search Models/, /#2. Unique/, /#3. Search Models/, /#4. Search Models/]);
+    });
+
+    test("two ingredients are swapped, and the interceptor is put between them", async ({ page }) => {
+        await open(page, { recipe: [search('1', '{b}.'), { id: '2', operation: 'Nop', options: common }] });
+        const gaps = page.getByTestId('IngredientGap');
+        await expect(gaps.last().getByRole('button', { name: 'Swap' })).toHaveCount(0);
+        await gaps.first().hover();
+        await gaps.first().getByRole('button', { name: 'Swap #1 and #2' }).click();
+        await expect(names(page)).toHaveText([/#1. Nop/, /#2. Search Models/]);
+        await expect(page.getByTestId('ModelCount')).toHaveText(['1 model', '2 models']);
+        await gaps.first().hover();
+        await gaps.first().getByRole('button', { name: 'New ingredients go after #1' }).click();
+        await expect(page.getByTestId('Interceptor')).toContainText('#2. New ingredients go here');
+        await expect(page.getByTestId('OperationsPanel-place')).toHaveText('Goes after #1. Nop');
+    });
+
     test("Ctrl K finds operations and commands, also from an editor", async ({ page }) => {
         await open(page);
         await page.getByTestId('InputPanel').locator('.cm-content').click();
