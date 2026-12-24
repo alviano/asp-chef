@@ -25,6 +25,7 @@ The operation fetches the content of a GitHub directory and extracts all file pa
 
 Requests to the GitHub API are authenticated with the **GitHub API Token** given in the **Options** dialog of ASP Chef, if any (set it only on trusted browsers).
 This raises the rate limit of the GitHub API; if the GitHub API fails, the listing is obtained via jsDelivr.
+The listing is remembered for 5 minutes, or until the recipe is reloaded (keybinding `R`).
 
 #### Filtering Results
 

@@ -19,6 +19,7 @@
     import {Base64} from "js-base64";
     import {onMount} from "svelte";
     import newUniqueId from 'locally-unique-id-generator';
+    import {view_errors} from "$lib/view_errors";
 
     let {
         part,
@@ -26,6 +27,8 @@
         configuration_atom,
         multistage
     } = $props();
+
+    const report_error = view_errors(() => index);
 
     const container_id = newUniqueId();
 
@@ -51,7 +54,7 @@
                 targetContainer: `#${container_id}`,
             });
         } catch (err) {
-            Utils.snackbar(`#${index + 1}. TreeSpider: ${err}`);
+            report_error(err);
         }
     });
 </script>

@@ -19,6 +19,7 @@
     import {Utils} from "$lib/utils";
     import {Base64} from "js-base64";
     import {onMount} from "svelte";
+    import {view_errors} from "$lib/view_errors";
 
     let {
         part,
@@ -26,6 +27,8 @@
         configuration_atom,
         multistage
     } = $props();
+
+    const report_error = view_errors(() => index);
 
     let chart = $state.raw();
 
@@ -47,7 +50,7 @@
             const configuration = await Utils.parse_relaxed_json(expanded_content);
             new Graph3d(chart, configuration.data || [], configuration.options || {});
         } catch (err) {
-            Utils.snackbar(`#${index + 1}. @vis.js/Graph3d: ${err}`);
+            report_error(err);
         }
     });
 </script>

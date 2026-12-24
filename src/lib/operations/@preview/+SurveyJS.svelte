@@ -6,6 +6,7 @@
     import {Base64} from "js-base64";
     import {onMount} from "svelte";
     import {Button} from "$lib/ui";
+    import {view_errors} from "$lib/view_errors";
 
     let {
         part,
@@ -16,6 +17,8 @@
         on_ok = (_data) => {},
         on_clear = (_data) => {}
     } = $props();
+
+    const report_error = view_errors(() => index);
 
     let survey_container = $state.raw();
     let survey = $state();
@@ -59,7 +62,7 @@
             //     }
             // })
         } catch (err) {
-            Utils.snackbar(`#${index + 1}. SurveyJS: ${err}`);
+            report_error(err);
         }
     });
 </script>

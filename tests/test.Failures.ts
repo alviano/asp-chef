@@ -77,6 +77,39 @@ test.describe("Failures", () => {
         });
     }
 
+    for (const [operation, content, message] of [
+        ['Markdown', 'Hello {{ #show X : say(X) }}', /syntax error/],      // no final dot
+        ['Chart.js', 'type: {{ #show X : say(X) }}', /syntax error/],
+    ] as const) {
+        test(`an error in the content of ${operation} is shown on the ingredient, until it is fixed`, async ({ page }) => {
+            const recipe = await TestRecipe.create(page);
+            await recipe.input('say("you").');
+            await recipe.encode(content, true, operation === 'Markdown' ? '__base64__' : '__chart__');
+            const ingredient = await recipe.ingredient(operation);
+            if (operation === 'Chart.js') {
+                await ingredient.getByPlaceholder('predicate').fill('__chart__');
+            }
+            await expect(ingredient.getByRole('heading', { name: 'Errors', exact: true })).toBeVisible({ timeout: 10000 });
+            await expect(ingredient).toContainText(message);
+            await expect(page.getByTestId('OutputPanel').getByText('Errors')).toBeVisible();
+            if (operation === 'Markdown') {
+                await page.getByTestId('Encode-content').getByRole('textbox').fill('Hello {{ #show X : say(X). }}');
+                await expect(ingredient.getByTestId('Markdown-output')).toHaveText('Hello you', { timeout: 10000 });
+                await expect(ingredient.getByRole('heading', { name: 'Errors', exact: true })).toHaveCount(0);
+            }
+        });
+    }
+
+    test("the error of an ingredient is not replaced by those of the next ones", async ({ page }) => {
+        const recipe = await TestRecipe.create(page);
+        await recipe.input('a. § b.');
+        await recipe.search_models(':- a.');
+        await recipe.search_models('c.');
+        await expect_output(page, 'Error: Expecting 1 models, found 0. § b. c.');
+        await expect(page.getByTestId('Operation').nth(0).getByRole('heading', { name: 'Errors', exact: true })).toBeVisible();
+        await expect(page.getByTestId('Operation').nth(1).getByRole('heading', { name: 'Errors', exact: true })).toHaveCount(0);
+    });
+
     test("the error of a broken link is shown as text, not as HTML (no XSS)", async ({ page }) => {
         // the error of JSON.parse quotes the (short) text of the link in Chromium; Firefox and WebKit have other messages
         const { deflate } = await import('pako');

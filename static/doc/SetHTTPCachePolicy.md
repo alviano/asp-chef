@@ -8,6 +8,8 @@ Possible values:
 - `force-cache`: Use cache if available
 - `only-if-cached`: Use cache if available, otherwise error
 
+Files on GitHub are also remembered for 5 minutes, unless the policy is `no-store`, `reload` or `no-cache`.
+
 §§§§
 
 This operation globally configures how ASP-chef interacts with the browser's HTTP cache when fetching remote resources.

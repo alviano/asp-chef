@@ -9,6 +9,7 @@
     import XLSX from "xlsx";
     import jsPDF from "jspdf";
     import {applyPlugin} from "jspdf-autotable";
+    import {view_errors} from "$lib/view_errors";
 
     let {
         part,
@@ -16,6 +17,8 @@
         configuration_atom,
         multistage
     } = $props();
+
+    const report_error = view_errors(() => index);
 
     let table = $state.raw();
     let tabulator = $state.raw();
@@ -50,7 +53,7 @@
             }
             tabulator = new Tabulator(table, configuration);
         } catch (err) {
-            Utils.snackbar(`#${index + 1}. Tabulator: ${err}`);
+            report_error(err);
         }
     });
 </script>

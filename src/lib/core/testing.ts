@@ -52,6 +52,7 @@ export function test_context(overrides: Partial<OperationContext> = {}): TestCon
             server_url: 'http://localhost:8000',
         },
         fetch: unavailable('the network'),
+        remember: (_key, load) => load(),
         fetch_github_content: unavailable('the network'),
         expand_mustache_queries: unavailable('clingo (Mustache queries)'),
         store: {

@@ -14,9 +14,9 @@ export const default_extra_options = {
 export const GITHUB_DOMAIN = consts.GITHUB_DOMAIN;
 const CDN_JSDELIVER_DOMAIN = consts.CDN_JSDELIVER_DOMAIN;
 
-async function fetch_urls(context, url, filter, predicate) {
+/** The addresses of the files in a folder. */
+async function fetch_files(context: OperationContext, url: string): Promise<string[]> {
     const errors = [];
-    let files;
     const request_options: RequestInit = {
         cache: context.config.cache_policy,
     };
@@ -29,28 +29,29 @@ async function fetch_urls(context, url, filter, predicate) {
     let response = await context.fetch(public_url_github(url), request_options);
     const json = await response.json();
     if (response.status === 200) {
-        files = Array.from(json as {html_url: string}[])
-            .map(entry => entry.html_url)
-            .filter(url => url.match(new RegExp(filter, 'i')));
-    } else {  // second attempt via jsDelivr
-        errors.push(json.message || json);
-        // the list of a folder: its address must end with /
-        response = await context.fetch(public_url_github(url, true).replace(/\/*$/, '/'), {
-            cache: context.config.cache_policy,
-        });
-        if (response.status === 200) {
-            const text = await response.text();
-            files = text.split('\n')
-                .map(line => line.trim())
-                .filter(line => line.startsWith('<a rel="nofollow" href="'))
-                .map(line => CDN_JSDELIVER_DOMAIN + line.substring(24).split('">')[0])
-                .filter(url => url.match(new RegExp(filter, 'i')));
-        } else {
-            errors.push(`jsDelivr returned ${response.status}`);
-            throw new Error(errors.join('\n'));
-        }
+        return Array.from(json as {html_url: string}[]).map(entry => entry.html_url);
     }
 
+    // second attempt via jsDelivr
+    errors.push(json.message || json);
+    // the list of a folder: its address must end with /
+    response = await context.fetch(public_url_github(url, true).replace(/\/*$/, '/'), {
+        cache: context.config.cache_policy,
+    });
+    if (response.status !== 200) {
+        errors.push(`jsDelivr returned ${response.status}`);
+        throw new Error(errors.join('\n'));
+    }
+    const text = await response.text();
+    return text.split('\n')
+        .map(line => line.trim())
+        .filter(line => line.startsWith('<a rel="nofollow" href="'))
+        .map(line => CDN_JSDELIVER_DOMAIN + line.substring(24).split('">')[0]);
+}
+
+async function fetch_urls(context: OperationContext, url: string, filter: string, predicate: string) {
+    const files = (await context.remember(`list ${url}`, () => fetch_files(context, url)))
+        .filter(url => url.match(new RegExp(filter, 'i')));
     const encoded_content = files.map(file => `${predicate}("${Base64.encode(file)}")`);
     return parse_atoms(encoded_content);
 }

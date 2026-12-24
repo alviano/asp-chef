@@ -1,5 +1,5 @@
 import {Option, type OperationContext, type Options} from "$lib/core/operation";
-import {type Model, parse_atoms} from "$lib/core/atoms";
+import {type Model, parse_atoms, error_of} from "$lib/core/atoms";
 import {Base64} from "js-base64";
 import {consts} from "$lib/consts";
 
@@ -21,6 +21,11 @@ export async function apply(input: Model[], options: Options<typeof default_extr
 
     const res = [];
     for (const part of input) {
+        const failure = error_of(part);
+        if (failure) {
+            res.push(failure);
+            continue;
+        }
         try {
             const program = part.map(mapper).join('\n') + encoded_content;
             const model = await context.clingo.search_model(program);

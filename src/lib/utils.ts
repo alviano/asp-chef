@@ -1,6 +1,7 @@
 import { consts } from '$lib/consts';
 import { BROWSER_CACHE_POLICY_VALUES, fetch_github_content, lua_lib, lua_lib_expression, lua_lib_string, parse_relaxed_json, public_url_github, public_url_github_from_jsDelivr, public_url_hack_md, split_with_limit } from '$lib/core/helpers';
 import { ClingoCalls } from '$lib/core/clingo';
+import { RecentDownloads } from '$lib/core/recent';
 import { MustacheEngine, expand_mustache_queries } from '$lib/core/mustache';
 import { type Atom, type Model, is_valid_predicate, parse_atom, parse_atoms, predicates, rename_predicate } from '$lib/core/atoms';
 // dumbo-svelte's helpers, from their modules: its `Utils` class would bundle all of them (Markdown included) at startup
@@ -363,11 +364,23 @@ export class Utils {
         return public_url_hack_md(url);
     }
 
+    private static readonly recent_downloads = new RecentDownloads();
+
+    /** The value of `load`, or the one of the last minutes for the same key (according to the cache policy). */
+    static remember<T>(key: string, load: () => Promise<T>): Promise<T> {
+        return this.recent_downloads.get(key, load, this.browser_cache_policy);
+    }
+
+    static forget_downloads() {
+        this.recent_downloads.clear();
+    }
+
     static async fetch_github_content(url, predicate = null, url_is_public = false) {
-        return fetch_github_content({
+        const content = await this.remember(`file ${url}`, () => fetch_github_content({
             fetch: (url, init) => fetch(url, {cache: Utils.browser_cache_policy, ...init}),
             github_api_token: localStorage.getItem('github-api-token'),
-        }, url, predicate, url_is_public);
+        }, url, null, url_is_public));
+        return predicate ? parse_atom(`${predicate}("${content}")`) : content;
     }
 
     static public_url_github(url, use_jsDelivr = false) {

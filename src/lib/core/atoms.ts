@@ -43,6 +43,15 @@ export function rename_predicate(atom: Atom, predicate: string): Atom {
     return parse_atom(atom.str.replace(atom.predicate, predicate));
 }
 
+/**
+ * The error in a model, as a model (undefined if there is none). An ingredient that fails gives a model with the
+ * message, not parsed: the next ingredients that run clingo pass it along, as it is not a program.
+ */
+export function error_of(model: Model): Model | undefined {
+    const error = model.find(atom => ['predicate', 'functor', 'terms', 'string', 'number'].every(key => atom[key] === undefined));
+    return error && [error];
+}
+
 /** The sorted predicates of the given models (`CONSTANTS` for terms that are not atoms). */
 export function predicates(models: Model[]): string[] {
     const res = new Set<string>();

@@ -262,6 +262,7 @@ export class Recipe {
                 get server_url() { return settings.server_url; },
             },
             fetch: (url, init = {}) => fetch(url, {cache: Utils.browser_cache_policy, ...init}),
+            remember: (key, load) => Utils.remember(key, load),
             fetch_github_content: (url, predicate = null, url_is_public = false) =>
                 Utils.fetch_github_content(url, predicate, url_is_public),
             expand_mustache_queries: (part, message, multistage = false) =>
@@ -274,7 +275,7 @@ export class Recipe {
             rerun_every: (seconds) => this.rerun_every(id, seconds),
             run_javascript: (code, input, options) => Utils.worker_run(code, input, options, Utils.clingo_timeout),
             api_key: (server) => LLMs.access_api_key(server, Utils.ask),
-            expand_short_link: (url) => this.expand_if_short_link(url),
+            expand_short_link: (url) => Utils.remember(`link ${url}`, () => this.expand_if_short_link(url)),
             // the ingredients of a nested recipe report their errors at this index (no cache)
             run_ingredients: (ingredients, input, progress) => run_ingredients(ingredients, input, {
                 apply: (_index, ingredient, models) => this.apply_operation_type(index, ingredient, models),
@@ -578,6 +579,7 @@ export class Recipe {
         if (response.status !== 200 && response.status !== 201) {
             throw new Error("Failed to write on GitHub")
         }
+        Utils.forget_downloads();   // a Recipe ingredient may use the link
 
         const hash = username === consts.SHORT_LINKS_DEFAULT_USERNAME && repository === consts.SHORT_LINKS_DEFAULT_REPOSITORY ? "" : `#${username}/${repository}`;
         return `${consts.DOMAIN}/s/${path}${hash}`;

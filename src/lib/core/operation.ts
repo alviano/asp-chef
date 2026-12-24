@@ -106,6 +106,11 @@ export interface OperationContext {
     config: Config;
     /** `fetch` with the cache policy of the recipe. */
     fetch(url: string, init?: RequestInit): Promise<Response>;
+    /**
+     * The value of `load`, or the one of a call in the last minutes with the same key (according to the cache policy):
+     * for downloads from sites that limit the requests. The value is shared: don't change it.
+     */
+    remember<T>(key: string, load: () => Promise<T>): Promise<T>;
     /** The content of a GitHub file, Base64-encoded, wrapped in `predicate` if given (an atom), or as a string. */
     fetch_github_content(url: string, predicate?: string | null, url_is_public?: boolean): Promise<any>;
     /** Expand the Mustache queries in `message`, evaluated on the atoms of `part` (see the Markdown operation). */
