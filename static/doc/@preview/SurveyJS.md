@@ -35,7 +35,7 @@ A simple survey configuration (before Base64 encoding) might look like this:
 
 #### Collecting Responses
 
-When a user completes the survey, the results are Base64-encoded and added to the output model using the **Output Predicate** (default: `__output__`).
+When a user completes the survey, the results are Base64-encoded and added to the output model using the **Predicate for the answers** (default: `__output__`).
 - **Format**: `__output__("BASE64_JSON_ANSWERS")`.
 
 You can then use a **JSON Path Plus** or **Search Models** ingredient to reason about the user's input.

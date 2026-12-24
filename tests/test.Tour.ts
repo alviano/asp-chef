@@ -25,7 +25,7 @@ test.describe("Tour", () => {
         await expect(page.getByTestId('Welcome')).toBeHidden();
 
         const tour = page.getByTestId('Tour');
-        for (const title of ['The input', 'The operations', 'The recipe', 'The output', 'More ingredients']) {
+        for (const title of ['The input', 'The operations', 'The recipe', 'The output', 'Between ingredients', 'More ingredients']) {
             await expect(tour.getByRole('heading')).toHaveText(title);
             if (title === 'The output') {
                 await expect(page.getByTestId('OutputPanel-textarea')).toContainText(/color\(puglia,(tomato|gold|skyblue)\)/, { timeout: 15000 });
@@ -99,5 +99,32 @@ test.describe("Tour", () => {
         await tab.keyboard.press('Escape');
         await expect(tab.getByTestId('Tour')).toBeHidden();
         await expect(page.getByTestId('Tour')).toBeHidden();
+    });
+
+    test("who used the app before version 2 is told what is new, once", async ({ page }) => {
+        await page.goto('/privacy-policy');
+        await page.evaluate(() => { localStorage.clear(); localStorage.setItem('privacy-policy', 'accepted'); localStorage.setItem('tour', 'done'); });
+        await open(page);
+        await page.getByTestId('NewVersion').getByRole('button', { name: "See what's new" }).click();
+        await expect(page.getByTestId('WhatsNew-moved')).toBeVisible();
+        await page.getByRole('dialog').getByText('Close', { exact: true }).click();
+        await expect(page.getByTestId('WhatsNew-moved')).toHaveCount(0);
+        await expect(page.getByTestId('NewVersion')).toHaveCount(0);
+        await page.reload();
+        await expect(page.getByTestId('OperationsPanel-list')).toBeVisible({ timeout: 15000 });
+        await expect(page.getByTestId('NewVersion')).toHaveCount(0);
+        await page.getByRole('button', { name: 'Recipe menu' }).click();      // it is still in the menu
+        await page.getByRole('menuitem', { name: "What's new in version 2" }).click();
+        await expect(page.getByTestId('WhatsNew-moved')).toBeVisible();
+    });
+
+    test("the news are not for a first visit", async ({ page }) => {
+        await open(page);
+        await accept_privacy_policy(page);
+        await page.getByRole('button', { name: 'No, thanks' }).click();
+        await expect(page.getByTestId('NewVersion')).toHaveCount(0);
+        await page.reload();
+        await expect(page.getByTestId('OperationsPanel-list')).toBeVisible({ timeout: 15000 });
+        await expect(page.getByTestId('NewVersion')).toHaveCount(0);
     });
 });

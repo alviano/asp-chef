@@ -390,6 +390,28 @@ median of 5. Earlier measures used `vite preview`, which serves other HTML (see 
 - Flaky retries are mostly the `/headless` check under load. Before blaming a change, compare with the previous
   commit under the same load (a git worktree on its own port, `retries: 0`).
 
+
+## Versions of the app in the site
+
+The site has more versions of the app, so that 2.0 can change the interface without touching published recipes:
+
+| Address | From | Recipes |
+|---|---|---|
+| `/` | `master` | 1.x until 2.0 is released, then 2.x |
+| `/v1/` | branch `v1` | version 0 and 1 (links without a version are version 0) |
+| `/v2/` | branch `v2` | from version 2; the preview of 2.0, later a redirect to `/` |
+
+- `scripts/build-site.mjs` (`npm run build:site`, run by Netlify) builds this folder, then clones and builds the two
+  branches with `BASE_PATH=/v1` or `/v2` and `VITE_ALL_VERSIONS=true`. It takes their latest commit: **the preview on the
+  live site changes at the next deploy of `master`**, or with "Trigger deploy" in Netlify.
+- In `v1` and `v2`, `src/lib/core/versions.ts` says which app opens a link. Without `VITE_ALL_VERSIONS` (development,
+  tests) an app opens old recipes by migrating them.
+- `v1` is frozen at 1.28.2: only security fixes. Its button "Open in the new version" opens a copy, saved with version 2.
+- Settings and API keys are shared by the versions (same origin): do not rename or change the format of the keys in
+  `localStorage`.
+- Try the site: `VERSIONS_FROM=$PWD npm run build:site && node scripts/serve-build.mjs`, then
+  `node scripts/check-live.mjs http://localhost:5199`.
+
 ## Working agreements with the owner
 
 - Commit only when asked; push only when asked (`netlify.toml` has a production context: a push to `master` may deploy).

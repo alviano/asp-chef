@@ -3,6 +3,7 @@
     // Also the keyboard shortcuts of these commands.
     import {resolve} from "$app/paths";
     import AboutModal from "$lib/AboutModal.svelte";
+    import WhatsNew from "$lib/WhatsNew.svelte";
     import HiddenHeadersModal from "$lib/HiddenHeadersModal.svelte";
     import OptionsModal from "$lib/OptionsModal.svelte";
     import Palette from "$lib/Palette.svelte";
@@ -222,6 +223,7 @@
             {label: 'Take the tour', icon: 'signpost-split', href: `${resolve('/')}?tour`,
                 help: 'Cook a small recipe, step by step (in a new tab).'},
             {label: 'Examples and tutorials', icon: 'book', href: '/s'},
+            {label: "What's new in version 2", icon: 'stars', onclick: () => { ui.whats_new = true; }},
             about_entry,
         ]},
         {entries: [
@@ -331,6 +333,7 @@
 <SafelyLoadRecipeModal bind:open={safely_open_recipe} />
 <HiddenHeadersModal bind:open={hidden_headers} />
 <AboutModal bind:open={about} />
+<WhatsNew />
 <ShareModal bind:open={share} {copy_link} {copy_short_link} />
 <Palette commands={(page_view ? page_menu : [share_commands, ...recipe_menu]).flatMap(group => group.entries).filter(entry => entry.label !== FIND)} />
 

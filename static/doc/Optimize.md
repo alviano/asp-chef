@@ -32,7 +32,7 @@ This is extremely useful for verifying that your optimization is working as inte
 
 - **Best models to find** (default `1`): the number of optimal models to compute for each input model (`0` for all optimal models).
 - **Error if the number differs** (default on): report an error if the number of optimal models is not the expected one.
-- **Use constraints** (default off): the input atoms are added as constraints of the form `:- not atom.` instead of facts.
+- **Input as constraints** (default off): the input atoms are added as constraints of the form `:- not atom.` instead of facts.
 - **Decode predicate** (default `__base64__`) and **Keep encoded content** (default off): see above.
 
 #### Only Optimal Models

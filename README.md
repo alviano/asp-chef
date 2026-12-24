@@ -19,21 +19,35 @@ No other software is needed as everything is run in the browser thanks to [Svelt
 
 ## Usage
 
-The UI comprises three vertical panels, namely the __Operations panel__, the __Recipe panel__ and the __I/O panel__.
+A __recipe__ is a pipeline of operations, its __ingredients__: each one takes in input an array of models and gives in output an array of models.
+Actually, a model in this context is any valid output of ASP systems, that is, even ground terms can be elements of a model.
 
-__ASP Chef__ recipes constitute a pipeline where each step takes in input an array of models and provides in output an array of models;
-actually, a model in this context is any valid output of ASP systems, that is, even ground terms can be elements of a model.
+The page has three parts: the operations at the left, the recipe in the middle, the input and the output at the right.
+The tour (menu `···` at the top right, _Take the tour_) cooks a first recipe in one minute.
 
-The recipe is composed by selecting ingredients from the __Operations panel__ and setting their options in the __Recipe panel__.
-Popovers are shown for each operation to provide a minimal explanation on how to use it in a recipe. 
+1. Write some facts in the __Input__. A line with the _reserved_ character `§` separates two models.
+2. Add ingredients: click an operation (the pointer on its name shows what it does), use the `+` between two ingredients, or press `Ctrl K` and type a name.
+3. Set the options of each ingredient. The recipe runs again after each change, and the number of models between two ingredients shows them.
+4. The __Output__ has the models of the last ingredient. Many operations draw them: charts, graphs, tables, texts.
+5. __Share__ gives a link to the recipe, or to a page with only what readers need.
 
-The pipeline starts by splitting the input of the recipe (given in the __I/O panel__) on occurrences of the _reserved_ character `§`.
-Each part of the input is parsed and checked to be a valid model.
-Upon termination, the output of the last step of the recipe is shown in the __I/O panel__. 
+These keys work when no field is in use (`Esc` leaves a field):
 
-The recipe and its input are encoded in the URL, which can be used to restore the recipe and its input for future usage.
-As the list of operations grows, and the operations are extended and modified, it is possible that a previously crafted recipe becomes incompatible with the current deployed version of ASP Chef.
-While it is possible that in the future a mechanism to preserve retro-compatibility will be implemented, it must be noted that at the moment the main goal of ASP Chef is to ease the fast prototyping of ASP pipelines rather than their long-term usage. 
+| Key | |
+|---|---|
+| `Ctrl K` | add an ingredient after the one in use; twice, above it (also in a field) |
+| `F` | find an operation in the list |
+| `I` | write in the input |
+| `P` | pause, or resume |
+| `R` | load the recipe again, with its files |
+| `C` | copy the link |
+| `D`, `B`, `H` | show or hide the details of ingredients, their title bars, the help |
+| `E` | allow editing, or not |
+| `O`, `S` | the options of ASP Chef; open a link without running it |
+| `←`, `→` | show or hide the operations; the input and the output |
+
+The recipe and its input are in the URL: nothing is sent to a server, unless an ingredient does it.
+Links record the version of their format, and those made with previous versions keep working: from version 2.0, older links open with ASP Chef as it was (at `/v1`), which offers a copy of the recipe in the new version.
 
 ## Examples
 
