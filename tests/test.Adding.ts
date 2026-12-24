@@ -246,7 +246,7 @@ test.describe("Adding ingredients", () => {
 
     test("in a page the interceptor is not shown", async ({ page }) => {
         await open(page, { recipe: [recipe[0], { id: 'x', operation: 'Interceptor', options: common }], show_ingredient_headers: false });
-        await expect(page.getByTestId('SearchModels-models').first()).toBeVisible({ timeout: 15000 });
+        await expect(page.getByTestId('SearchModels-rules').first()).toBeVisible({ timeout: 15000 });
         await expect(page.getByTestId('Interceptor')).toHaveCount(0);
         await expect(page.getByTestId('InterceptorWire')).toHaveCount(0);
     });

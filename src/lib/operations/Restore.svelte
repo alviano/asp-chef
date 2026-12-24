@@ -8,8 +8,8 @@
 
 <script>
     import {Recipe} from "$lib/recipe";
-    import {Button, Input, InputGroup, InputGroupText} from "$lib/ui";
     import Operation from "$lib/Operation.svelte";
+    import Options from "$lib/Options.svelte";
 
     let {
         id,
@@ -22,12 +22,13 @@
     function edit() {
         Recipe.edit_operation(id, index, options);
     }
+
+    const fields = [
+        {key: 'store', label: 'Stored models', help: "The ID shown by an ingredient Store", main: true, testid: 'Restore-store'},
+        {key: 'echo', label: 'Add to the input', help: "Each model is joined with each stored one"},
+    ];
 </script>
 
 <Operation {id} {operation} {options} {index} {default_extra_options} {add_to_recipe} {keybinding}>
-    <InputGroup>
-        <InputGroupText>Store</InputGroupText>
-        <Input bind:value={options.store} oninput={edit} data-testid="Restore-store" />
-        <Button outline={!options.echo} onclick={() => { options.echo = !options.echo; edit(); }}>Echo</Button>
-    </InputGroup>
+    <Options {id} bind:options defaults={default_extra_options} {fields} onedit={edit} />
 </Operation>

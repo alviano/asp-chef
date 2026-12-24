@@ -7,7 +7,7 @@
 </script>
 
 <script>
-    import {Button, Icon, Input, InputGroup, InputGroupText} from "$lib/ui";
+    import {Button, Icon, Input} from "$lib/ui";
     import Operation from "$lib/Operation.svelte";
     import {Tooltip} from "dumbo-svelte";
     import {Utils} from "$lib/utils";
@@ -27,13 +27,17 @@
 </script>
 
 <Operation {id} {operation} {options} {index} {default_extra_options} {add_to_recipe} {keybinding}>
-    <InputGroup>
-        <InputGroupText>ID</InputGroupText>
-        <Input value={id} readonly data-testid="Store-id" />
-        <Button size="sm" onclick={() => copy_to_clipboard()}>
-            <Tooltip value="Copy to clipboard" placement="top">
-                <Icon name="clipboard-plus" />
-            </Tooltip>
-        </Button>
-    </InputGroup>
+    <div class="options">
+        <div class="option-row option-row-wide">
+            <label for="{id}-store">ID, for Restore</label>
+            <div class="option-control">
+                <Input id="{id}-store" value={id} readonly data-testid="Store-id" />
+                <Button size="sm" onclick={() => copy_to_clipboard()}>
+                    <Tooltip value="Copy to clipboard" placement="top">
+                        <Icon name="clipboard-plus" />
+                    </Tooltip>
+                </Button>
+            </div>
+        </div>
+    </div>
 </Operation>

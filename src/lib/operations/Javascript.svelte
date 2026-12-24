@@ -12,6 +12,7 @@
     import {Utils} from "$lib/utils";
     import {Button, Input, InputGroup, InputGroupText} from "$lib/ui";
     import Operation from "$lib/Operation.svelte";
+    import HeightGrip from "$lib/HeightGrip.svelte";
     import CodeMirror from "$lib/CodeMirror.svelte";
     import {onDestroy, onMount} from "svelte";
     import Popover from "$lib/Popover.svelte";
@@ -111,17 +112,6 @@
             {/if}
         </div>
     {/snippet}
-    {#if !remote_name}
-        <InputGroup>
-            <InputGroupText>Height</InputGroupText>
-            <Input type="number"
-                   bind:value={options.height}
-                   min="20"
-                   step="20"
-                   oninput={edit}
-            />
-        </InputGroup>
-    {/if}
     {#if remote_name}
         <InputGroup>
             <Button block outline={!show_remote_code} onclick={toggle_show_remote_code}>Show code</Button>
@@ -167,5 +157,6 @@
             />
             <pre class="d-test">{options.code}</pre>
         </div>
+        <HeightGrip bind:height={options.height} usual={default_extra_options.height.default} onedit={edit} />
     {/if}
 </Operation>

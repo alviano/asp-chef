@@ -44,7 +44,7 @@ __graph__(defaults, node_radius(15), node_color(gray), directed).
 
 *   **Search**: Type a search term in the search box of the ingredient to highlight matching nodes; the colors of highlighted nodes are set in the ingredient (background `yellow` and text `red` by default).
 *   **Draggable/Undraggable**: Individual nodes can be pinned using `fx(X)` and `fy(Y)` properties combined with `undraggable`.
-*   **Layout Persistence**: You can copy the current node positions to your clipboard (as a set of ASP atoms) by dragging the graph or using specific UI controls, allowing you to "save" a manual layout into your program.
+*   **Layout Persistence**: You can copy the current node positions to your clipboard (as a set of ASP atoms) by dragging the graph after turning on **Copy positions** in the options, allowing you to "save" a manual layout into your program.
 
 #### Tip: Creating Graphs from your Data
 

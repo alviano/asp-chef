@@ -19,8 +19,9 @@
 
 <script>
     import {Recipe} from "$lib/recipe";
-    import {Input, InputGroup, InputGroupText} from "$lib/ui";
     import Operation from "$lib/Operation.svelte";
+    import HeightGrip from "$lib/HeightGrip.svelte";
+    import Options from "$lib/Options.svelte";
     import CodeMirror from "$lib/CodeMirror.svelte";
 
     let {
@@ -34,35 +35,14 @@
     function edit() {
         Recipe.edit_operation(id, index, options);
     }
+
+    const fields = [
+        {key: 'predicate', label: 'Predicate', help: "Wraps the encoded content", placeholder: 'predicate', testid: 'Encode-predicate'},
+        {key: 'language', label: 'Language', help: "Only for the colors of the editor", choices: [...languages.keys()].map(language => [language, language || 'Plain text'])},
+    ];
 </script>
 
 <Operation {id} {operation} {options} {index} {default_extra_options} {add_to_recipe} {keybinding}>
-    <InputGroup>
-        <InputGroupText>Height</InputGroupText>
-        <Input type="number"
-               bind:value={options.height}
-               min="20"
-               step="20"
-               style="max-width: 5em;"
-               oninput={edit}
-        />
-        <InputGroupText>Predicate</InputGroupText>
-        <Input type="text"
-               bind:value={options.predicate}
-               placeholder="predicate"
-               oninput={edit}
-        />
-        <InputGroupText>Language</InputGroupText>
-        <Input type="select"
-               bind:value={options.language}
-               placeholder="language"
-               onchange={edit}
-        >
-            {#each languages.keys() as language (language)}
-                <option value={language}>{language}</option>
-            {/each}
-        </Input>
-    </InputGroup>
     <div style="height: {options.height}px; overflow-y: auto" data-testid="Encode-content">
         <CodeMirror bind:value={options.content}
                     placeholder="One or more lines..."
@@ -72,4 +52,6 @@
         />
         <pre class="d-test">{options.content}</pre>
     </div>
+    <HeightGrip bind:height={options.height} usual={default_extra_options.height.default} onedit={edit} />
+    <Options {id} bind:options defaults={default_extra_options} {fields} onedit={edit} />
 </Operation>

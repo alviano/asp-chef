@@ -32,7 +32,8 @@ for (const [name, path] of Object.entries({
     test(`Accessibility of the ${name}`, async ({ page }) => {
         await page.goto(path);
         if (name === 'home page') {
-            await expect(page.getByTestId('SearchModels-models')).toBeVisible({ timeout: 15000 });
+            await expect(page.getByTestId('SearchModels-rules')).toBeVisible({ timeout: 15000 });
+            await page.getByTestId('Options-toggle').first().click();     // also the list of options
             await expect(page.locator('.cm-content').first()).toBeVisible();
         } else if (name === 'share') {
             await page.getByRole('button', { name: 'Accept and close' }).click();

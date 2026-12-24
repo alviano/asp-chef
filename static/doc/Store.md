@@ -14,7 +14,7 @@ When the recipe execution reaches a **Store** ingredient, it takes the current s
 
 1.  **Store**: Save the results of an initial computation (copy the **ID** of the ingredient).
 2.  *Process A*: Perform several operations that transform the data into a specific format.
-3.  **Restore**: Retrieve the stored models, by pasting the copied ID in the **Store** field. Since **Restore** can be configured to echo the current input, you can effectively "join" the current state with the stored state.
+3.  **Restore**: Retrieve the stored models, by pasting the copied ID in the **Stored models** field. Since **Restore** can be configured to echo the current input, you can effectively "join" the current state with the stored state.
 
 #### Interaction with Restore
 

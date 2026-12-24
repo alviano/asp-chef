@@ -9,8 +9,10 @@
 
 <script>
     import {Recipe} from "$lib/recipe";
-    import {Button, Icon, Input, InputGroup, InputGroupText} from "$lib/ui";
+    import {Input, InputGroup, InputGroupText} from "$lib/ui";
     import Operation from "$lib/Operation.svelte";
+    import HeightGrip from "$lib/HeightGrip.svelte";
+    import Options from "$lib/Options.svelte";
     import {onDestroy, onMount, tick} from "svelte";
     import GraphCanvas from "$lib/operations/+GraphCanvas.svelte";
 
@@ -45,30 +47,28 @@
     onDestroy(() => {
         Recipe.hide_view(id);
     });
+
+    const fields = [
+        {key: 'predicate', label: 'Predicate', help: "Its atoms describe the graph", placeholder: 'predicate', testid: 'Graph-predicate'},
+        {key: 'search_color', label: 'Color of found nodes', help: "Behind the nodes that match the search", placeholder: 'Color...'},
+        {key: 'search_text_color', label: 'Text of found nodes', help: "Color of the text in those nodes", placeholder: 'Text color...'},
+        {key: 'echo', label: 'Keep the description', help: "Leaves the atoms of the graph in the output"},
+    ];
 </script>
 
 <Operation {id} {operation} {options} {index} {default_extra_options} {add_to_recipe} {keybinding}>
-    <InputGroup>
-        <InputGroupText>Height</InputGroupText>
-        <Input type="number" min="50" step="50" bind:value={options.height} oninput={edit} style="max-width: 5em;" />
-        <InputGroupText>Predicate</InputGroupText>
-        <Input type="text" placeholder="predicate" bind:value={options.predicate} oninput={edit} data-testid="Graph-predicate" />
-        <Button outline={!options.echo} onclick={() => { options.echo = !options.echo; edit(); }}>Echo</Button>
-        <Button outline={!copy_layout} onclick={() => { copy_layout = !copy_layout; }} title="Copy the position of nodes in the clipboard when the graph is dragged"><Icon name="clipboard-plus" /></Button>
-    </InputGroup>
+    <Options {id} bind:options defaults={default_extra_options} {fields} onedit={edit}>
+        <div class="option-row">
+            <label for="{id}-copy-layout">Copy positions</label>
+            <div class="option-control">
+                <input id="{id}-copy-layout" type="checkbox" class="checkbox checkbox-sm" bind:checked={copy_layout} />
+            </div>
+            <span class="option-help">Copies the position of nodes when one is dragged (not saved in the recipe)</span>
+        </div>
+    </Options>
     {#if number_of_models !== 1}
-        <InputGroup>
-            <InputGroupText>
-                Error: expecting 1 model in input, {number_of_models} models found!
-            </InputGroupText>
-        </InputGroup>
+        <p class="px-4 py-1">Error: expecting 1 model in input, {number_of_models} models found!</p>
     {/if}
-    <InputGroup>
-        <InputGroupText>Highlight color</InputGroupText>
-        <Input type="text" placeholder="Color..." bind:value={options.search_color} onchange={edit} />
-        <InputGroupText>Highlight text color</InputGroupText>
-        <Input type="text" placeholder="Text color..." bind:value={options.search_text_color} onchange={edit} />
-    </InputGroup>
     {#snippet output()}
         <div >
             {#each graphs as graph, item_index (item_index)}
@@ -82,6 +82,7 @@
                         search_text_color={options.search_text_color}
                 />
             {/each}
+            <HeightGrip bind:height={options.height} usual={default_extra_options.height.default} onedit={edit} readonly={options.readonly} />
             <InputGroup>
                 <InputGroupText>Search</InputGroupText>
                 <Input type="search" placeholder="Search..." bind:value={options.search} onchange={edit} />
