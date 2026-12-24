@@ -49,7 +49,11 @@ function expect(condition, message) {
 async function visit(browser, name, address, check) {
     const context = await browser.newContext({ viewport: { width: 1300, height: 900 } });
     try {
-        await context.addInitScript(() => localStorage.setItem('privacy-policy', 'accepted'));
+        await context.addInitScript(() => {
+            if (window === window.top) {    // not in frames, as the toolbar that Netlify adds to previews
+                localStorage.setItem('privacy-policy', 'accepted');
+            }
+        });
         const page = await context.newPage();
         page.setDefaultTimeout(30000);
         const errors = [];
