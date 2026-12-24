@@ -1,5 +1,5 @@
 <script lang="ts">
-    // Between two ingredients (after that at `index`): the number of models and, under the pointer, a few small buttons.
+    // Between two ingredients (after that at `index`; -1: above the first one): the number of models and, under the pointer, a few small buttons.
     import {INTERCEPTOR} from "$lib/insertion";
     import ModelCount from "$lib/ModelCount.svelte";
     import ModelsPeek from "$lib/ModelsPeek.svelte";
@@ -10,21 +10,26 @@
 
     let {index}: {index: number} = $props();
     let open = $state(false);
+    const place = $derived(index === -1 ? 'at the start' : `after #${index + 1}`);
 </script>
 
-<div class="ingredient-gap" data-testid="IngredientGap">
-    <ModelCount {index} bind:open />
+<div class="ingredient-gap" data-testid={index === -1 ? 'IngredientGap-start' : 'IngredientGap'}>
+    {#if index !== -1}
+        <ModelCount {index} bind:open />
+    {/if}
     <span class="gap-buttons">
-        <button type="button" class="gap-add" title="Add an ingredient here" aria-label="Add an ingredient after #{index + 1}"
+        <button type="button" class="gap-add" title="Add an ingredient here" aria-label="Add an ingredient {place}"
                 onclick={() => { ui.palette = {index: index + 1}; }}>
             <Icon name="plus-lg" />
         </button>
         {#if index + 1 < $recipe.length}
-            <button type="button" title="Swap these two ingredients" aria-label="Swap #{index + 1} and #{index + 2}"
-                    onclick={() => Recipe.swap_operations(index, index + 1)}>
-                <Icon name="arrow-down-up" />
-            </button>
-            <button type="button" class="gap-add" title="New ingredients go here, from now on" aria-label="New ingredients go after #{index + 1}"
+            {#if index !== -1}
+                <button type="button" title="Swap these two ingredients" aria-label="Swap #{index + 1} and #{index + 2}"
+                        onclick={() => Recipe.swap_operations(index, index + 1)}>
+                    <Icon name="arrow-down-up" />
+                </button>
+            {/if}
+            <button type="button" class="gap-add" title="New ingredients go here, from now on" aria-label="New ingredients go {place}"
                     onclick={() => Recipe.add_operation(INTERCEPTOR, Recipe.common_default_options(), index + 1)}>
                 <Icon name="pin-angle" />
             </button>

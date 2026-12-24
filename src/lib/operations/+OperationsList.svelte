@@ -11,7 +11,7 @@
     import RecipeOperation from "$lib/operations/Recipe.svelte";
     import Operation from "$lib/Operation.svelte";
     import AddOperation from "$lib/AddOperation.svelte";
-    import {describe_place, interceptor_index} from "$lib/insertion";
+    import {interceptor_index} from "$lib/insertion";
     import {ui} from "$lib/state.svelte";
     import {recipe} from "$lib/stores";
 
@@ -130,9 +130,6 @@
 </Popover>
 {#if index === undefined && !filter && !filter_focused}
     <button type="button" class="operations-shortcut" title="Find an operation or a command" onclick={() => { ui.palette = {}; }}>{shortcut}</button>
-{/if}
-{#if interceptor !== -1}
-    <div class="operations-place" data-testid="OperationsPanel-place">Goes {describe_place($recipe, interceptor)}</div>
 {/if}
 </div>
 <div class="operations-list" {style}>

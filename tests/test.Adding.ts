@@ -43,7 +43,7 @@ test.describe("Adding ingredients", () => {
         await open(page);
         await page.getByTestId('IngredientGap').first().hover();
         await page.getByRole('button', { name: 'Add an ingredient after #1' }).click();
-        await expect(page.getByTestId('Palette-place')).toHaveText('Goes after #1. Search Models');
+        await expect(page.getByTestId('Palette-place')).toHaveText('The new ingredient goes after #1. Search Models');
         await page.keyboard.type('nop');
         await page.keyboard.press('Enter');
         await expect(names(page)).toHaveText([/#1. Search Models/, /#2. Nop/, /#3. Search Models/, /#4. Search Models/]);
@@ -75,6 +75,26 @@ test.describe("Adding ingredients", () => {
         await expect(names(page)).toHaveText([/#1. Search Models/, /#2. Unique/, /#3. Search Models/, /#4. Search Models/]);
     });
 
+    test("above the first ingredient, too", async ({ page }) => {
+        await open(page);
+        const start = page.getByTestId('IngredientGap-start');
+        await expect(start).toHaveText('');
+        await expect(start.getByRole('button')).toHaveCount(2);
+        await start.hover();
+        await start.getByRole('button', { name: 'Add an ingredient at the start' }).click();
+        await expect(page.getByTestId('Palette-place')).toHaveText('The new ingredient goes at the start of the recipe');
+        await page.keyboard.type('nop');
+        await page.keyboard.press('Enter');
+        await expect(names(page)).toHaveText([/#1. Nop/, /#2. Search Models/, /#3. Search Models/, /#4. Search Models/]);
+
+        await start.hover();
+        await start.getByRole('button', { name: 'New ingredients go at the start' }).click();
+        await expect(page.getByTestId('Interceptor')).toContainText('#1. New ingredients go here');
+        await expect(start).toHaveCount(0);     // the line is already there
+        await page.getByTestId('OperationsPanel-list').getByRole('button', { name: 'Clear', exact: true }).click();
+        await expect(names(page).first()).toHaveText(/#1. Clear/);
+    });
+
     test("two ingredients are swapped, and the interceptor is put between them", async ({ page }) => {
         await open(page, { recipe: [search('1', '{b}.'), { id: '2', operation: 'Nop', options: common }] });
         const gaps = page.getByTestId('IngredientGap');
@@ -86,7 +106,6 @@ test.describe("Adding ingredients", () => {
         await gaps.first().hover();
         await gaps.first().getByRole('button', { name: 'New ingredients go after #1' }).click();
         await expect(page.getByTestId('Interceptor')).toContainText('#2. New ingredients go here');
-        await expect(page.getByTestId('OperationsPanel-place')).toHaveText('Goes after #1. Nop');
     });
 
     test("Ctrl K finds operations and commands, also from an editor", async ({ page }) => {
@@ -95,7 +114,7 @@ test.describe("Adding ingredients", () => {
         await page.keyboard.press('ControlOrMeta+k');
         const field = page.getByTestId('Palette-search');
         await expect(field).toBeFocused();
-        await expect(page.getByTestId('Palette-place')).toHaveText('Goes after #3. Search Models');
+        await expect(page.getByTestId('Palette-place')).toHaveText('The new ingredient goes after #3. Search Models');
         await field.fill('strat opt');
         await expect(page.getByRole('option').first()).toContainText('Set Optimization Strategy');
         await expect(page.getByRole('option').first()).toHaveAttribute('aria-selected', 'true');

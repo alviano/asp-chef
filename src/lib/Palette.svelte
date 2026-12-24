@@ -144,7 +144,7 @@
         <button type="button" class="palette-close" title="Close (Esc)" aria-label="Close" onclick={close} data-testid="Palette-close"><Icon name="x-lg" /></button>
     </div>
     {#if operations.length > 0}
-        <div class="palette-title palette-place" id="palette-place" data-testid="Palette-place">Goes {describe_place($recipe, place)}</div>
+        <div class="palette-title palette-place" id="palette-place" data-testid="Palette-place">The new ingredient goes {describe_place($recipe, place)}</div>
     {/if}
     <div class="palette-results" id="palette-results" role="listbox" aria-label="Results" bind:this={list}>
         {#if operations.length > 0}

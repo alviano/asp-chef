@@ -97,6 +97,9 @@
             <Welcome />
         {/if}
         {#if before}<div class="recipe-io">{@render before()}</div>{/if}
+        {#if small_bars && items.length > 0 && items[0].operation !== INTERCEPTOR}
+            <div class="recipe-start"><IngredientGap index={-1} /></div>
+        {/if}
         <section id="recipe_ingredients" style="padding-bottom: {after ? 0 : '20em'};" {@attach fromAction(dndzone, () => ({items, dragDisabled, flipDurationMs}))} onconsider={handleDndConsider} onfinalize={handleDndFinalize}>
             {#each items as item, index (item.id)}
                 <div animate:flip="{{duration: flipDurationMs}}"

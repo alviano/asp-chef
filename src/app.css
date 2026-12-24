@@ -326,6 +326,10 @@ body [data-sonner-toaster][data-sonner-theme='light'] {
   padding-top: 0.625rem;
 }
 
+.recipe-editable .recipe-start + #recipe_ingredients {
+  padding-top: 0;
+}
+
 #recipe_panel_column:not(.recipe-page) .ingredient-item:not(.ingredient-place) {
   padding: 0 0.75rem;
 }
@@ -516,12 +520,6 @@ body [data-sonner-toaster][data-sonner-theme='light'] {
 .operations-intercepted + .operations-list .operation-button.btn.btn:is(:hover, :focus-visible) {
   color: var(--color-warning);
   background-color: var(--color-warning-soft);
-}
-
-.operations-place {
-  padding: 0.25rem 0.625rem 0;
-  font-size: 0.75rem;
-  color: var(--color-warning);
 }
 
 .operations-shortcut {
