@@ -58,8 +58,8 @@
     // the space after an ingredient; the interceptor has its own line, and ingredients without title bar are together
     function has_gap(index) {
         const item = items[index], next = items[index + 1];
-        return item.operation !== INTERCEPTOR && next?.operation !== INTERCEPTOR
-            && !(item.options.hide_header && next?.options.hide_header);
+        return item.operation !== INTERCEPTOR && (item.options.stop ||
+            (next?.operation !== INTERCEPTOR && !(item.options.hide_header && next?.options.hide_header)));
     }
 
     const flipDurationMs = 300;
@@ -146,13 +146,14 @@
                         </div>
                     {/if}
                     </div>
+                    {#if small_bars && has_gap(index)}
+                        <IngredientGap {index} />
+                    {/if}
                     {#if item.options.stop && ui.show_ingredient_headers}
                         <div class="recipe-stop" data-testid="RecipePanel-stop">
                             <Icon name="pause-fill" />The recipe stops here
                             <Button size="sm" outline onclick={() => Recipe.toggle_stop_at_operation(index)}>Go on</Button>
                         </div>
-                    {:else if small_bars && has_gap(index)}
-                        <IngredientGap {index} />
                     {/if}
                 </div>
             {/each}

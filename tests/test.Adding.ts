@@ -37,6 +37,7 @@ test.describe("Adding ingredients", () => {
         const gaps = page.getByTestId('IngredientGap');
         await expect(gaps.first()).toHaveText('1 error', { timeout: 15000 });
         await expect(gaps.last()).toHaveText('');
+        await expect(gaps.last().getByRole('button')).toHaveCount(2);
     });
 
     test("the + adds an operation there", async ({ page }) => {
@@ -75,6 +76,22 @@ test.describe("Adding ingredients", () => {
         await expect(names(page)).toHaveText([/#1. Search Models/, /#2. Unique/, /#3. Search Models/, /#4. Search Models/]);
     });
 
+    test("the filter stays above the list of operations, that scrolls alone", async ({ page }) => {
+        await open(page);
+        const filter = page.getByTestId('OperationsDetail-search');
+        const list = page.locator('.operations-column .operations-list');
+        const before = await filter.boundingBox();
+        await list.hover();
+        await page.mouse.wheel(0, 1500);
+        await expect.poll(() => list.evaluate(element => element.scrollTop)).toBeGreaterThan(1000);
+        expect(await filter.boundingBox()).toEqual(before);
+        const area = await list.boundingBox();
+        expect(area.y).toBeGreaterThanOrEqual(before.y + before.height);
+        expect(area.y + area.height).toBeLessThanOrEqual(page.viewportSize().height);
+        await filter.fill('a');
+        await expect.poll(() => list.evaluate(element => element.scrollTop)).toBe(0);
+    });
+
     test("above the first ingredient, too", async ({ page }) => {
         await open(page);
         const start = page.getByTestId('IngredientGap-start');
@@ -106,6 +123,45 @@ test.describe("Adding ingredients", () => {
         await gaps.first().hover();
         await gaps.first().getByRole('button', { name: 'New ingredients go after #1' }).click();
         await expect(page.getByTestId('Interceptor')).toContainText('#2. New ingredients go here');
+    });
+
+    test("above the line where the recipe stops", async ({ page }) => {
+        const nop = (id: string, options = {}) => ({ id, operation: 'Nop', options: { ...common, ...options } });
+        await open(page, { recipe: [search('1', '{b}.', { stop: true }), nop('2')] });
+        const gap = page.getByTestId('IngredientGap').first(), line = page.getByTestId('RecipePanel-stop');
+        const item = (index: number) => page.locator('#recipe_ingredients > *').nth(index);
+        await expect(gap).toHaveText('2 models', { timeout: 15000 });
+        expect((await gap.boundingBox()).y).toBeLessThan((await line.boundingBox()).y);
+
+        // a new ingredient is above the line: it runs
+        await gap.hover();
+        await gap.getByRole('button', { name: 'Add an ingredient after #1' }).click();
+        await page.keyboard.type('merge');
+        await page.keyboard.press('Enter');
+        await expect(names(page)).toHaveText([/#1. Search Models/, /#2. Merge/, /#3. Nop/]);
+        await expect(line).toHaveCount(1);
+        await expect(item(1).getByTestId('RecipePanel-stop')).toBeVisible();
+        await expect(page.getByTestId('ModelCount')).toHaveText(['2 models', '1 model']);
+
+        // also the interceptor, and what is added there; without it, the recipe still stops
+        const second = page.getByTestId('IngredientGap').nth(1);
+        await second.hover();
+        await second.getByRole('button', { name: 'New ingredients go after #2' }).click();
+        await expect(item(2).getByTestId('Interceptor')).toBeVisible();
+        await expect(item(2).getByTestId('RecipePanel-stop')).toBeVisible();
+        await page.getByTestId('OperationsPanel-list').getByRole('button', { name: 'Unique', exact: true }).click();
+        await expect(item(3).getByTestId('RecipePanel-stop')).toBeVisible();
+        await page.getByTestId('Interceptor-remove').click();
+        await expect(item(2).getByTestId('RecipePanel-stop')).toBeVisible();
+        await expect(line).toHaveCount(1);
+
+        // the line does not move if the ingredients around it are swapped
+        const third = page.getByTestId('IngredientGap').nth(2);
+        await third.hover();
+        await third.getByRole('button', { name: 'Swap #3 and #4' }).click();
+        await expect(names(page)).toHaveText([/#1. Search Models/, /#2. Merge/, /#3. Nop/, /#4. Unique/]);
+        await expect(item(2).getByTestId('RecipePanel-stop')).toBeVisible();
+        await expect(line).toHaveCount(1);
     });
 
     test("Ctrl K finds operations and commands, also from an editor", async ({ page }) => {

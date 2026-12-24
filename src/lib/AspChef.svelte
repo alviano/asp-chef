@@ -285,7 +285,7 @@
             {page_view} {show_io_panel} {toggle_io_panel} bind:show_operations />
     <Row class="app-columns m-0">
         {#if show_operations && !page_view}
-            <Col class="p-0 app-column operations-column" style="min-width: {settings.operations_panel_width}%; max-width: {settings.operations_panel_width}%; overflow-x: hidden; overflow-y: scroll;">
+            <Col class="p-0 app-column operations-column" style="min-width: {settings.operations_panel_width}%; max-width: {settings.operations_panel_width}%; overflow: hidden;">
                 <Operations />
             </Col>
         {/if}

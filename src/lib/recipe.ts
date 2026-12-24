@@ -818,6 +818,11 @@ export class Recipe {
         if (operation === INTERCEPTOR) {
             if (interceptor_index !== -1) {
                 this.invalidate_cached_output(interceptor_index);
+                // the previous interceptor is removed: if the recipe stops there, it still does
+                const previous = the_recipe.findIndex((ingredient, _index) => ingredient.operation === INTERCEPTOR && _index !== index);
+                if (the_recipe[previous].options.stop && previous > 0) {
+                    the_recipe[previous - 1].options = {...the_recipe[previous - 1].options, stop: true};
+                }
             }
             recipe.set(the_recipe.filter((ingredient, _index) => ingredient.operation !== INTERCEPTOR || _index === index));
         } else {
@@ -934,6 +939,19 @@ export class Recipe {
     static toggle_stop_at_operation(index: number) {
         this.invalidate_cached_output(index);
         this._toggle_common_option(index, 'stop');
+    }
+
+    /** The recipe stops after `to` instead of after `from` (ids), if it stops there: e.g., `to` was added above that line. */
+    static move_stop(from: string, to: string) {
+        const the_recipe = this.recipe as Ingredient[];
+        const [index, other] = [from, to].map(id => the_recipe.findIndex(ingredient => ingredient.id === id));
+        if (index === -1 || other === -1 || !the_recipe[index].options.stop) {
+            return;
+        }
+        this.invalidate_cached_output(Math.min(index, other));
+        the_recipe[index].options = {...the_recipe[index].options, stop: false};
+        the_recipe[other].options = {...the_recipe[other].options, stop: true};
+        recipe.set(the_recipe);
     }
 
     static toggle_apply_operation(index: number) {

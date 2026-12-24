@@ -11,6 +11,23 @@
     let {index}: {index: number} = $props();
     let open = $state(false);
     const place = $derived(index === -1 ? 'at the start' : `after #${index + 1}`);
+
+    // If the recipe stops after the ingredient at `index`, that line is below: what is added here is above it.
+    async function add_interceptor() {
+        const previous = $recipe[index]?.id;
+        const id = await Recipe.add_operation(INTERCEPTOR, Recipe.common_default_options(), index + 1);
+        if (previous !== undefined) {
+            Recipe.move_stop(previous, id);
+        }
+    }
+
+    function swap() {
+        const [first, second] = [$recipe[index], $recipe[index + 1]];
+        Recipe.swap_operations(index, index + 1);
+        if (first.options.stop && !second.options.stop) {     // the line does not move
+            Recipe.move_stop(first.id, second.id);
+        }
+    }
 </script>
 
 <div class="ingredient-gap" data-testid={index === -1 ? 'IngredientGap-start' : 'IngredientGap'}>
@@ -22,18 +39,15 @@
                 onclick={() => { ui.palette = {index: index + 1}; }}>
             <Icon name="plus-lg" />
         </button>
-        {#if index + 1 < $recipe.length}
-            {#if index !== -1}
-                <button type="button" title="Swap these two ingredients" aria-label="Swap #{index + 1} and #{index + 2}"
-                        onclick={() => Recipe.swap_operations(index, index + 1)}>
-                    <Icon name="arrow-down-up" />
-                </button>
-            {/if}
-            <button type="button" class="gap-add" title="New ingredients go here, from now on" aria-label="New ingredients go {place}"
-                    onclick={() => Recipe.add_operation(INTERCEPTOR, Recipe.common_default_options(), index + 1)}>
-                <Icon name="pin-angle" />
+        {#if index !== -1 && index + 1 < $recipe.length}
+            <button type="button" title="Swap these two ingredients" aria-label="Swap #{index + 1} and #{index + 2}" onclick={swap}>
+                <Icon name="arrow-down-up" />
             </button>
         {/if}
+        <button type="button" class="gap-add" title="New ingredients go here, from now on" aria-label="New ingredients go {place}"
+                onclick={add_interceptor}>
+            <Icon name="pin-angle" />
+        </button>
     </span>
 </div>
 {#if open}

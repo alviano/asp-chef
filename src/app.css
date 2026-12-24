@@ -500,12 +500,22 @@ body [data-sonner-toaster][data-sonner-theme='light'] {
   pointer-events: none;
 }
 
-/* always visible: the list goes under it */
+/* the filter is always visible: only the list scrolls */
+.operations-column > .card, .operations-column .card-body {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
 .operations-column .operations-filter {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  background-color: var(--color-base-100);
+  flex: none;
+}
+
+.operations-column .operations-list {
+  flex: 1;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: scroll;
 }
 
 .operations-intercepted .input.input {

@@ -24,6 +24,7 @@
     /** @type {Props} */
     let { index, style = '' } = $props();
 
+    let list = $state();
     let filter = $state('');
     let filter_focused = $state(false);
     let operations = $state.raw([]);  // names of operations (their components are loaded when added)
@@ -40,6 +41,9 @@
 
     async function load_operations(filter) {
         operations = Recipe.operations(filter);
+        if (list) {
+            list.scrollTop = 0;     // from the first one found
+        }
     }
 
     async function add_operation(component_index) {
@@ -132,7 +136,7 @@
     <button type="button" class="operations-shortcut" title="Find an operation or a command" onclick={() => { ui.palette = {}; }}>{shortcut}</button>
 {/if}
 </div>
-<div class="operations-list" {style}>
+<div class="operations-list" {style} bind:this={list}>
     {#each operations as operation, number (operation)}
         {#if Recipe.is_remote_javascript_operation(operation)}
             <Javascript id={undefined} options={undefined} {index} add_to_recipe={undefined}

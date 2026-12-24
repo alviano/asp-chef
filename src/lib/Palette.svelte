@@ -44,12 +44,18 @@
     async function choose(position: number) {
         const operation = operations[position], command = found_commands[position - operations.length];
         const index = place;
+        // from the + after an ingredient: above the line where the recipe stops, if any
+        const previous = ui.palette?.index === undefined ? undefined : $recipe[index - 1]?.id;
+        const length = $recipe.length;
         close();
         if (operation !== undefined) {
             to_add = {operation, index};
             await tick();
             to_add = undefined;
             await tick();
+            if (previous !== undefined && $recipe.length > length) {
+                Recipe.move_stop(previous, $recipe[index].id);
+            }
             document.getElementById('recipe_ingredients')?.children[index]?.scrollIntoView({behavior: 'smooth', block: 'nearest'});
         } else if (command?.href) {
             window.open(command.href, '_blank');
