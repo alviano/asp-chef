@@ -449,6 +449,52 @@ body [data-sonner-toaster][data-sonner-theme] [data-sonner-toast][data-styled='t
   padding-inline: 1rem;
 }
 
+/* on a phone, the editor shows one part at a time; the others keep their size, as charts are drawn also there */
+.app-phone {
+  height: 100dvh;
+}
+
+.app-phone .app-columns {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+
+.app-phone .app-column {
+  grid-area: 1 / 1;
+  min-width: 0 !important;
+  max-width: none !important;
+  width: 100%;
+}
+
+.app-phone .output-place-below {
+  border-top: none;
+}
+
+.app-phone .io-column {
+  position: relative;
+  border-left: none;
+}
+
+.app-phone .io-column > div {
+  position: absolute;
+  inset: 0;
+  height: 100% !important;
+}
+
+.app-phone:not(.app-phone-recipe) #recipe_panel_column,
+.app-phone.app-phone-recipe .io-column,
+.app-phone:not(.app-phone-input) .io-column > .input-place,
+.app-phone:not(.app-phone-output) .io-column > .output-place {
+  visibility: hidden;
+}
+
+/* smaller text in a field makes some phones zoom the page */
+@media (max-width: 48rem) and (pointer: coarse) {
+  body :is(input, textarea, select), .cm-editor.cm-editor {
+    font-size: 1rem;
+  }
+}
+
 /* pages can be read on a phone: one column, that scrolls as a whole */
 @media (max-width: 48rem) {
   .app-page-view {
@@ -492,7 +538,7 @@ body [data-sonner-toaster][data-sonner-theme] [data-sonner-toast][data-styled='t
   border-left: 1px solid var(--color-base-300);
 }
 
-.output-place {
+.output-place-below {
   border-top: 1px solid var(--color-base-300);
 }
 

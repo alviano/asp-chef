@@ -2,6 +2,7 @@
     // The title bar of an ingredient; if `floating`, a small bar for ingredients without title bar.
     import {Button, Icon, Menu} from "$lib/ui";
     import {recipe} from "$lib/stores";
+    import {is_phone} from "$lib/phone.svelte";
     import {ui} from "$lib/state.svelte";
     import IngredientHelp from "$lib/IngredientHelp.svelte";
     import Popover from "$lib/Popover.svelte";
@@ -56,8 +57,8 @@
         {entries: [
             {label: 'Allow editing', checked: !options.readonly, testid: 'IngredientHeader-readonly',
                 onclick: () => Recipe.toggle_readonly_operation(index), help: 'If not active, only the results are shown.'},
-            // in the title bar there are two buttons
-            ...(floating ? [
+            // in the title bar there are two buttons, if there is room
+            ...(floating || is_phone() ? [
                 {label: 'Skip this ingredient', checked: !options.apply, onclick: () => Recipe.toggle_apply_operation(index)},
                 {label: 'Stop the recipe here', checked: options.stop, onclick: () => Recipe.toggle_stop_at_operation(index)},
             ] : []),
@@ -107,7 +108,7 @@
             <span class="ingredient-tag tag-error">Error</span>
         {/if}
         <span class="ingredient-actions">
-            {#if options.apply}
+            {#if options.apply}{#if !is_phone()}
                 <span class="ingredient-hover-actions">
                     <Button size="sm" title="Help" aria-label="Help of {operation}" aria-expanded={help} onclick={() => { help = !help; }} data-testid="IngredientHeader-help">
                         <Icon name="question-lg" />
@@ -124,7 +125,7 @@
                             </Button>
                         </Popover>
                     {/if}
-                </span>
+                </span>{/if}
             {:else}
                 <Button size="sm" onclick={() => Recipe.toggle_apply_operation(index)} data-testid="IngredientHeader-skip">
                     <Icon name="play" />Use again
@@ -171,6 +172,7 @@
     }
 
     .drag {
+        touch-action: none;     /* a finger on it drags the ingredient, elsewhere it scrolls */
         color: var(--color-secondary);
         cursor: move;
     }

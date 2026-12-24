@@ -5,6 +5,7 @@
     import {Button, portal} from "$lib/ui";
     import {Recipe} from "$lib/recipe";
     import {SHORTCUT} from "$lib/shortcut";
+    import {is_phone, show_part, type Part} from "$lib/phone.svelte";
     import {ui} from "$lib/state.svelte";
 
     let {onclose}: {onclose: () => void} = $props();
@@ -12,6 +13,7 @@
     interface Step {
         title: string;
         text: string;
+        part: Part;     // on a phone, the one that is shown
         target: () => Element | null;   // the highlighted part of the page
         cook?: () => Promise<void> | void;   // what the step adds to the recipe (once, also if the user goes back)
     }
@@ -43,19 +45,24 @@ __graph__(link(X,Y), undirected) :- border(X,Y).`;
             title: 'The input',
             text: 'Every recipe starts from some facts. Here are four regions of Italy, and which ones share a border: '
                 + 'we want to color them so that neighbors have different colors.',
+            part: 'input',
             target: () => by_id('InputPanel'),
             cook: () => { ui.recipe_input = MAP; },
         },
         {
             title: 'The operations',
-            text: 'These are your ingredients: a click adds one to the recipe. There are many, so use the filter at the '
+            text: is_phone() ? 'Add shows your ingredients, with a search field and what each of them does. '
+                + 'We need Search Models, which runs an ASP program.'
+                : 'These are your ingredients: a click adds one to the recipe. There are many, so use the filter at the '
                 + 'top, and hover over a name to read what it does. We need Search Models, which runs an ASP program.',
-            target: () => by_id('OperationsPanel-list'),
+            part: 'recipe',
+            target: () => by_id(is_phone() ? 'PhoneBar-add' : 'OperationsPanel-list'),
         },
         {
             title: 'The recipe',
             text: 'Here is Search Models, with a program of a few rules. The input reaches it from above, and its result '
                 + 'goes to the next ingredient. You can edit the rules: the recipe runs again after each change.',
+            part: 'recipe',
             target: () => ingredient(0),
             cook: () => add('Search Models', {rules: COLORING, height: 230}),
         },
@@ -63,18 +70,22 @@ __graph__(link(X,Y), undirected) :- border(X,Y).`;
             title: 'The output',
             text: 'The result of the last ingredient: the input, and a color for each region. It is an answer set of our '
                 + 'program. Change “Models to find” in the ingredient, and you get other colorings.',
+            part: 'output',
             target: () => by_id('OutputPanel'),
         },
         {
             title: 'Between ingredients',
-            text: 'Here you read how many models go on to the next step: a click shows them. Move the pointer here to find '
-                + `more buttons: + adds an ingredient in this place. From the keyboard, press ${SHORTCUT}.`,
+            text: 'Here you read how many models go on to the next step: a click shows them. ' + (is_phone()
+                ? 'The button + adds an ingredient in this place.'
+                : `Move the pointer here to find more buttons: + adds an ingredient in this place. From the keyboard, press ${SHORTCUT}.`),
+            part: 'recipe',
             target: () => by_id('IngredientGap'),
         },
         {
             title: 'More ingredients',
             text: 'Two more ingredients draw the result: some rules describe a graph, and Graph shows it. '
                 + 'Other operations make charts, tables and texts, or call other tools.',
+            part: 'recipe',
             target: () => ingredient(2) ?? ingredient(1),
             cook: async () => {
                 await add('Search Models', {rules: DRAWING, height: 90});
@@ -85,6 +96,7 @@ __graph__(link(X,Y), undirected) :- border(X,Y).`;
             title: 'Bon appétit!',
             text: 'Your recipe is saved in the address of this page. Share gives a link to it, or to a page with only the results. '
                 + 'Now change this recipe as you like, or remove all ingredients with the menu ··· and start yours.',
+            part: 'recipe',
             target: () => by_id('TopBar'),
         },
     ];
@@ -136,6 +148,8 @@ __graph__(link(X,Y), undirected) :- border(X,Y).`;
                 [x, y] = [left - card_width - GAP, top];
             } else if (bottom + card_height + GAP * 2 <= height) {
                 [x, y] = [left, bottom + GAP];
+            } else if (top - card_height - GAP * 2 >= 0) {
+                [x, y] = [left, top - card_height - GAP];
             } else {
                 [x, y] = [right - card_width - GAP, bottom - card_height - GAP];
             }
@@ -157,7 +171,7 @@ __graph__(link(X,Y), undirected) :- border(X,Y).`;
                 await steps[index].cook?.();
             }
             current = index;
-            await tick();
+            await show_part(steps[index].part);
             shown_height = 0;
             place();
             card?.focus();      // read by screen readers; Tab goes to its buttons

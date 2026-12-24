@@ -7,6 +7,7 @@
     import {Recipe} from "$lib/recipe";
     import {ui} from "$lib/state.svelte";
     import {SHORTCUT, is_shortcut} from "$lib/shortcut";
+    import {show_part} from "$lib/phone.svelte";
     import {recipe} from "$lib/stores";
     import {Icon, Modal} from "$lib/ui";
     import type {MenuEntry} from "$lib/ui/Menu.svelte";
@@ -64,6 +65,7 @@
             await tick();
             to_add = undefined;
             await tick();
+            await show_part('recipe');
             if (previous !== undefined && $recipe.length > length) {
                 Recipe.move_stop(previous, $recipe[index].id);
             }
@@ -204,6 +206,41 @@
         margin-top: 12vh;
         padding: 0;
         overflow: hidden;
+    }
+
+    /* on a phone, a sheet from the bottom; its height does not change with the results */
+    @media (max-width: 48rem) {
+        :global(.modal-box.palette) {
+            display: flex;
+            flex-direction: column;
+            align-self: end;
+            width: 100%;
+            max-width: none;
+            height: 80dvh;
+            max-height: 80dvh;
+            margin: 0;
+            border-radius: var(--radius-box) var(--radius-box) 0 0;
+        }
+
+        .palette-results.palette-results {
+            flex: 1;
+            max-height: none;
+        }
+
+        .palette-result.palette-result {
+            flex-direction: column;
+            align-items: stretch;
+            gap: 0;
+            padding-block: 0.5rem;
+        }
+
+        .palette-result .palette-name, .palette-result .palette-help {
+            flex: none;
+        }
+
+        .palette-key {
+            display: none;
+        }
     }
 
     .palette-search {

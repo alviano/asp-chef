@@ -2,6 +2,7 @@
 // enters at the start of the recipe, and Output is always the final result.
 import {get} from "svelte/store";
 import type {Ingredient} from "$lib/core/recipe_format";
+import {show_part} from "$lib/phone.svelte";
 import {ui} from "$lib/state.svelte";
 import {recipe} from "$lib/stores";
 import {tick} from "svelte";
@@ -135,6 +136,7 @@ export async function move_with_keys(panel: Panel, event: KeyboardEvent) {
     document.querySelector<HTMLElement>(`[data-grip="${panel}"]`)?.focus();
 }
 
-export function show_line(panel: Panel) {
+export async function show_line(panel: Panel) {
+    await show_part('recipe');
     document.querySelector(`[data-place-line="${panel}"]`)?.scrollIntoView({behavior: 'smooth', block: 'center'});
 }

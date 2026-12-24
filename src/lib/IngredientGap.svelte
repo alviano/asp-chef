@@ -115,6 +115,29 @@
         background-color: var(--color-warning-soft);
     }
 
+    /* room for the fingers */
+    @media (max-width: 48rem) {
+        .ingredient-gap {
+            grid-template-columns: auto 1fr;
+            padding: 0.125rem 0.75rem;
+        }
+
+        .ingredient-gap > :global(.model-count) {
+            grid-column: 1;
+        }
+
+        .gap-buttons {
+            grid-column: 2;
+            justify-content: flex-end;
+        }
+
+        .gap-buttons button {
+            width: 2.5rem;
+            height: 2.25rem;
+            font-size: 0.875rem;
+        }
+    }
+
     @media (hover: hover) {
         .gap-buttons {
             isolation: isolate;     /* showing them while the recipe scrolls costs less */

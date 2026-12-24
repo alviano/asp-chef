@@ -23,6 +23,7 @@ const recipe = [
 for (const colorScheme of ['light', 'dark'] as const) {
 for (const [name, path] of Object.entries({
     'home page': `/#${compress({ version: 1, input: ['a.'], recipe })}%21`,
+    'phone': `/#${compress({ version: 2, input: ['a.'], recipe })}%21`,
     'tour': '/?tour',
     'menu': '/',
     'palette': '/',
@@ -32,8 +33,14 @@ for (const [name, path] of Object.entries({
 })) {
     test(`Accessibility of the ${name}${colorScheme === 'dark' ? ' (dark)' : ''}`, async ({ page }) => {
         await page.emulateMedia({ colorScheme });
+        if (name === 'phone') {
+            await page.setViewportSize({ width: 390, height: 800 });
+        }
         await page.goto(path);
-        if (name === 'home page') {
+        if (name === 'phone') {
+            await expect(page.getByTestId('PhoneBar')).toBeVisible({ timeout: 15000 });
+            await expect(page.getByTestId('Operation').first()).toBeVisible();
+        } else if (name === 'home page') {
             await expect(page.getByTestId('SearchModels-rules')).toBeVisible({ timeout: 15000 });
             await page.getByTestId('Options-toggle').first().click();     // also the list of options
             await expect(page.locator('.cm-content').first()).toBeVisible();
