@@ -168,8 +168,7 @@ pre.scroll div:has(button:first-child) {
 }
 
 /*
-  Colors with enough contrast (WCAG AA, 4.5:1) for what comes from libraries: the placeholders, and the text of the
-  notifications (here with `body`, to win over the styles that svelte-sonner adds to the page).
+  Colors with enough contrast (WCAG AA, 4.5:1) for what comes from libraries: the placeholders.
 */
 body .cm-editor .cm-placeholder,
 body .input::placeholder,
@@ -178,9 +177,61 @@ body .textarea::placeholder {
   color: #666;
 }
 
-body [data-sonner-toaster][data-sonner-theme='light'] {
-  --success-text: hsl(140, 100%, 22%);
-  --info-text: hsl(210, 92%, 38%);
-  --warning-text: hsl(31, 92%, 30%);
-  --error-text: hsl(360, 100%, 38%);
+/*
+  The notifications: a white box, as the panels, with the color of the message in the icon and in the border. The same
+  colors when the system is dark (svelte-sonner follows it, the app does not yet). `body` wins over its own styles.
+*/
+body [data-sonner-toaster][data-sonner-theme] {
+  --border-radius: var(--radius-box);
+  --normal-bg: var(--color-base-100);
+  --normal-bg-hover: var(--color-base-200);
+  --normal-border: var(--color-base-300);
+  --normal-border-hover: var(--color-base-300);
+  --normal-text: var(--color-base-content);
+  font-family: var(--font-sans);
+}
+
+body [data-sonner-toaster] [data-sonner-toast][data-styled='true'][data-type] {
+  --toast-color: var(--color-info);
+  padding: 0.75rem 1rem;
+  gap: 0.625rem;
+  background: var(--color-base-100);
+  border-color: var(--color-base-300);
+  color: var(--color-base-content);
+  box-shadow: 0 0.5rem 1.5rem rgb(62 63 58 / 0.2);
+}
+
+body [data-sonner-toaster] [data-sonner-toast][data-styled='true'][data-type='success'] {
+  --toast-color: var(--color-success);
+}
+
+body [data-sonner-toaster] [data-sonner-toast][data-styled='true'][data-type='warning'] {
+  --toast-color: var(--color-warning);
+  background: #fdf0e8;
+  border-color: color-mix(in srgb, var(--color-warning) 35%, #fdf0e8);
+}
+
+body [data-sonner-toaster] [data-sonner-toast][data-styled='true'][data-type='error'] {
+  --toast-color: var(--color-error);
+  background: #fcecec;
+  border-color: color-mix(in srgb, var(--color-error) 35%, #fcecec);
+}
+
+body [data-sonner-toaster] [data-sonner-toast][data-styled='true'] [data-icon] {
+  color: var(--toast-color);
+}
+
+body [data-sonner-toaster] [data-sonner-toast][data-styled='true'] [data-description] {
+  color: var(--color-secondary);
+}
+
+body [data-sonner-toaster][data-sonner-theme] [data-sonner-toast][data-styled='true'][data-type] [data-close-button] {
+  color: var(--color-secondary);
+  background: var(--color-base-100);
+  border-color: var(--color-base-300);
+}
+
+body [data-sonner-toaster][data-sonner-theme] [data-sonner-toast][data-styled='true'][data-type] [data-close-button]:hover {
+  color: var(--color-base-content);
+  background: var(--color-base-200);
 }

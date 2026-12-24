@@ -19,12 +19,12 @@
     onMount(async () => {
         let atom = configuration_atom;
         if (atom.terms.length !== 1) {
-            Utils.snackbar(`Unexpected predicate ${atom.predicate}/${atom.terms.length} in #${index + 1}. @vis.js/Timeline`);
+            Utils.snackbar(`Unexpected predicate ${atom.predicate}/${atom.terms.length} in #${index + 1}. @vis.js/Timeline`, {color: 'warning'});
             return;
         }
         atom = atom.terms[0];
         if (atom.string === undefined) {
-            Utils.snackbar(`Unexpected non-string argument in #${index + 1}. @vis.js/Timeline`);
+            Utils.snackbar(`Unexpected non-string argument in #${index + 1}. @vis.js/Timeline`, {color: 'warning'});
             return;
         }
 

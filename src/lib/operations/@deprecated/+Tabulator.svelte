@@ -29,7 +29,7 @@
             try {
                 return JSON.parse(term.terms[0].string.replaceAll('\\"', '"'));
             } catch (err) {
-                Utils.snackbar(`Tabulator: ${err}`);
+                Utils.snackbar(`Tabulator: ${err}`, {color: 'error'});
                 return undefined;
             }
         }
@@ -37,7 +37,7 @@
             try {
                 return JSON.parse(term.terms[0].string.replaceAll('\'', '"'));
             } catch (err) {
-                Utils.snackbar(`Tabulator: ${err}`);
+                Utils.snackbar(`Tabulator: ${err}`, {color: 'error'});
                 return undefined;
             }
         }
@@ -47,7 +47,7 @@
     onMount(() => {
         model.forEach(atom => {
             if (atom.terms.length !== 1) {
-                Utils.snackbar(`Unexpected predicate ${atom.predicate}/${atom.terms.length} in Tabulator`);
+                Utils.snackbar(`Unexpected predicate ${atom.predicate}/${atom.terms.length} in Tabulator`, {color: 'warning'});
                 return;
             }
             atom = atom.terms[0];
@@ -56,7 +56,7 @@
                     if (term.functor !== undefined && term.functor !== 'columns' && term.functor !== 'data' && term.terms && term.terms.length === 1) {
                         options[term.functor] = get_value(term.terms[0]);
                     } else {
-                        Utils.snackbar(`Tabulator: Cannot interpret ${term.str}`)
+                        Utils.snackbar(`Tabulator: Cannot interpret ${term.str}`, {color: 'warning'})
                     }
                 });
             } else if (atom.functor === "column" || atom.functor === "col") {
@@ -75,13 +75,13 @@
                     if (term.functor !== undefined && term.functor !== "field" && term.terms && term.terms.length === 1) {
                         columns[index - 1][term.functor] = get_value(term.terms[0]);
                     } else {
-                        Utils.snackbar(`Tabulator: Cannot interpret ${term.str}`)
+                        Utils.snackbar(`Tabulator: Cannot interpret ${term.str}`, {color: 'warning'})
                     }
                 });
             } else if (atom.functor === "") {
                 data.push(Object.fromEntries([...atom.terms.map((term, index) => [`${index + 1}`, get_value(term)])]));
             } else {
-                Utils.snackbar(`Unexpected term ${atom.predicate}/${atom.terms.length} in Tabulator`);
+                Utils.snackbar(`Unexpected term ${atom.predicate}/${atom.terms.length} in Tabulator`, {color: 'warning'});
             }
         });
 

@@ -415,7 +415,7 @@ export class Utils {
     }
 
     static check_one_term_string(atom, index) {
-        return new MustacheEngine(Utils, (message) => Utils.snackbar(message)).check_one_term_string(atom, index);
+        return new MustacheEngine(Utils, (message) => Utils.snackbar(message, {color: 'warning'})).check_one_term_string(atom, index);
     }
 
     static compare_jsons(a, b) {
@@ -432,11 +432,11 @@ export class Utils {
 
     // the Mustache engine lives in $lib/core/mustache (no UI)
     static async expand_mustache_queries(part, message, index, multistage = false) {
-        return expand_mustache_queries(Utils, (message) => Utils.snackbar(message), part, message, index, multistage);
+        return expand_mustache_queries(Utils, (message) => Utils.snackbar(message, {color: 'warning'}), part, message, index, multistage);
     }
 
     static markdown_process_match(part, query_answer, index) {
-        return new MustacheEngine(Utils, (message) => Utils.snackbar(message)).markdown_process_match(part, query_answer, index);
+        return new MustacheEngine(Utils, (message) => Utils.snackbar(message, {color: 'warning'})).markdown_process_match(part, query_answer, index);
     }
 
     static replace_escaped_chars(str: string) {
