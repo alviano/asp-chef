@@ -1,5 +1,5 @@
 [build]
-  command = "npm run build"
+  command = "npm run build:site"
   publish = "build/"
 
 [build.environment]
@@ -11,6 +11,27 @@
   VITE_DEBUG = 'false'
   VITE_DOMAIN = 'https://asp-chef.alviano.net'
   VITE_PURIFY_LOG_ERRORS = 'false'
+
+# the other versions of the app (scripts/build-site.mjs), with the same rules as the app below
+[[redirects]]
+  from = "/v1/_app/*"
+  to = "/v1/index.html"
+  status = 404
+
+[[redirects]]
+  from = "/v1/*"
+  to = "/v1/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/v2/_app/*"
+  to = "/v2/index.html"
+  status = 404
+
+[[redirects]]
+  from = "/v2/*"
+  to = "/v2/index.html"
+  status = 200
 
 # a missing file of the app (e.g., of a previous deploy, asked by a page opened before it) is an error, not the page
 # below: the app reports it, and HTML is not taken for a script
@@ -36,5 +57,15 @@
 # files with a hash in their name never change
 [[headers]]
   for = "/_app/immutable/*"
+  [headers.values]
+    cache-control = "public, immutable, max-age=31536000"
+
+[[headers]]
+  for = "/v1/_app/immutable/*"
+  [headers.values]
+    cache-control = "public, immutable, max-age=31536000"
+
+[[headers]]
+  for = "/v2/_app/immutable/*"
   [headers.values]
     cache-control = "public, immutable, max-age=31536000"

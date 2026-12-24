@@ -84,6 +84,23 @@ const check_recipe = browser => visit(browser, 'recipe', `/${recipe_link(RECIPE)
     wait_for_text(page.getByTestId('OutputPanel-textarea').locator('.d-test'), text => sorted_lines(text) === EXPECTED,
         `the output is not ${EXPECTED}`));
 
+/** A recipe opens with the app of its version (`expected`), from the address of any of the two apps. */
+const check_version = (browser, address, version, expected) => visit(browser, `${address} version ${version}`,
+    `${address}${recipe_link({ ...RECIPE, version })}`, async page => {
+        await page.waitForURL(({ pathname }) => pathname === expected, { waitUntil: 'commit' });
+        await wait_for_text(page.getByTestId('OutputPanel-textarea').locator('.d-test'), text => sorted_lines(text) === EXPECTED,
+            `the output is not ${EXPECTED}`);
+        expect(new URL(page.url()).pathname === expected, `it does not stay at ${expected}`);
+        if (expected === '/v1/') {      // a copy in v2, which stays there
+            const popup = page.context().waitForEvent('page');
+            await page.getByTestId('RecipePanel-open-in-v2').click();
+            const copy = await popup;
+            await wait_for_text(copy.getByTestId('OutputPanel-textarea').locator('.d-test'),
+                text => sorted_lines(text) === EXPECTED, `the output of the copy in v2 is not ${EXPECTED}`);
+            expect(new URL(copy.url()).pathname === '/v2/', `the copy opened at ${new URL(copy.url()).pathname}`);
+        }
+    });
+
 /** The page with the examples and the tutorials; gives its short links. */
 async function check_examples(browser) {
     let links;
@@ -160,6 +177,8 @@ try {
     const links_to_check = () => [...all_links].map(link => [link, () => check_short_link(browser, link)]);
     const failed = await run([
         ['a recipe', () => check_recipe(browser)],
+        ...[['/v1/', 1, '/v1/'], ['/v1/', 2, '/v2/'], ['/v2/', 1, '/v1/'], ['/v2/', 2, '/v2/']].map(([address, version, expected]) =>
+            [`version ${version} at ${address}`, () => check_version(browser, address, version, expected)]),
         ['the examples', add_links],
         ['npx asp-chef', check_command],
     ]);
