@@ -176,17 +176,34 @@ export interface ShortLinkEnvironment {
     github_api_token?: string | null;
 }
 
+/** The text of a file sent by GitHub (raw, or in JSON). */
+async function file_text(response: Response): Promise<string> {
+    const content_type = response.headers.get("content-type") || '';
+    return content_type.startsWith("application/json") ? Base64.decode((await response.json()).content) : response.text();
+}
+
+/** Whether the recipe in a link (what follows `#`) was made with a newer version of the format. */
+function is_too_new(hash: string): boolean {
+    try {
+        const recipe = decodeURI(hash).replace(/^#/, '').split(';').pop()!.replace(/!$/, '');
+        return Number((uncompress(recipe) as JSONObject | null)?.version ?? 0) > RECIPE_FORMAT_VERSION;
+    } catch {
+        return false;       // a broken link: reported when it is opened
+    }
+}
+
 /**
  * The link stored for a short link (`/s/<path>`), as `<domain>/#<recipe>!` or `<domain>/open#<input>;<recipe>!`;
- * other links are returned unchanged.
+ * other links are returned unchanged. It is in the file `<path>.url` of the repository; if that is for a newer version of
+ * the app, `v1/<path>.url` (the version of this app) is used, when there is one. Not beside it: recipes list folders.
  */
 export async function expand_short_link(recipe_url: string, env: ShortLinkEnvironment, domain = consts.DOMAIN): Promise<string> {
     const the_recipe_url = new URL(recipe_url);
-    const parts = split_with_limit(the_recipe_url.pathname, "/", 3);
-    if (parts.length !== 3 || parts[1] !== "s") {
+    const short_path = /^(?:\/v\d+)?\/s\/(.*)$/.exec(the_recipe_url.pathname)?.[1];     // also /v1/s/<path>
+    if (short_path === undefined) {
         return recipe_url;
     }
-    const path = decodeURIComponent(parts[2]).replace(/\+/g, ' ');
+    const path = decodeURIComponent(short_path).replace(/\+/g, ' ');
 
     let input = null;
     let user_repo = `${consts.SHORT_LINKS_DEFAULT_USERNAME}/${consts.SHORT_LINKS_DEFAULT_REPOSITORY}`;
@@ -202,29 +219,33 @@ export async function expand_short_link(recipe_url: string, env: ShortLinkEnviro
         }
     }
 
-    const url = `${consts.GITHUB_API_DOMAIN}/repos/${user_repo}/contents/${path}.url`;
+    const folder = `${consts.GITHUB_API_DOMAIN}/repos/${user_repo}/contents`;
     const headers: Record<string, string> = {
         Accept: "application/vnd.github.raw+json",
     };
     if (env.github_api_token) {
         headers["Authorization"] = `Bearer ${env.github_api_token}`;
     }
-    const response = await fetch_github(env, url, {headers});
+    const response = await fetch_github(env, `${folder}/${path}.url`, {headers});
     if (response.status !== 200) {
         // the url embeds the user/repo from the link: it is not echoed, as the error may be shown in a page
         throw new Error(`Cannot load the short link (GitHub returned ${response.status})` +
             (env.github_api_token ? "\nIs the GitHub token valid?" :
                 [403, 429].includes(response.status) ? "\nToo many requests from your network: try again in one hour, or set a GitHub token" : ""));
     }
-    const contentType = response.headers.get("content-type") || '';
-    let content;
-    if (contentType.startsWith("application/json")) {
-        const json = await response.json();
-        content = Base64.decode(json.content);
-    } else {
-        content = await response.text();
+    let expanded_url = new URL(await file_text(response));
+    if (is_too_new(expanded_url.hash)) {
+        // the link was updated with a newer version of the app: its author may have kept the one for this version. It is
+        // asked only now: most links have no other file, and GitHub limits the requests
+        try {
+            const kept = await fetch_github(env, `${folder}/v${RECIPE_FORMAT_VERSION}/${path}.url`, {headers});
+            if (kept.status === 200) {
+                expanded_url = new URL(await file_text(kept));
+            }
+        } catch {
+            // not reachable: the link as it is now, whose version is reported
+        }
     }
-    const expanded_url = new URL(content);
     if (input) {
         return `${domain}/open#${input};${expanded_url.hash.substring(1)}`;
     } else {

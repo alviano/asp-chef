@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Base64 } from 'js-base64';
 import { fetch_github, fetch_github_content } from './helpers';
-import { expand_short_link } from './recipe_format';
+import { compress, expand_short_link, RECIPE_FORMAT_VERSION } from './recipe_format';
 
 const API = 'https://api.github.com/repos/user/repo/contents/a/file.txt';
 const RAW = 'https://raw.githubusercontent.com/user/repo/HEAD/a/file.txt';
@@ -66,5 +66,35 @@ describe('files on GitHub when its API refuses', () => {
         expect(await expand_short_link('https://asp-chef.alviano.net/s/tutorials/a%20b@c#user/repo', net, '')).toBe('/#recipe!');
         await expect(expand_short_link('https://asp-chef.alviano.net/s/x#user/repo',
             network({ 'https://api.github.com/repos/user/repo/contents/x.url': 403 }))).rejects.toThrow('try again in one hour');
+    });
+});
+
+describe('short links updated with a newer version of the app', () => {
+    const FILE = 'https://api.github.com/repos/user/repo/contents/a/x.url';
+    const KEPT = `https://api.github.com/repos/user/repo/contents/v${RECIPE_FORMAT_VERSION}/a/x.url`;
+    const link = (version: number, text: string) => `https://asp-chef.alviano.net/#${compress({ version, input: text, recipe: [] })}%21`;
+    const current = link(RECIPE_FORMAT_VERSION, 'current.'), newer = link(RECIPE_FORMAT_VERSION + 1, 'newer.');
+    const kept = link(RECIPE_FORMAT_VERSION, 'kept.');
+    const expand = (net: ReturnType<typeof network>, hash = '#user/repo', prefix = '') => expand_short_link(`https://asp-chef.alviano.net${prefix}/s/a/x${hash}`, net, 'https://asp-chef.alviano.net');
+
+    it('the file kept for this version is used', async () => {
+        const net = network({ [FILE]: newer, [KEPT]: kept });
+        expect(await expand(net)).toBe(kept);
+        expect(net.urls()).toEqual([FILE, KEPT]);
+        expect(await expand(net, '#user/repo', '/v1')).toBe(kept);
+        expect(await expand(net, '#abc;user/repo')).toBe(kept.replace('/#', '/open#abc;'));
+    });
+
+    it('it is not asked if the link opens in this version', async () => {
+        for (const url of [current, link(0, 'old.'), 'https://asp-chef.alviano.net/#broken!']) {
+            const net = network({ [FILE]: url, [KEPT]: kept });
+            expect(await expand(net)).toBe(url);
+            expect(net.urls()).toEqual([FILE]);
+        }
+    });
+
+    it('without that file, or if it is not reachable, the link is the newer one', async () => {
+        expect(await expand(network({ [FILE]: newer, [KEPT]: 404 }))).toBe(newer);
+        expect(await expand(network({ [FILE]: newer }))).toBe(newer);
     });
 });

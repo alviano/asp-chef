@@ -40,3 +40,20 @@ test("Short links are opened also when the API of GitHub refuses (too many reque
     await expect(page.getByTestId('InputPanel-textarea')).toContainText('from_another_address.', { timeout: 15000 });
     expect(hosts).toEqual(['api.github.com', 'raw.githubusercontent.com']);
 });
+
+test("A short link updated with a newer version opens the one kept for this version", async ({ page }) => {
+    const files: string[] = [];
+    await page.route(/\.url(\?|$)/, async route => {
+        const file = new URL(route.request().url()).pathname.split('/contents/')[1];
+        files.push(file);
+        const kept = file === 'v1/x.url';
+        await route.fulfill({
+            body: `https://asp-chef.alviano.net/#${compress({ version: kept ? 1 : 2, input: [kept ? 'kept.' : 'newer.'], recipe: [] })}%21`,
+            contentType: 'text/plain',
+            headers: { 'access-control-allow-origin': '*' },
+        });
+    });
+    await page.goto('/s/x');
+    await expect(page.getByTestId('InputPanel-textarea')).toContainText('kept.', { timeout: 15000 });
+    expect(files).toEqual(['x.url', 'v1/x.url']);
+});
