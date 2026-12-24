@@ -9,7 +9,7 @@
 
 <script>
     import {Recipe} from "$lib/recipe";
-    import {Input, InputGroup, InputGroupText} from "$lib/ui";
+    import {Alert, Button, Icon, Input, InputGroup, InputGroupText} from "$lib/ui";
     import Operation from "$lib/Operation.svelte";
     import HeightGrip from "$lib/HeightGrip.svelte";
     import Options from "$lib/Options.svelte";
@@ -27,10 +27,14 @@
     let copy_layout = $state.raw(false);
 
     let graphs = $state.raw([]);
-    let number_of_models = $state.raw(0);
+    let number_of_models = $state.raw(undefined);     // not known yet
 
     function edit() {
         Recipe.edit_operation(id, index, options);
+    }
+
+    function select_model() {
+        Recipe.add_operation('Select Model', Recipe.operation_default_options('Select Model'), index);
     }
 
     onMount(() => {
@@ -66,8 +70,14 @@
             <span class="option-help">Copies the position of nodes when one is dragged (not saved in the recipe)</span>
         </div>
     </Options>
-    {#if number_of_models !== 1}
-        <p class="px-4 py-1">Error: expecting 1 model in input, {number_of_models} models found!</p>
+    {#if number_of_models > 1}
+        <Alert color="warning" class="d-flex flex-wrap align-items-center gap-2" role="status" data-testid="Graph-warning">
+            <Icon name="exclamation-triangle" />
+            <span class="flex-grow-1">Only the first of the <strong>{number_of_models} models</strong> in input is shown.</span>
+            <Button size="sm" onclick={select_model} title="Add Select Model before this ingredient">Choose the model</Button>
+        </Alert>
+    {:else if number_of_models === 0}
+        <p class="px-4 py-1 text-secondary">No model in input: nothing to show.</p>
     {/if}
     {#snippet output()}
         <div >

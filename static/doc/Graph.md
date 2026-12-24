@@ -1,4 +1,5 @@
 The **Graph** operation shows one model in input as a graph.
+If there are more, the first one is shown: add **Select Model** before this ingredient to choose another one.
 
 The graph is encoded by the predicate `__graph__/X`. The first term is one of `node(ID)`, `link(SOURCE,TARGET)`, or `defaults`. Subsequent terms specify properties in the form `property(VALUE)`.
 

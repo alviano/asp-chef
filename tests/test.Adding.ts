@@ -26,10 +26,40 @@ test.describe("Adding ingredients", () => {
         const counts = page.getByTestId('ModelCount');
         await expect(counts).toHaveText(['2 models', '2 models', '1 model'], { timeout: 15000 });
         await counts.first().click();
-        await expect(page.getByTestId('ModelsPeek')).toHaveText(/§/);
+        const models = page.getByTestId('ModelsPeek-model');
+        await expect(models).toHaveCount(2);
         await expect(page.getByTestId('ModelsPeek')).toContainText('b.');
+        await models.first().getByRole('button').click();
+        await expect(models.first().locator('.atoms')).toHaveCount(0);
+        await expect(models.last().locator('.atoms')).toHaveCount(1);
         await counts.first().click();
         await expect(page.getByTestId('ModelsPeek')).toHaveCount(0);
+    });
+
+    test("many models are closed, and not all in the page", async ({ page }) => {
+        await open(page, { recipe: [search('1', '{q(1..7)}.')] });
+        await page.getByTestId('ModelCount').click({ timeout: 15000 });
+        const models = page.getByTestId('ModelsPeek-model'), atoms = page.getByTestId('ModelsPeek').locator('.atoms');
+        await expect(models).toHaveCount(50);
+        await expect(atoms).toHaveCount(0);
+        await page.getByText('78 more models').click();
+        await expect(models).toHaveCount(128);
+        await models.last().getByRole('button').click();
+        await expect(atoms).toHaveCount(1);
+        await page.getByTestId('ModelsPeek-all').click();
+        await expect(atoms).toHaveCount(128);
+        await page.getByTestId('ModelsPeek-all').click();
+        await expect(atoms).toHaveCount(0);
+    });
+
+    test("Graph with many models offers to choose one", async ({ page }) => {
+        await open(page, { recipe: [search('1', '{b}.'), { id: 'g', operation: 'Graph', options: { ...common, predicate: '__graph__',
+            echo: false, search: '', search_color: 'yellow', search_text_color: 'red' } }] });
+        const warning = page.getByTestId('Graph-warning');
+        await expect(warning).toContainText('Only the first of the 2 models', { timeout: 15000 });
+        await warning.getByRole('button').click();
+        await expect(names(page)).toHaveText([/#1. Search Models/, /#2. Select Model/, /#3. Graph/]);
+        await expect(warning).toHaveCount(0);
     });
 
     test("an error is counted as such, and ingredients that are not run have no number", async ({ page }) => {
