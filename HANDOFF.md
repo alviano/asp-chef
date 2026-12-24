@@ -413,6 +413,14 @@ The site has more versions of the app, so that 2.0 can change the interface with
 - Try the site: `VERSIONS_FROM=$PWD npm run build:site && node scripts/serve-build.mjs`, then
   `node scripts/check-live.mjs http://localhost:5199`.
 
+Version 2 in the preview (branch `v2`) also has, since 2026-12-24:
+
+- Dark colors (`src/lib/theme.svelte.ts`): the editor follows the system or the user, a page its author (`page_colors` in
+  the link). What libraries and authors draw with their own colors is on a light sheet (`class="paper" data-theme="chef"`).
+- Phones (`src/lib/phone.svelte.ts`, `PhoneBar.svelte`): up to 48rem the editor shows one part at a time. The parts out of
+  sight are `visibility: hidden`, not removed: they keep their size, and charts are drawn as usual.
+- `cursor: move`, not `grab`, on what can be dragged: some pointer themes have no `grab`, and show the normal arrow.
+
 ## Working agreements with the owner
 
 - Commit only when asked; push only when asked (`netlify.toml` has a production context: a push to `master` may deploy).
