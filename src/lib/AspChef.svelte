@@ -221,7 +221,7 @@
                 loading_operation_components.files.unshift(f);
             }
             if (e) {
-                Utils.snackbar(e);
+                Utils.snackbar(e, {color: 'error'});
             }
         });
         loading_operation_components.files = [];

@@ -204,7 +204,7 @@ import {
     async function generateFromLLM() {
         await loadLLMConfig();
         if (!textualDescription.trim()) {
-            Utils.snackbar('[DTDL/Generate] Please enter a description.');
+            Utils.snackbar('[DTDL/Generate] Please enter a description.', {color: 'warning'});
             return;
         }
 
@@ -241,7 +241,7 @@ import {
 
             Utils.snackbar('[DTDL/Generate] DTDL generated successfully!', {color: 'success'});
         } catch (error) {
-            Utils.snackbar(`[DTDL/Generate] Generation error: ${error.message}`);
+            Utils.snackbar(`[DTDL/Generate] Generation error: ${error.message}`, {color: 'error'});
             // console.error(error);
             validationResult = { valid: false, error: error.message };
         } finally {
@@ -309,7 +309,7 @@ Extract only what is explicitly mentioned. Do not add extra features.`;
             try {
                 extracted = JSON.parse(jsonString);
             } catch (parseError) {
-                Utils.snackbar(`Failed to parse entity extraction JSON: ${parseError.message}`);
+                Utils.snackbar(`Failed to parse entity extraction JSON: ${parseError.message}`, {color: 'error'});
             }
         }
 
@@ -318,7 +318,7 @@ Extract only what is explicitly mentioned. Do not add extra features.`;
         }
 
         if (!extracted || !Array.isArray(extracted.interfaces)) {
-            Utils.snackbar('Entity extraction did not return an "interfaces" array.');
+            Utils.snackbar('Entity extraction did not return an "interfaces" array.', {color: 'warning'});
         }
         return extracted;
     }
@@ -329,7 +329,7 @@ Extract only what is explicitly mentioned. Do not add extra features.`;
         try {
             const result = await Utils.search_model(aspProgram);
             if (!result.Result || result.Result === 'UNSATISFIABLE') {
-                Utils.snackbar('Generated structure violates DTDL constraints');
+                Utils.snackbar('Generated structure violates DTDL constraints', {color: 'warning'});
             }
             const suggestions = result.Call?.[0]?.Witnesses?.[0]?.Value || [];
             return formatConstraintOutput(suggestions);
@@ -512,7 +512,7 @@ ${constraints}`;
                 dtdlJSON = JSON.parse(jsonString);
             } catch (parseError) {
 
-                Utils.snackbar(`Failed to parse LLM JSON: ${parseError.message}`);
+                Utils.snackbar(`Failed to parse LLM JSON: ${parseError.message}`, {color: 'error'});
             }
         }
 
@@ -533,16 +533,16 @@ ${constraints}`;
 
             for (const iface of interfaces) {
                 if (!iface['@context']) {
-                    Utils.snackbar('Missing @context field');
+                    Utils.snackbar('Missing @context field', {color: 'warning'});
                 }
                 if (!iface['@id']) {
-                    Utils.snackbar('Missing @id field');
+                    Utils.snackbar('Missing @id field', {color: 'warning'});
                 }
                 if (!iface['@type']) {
-                    Utils.snackbar('Missing @type field');
+                    Utils.snackbar('Missing @type field', {color: 'warning'});
                 }
                 if (iface['@type'] !== 'Interface') {
-                    Utils.snackbar(`Expected @type to be "Interface", got "${iface['@type']}"`);
+                    Utils.snackbar(`Expected @type to be "Interface", got "${iface['@type']}"`, {color: 'warning'});
                 }
             }
 
@@ -628,13 +628,13 @@ completeness_score(Score) :-
 
             Utils.snackbar('[DTDL/Generate] DTDL sent to pipeline!', {color: 'success'});
         } catch (error) {
-            Utils.snackbar(`[DTDL/Generate] Error sending to pipeline: ${error.message}`);
+            Utils.snackbar(`[DTDL/Generate] Error sending to pipeline: ${error.message}`, {color: 'error'});
         }
     }
 
     async function generateFromTemplate() {
         if (!templateParams.name || templateParams.name.trim() === '') {
-            Utils.snackbar('[DTDL/Generate] Please enter an interface name.');
+            Utils.snackbar('[DTDL/Generate] Please enter an interface name.', {color: 'warning'});
             return;
         }
 
@@ -697,7 +697,7 @@ completeness_score(Score) :-
             await checkQuality(generatedDTDL);
             Utils.snackbar('[DTDL/Generate] DTDL generated from template!', {color: 'success'});
         } catch (error) {
-            Utils.snackbar(`[DTDL/Generate] Generation error: ${error.message}`);
+            Utils.snackbar(`[DTDL/Generate] Generation error: ${error.message}`, {color: 'error'});
 
             validationResult = { valid: false, error: error.message };
         } finally {
@@ -707,7 +707,7 @@ completeness_score(Score) :-
 
     async function generateFromSchema() {
         if (!jsonSchemaInput || jsonSchemaInput.trim() === '') {
-            Utils.snackbar('[DTDL/Generate] Please enter a JSON Schema.');
+            Utils.snackbar('[DTDL/Generate] Please enter a JSON Schema.', {color: 'warning'});
             return;
         }
 
@@ -720,7 +720,7 @@ completeness_score(Score) :-
             const schema = JSON.parse(jsonSchemaInput);
 
             if (!schema.title && !schema.$id) {
-                Utils.snackbar('JSON Schema must have a "title" or "$id" field');
+                Utils.snackbar('JSON Schema must have a "title" or "$id" field', {color: 'warning'});
             }
 
             const interfaceName = schema.title || schema.$id.split('/').pop();
@@ -768,7 +768,7 @@ completeness_score(Score) :-
 
             Utils.snackbar('[DTDL/Generate] DTDL generated from JSON Schema!', {color: 'success'});
         } catch (error) {
-            Utils.snackbar(`[DTDL/Generate] Conversion error: ${error.message}`);
+            Utils.snackbar(`[DTDL/Generate] Conversion error: ${error.message}`, {color: 'error'});
 
             validationResult = { valid: false, error: error.message };
         } finally {

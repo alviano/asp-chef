@@ -83,7 +83,7 @@
             try {
                 templates = await Dumbo.fetch_core_templates(Recipe.operation_context(index, id));
             } catch (error) {
-                Utils.snackbar(`Cannot fetch core templates from the server: ${error.message}`);
+                Utils.snackbar(`Cannot fetch core templates from the server: ${error.message}`, {color: 'error'});
             }
         }
 

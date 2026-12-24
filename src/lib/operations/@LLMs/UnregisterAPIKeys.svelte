@@ -34,7 +34,7 @@
             onconfirm: () => {
                 Object.keys(api_keys).forEach((server) => {
                     LLMs.remove_api_key_from_local_storage(server);
-                    Utils.snackbar("Unregistered " + server);
+                    Utils.snackbar("Unregistered " + server, {color: 'success'});
                 });
                 api_keys = LLMs.api_keys_in_local_storage();
             }
