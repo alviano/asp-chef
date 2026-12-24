@@ -1,5 +1,5 @@
 import {INTERCEPTOR} from "$lib/insertion";
-import {decode_places, encode_places, type Place, type View} from "$lib/view";
+import {decode_after, decode_places, encode_places, type Place, type View} from "$lib/view";
 import {get} from "svelte/store";
 import {type Component, tick} from "svelte";
 import {Utils} from "$lib/utils";
@@ -495,11 +495,15 @@ export class Recipe {
         show_operations = true,
         input_place = 'side' as Place,
         output_place = 'side' as Place,
+        input_after = undefined as string | undefined,
+        output_after = undefined as string | undefined,
         show_ingredient_details = true,
         readonly_ingredients = false,
         show_ingredient_headers = true,
         pause_baking = false,
     } = {}) {
+        // after which ingredient, from 1 (0: none)
+        const number_of = (id: string | undefined) => this.recipe.findIndex(ingredient => ingredient.id === id) + 1;
         const json = {
             ...(name && {name}),
             input: encode_input ? input : input.split(consts.SYMBOLS.MODELS_SEPARATOR),
@@ -508,6 +512,8 @@ export class Recipe {
             show_help,
             show_operations,
             ...encode_places(input_place, output_place),
+            ...(number_of(input_after) && {input_after: number_of(input_after)}),
+            ...(number_of(output_after) && {output_after: number_of(output_after)}),
             show_ingredient_details,
             readonly_ingredients,
             show_ingredient_headers,
@@ -530,6 +536,8 @@ export class Recipe {
             encode_input: ui.encode_input,
             decode_output: ui.decode_output,
             pause_baking: ui.pause_baking,
+            input_after: ui.input_after,
+            output_after: ui.output_after,
             ...view,
         });
         return res.toString();
@@ -546,7 +554,10 @@ export class Recipe {
         const json = decode_recipe_json(serialized_data);  // also migrates old recipes
         // nothing changes if the link is broken (the lines above throw)
         this.last_serialization = serialized_data;
-        recipe.set(this.with_unique_ids(json.recipe));
+        const ingredients = this.with_unique_ids(json.recipe);
+        recipe.set(ingredients);
+        const {input_after, output_after} = json as {[key: string]: unknown};
+        const id_after = (value: unknown) => ingredients[(decode_after(value, ingredients.length) ?? 0) - 1]?.id;
         return {
             name: typeof json.name === 'string' ? json.name.slice(0, 100) : '',
             input: input_of(json),
@@ -555,6 +566,8 @@ export class Recipe {
             show_help: json.show_help !== false,
             show_operations: json.show_operations !== false,
             ...decode_places(json),
+            input_after: id_after(input_after),
+            output_after: id_after(output_after),
             show_ingredient_details: json.show_ingredient_details !== false,
             readonly_ingredients: Boolean(json.readonly_ingredients),
             show_ingredient_headers: json.show_ingredient_headers !== false,

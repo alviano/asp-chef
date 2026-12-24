@@ -8,6 +8,7 @@
     import Palette from "$lib/Palette.svelte";
     import Popover from "$lib/Popover.svelte";
     import SafelyLoadRecipeModal from "$lib/SafelyLoadRecipeModal.svelte";
+    import {NAMES, PANELS, place_of} from "$lib/places.svelte";
     import ShareModal from "$lib/ShareModal.svelte";
     import {Recipe} from "$lib/recipe";
     import {settings, ui} from "$lib/state.svelte";
@@ -196,6 +197,10 @@
         {title: 'Show', entries: [
             {label: 'Operations', key: 'ArrowLeft', checked: show_operations, onclick: () => { show_operations = !show_operations; }},
             {label: 'Input and output', key: 'ArrowRight', checked: show_io_panel, onclick: toggle_io_panel},
+            ...PANELS.map(panel => ({label: NAMES[panel], checked: place_of(panel) !== 'hidden', onclick: () => {
+                const place = place_of(panel) === 'hidden' ? 'side' : 'hidden';
+                if (panel === 'input') { ui.input_place = place; } else { ui.output_place = place; }
+            }})),
             {label: 'Ingredient details', key: 'D', checked: ui.show_ingredient_details, onclick: shortcuts.D,
                 help: 'You may want to hide details when ordering your recipe. It also runs the recipe again.'},
             {label: 'Title bars', key: 'B', checked: ui.show_ingredient_headers, onclick: shortcuts.B, help: title_bars_help},

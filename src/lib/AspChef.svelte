@@ -10,6 +10,8 @@
     import {settings, ui} from "$lib/state.svelte";
     import InterceptorWire from "$lib/InterceptorWire.svelte";
     import {interceptor_index} from "$lib/insertion";
+    import {after, follow_recipe, PANELS, place_of} from "$lib/places.svelte";
+    import PlaceWire from "$lib/PlaceWire.svelte";
     import {is_page} from "$lib/view";
     import StopPill from "$lib/StopPill.svelte";
     import TopBar from "$lib/TopBar.svelte";
@@ -44,6 +46,8 @@
             show_operations: show_operations,
             input_place: ui.input_place,
             output_place: ui.output_place,
+            input_after: ui.input_after,
+            output_after: ui.output_after,
             show_ingredient_details: ui.show_ingredient_details,
             readonly_ingredients: ui.readonly_ingredients,
             show_ingredient_headers: ui.show_ingredient_headers,
@@ -134,7 +138,7 @@
         untrack(() => delayed_process(...args));
     });
     $effect.pre(() => {
-        track(ui.recipe_name, ui.show_help, show_operations, ui.input_place, ui.output_place);
+        track(ui.recipe_name, ui.show_help, show_operations, ui.input_place, ui.output_place, ui.input_after, ui.output_after);
         track(ui.show_ingredient_details, ui.readonly_ingredients, ui.show_ingredient_headers, ui.pause_baking);
         const args = [ui.recipe_input, ui.encode_input, ui.decode_output];
         untrack(() => update_url(...args));
@@ -165,6 +169,8 @@
                 show_operations = data.show_operations;
                 ui.input_place = data.input_place;
                 ui.output_place = data.output_place;
+                ui.input_after = data.input_after;
+                ui.output_after = data.output_after;
                 ui.show_ingredient_details = data.show_ingredient_details;
                 ui.readonly_ingredients = data.readonly_ingredients;
                 ui.show_ingredient_headers = data.show_ingredient_headers;
@@ -250,7 +256,8 @@
         }
         // Markdown is not needed to start: load it now, before the user hovers on help or adds a Markdown ingredient
         setTimeout(() => load_markdown(), 0);
-        recipe_unsubscribe = recipe.subscribe(async () => {
+        recipe_unsubscribe = recipe.subscribe(async (the_recipe) => {
+            follow_recipe(the_recipe);
             await update_url(ui.recipe_input, ui.encode_input, ui.decode_output);
             await delayed_process(ui.recipe_input, ui.encode_input, ui.decode_output, ui.pause_baking);
         });
@@ -290,7 +297,7 @@
             </Col>
         {/if}
         <Col id="recipe_panel_column" class={['p-0 app-column', !ui.show_ingredient_headers && 'recipe-page']} style="overflow-x: hidden; overflow-y: scroll;">
-            <RecipePanel before={ui.input_place === 'recipe' ? input_panel : undefined} after={ui.output_place === 'recipe' ? output_panel : undefined} />
+            <RecipePanel input={ui.input_place === 'recipe' ? input_panel : undefined} output={ui.output_place === 'recipe' ? output_panel : undefined} />
         </Col>
         {#if show_io_panel}
             {const both = $derived(ui.input_place === ui.output_place)}
@@ -311,6 +318,11 @@
     </div>
     {#if show_operations && ui.show_ingredient_headers && !ui.readonly_ingredients && interceptor_index($recipe) !== -1}
         <InterceptorWire index={interceptor_index($recipe)} />
+    {/if}
+    {#if ui.show_ingredient_headers && !ui.readonly_ingredients}
+        {#each PANELS as panel (panel)}
+            {#if place_of(panel) === 'side' && after(panel) !== undefined}<PlaceWire {panel} />{/if}
+        {/each}
     {/if}
     {#if ui.show_ingredient_headers && stop_index !== -1}
         <StopPill index={stop_index} />

@@ -13,6 +13,9 @@ export const ui = $state({
     show_ingredient_headers: true,
     input_place: 'side' as Place,
     output_place: 'side' as Place,
+    // the ingredient (id) after which they are, in the recipe or on its page (default: at the start and at the end)
+    input_after: undefined as string | undefined,
+    output_after: undefined as string | undefined,
     show_help: true,
     readonly_ingredients: false,
     drag_disabled: true,
