@@ -29,6 +29,7 @@
             <li><strong>See the models at each step.</strong> Click the number of models between two ingredients.</li>
             <li><strong>Share a page.</strong> Share gives a link to the recipe, or to a page with only what readers need.</li>
             <li><strong>Store and Restore are connected.</strong> Restore has a list of the stored models: no IDs to copy.</li>
+            <li><strong>Dark colors, and phones.</strong> The colors are those of your system, or choose them in the menu ···. On a phone, the editor shows one part at a time.</li>
         </ul>
         <h6>Where did it go?</h6>
         <dl class="moved" data-testid="WhatsNew-moved">

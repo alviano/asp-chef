@@ -13,6 +13,7 @@
     import ShareModal from "$lib/ShareModal.svelte";
     import {Recipe} from "$lib/recipe";
     import {settings, ui} from "$lib/state.svelte";
+    import {is_phone, show_part} from "$lib/phone.svelte";
     import {recipe} from "$lib/stores";
     import {is_dark, toggle_dark} from "$lib/theme.svelte";
     import {Button, Icon, Menu} from "$lib/ui";
@@ -46,7 +47,8 @@
     const errors = $derived(ui.errors_at_index.flatMap((error, index) => error ? [index] : []));
     const number_of_hidden_headers = $derived($recipe.filter(ingredient => ingredient.options.hide_header).length);
 
-    function show_ingredient(index: number) {
+    async function show_ingredient(index: number) {
+        await show_part('recipe');
         document.getElementById('recipe_ingredients')?.children[index]?.scrollIntoView({behavior: 'smooth', block: 'start'});
     }
 
@@ -204,8 +206,10 @@
             {label: FIND, icon: 'search', onclick: () => { ui.palette = {commands: true}; }},
         ]},
         {title: 'Show', entries: [
-            {label: 'Operations', key: 'ArrowLeft', checked: show_operations, onclick: () => { show_operations = !show_operations; }},
-            {label: 'Input and output', key: 'ArrowRight', checked: show_io_panel, onclick: toggle_io_panel},
+            ...(is_phone() ? [] : [     // on a phone, there are no columns
+                {label: 'Operations', key: 'ArrowLeft', checked: show_operations, onclick: () => { show_operations = !show_operations; }},
+                {label: 'Input and output', key: 'ArrowRight', checked: show_io_panel, onclick: toggle_io_panel},
+            ]),
             ...PANELS.map(panel => ({label: NAMES[panel], checked: place_of(panel) !== 'hidden', onclick: () => {
                 const place = place_of(panel) === 'hidden' ? 'side' : 'hidden';
                 if (panel === 'input') { ui.input_place = place; } else { ui.output_place = place; }
@@ -278,16 +282,20 @@
         {#if ui.pause_baking}
             <span class="recipe-status status-off"><Icon name="pause-fill" />Paused</span>
         {:else if activity === 'baking'}
-            <span class="recipe-status status-busy"><Icon name="fire" />Baking...</span>
+            <span class="recipe-status status-busy"><Icon name="fire" /><span class="top-bar-text">Baking...</span></span>
         {:else if activity === 'waiting'}
-            <span class="recipe-status status-off status-waiting"><Icon name="hourglass-split" />Heating the oven...</span>
+            <span class="recipe-status status-off status-waiting"><Icon name="hourglass-split" /><span class="top-bar-text">Heating the oven...</span></span>
         {:else if errors.length > 0}
-            <button type="button" class="recipe-status status-error" title="Go to the error" onclick={() => show_ingredient(errors[0])}>
-                <Icon name="exclamation-triangle" />{errors.length === 1 ? '1 error' : `${errors.length} errors, the first`}
-                in #{errors[0] + 1}. {$recipe[errors[0]]?.operation}
+            <button type="button" class="recipe-status status-error" title="Go to the error" aria-label={is_phone() ? `Go to the error in #${errors[0] + 1}` : undefined} onclick={() => show_ingredient(errors[0])}>
+                <Icon name="exclamation-triangle" />
+                {#if is_phone()}
+                    #{errors[0] + 1}
+                {:else}
+                    {errors.length === 1 ? '1 error' : `${errors.length} errors, the first`} in #{errors[0] + 1}. {$recipe[errors[0]]?.operation}
+                {/if}
             </button>
         {:else}
-            <span class="recipe-status status-ready"><Icon name="check-lg" />Ready</span>
+            <span class="recipe-status status-ready"><Icon name="check-lg" /><span class="top-bar-text">Ready</span></span>
         {/if}
     </div>
 {/snippet}
@@ -496,14 +504,27 @@
         cursor: pointer;
     }
 
-    @media (max-width: 40rem) {
+    @media (max-width: 48rem) {
         .top-bar {
-            flex-wrap: wrap;
+            gap: 0.25rem;
             padding: 0.375rem 0.5rem;
         }
 
-        .top-bar-text {
+        .top-bar .top-bar-text {
             display: none;
+        }
+
+        .top-bar .logo {
+            font-size: 0.875rem;
+        }
+
+        .top-bar .recipe-name, .top-bar .recipe-name-fixed {
+            flex: 0 1 auto;
+            min-width: 0;
+        }
+
+        .top-bar .top-bar-end {
+            flex: none;
         }
     }
 </style>

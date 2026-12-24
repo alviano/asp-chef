@@ -28,7 +28,7 @@ const browser_tests_in_node = {
 };
 const BROWSER_ONLY_TESTS = [
     'test.Accessibility.ts', 'test.Tour.ts', 'test.TopBar.ts', 'test.Adding.ts', 'test.Page.ts', 'test.Places.ts', 'test.Options.ts', 'test.StoreButtons.ts', 'test.ShortLinks.ts', 'test.GitHub.ts', 'test.ts', 'test.DTDLGenerate.ts', 'test.DTDLInstances.ts', 'test.PrivacyPolicy.ts', 'test.InputPanel.ts', 'test.OptionEdits.ts', 'test.RunesInterop.ts',
-    'test.Settings.ts', 'test.Smoke.ts', 'test.Theme.ts',
+    'test.Settings.ts', 'test.Smoke.ts', 'test.Theme.ts', 'test.Phone.ts',
     'test.Markdown.ts',  // checks the rendered page
     'test.Table.ts',     // sorting is done in the table, not in the output of the operation
     'test.Recipe.ts',    // implode/explode are buttons of the component (nested recipes: src/lib/node/runner.test.ts)

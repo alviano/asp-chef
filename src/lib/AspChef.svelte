@@ -13,6 +13,8 @@
     import {after, follow_recipe, PANELS, place_of} from "$lib/places.svelte";
     import PlaceWire from "$lib/PlaceWire.svelte";
     import {is_page} from "$lib/view";
+    import {is_phone, phone} from "$lib/phone.svelte";
+    import PhoneBar from "$lib/PhoneBar.svelte";
     import StopPill from "$lib/StopPill.svelte";
     import TopBar from "$lib/TopBar.svelte";
     import RecipePanel from "$lib/RecipePanel.svelte";
@@ -119,6 +121,7 @@
     let show_operations = $state(true);
     const show_io_panel = $derived(ui.input_place === 'side' || ui.output_place === 'side');
     const page_view = $derived(is_page(ui));    // what readers see: no bars, no list of operations
+    const on_phone = $derived(is_phone() && !page_view);    // one part at a time
 
     /** Moves what is at the side out of it or, if nothing is there, what is hidden back to it. */
     function toggle_io_panel() {
@@ -297,11 +300,11 @@
         <code>Operation {file} ready!</code><br />
     {/each}
 {:then _}
-    <div class={['app-page', page_view && 'app-page-view']}>
+    <div class={['app-page', page_view && 'app-page-view', on_phone && `app-phone app-phone-${phone.part}`]}>
     <TopBar activity={processing ? 'baking' : process_timeout !== null ? 'waiting' : 'ready'} {reload_recipe} {rerun_recipe}
             {page_view} {show_io_panel} {toggle_io_panel} bind:show_operations />
     <Row class="app-columns m-0">
-        {#if show_operations && !page_view}
+        {#if show_operations && !page_view && !on_phone}
             <Col class="p-0 app-column operations-column" style="min-width: {settings.operations_panel_width}%; max-width: {settings.operations_panel_width}%; overflow: hidden;">
                 <Operations />
             </Col>
@@ -313,28 +316,29 @@
             {const both = $derived(ui.input_place === ui.output_place)}
             <Col class="p-0 app-column io-column" style="min-width: {settings.io_panel_width}%; max-width: {settings.io_panel_width}%; overflow: hidden;">
                 {#if ui.input_place === 'side'}
-                    <div style="height: {both ? settings.input_height : 100}%; overflow-x: hidden; overflow-y: scroll;">
+                    <div class="input-place" style="height: {both ? settings.input_height : 100}%; overflow-x: hidden; overflow-y: scroll;">
                         {@render input_panel()}
                     </div>
                 {/if}
                 {#if ui.output_place === 'side'}
-                    <div class={[both && 'output-place']} style="height: {both ? 100 - settings.input_height : 100}%; padding-bottom: 1em; overflow-x: hidden; overflow-y: scroll;">
+                    <div class={['output-place', both && 'output-place-below']} style="height: {both ? 100 - settings.input_height : 100}%; padding-bottom: 1em; overflow-x: hidden; overflow-y: scroll;">
                         {@render output_panel()}
                     </div>
                 {/if}
             </Col>
         {/if}
     </Row>
+    {#if on_phone}<PhoneBar />{/if}
     </div>
-    {#if show_operations && ui.show_ingredient_headers && !ui.readonly_ingredients && interceptor_index($recipe) !== -1}
+    {#if show_operations && !on_phone && ui.show_ingredient_headers && !ui.readonly_ingredients && interceptor_index($recipe) !== -1}
         <InterceptorWire index={interceptor_index($recipe)} />
     {/if}
-    {#if ui.show_ingredient_headers && !ui.readonly_ingredients}
+    {#if !on_phone && ui.show_ingredient_headers && !ui.readonly_ingredients}
         {#each PANELS as panel (panel)}
             {#if place_of(panel) === 'side' && after(panel) !== undefined}<PlaceWire {panel} />{/if}
         {/each}
     {/if}
-    {#if ui.show_ingredient_headers && stop_index !== -1}
+    {#if (!on_phone || phone.part === 'recipe') && ui.show_ingredient_headers && stop_index !== -1}
         <StopPill index={stop_index} />
     {/if}
     {#if ui.tour && settings.privacy_policy}

@@ -9,6 +9,7 @@
     import {v4 as uuidv4} from "uuid";
     import {ui} from "$lib/state.svelte";
     import {Recipe} from "$lib/recipe";
+    import {show_part} from "$lib/phone.svelte";
     import {recipe} from "$lib/stores";
     import {position_of, show_line} from "$lib/places.svelte";
     import PlaceGrip from "$lib/PlaceGrip.svelte";
@@ -35,7 +36,7 @@
     onMount(() => {
         $keydown.push([keydown_uuid, (event) => {
             if (event.uKey === 'I') {
-                editor.focus();
+                void show_part('input').then(() => editor.focus());
                 Utils.snackbar("Focus on Input...");
                 return true;
             }
