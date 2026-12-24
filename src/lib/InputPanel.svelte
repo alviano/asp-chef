@@ -26,6 +26,8 @@
         })
     }
 
+    const number_of_models = $derived(input_value.split(consts.SYMBOLS.MODELS_SEPARATOR).length);
+
     onMount(() => {
         $keydown.push([keydown_uuid, (event) => {
             if (event.uKey === 'I') {
@@ -46,7 +48,7 @@
         <CardTitle>
             Input
             <span class="float-end">
-                <code class="me-3 count">models: {input_value.split(consts.SYMBOLS.MODELS_SEPARATOR).length}</code>
+                <span class="me-3 count">{number_of_models} {number_of_models === 1 ? 'model' : 'models'}</span>
                 <Popover title="Clear input" value="Remove input content.">
                     <Button size="sm" color="danger" onclick={clear_input}><Icon name="trash" /></Button>
                 </Popover>

@@ -5,7 +5,8 @@
     import {fromAction} from "svelte/attachments";
     import {recipe} from "$lib/stores";
     import {reactive_options, settings, ui} from "$lib/state.svelte";
-    import {Button, Card, CardBody, Input, InputGroup} from "$lib/ui";
+    import {Button, Card, CardBody, Icon, Input, InputGroup} from "$lib/ui";
+    import IngredientHeader from "$lib/IngredientHeader.svelte";
     import Nop from "$lib/operations/Nop.svelte";
     import LazyOperation from "$lib/LazyOperation.svelte";
     import {onDestroy, onMount} from "svelte";
@@ -23,6 +24,31 @@
     let items = $state.raw([]);
     let dragDisabled = $derived(ui.drag_disabled);
     
+    // Ingredients without title bar, for who can edit the recipe: a small bar appears on them. Those that show nothing (their
+    // height is 0) are listed in a thin row, one for each group of consecutive ones.
+    const small_bars = $derived(ui.show_ingredient_headers && !ui.readonly_ingredients);
+    let heights = $state({});       // by id
+    let expanded = $state({});      // the open groups, by id of their first ingredient
+    let settled = $state(false);    // not while the page loads: every ingredient is empty at first
+    $effect(() => {
+        if (ui.processing_index >= items.length) {
+            settled = true;
+        }
+    });
+    const hidden = $derived(items.map(item => settled && item.options.hide_header && heights[item.id] === 0));
+
+    /** The indexes of the consecutive hidden ingredients around the given one. */
+    function hidden_group(index) {
+        let first = index, last = index;
+        while (hidden[first - 1]) {
+            first--;
+        }
+        while (hidden[last + 1]) {
+            last++;
+        }
+        return Array.from({length: last - first + 1}, (_, i) => first + i);
+    }
+
     const flipDurationMs = 300;
     async function handleDndConsider(e) {
         items = e.detail.items;
@@ -59,7 +85,27 @@
         {/if}
         <section id="recipe_ingredients" style="padding-bottom: 20em;" {@attach fromAction(dndzone, () => ({items, dragDisabled, flipDurationMs}))} onconsider={handleDndConsider} onfinalize={handleDndFinalize}>
             {#each items as item, index (item.id)}
-                <div animate:flip="{{duration: flipDurationMs}}" class={{'ingredient-place': ui.show_ingredient_headers && !item.options.hide_header}}>
+                <div animate:flip="{{duration: flipDurationMs}}"
+                     class={['ingredient-item', ui.show_ingredient_headers && !item.options.hide_header && 'ingredient-place']}>
+                    {#if small_bars && item.options.hide_header}
+                        {#if hidden[index]}
+                            {const group = $derived(hidden_group(index))}
+                            {#if group[0] === index}
+                                <button type="button" class="hidden-ingredients" aria-expanded={!!expanded[item.id]}
+                                        onclick={() => { expanded[item.id] = !expanded[item.id]; }} data-testid="RecipePanel-hidden">
+                                    <Icon name={expanded[item.id] ? 'chevron-down' : 'chevron-right'} />
+                                    {group.length} hidden {group.length === 1 ? 'ingredient' : 'ingredients'}:
+                                    <span>{group.map(i => items[i].operation).join(', ')}</span>
+                                </button>
+                            {/if}
+                            {#if expanded[items[group[0]].id]}
+                                <div class="hidden-ingredient"><IngredientHeader operation={item.operation} {index} options={item.options} floating /></div>
+                            {/if}
+                        {:else}
+                            <div class="floating-bar"><IngredientHeader operation={item.operation} {index} options={item.options} floating /></div>
+                        {/if}
+                    {/if}
+                    <div bind:offsetHeight={heights[item.id]}>
                     {#if Recipe.is_remote_javascript_operation(item.operation)}
                         <Javascript remote_name={item.operation} id={item.id} bind:options={() => reactive_options(item.options), (options) => Recipe.edit_operation(item.id, index, options)} {index} add_to_recipe={undefined} keybinding={undefined} />
                     {:else if Recipe.is_remote_recipe_operation(item.operation)}
@@ -78,6 +124,13 @@
                                 <Input rows={10} value={item.operation} />
                                 <Button onclick={() => fix_ingredient(index, item.id)}>Fix</Button>
                             </InputGroup>
+                        </div>
+                    {/if}
+                    </div>
+                    {#if item.options.stop && ui.show_ingredient_headers}
+                        <div class="recipe-stop" data-testid="RecipePanel-stop">
+                            <Icon name="pause-fill" />The recipe stops here
+                            <Button size="sm" outline onclick={() => Recipe.toggle_stop_at_operation(index)}>Go on</Button>
                         </div>
                     {/if}
                 </div>

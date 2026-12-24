@@ -26,16 +26,16 @@ test.describe("Runes interop", () => {
     test("toggling the details from the header hides and shows the ingredient body", async () => {
         const ingredient = await recipe.ingredient('Output');
         await expect(ingredient.getByTestId('Output-textarea')).toBeVisible();
-        await ingredient.locator('button:has(.bi-binoculars)').click();
+        await choose(ingredient, 'show');
         await expect(ingredient.getByTestId('Output-textarea')).toHaveCount(0);
-        await ingredient.locator('button:has(.bi-binoculars)').click();
+        await choose(ingredient, 'show');
         await expect(ingredient.getByTestId('Output-textarea')).toBeVisible();
     });
 
     test("toggling the edit controls from the header hides the controls but not the output", async () => {
         const ingredient = await recipe.ingredient('Output');
         await expect(ingredient.getByRole('spinbutton')).toBeVisible();
-        await ingredient.locator('button:has(.bi-pencil)').click();
+        await choose(ingredient, 'readonly');
         await expect(ingredient.getByRole('spinbutton')).toHaveCount(0);
         await expect(ingredient.getByTestId('Output-textarea')).toBeVisible();
     });
@@ -58,8 +58,9 @@ test.describe("Runes interop", () => {
 
     test("popover content passed as a snippet is shown (ingredient header)", async ({ page }) => {
         const ingredient = await recipe.ingredient('Output');
-        await ingredient.locator('button:has(.bi-binoculars)').hover();
-        await expect(page.locator('.popover').getByText('to show the ingredient details.')).toBeVisible();
+        await ingredient.getByTestId('IngredientHeader-menu').click();
+        await page.getByTestId('IngredientHeader-show').hover();
+        await expect(page.locator('.popover').getByText('Options and results of the ingredient.')).toBeVisible();
     });
 
     test("popover content passed as a legacy slot is shown (operations panel)", async ({ page }) => {
@@ -87,4 +88,10 @@ test.describe("Runes interop", () => {
 async function with_d_test(location, callback) {
     await location.locator('.d-test').evaluateAll(elements => elements.forEach(element => element.style.display = 'block'));
     await callback();
+}
+
+/** An entry of the menu of an ingredient. */
+async function choose(ingredient, entry: string) {
+    await ingredient.getByTestId('IngredientHeader-menu').click();
+    await ingredient.page().getByTestId(`IngredientHeader-${entry}`).click();
 }

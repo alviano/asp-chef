@@ -33,7 +33,7 @@
   --color-info-content: #ffffff;
   --color-success: #4c6b20;
   --color-success-content: #ffffff;
-  --color-warning: #b4540a;
+  --color-warning: #a84d08;
   --color-warning-content: #ffffff;
   --color-error: #b3261e;
   --color-error-content: #ffffff;
@@ -255,14 +255,13 @@ body [data-sonner-toaster][data-sonner-theme='light'] {
   padding: 0.3125rem 0.75rem;
 }
 
+#recipe_panel_column:not(.recipe-page) .ingredient-item:not(.ingredient-place) {
+  padding: 0 0.75rem;
+}
+
 .ingredient-with-header {
   border: 1px solid var(--color-base-300);
   border-radius: var(--radius-box);
-}
-
-.ingredient-with-header .card-title .drag {
-  color: var(--color-secondary);
-  font-weight: 400;
 }
 
 .ingredient-body {
@@ -280,13 +279,85 @@ body [data-sonner-toaster][data-sonner-theme='light'] {
   font-size: 0.875rem;
 }
 
-.ingredient-skipped {
+/* skipped, or after an ingredient that stops the recipe */
+.ingredient-skipped.ingredient-with-header {
   background-color: transparent;
-  border-style: dashed;
 }
 
-.ingredient-stop {
-  border-bottom: 3px solid var(--color-base-content);
+.ingredient-skipped .ingredient-name {
+  color: var(--color-secondary);
+}
+
+.recipe-stop {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.5rem 0.75rem 0.25rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.ingredient-place > .recipe-stop {
+  padding: 0.5rem 0 0;
+}
+
+.recipe-stop::before,
+.recipe-stop::after {
+  content: '';
+  flex: 1;
+  height: 2px;
+  background-color: var(--color-base-content);
+}
+
+/* ingredients without title bar: a small bar at the top right, when the pointer is on them */
+.ingredient-item {
+  position: relative;
+}
+
+.floating-bar {
+  position: absolute;
+  top: 0.25rem;
+  right: 0.75rem;
+  z-index: 5;
+  transform: translateY(-85%);  /* over the previous ingredient: it must not cover the controls of this one */
+  opacity: 0;
+  pointer-events: none;
+  box-shadow: 0 0.25rem 0.75rem var(--color-shadow);
+  border-radius: var(--radius-field);
+}
+
+.ingredient-item:first-child > .floating-bar {
+  transform: none;
+}
+
+.ingredient-item:hover > .floating-bar,
+.floating-bar:focus-within,
+.floating-bar:has([aria-expanded='true']) {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* those that show nothing */
+.hidden-ingredients {
+  display: block;
+  width: 100%;
+  padding: 0.375rem 0.5rem;
+  font-size: 0.8125rem;
+  text-align: left;
+  color: var(--color-secondary);
+  cursor: pointer;
+}
+
+.hidden-ingredients span {
+  color: var(--color-base-content);
+}
+
+.hidden-ingredients:hover span {
+  text-decoration: underline;
+}
+
+.hidden-ingredient {
+  padding: 0.125rem 0 0.125rem 1.5rem;
 }
 
 .ingredient-error {
@@ -346,6 +417,11 @@ body [data-sonner-toaster][data-sonner-theme='light'] {
   font-size: 0.8125rem;
   font-weight: 400;
   color: var(--color-secondary);
+}
+
+.count-error {
+  color: var(--color-error);
+  font-weight: 500;
 }
 
 .table code {
