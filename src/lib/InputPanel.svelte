@@ -78,7 +78,7 @@
                 </div>
             {/snippet}
             <div data-testid="InputPanel-textarea">
-                <CodeMirror asp label="Input" bind:this={editor} bind:value={input_value}
+                <CodeMirror asp={!ui.encode_input} label="Input" bind:this={editor} bind:value={input_value}
                             placeholder={plain ? 'Input' : `One or more models separated by ${consts.SYMBOLS.MODELS_SEPARATOR}\n\nDON'T KNOW HOW TO USE ASP CHEF?!?\nHave a look at our tutorials and examples at\n    ${consts.DOMAIN}/s/`}
                             lineWrapping={true}
                 />

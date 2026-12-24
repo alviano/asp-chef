@@ -102,15 +102,22 @@
         return () => node.remove();
     }
 
-    // It must not cover a control (e.g., the last button of a slider): then it has its own row, above the recipe. The
+    // It must not cover a control (e.g., the last button of a slider) or a long title: then it has its own row, above the recipe. The
     // ingredients are loaded and shown little by little: it is checked a few times after the recipe ran.
     let page_bar: HTMLElement | undefined = $state();
     let own_row = $state(false);
+    function lines_of(element: Element): DOMRect[] {    // of its text, not of the whole row
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        return [...range.getClientRects()];
+    }
+
     function check_page_bar() {
         const menu = page_bar?.getBoundingClientRect();
         const column = document.getElementById('recipe_panel_column');
         own_row ||= menu !== undefined && [...column.querySelectorAll('.recipe-panel :is(button, a, input, select, .cm-editor)')]
             .map(control => control.getBoundingClientRect())
+            .concat([...column.querySelectorAll('.recipe-panel :is(h1, h2, h3, h4, h5, h6, p, li)')].flatMap(lines_of))
             .some(rect => rect.width > 0 && rect.left < menu.right && rect.right > menu.left && rect.top < menu.bottom && rect.bottom > menu.top);
     }
     $effect(() => {

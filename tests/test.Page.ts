@@ -130,4 +130,19 @@ test.describe("Pages", () => {
         await expect(page.getByRole('heading', { name: 'Share' })).toHaveCount(0);
         await expect(page.locator('.io-column').getByTestId('InputPanel')).toBeVisible();
     });
+
+    test("the menu does not cover a long title", async ({ page }) => {
+        const content = Buffer.from(`# ${'A long title '.repeat(20)}`).toString('base64');
+        const options = { apply: true, show: true, predicate: '__base64__' };
+        await page.goto(`/#${compress({
+            version: 2, input: [`__base64__("${content}").`], show_ingredient_headers: false, readonly_ingredients: true,
+            show_io_panel: false, recipe: [{ id: '1', operation: 'Markdown', options }],
+        })}%21`);
+        const title = page.getByRole('heading', { name: /A long title/ });
+        await expect(title).toBeVisible({ timeout: 15000 });
+        await expect(async () => {
+            const [menu, text] = [await page.getByTestId('PageBar').boundingBox(), await title.boundingBox()];
+            expect(menu.y + menu.height).toBeLessThanOrEqual(text.y + 1);
+        }).toPass({ timeout: 10000 });
+    });
 });
