@@ -14,6 +14,7 @@ export const ui = $state({
     readonly_ingredients: false,
     drag_disabled: true,
     tour: false,    // the guided tour is running
+    recipe_name: '',    // optional: shown in the top bar and as title of the page
     recipe_input: '',
     encode_input: false,
     decode_output: false,

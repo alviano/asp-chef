@@ -76,9 +76,9 @@ __graph__(link(X,Y), undirected) :- border(X,Y).`;
         },
         {
             title: 'Bon appétit!',
-            text: 'Your recipe is saved in the address of this page: copy it to share the recipe, or to continue later. '
-                + 'Now change this recipe as you like, or remove it with the red button and start yours.',
-            target: () => by_id('RecipePanel-header'),
+            text: 'Your recipe is saved in the address of this page: Share copies it, to give the recipe to others or to continue later. '
+                + 'Now change this recipe as you like, or remove all ingredients with the menu at the right and start yours.',
+            target: () => by_id('TopBar'),
         },
     ];
 
@@ -175,7 +175,7 @@ __graph__(link(X,Y), undirected) :- border(X,Y).`;
     <h5 id="tour-title">{step.title}</h5>
     <p id="tour-text">{step.text}</p>
     {#if last}
-        <p><a href="/s" target="_blank">Examples and tutorials</a> are one click away, also from the icons at the top left.</p>
+        <p><a href="/s" target="_blank">Examples and tutorials</a> are one click away, also from the menu at the top right.</p>
     {/if}
     <div class="d-flex align-items-center gap-2">
         <small class="text-muted me-auto">{current + 1} of {steps.length}</small>

@@ -51,7 +51,8 @@ for (const policy of [null, 'reload']) {
         expect(requests).toEqual(['folder', 'x.txt']);
 
         // the button to reload the recipe downloads the files again
-        await page.getByRole('button', { name: 'Reload recipe' }).click();
+        await page.getByRole('button', { name: 'Recipe menu' }).click();
+        await page.getByRole('menuitem', { name: 'Reload recipe' }).click();
         await expect(output).toContainText(expected('second'), { timeout: 10000 });
         expect(requests).toEqual(['folder', 'x.txt', 'folder', 'x.txt']);
     });

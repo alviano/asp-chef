@@ -162,4 +162,7 @@
   :global(.help-popover-body) {
     padding: 0.5rem 1rem 0.75rem;
   }
+  :global(.help-popover-body > :last-child, .help-popover-body > div > :last-child) {
+    margin-bottom: 0;
+  }
 </style>

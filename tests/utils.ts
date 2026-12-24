@@ -1,4 +1,4 @@
-import {expect} from '@playwright/test';
+import {expect, type Page} from '@playwright/test';
 
 export class TestRecipe {
     private readonly page;
@@ -612,4 +612,10 @@ export async function add_ingredient(page, operation) {
     const locator = page.getByTestId('Operation').filter({ hasText: `#${operations + 1}.` });
     await expect(locator.getByText(`#${operations + 1}. ${operation}`)).toBeVisible();
     return locator;
+}
+
+/** An entry of the menu at the right of the top bar. */
+export async function choose_in_menu(page: Page, name: string) {
+    await page.getByRole('button', { name: 'Recipe menu' }).click();
+    await page.getByRole('menu', { name: 'Recipe menu' }).getByText(name, { exact: true }).click();
 }

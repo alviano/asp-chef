@@ -8,6 +8,7 @@
     import OutputPanel from "$lib/OutputPanel.svelte";
     import {recipe} from "$lib/stores";
     import {settings, ui} from "$lib/state.svelte";
+    import TopBar from "$lib/TopBar.svelte";
     import RecipePanel from "$lib/RecipePanel.svelte";
     import Tour from "$lib/Tour.svelte";
     import {replaceState} from "$app/navigation";
@@ -30,6 +31,7 @@
         }
         await Utils.delay(consts.UPDATE_URL_DELAY)
         location.hash = Recipe.serialize(recipe_input, {
+            name: ui.recipe_name,
             encode_input,
             decode_output,
             show_help: ui.show_help,
@@ -98,7 +100,6 @@
     let recipe_unsubscribe = null;
     let input_panel_div = $state();
     let output_panel_div = $state();
-    let progress_panel_div = $state();
     let show_operations = $state(true);
     let show_io_panel = $state(true);
 
@@ -118,7 +119,7 @@
         untrack(() => delayed_process(...args));
     });
     $effect.pre(() => {
-        track(ui.show_help, show_operations, show_io_panel);
+        track(ui.recipe_name, ui.show_help, show_operations, show_io_panel);
         track(ui.show_ingredient_details, ui.readonly_ingredients, ui.show_ingredient_headers, ui.pause_baking);
         const args = [ui.recipe_input, ui.encode_input, ui.decode_output];
         untrack(() => update_url(...args));
@@ -141,6 +142,7 @@
                 });
             }
             if (data !== null) {
+                ui.recipe_name = data.name;
                 ui.recipe_input = data.input;
                 Recipe.set_encode_input(data.encode_input);
                 Recipe.set_decode_output(data.decode_output);
@@ -255,42 +257,30 @@
         <code>Operation {file} ready!</code><br />
     {/each}
 {:then _}
-    <Row class="vw-100 vh-100 m-0" style="overflow: hidden;">
+    <div class="app-page">
+    <TopBar activity={processing ? 'baking' : process_timeout !== null ? 'waiting' : 'ready'} {reload_recipe} {rerun_recipe}
+            bind:show_operations bind:show_io_panel />
+    <Row class="app-columns m-0">
         {#if show_operations}
-            <Col class="p-0 vh-100" style="min-width: {settings.operations_panel_width}%; max-width: {settings.operations_panel_width}%; overflow-x: hidden; overflow-y: scroll;">
+            <Col class="p-0 app-column operations-column" style="min-width: {settings.operations_panel_width}%; max-width: {settings.operations_panel_width}%; overflow-x: hidden; overflow-y: scroll;">
                 <Operations />
             </Col>
         {/if}
-        <Col id="recipe_panel_column" class={['p-0 vh-100', !ui.show_ingredient_headers && 'recipe-page']} style="overflow-x: hidden; overflow-y: scroll;">
-            <RecipePanel
-                    reload_recipe={reload_recipe}
-                    rerun_recipe={rerun_recipe}
-                    bind:show_operations
-                    bind:show_io_panel
-            />
+        <Col id="recipe_panel_column" class={['p-0 app-column', !ui.show_ingredient_headers && 'recipe-page']} style="overflow-x: hidden; overflow-y: scroll;">
+            <RecipePanel />
         </Col>
         {#if show_io_panel}
-            <Col class="p-0 vh-100" style="min-width: {settings.io_panel_width}%; max-width: {settings.io_panel_width}%; overflow: hidden;">
-                <div bind:this={input_panel_div} style="height: {settings.input_height}vh; overflow-x: hidden; overflow-y: scroll;">
+            <Col class="p-0 app-column io-column" style="min-width: {settings.io_panel_width}%; max-width: {settings.io_panel_width}%; overflow: hidden;">
+                <div bind:this={input_panel_div} style="height: {settings.input_height}%; overflow-x: hidden; overflow-y: scroll;">
                     <InputPanel bind:value={ui.recipe_input} />
                 </div>
-                <div bind:this={progress_panel_div} data-testid="AspChef-baking-bar">
-                    <span class="d-test">{processing ? "Baking..." : "Ready!"}</span>
-                    <Progress class="mb-0 baking-bar" multi>
-                        <Progress label="Baking" bar animated color={processing ? "danger" : "warning"} value={process_timeout !== null ? 100 : 0}>
-                            <span>{processing ? "Baking..." : "Heating the oven..."}</span>
-                        </Progress>
-                        <Progress label="Ready" bar color="success" value={process_timeout !== null ? 0 : 100}>
-                            <span>Ready!</span>
-                        </Progress>
-                    </Progress>
-                </div>
-                <div bind:this={output_panel_div} style="height: {100 - settings.input_height}vh; padding-bottom: 1em; overflow-x: hidden; overflow-y: scroll;">
+                <div bind:this={output_panel_div} class="output-place" style="height: {100 - settings.input_height}%; padding-bottom: 1em; overflow-x: hidden; overflow-y: scroll;">
                     <OutputPanel value={output_value} change_input={(value) => ui.recipe_input = value} />
                 </div>
             </Col>
         {/if}
     </Row>
+    </div>
     {#if ui.tour && settings.privacy_policy}
         <Tour onclose={() => { ui.tour = false; settings.tour = 'done'; }} />
     {/if}

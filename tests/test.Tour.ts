@@ -86,12 +86,15 @@ test.describe("Tour", () => {
         await expect(page.getByTestId('Tour')).toBeHidden();
     });
 
-    test("the tour starts again from the navigation bar, in a new tab, and Escape closes it", async ({ page, context }) => {
+    test("the tour starts again from the menu, in a new tab, and Escape closes it", async ({ page, context }) => {
         await page.addInitScript(() => localStorage.setItem('privacy-policy', 'accepted'));
         await open(page);
-        const [tab] = await Promise.all([context.waitForEvent('page'), page.getByRole('link', { name: 'Tour' }).click()]);
+        await page.getByRole('button', { name: 'Recipe menu' }).click();
+        const [tab] = await Promise.all([context.waitForEvent('page'), page.getByRole('menuitem', { name: 'Take the tour' }).click()]);
         await tab.addInitScript(() => localStorage.setItem('privacy-policy', 'accepted'));
         await expect(tab.getByTestId('Tour').getByRole('heading')).toHaveText('The input', { timeout: 15000 });
+        // the facts are written while the editor starts
+        await expect(tab.getByTestId('InputPanel').locator('.cm-content')).toContainText('border(calabria,basilicata).');
         expect(tab.url()).not.toContain('tour');    // not in the links to the recipe
         await tab.keyboard.press('Escape');
         await expect(tab.getByTestId('Tour')).toBeHidden();
