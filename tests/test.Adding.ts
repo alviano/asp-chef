@@ -1,0 +1,178 @@
+import {expect, test} from '@playwright/test';
+import {compress} from 'dumbo-svelte/compress';
+
+/*
+ * Adding ingredients: Ctrl K, the + between two ingredients with the number of models, the line of the interceptor.
+ */
+
+const common = { stop: false, apply: true, show: true, readonly: false, hide_header: false, height: 100 };
+const search = (id: string, rules: string, options = {}) => ({ id, operation: 'Search Models', options: { ...common, rules, number: 0,
+    raises: false, input_as_constraints: false, decode_predicate: '__base64__', echo_encoded_content: false, ...options } });
+const recipe = [search('1', '{b}.'), search('2', 'c.', { apply: false }), search('3', ':- b.')];
+
+test.describe("Adding ingredients", () => {
+    test.describe.configure({ mode: 'parallel' });
+
+    async function open(page, json = {}) {
+        await page.addInitScript(() => localStorage.setItem('privacy-policy', 'accepted'));
+        await page.goto(`/#${compress({ version: 2, input: ['a.'], recipe, ...json })}%21`);
+        await expect(page.getByTestId('TopBar')).toBeVisible({ timeout: 15000 });
+    }
+
+    const names = (page) => page.getByTestId('Operation').locator('h5').filter({ hasText: '#' });
+
+    test("the number of models after each ingredient, and the models", async ({ page }) => {
+        await open(page);
+        const counts = page.getByTestId('ModelCount');
+        await expect(counts).toHaveText(['2 models', '2 models', '1 model'], { timeout: 15000 });
+        await counts.first().click();
+        await expect(page.getByTestId('ModelsPeek')).toHaveText(/§/);
+        await expect(page.getByTestId('ModelsPeek')).toContainText('b.');
+        await counts.first().click();
+        await expect(page.getByTestId('ModelsPeek')).toHaveCount(0);
+    });
+
+    test("an error is counted as such, and ingredients that are not run have no number", async ({ page }) => {
+        await open(page, { recipe: [search('1', 'b(X).'), search('2', '', { stop: true }), search('3', '')] });
+        const gaps = page.getByTestId('IngredientGap');
+        await expect(gaps.first()).toHaveText('1 error', { timeout: 15000 });
+        await expect(gaps.last()).toHaveText('');
+    });
+
+    test("the + adds an operation there", async ({ page }) => {
+        await open(page);
+        await page.getByTestId('IngredientGap').first().hover();
+        await page.getByRole('button', { name: 'Add an ingredient after #1' }).click();
+        await expect(page.getByTestId('Palette-place')).toHaveText('Goes after #1. Search Models');
+        await page.keyboard.type('nop');
+        await page.keyboard.press('Enter');
+        await expect(names(page)).toHaveText([/#1. Search Models/, /#2. Nop/, /#3. Search Models/, /#4. Search Models/]);
+        await expect(page.getByTestId('Palette-search')).toHaveCount(0);
+    });
+
+    test("the search is usable without the keyboard: every operation is listed, and it can be closed", async ({ page }) => {
+        await open(page);
+        const gap = page.getByTestId('IngredientGap').first();
+        await gap.hover();
+        await gap.getByRole('button', { name: 'Add an ingredient after #1' }).click();
+        const options = page.getByRole('option');
+        expect(await options.count()).toBeGreaterThan(100);
+        await expect(options.first()).toContainText('Shows input models in charts');
+        await page.getByTestId('Palette-close').click();
+        await expect(options).toHaveCount(0);
+
+        await gap.hover();
+        await gap.getByRole('button', { name: 'Add an ingredient after #1' }).click();
+        await page.getByRole('listbox').hover();
+        const unique = page.getByRole('option').filter({ has: page.getByText('Unique', { exact: true }) });
+        await expect(unique).not.toBeInViewport();
+        await expect(async () => {
+            await page.mouse.wheel(0, 500);
+            await expect(unique).toBeInViewport({ timeout: 100 });
+        }).toPass();
+        await expect(unique).toContainText(/^Unique \w+/);
+        await unique.click();
+        await expect(names(page)).toHaveText([/#1. Search Models/, /#2. Unique/, /#3. Search Models/, /#4. Search Models/]);
+    });
+
+    test("two ingredients are swapped, and the interceptor is put between them", async ({ page }) => {
+        await open(page, { recipe: [search('1', '{b}.'), { id: '2', operation: 'Nop', options: common }] });
+        const gaps = page.getByTestId('IngredientGap');
+        await expect(gaps.last().getByRole('button', { name: 'Swap' })).toHaveCount(0);
+        await gaps.first().hover();
+        await gaps.first().getByRole('button', { name: 'Swap #1 and #2' }).click();
+        await expect(names(page)).toHaveText([/#1. Nop/, /#2. Search Models/]);
+        await expect(page.getByTestId('ModelCount')).toHaveText(['1 model', '2 models']);
+        await gaps.first().hover();
+        await gaps.first().getByRole('button', { name: 'New ingredients go after #1' }).click();
+        await expect(page.getByTestId('Interceptor')).toContainText('#2. New ingredients go here');
+        await expect(page.getByTestId('OperationsPanel-place')).toHaveText('Goes after #1. Nop');
+    });
+
+    test("Ctrl K finds operations and commands, also from an editor", async ({ page }) => {
+        await open(page);
+        await page.getByTestId('InputPanel').locator('.cm-content').click();
+        await page.keyboard.press('ControlOrMeta+k');
+        const field = page.getByTestId('Palette-search');
+        await expect(field).toBeFocused();
+        await expect(page.getByTestId('Palette-place')).toHaveText('Goes after #3. Search Models');
+        await field.fill('strat opt');
+        await expect(page.getByRole('option').first()).toContainText('Set Optimization Strategy');
+        await expect(page.getByRole('option').first()).toHaveAttribute('aria-selected', 'true');
+        await field.fill('opti');
+        await expect(page.getByRole('option', { name: /^Optimize/ })).toContainText('Replaces each model in input');
+        await field.press('ArrowUp');       // the last one: a command
+        await expect(page.getByRole('option', { name: /^Options/ })).toHaveAttribute('aria-selected', 'true');
+        await field.press('Enter');
+        await expect(page.getByRole('heading', { name: 'Options' })).toBeVisible();
+        await page.keyboard.press('Escape');
+        await page.keyboard.press('ControlOrMeta+k');
+        await expect(field).toHaveValue('');
+        await page.keyboard.press('Escape');
+        await expect(field).toHaveCount(0);
+        await expect(names(page)).toHaveCount(3);
+        await expect(page.getByTestId('InputPanel').locator('.cm-content')).toHaveText('a.');
+    });
+
+    test("a recipe that cannot be edited has commands only", async ({ page }) => {
+        await open(page, { readonly_ingredients: true });
+        await expect(page.getByTestId('IngredientGap')).toHaveCount(0);
+        await page.keyboard.press('ControlOrMeta+k');
+        await expect(page.getByTestId('Palette-search')).toBeFocused();
+        await expect(page.getByTestId('Palette-place')).toHaveCount(0);
+        await expect(page.getByRole('option', { name: /^Copy link/ })).toBeVisible();
+    });
+
+    test("the line of the interceptor is joined to the list, and can be reached when it is far", async ({ page }) => {
+        const fillers = [4, 5, 6, 7, 8].map(id => search(`${id}`, ''));
+        await open(page, { recipe: [...recipe, ...fillers, { id: 'x', operation: 'Interceptor', options: common }, search('9', '')] });
+        const line = page.getByTestId('Interceptor');
+        await expect(line).not.toBeInViewport();
+        const go = page.getByTestId('Interceptor-go');
+        await expect(go).toHaveText('New ingredients go after #8. Search Models');
+        await go.click();
+        await expect(line).toBeInViewport();
+        await expect(go).toHaveCount(0);
+
+        // the dashed line stays in the space between the columns, on the left of the ingredients
+        const end_of = async () => {
+            const path = await page.getByTestId('InterceptorWire').locator('path').getAttribute('d');
+            const [x, y] = path.match(/([\d.]+) H([\d.]+)$/).slice(1).map(Number).reverse();
+            const the_line = await line.boundingBox();
+            return [Math.abs(x - the_line.x), Math.abs(y - (the_line.y + the_line.height / 2))];
+        };
+        await expect.poll(async () => Math.max(...await end_of())).toBeLessThan(3);
+    });
+
+    test("where the recipe stops is reported when it is out of view, at the top or at the bottom", async ({ page }) => {
+        const fillers = [4, 5, 6, 7, 8].map(id => search(`${id}`, ''));
+        const interceptor = { id: 'x', operation: 'Interceptor', options: common };
+        await page.setViewportSize({ width: 900, height: 700 });
+        await open(page, { recipe: [...recipe, ...fillers, search('9', '', { stop: true }), interceptor, search('10', '', { stop: true }), ...fillers.map(({ options }, i) => search(`${20 + i}`, '', options))] });
+        const line = page.getByTestId('RecipePanel-stop').first();
+        const go = page.getByTestId('RecipePanel-stop-go');
+        await expect(go).toHaveText('Recipe stops at #9');      // the first one
+
+        // not over the button of the interceptor
+        const box = await go.boundingBox(), other = await page.getByTestId('Interceptor-go').boundingBox();
+        expect(box.y + box.height).toBeLessThanOrEqual(other.y);
+        expect(box.y).toBeGreaterThan(350);
+
+        await go.click();
+        await expect(line).toBeInViewport();
+        await expect(go).toHaveCount(0);
+
+        await page.locator('#recipe_ingredients > *').last().scrollIntoViewIfNeeded();
+        await expect(go).toBeVisible();
+        expect((await go.boundingBox()).y).toBeLessThan(200);
+        await go.click();
+        await expect(line).toBeInViewport();
+    });
+
+    test("in a page the interceptor is not shown", async ({ page }) => {
+        await open(page, { recipe: [recipe[0], { id: 'x', operation: 'Interceptor', options: common }], show_ingredient_headers: false });
+        await expect(page.getByTestId('SearchModels-models').first()).toBeVisible({ timeout: 15000 });
+        await expect(page.getByTestId('Interceptor')).toHaveCount(0);
+        await expect(page.getByTestId('InterceptorWire')).toHaveCount(0);
+    });
+});

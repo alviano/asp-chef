@@ -122,18 +122,36 @@ test.describe("Ingredient header", () => {
         await recipe.output(`a. c.`);
     });
 
+    // the interceptor is a line, with the number of its position
+    async function expect_interceptor(position: number) {
+        await expect(page.getByTestId('Interceptor')).toHaveCount(1);
+        await expect(page.getByTestId('Interceptor')).toContainText(`#${position}. New ingredients go here`);
+        await expect(page.locator('#recipe_ingredients > *').nth(position - 1).getByTestId('Interceptor')).toBeVisible();
+    }
+
     test("one interceptor at most: a new one replaces the previous", async () => {
         await click(2, 'interceptor-above');
-        await expect_ingredients('Select Predicates', 'Interceptor', 'Search Models');
-        await click(3, 'interceptor-below');
-        await expect_ingredients('Select Predicates', 'Search Models', 'Interceptor');
+        await expect_interceptor(2);
+        await expect(page.getByTestId('OperationsPanel-place')).toHaveText('Goes after #1. Select Predicates');
+        await click(2, 'interceptor-below');    // the line is not an Operation
+        await expect_interceptor(3);
+        await page.getByTestId('Interceptor-remove').click();
+        await expect(page.getByTestId('Interceptor')).toHaveCount(0);
+        await expect(page.getByTestId('OperationsPanel-place')).toHaveCount(0);
+        await expect_ingredients('Select Predicates', 'Search Models');
     });
 
-    test("new ingredients are added at the interceptor", async () => {
+    test("new ingredients are added at the interceptor, joined to the operation under the pointer", async () => {
         await click(1, 'interceptor-below');
-        await expect_ingredients('Select Predicates', 'Interceptor', 'Search Models');
-        await page.getByTestId('OperationsPanel-list').getByRole('button', { name: 'Nop', exact: true }).click();
-        await expect_ingredients('Select Predicates', 'Nop', 'Interceptor', 'Search Models');
+        await expect_interceptor(2);
+        await expect(page.getByTestId('InterceptorWire')).toBeVisible();
+        const nop = page.getByTestId('OperationsPanel-list').getByRole('button', { name: 'Nop', exact: true });
+        await nop.hover();
+        await expect(page.getByTestId('Interceptor')).toContainText('Nop goes here');
+        await nop.click();
+        await expect(ingredient(2).getByText('#2. Nop')).toBeVisible();
+        await expect(ingredient(3).getByText('#4. Search Models')).toBeVisible();
+        await expect_output(`a. c.`);
     });
 
     test("ingredients are moved by dragging their index", async () => {

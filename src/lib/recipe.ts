@@ -1,3 +1,4 @@
+import {INTERCEPTOR} from "$lib/insertion";
 import {get} from "svelte/store";
 import {type Component, tick} from "svelte";
 import {Utils} from "$lib/utils";
@@ -683,8 +684,14 @@ export class Recipe {
     private static clear_cached_output(index: number) {
         while (index < this.cached_output.length) {
             this.set_errors_at_index(index, undefined);
+            ui.outputs[index] = undefined;
             this.cached_output[index++] = undefined;
         }
+    }
+
+    /** The output of the ingredient at `index` in the last run: it changes with `ui.outputs[index]`. */
+    static models_after(index: number): Model[] {
+        return this.cached_output[index] ?? [];
     }
 
     static async process(input: string, encode_input: boolean): Promise<Model[]> {
@@ -709,11 +716,13 @@ export class Recipe {
                         this.set_errors_at_index(index, undefined);
                         if (ingredient.options.apply) {
                             this.cached_output[index + 1] = undefined;
+                            ui.outputs[index + 1] = undefined;
                         }
                     },
                     computed: (index, _ingredient, output) => {
                         if (index < this.stale_from) {
                             this.cached_output[index] = output;
+                            ui.outputs[index] = {models: output.length};
                         }
                     },
                 },
@@ -775,10 +784,9 @@ export class Recipe {
             options: JSON.parse(JSON.stringify(options)),
         };
         const the_recipe = this.recipe as Ingredient[];
-        const INTERCEPTOR_OPERATOR = "Interceptor";
-        const interceptor_index = the_recipe.findIndex(ingredient => ingredient.operation === INTERCEPTOR_OPERATOR);
+        const interceptor_index = the_recipe.findIndex(ingredient => ingredient.operation === INTERCEPTOR);
         if (index === undefined) {
-            index = operation !== INTERCEPTOR_OPERATOR ? interceptor_index : -1;
+            index = operation !== INTERCEPTOR ? interceptor_index : -1;
         }
         if (index === -1) {
             index = this.number_of_ingredients;
@@ -787,11 +795,11 @@ export class Recipe {
             this.invalidate_cached_output(index);
             the_recipe.splice(index, 0, ingredient);
         }
-        if (operation === INTERCEPTOR_OPERATOR) {
+        if (operation === INTERCEPTOR) {
             if (interceptor_index !== -1) {
                 this.invalidate_cached_output(interceptor_index);
             }
-            recipe.set(the_recipe.filter((ingredient, _index) => ingredient.operation !== INTERCEPTOR_OPERATOR || _index === index));
+            recipe.set(the_recipe.filter((ingredient, _index) => ingredient.operation !== INTERCEPTOR || _index === index));
         } else {
             recipe.set(the_recipe);
         }

@@ -42,6 +42,13 @@
         Recipe.add_operation(operation, options, index);
     }
 
+    // in the list of operations: the interceptor of the recipe tells where the operation goes
+    function hover(name: string | undefined) {
+        if (index === undefined) {
+            ui.hovered_operation = name;
+        }
+    }
+
     // after an ingredient that stops the recipe
     const not_run = $derived(id !== undefined && $recipe.slice(0, index).some(ingredient => ingredient.options.stop));
 </script>
@@ -84,7 +91,9 @@
                 {/if}
             </div>
         {/snippet}
-        <Button block outline class="operation-button"
+        <Button block outline class="operation-button" data-operation={operation}
+                onmouseenter={() => hover(operation)} onmouseleave={() => hover(undefined)}
+                onfocus={() => hover(operation)} onblur={() => hover(undefined)}
                 onclick={() => Recipe.add_operation(operation, {...options}, index)}>
             {operation}
             {#if keybinding !== undefined}

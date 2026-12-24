@@ -1,6 +1,6 @@
 <script>
     import {Recipe} from "$lib/recipe";
-    import {Input} from "$lib/ui";
+    import {Icon, Input} from "$lib/ui";
     import {onDestroy, onMount, tick, untrack} from "svelte";
     import {keydown} from "dumbo-svelte";
     import Popover from "$lib/Popover.svelte";
@@ -10,6 +10,10 @@
     import Javascript from "$lib/operations/Javascript.svelte";
     import RecipeOperation from "$lib/operations/Recipe.svelte";
     import Operation from "$lib/Operation.svelte";
+    import AddOperation from "$lib/AddOperation.svelte";
+    import {describe_place, interceptor_index} from "$lib/insertion";
+    import {ui} from "$lib/state.svelte";
+    import {recipe} from "$lib/stores";
 
     /**
      * @typedef {Object} Props
@@ -24,6 +28,9 @@
     let filter_focused = $state(false);
     let operations = $state.raw([]);  // names of operations (their components are loaded when added)
     let operation_to_add = $state.raw(null);
+
+    const interceptor = $derived(index === undefined && !ui.readonly_ingredients ? interceptor_index($recipe) : -1);
+    const shortcut = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl K';
 
     $effect.pre(() => {
         if (filter === 'TEST-3faf3fb6-5c02-451a-be19-2a55708d5194') {
@@ -96,7 +103,8 @@
     });
 </script>
 
-<div class="operations-filter">
+<div class={['operations-filter', interceptor !== -1 && 'operations-intercepted']}>
+<span class="operations-magnifier"><Icon name="search" /></span>
 <Popover block placement="right" title="Filter operations">
     {#snippet value()}
         <div>
@@ -120,6 +128,12 @@
            onblur={() => filter_focused = false}
     />
 </Popover>
+{#if index === undefined && !filter && !filter_focused}
+    <button type="button" class="operations-shortcut" title="Find an operation or a command" onclick={() => { ui.palette = {}; }}>{shortcut}</button>
+{/if}
+{#if interceptor !== -1}
+    <div class="operations-place" data-testid="OperationsPanel-place">Goes {describe_place($recipe, interceptor)}</div>
+{/if}
 </div>
 <div class="operations-list" {style}>
     {#each operations as operation, number (operation)}
@@ -139,12 +153,5 @@
 </div>
 
 {#if operation_to_add}
-    {#if Recipe.is_remote_javascript_operation(operation_to_add)}
-        <Javascript id={undefined} options={undefined} {index} add_to_recipe={true} keybinding={undefined} remote_name={operation_to_add} />
-    {:else if Recipe.is_remote_recipe_operation(operation_to_add)}
-        <RecipeOperation id={undefined} options={undefined} {index} add_to_recipe={true} keybinding={undefined} remote_name={operation_to_add} />
-    {:else}
-        <Operation id={undefined} operation={operation_to_add} {index} add_to_recipe={true} keybinding={undefined}
-                   default_extra_options={Recipe.operation_default_extra_options(operation_to_add)} />
-    {/if}
+    <AddOperation operation={operation_to_add} {index} />
 {/if}

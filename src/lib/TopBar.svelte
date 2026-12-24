@@ -5,12 +5,14 @@
     import AboutModal from "$lib/AboutModal.svelte";
     import HiddenHeadersModal from "$lib/HiddenHeadersModal.svelte";
     import OptionsModal from "$lib/OptionsModal.svelte";
+    import Palette from "$lib/Palette.svelte";
     import Popover from "$lib/Popover.svelte";
     import SafelyLoadRecipeModal from "$lib/SafelyLoadRecipeModal.svelte";
     import {Recipe} from "$lib/recipe";
     import {settings, ui} from "$lib/state.svelte";
     import {recipe} from "$lib/stores";
     import {Button, Icon, Menu} from "$lib/ui";
+    import type {MenuGroup} from "$lib/ui/Menu.svelte";
     import {Utils} from "$lib/utils";
     import {keydown} from "dumbo-svelte";
     import {onDestroy, onMount} from "svelte";
@@ -124,16 +126,18 @@
         R: _reload_recipe,
     };
 
-    const share_menu = $derived([{entries: [
+    const FIND = 'Find an operation or a command';
+    const share_menu: MenuGroup[] = $derived([{entries: [
         {label: 'Copy link', icon: 'clipboard-plus', key: 'C', onclick: shortcuts.C, help: copy_link_help},
         {label: 'Copy short link', icon: 'arrows-angle-contract', onclick: copy_short_url, help: short_link_help},
     ]}]);
 
-    const recipe_menu = $derived([
+    const recipe_menu: MenuGroup[] = $derived([
         {entries: [
             {label: 'Open a link safely', icon: 'envelope-open', key: 'S', onclick: shortcuts.S,
                 help: 'Load a recipe from a link without baking it.'},
             {label: 'Reload recipe', icon: 'arrow-repeat', key: 'R', onclick: shortcuts.R, help: reload_help},
+            {label: FIND, icon: 'search', onclick: () => { ui.palette = {}; }},
         ]},
         {title: 'Show', entries: [
             {label: 'Operations', key: 'ArrowLeft', checked: show_operations, onclick: () => { show_operations = !show_operations; }},
@@ -263,6 +267,7 @@
 <SafelyLoadRecipeModal bind:open={safely_open_recipe} />
 <HiddenHeadersModal bind:open={hidden_headers} />
 <AboutModal bind:open={about} />
+<Palette commands={[...share_menu, ...recipe_menu].flatMap(group => group.entries).filter(entry => entry.label !== FIND)} />
 
 <style>
     .top-bar {

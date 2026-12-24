@@ -24,6 +24,7 @@ for (const [name, path] of Object.entries({
     'home page': `/#${compress({ version: 1, input: ['a.'], recipe })}%21`,
     'tour': '/?tour',
     'menu': '/',
+    'palette': '/',
     'privacy policy': '/privacy-policy',
     'documentation': '/docs',
 })) {
@@ -32,6 +33,13 @@ for (const [name, path] of Object.entries({
         if (name === 'home page') {
             await expect(page.getByTestId('SearchModels-models')).toBeVisible({ timeout: 15000 });
             await expect(page.locator('.cm-content').first()).toBeVisible();
+        } else if (name === 'palette') {
+            await page.getByRole('button', { name: 'Accept and close' }).click();
+            await expect(page.getByTestId('TopBar')).toBeVisible({ timeout: 15000 });
+            await page.keyboard.press('Escape');
+            await page.keyboard.press('ControlOrMeta+k');
+            await expect(page.getByRole('option').first()).toBeVisible();
+            await page.waitForTimeout(500);
         } else if (name === 'menu') {
             await page.getByRole('button', { name: 'Accept and close' }).click();
             await page.getByRole('button', { name: 'Recipe menu' }).click({ timeout: 15000 });

@@ -22,6 +22,11 @@ export const ui = $state({
     processing_index: 1,
     // error messages of the ingredients, by index
     errors_at_index: [] as string[],
+    // number of models in the output of the ingredients, by index; a new object for each new output
+    outputs: [] as ({models: number} | undefined)[],
+    // the search of operations and commands is open; `index`: where the operation goes (default: where new ingredients go)
+    palette: undefined as {index?: number} | undefined,
+    hovered_operation: undefined as string | undefined,     // in the list of operations
 });
 
 function stored(key: string): string | null {
