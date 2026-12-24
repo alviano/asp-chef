@@ -124,7 +124,7 @@ test.describe("Failures", () => {
             await expect(ingredient).toContainText(message);
             await page.waitForTimeout(1500);        // the recipe may run again: the error is still there
             await expect(ingredient).toContainText(message);
-            await expect(page.getByTestId('OutputPanel').getByText('Errors')).toBeVisible();
+            await expect(page.getByTestId('OutputPanel').getByText('1 error')).toBeVisible();
             if (operation === 'Markdown') {
                 await page.getByTestId('Encode-content').getByRole('textbox').fill('Hello {{ #show X : say(X). }}');
                 await expect(ingredient.getByTestId('Markdown-output')).toHaveText('Hello you', { timeout: 10000 });

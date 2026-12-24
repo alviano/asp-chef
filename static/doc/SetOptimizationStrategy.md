@@ -20,7 +20,7 @@ This operation allows for advanced tuning of Clingo's optimization engine, which
 
 #### Heuristics
 
-- **Disjoint**: Can improve performance by identifying independent sub-problems within the optimization objective.
+- **Disjoint cores**: Can improve performance by identifying independent sub-problems within the optimization objective.
 - **Succinct**: Reduces the number of constraints generated during optimization, which can lead to faster solving times in some cases.
 - **Stratify**: Highly recommended for problems with many different weight levels in weak constraints. It helps the solver focus on high-priority objectives first.
 

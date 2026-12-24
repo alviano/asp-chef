@@ -1,0 +1,79 @@
+<script lang="ts">
+    // For who knows ASP Chef from before version 2: what is new, and where the things they used are now.
+    import {Button, Modal, ModalBody, ModalFooter, ModalHeader} from "$lib/ui";
+    import {V1_ADDRESS} from "$lib/core/versions";
+    import {SHORTCUT} from "$lib/shortcut";
+    import {settings, ui} from "$lib/state.svelte";
+
+    const all_versions = import.meta.env.VITE_ALL_VERSIONS === 'true';
+
+    function close() {
+        ui.whats_new = false;
+        settings.news = '2';
+    }
+
+    const MOVED = [
+        ['The buttons above the recipe', 'The menu ··· at the top right. Their keys are the same.'],
+        ['The buttons of an ingredient', 'Its menu ···. Help, skip and stop appear when the pointer is on the ingredient.'],
+        ['The options of an ingredient', 'Under “Options”: those you changed are named beside it. Some names are new: Echo is “Keep encoded content”.'],
+        ['The height of an ingredient', 'Drag the short line at its bottom.'],
+        ['Input and Output', 'Still at the side. Their menu ··· moves them into the recipe, or hides them.'],
+    ];
+</script>
+
+<Modal isOpen={ui.whats_new} toggle={close} size="lg">
+    <ModalHeader toggle={close}>What's new in version 2</ModalHeader>
+    <ModalBody>
+        <ul class="news">
+            <li><strong>Add an ingredient where you want.</strong> Move the pointer between two ingredients and press +, or press {SHORTCUT} and type its name.</li>
+            <li><strong>See the models at each step.</strong> Click the number of models between two ingredients.</li>
+            <li><strong>Share a page.</strong> Share gives a link to the recipe, or to a page with only what readers need.</li>
+            <li><strong>Store and Restore are connected.</strong> Restore has a list of the stored models: no IDs to copy.</li>
+            <li><strong>Dark colors, and phones.</strong> The colors are those of your system, or choose them in the menu ···. On a phone, the editor shows one part at a time.</li>
+        </ul>
+        <h6>Where did it go?</h6>
+        <dl class="moved" data-testid="WhatsNew-moved">
+            {#each MOVED as [before, now] (before)}
+                <dt>{before}</dt>
+                <dd>{now}</dd>
+            {/each}
+        </dl>
+        {#if all_versions}
+            <p class="mb-0">
+                Links made before version 2 open as they did, and offer a copy of the recipe in this version.
+                The <a href="{V1_ADDRESS}/" target="_blank">previous version</a> is still there.
+            </p>
+        {/if}
+    </ModalBody>
+    <ModalFooter>
+        <Button color="primary" onclick={close}>Close</Button>
+    </ModalFooter>
+</Modal>
+
+<style>
+    .news {
+        margin: 0 0 1.25rem;
+        padding-left: 1.125rem;
+        list-style: disc;
+    }
+
+    .news li {
+        margin-bottom: 0.375rem;
+    }
+
+    .moved {
+        display: grid;
+        grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+        gap: 0.5rem 1rem;
+        margin: 0.5rem 0 1.25rem;
+    }
+
+    .moved dt {
+        font-weight: 400;
+        color: var(--color-secondary);
+    }
+
+    .moved dd {
+        margin: 0;
+    }
+</style>

@@ -8,8 +8,8 @@
 
 <script>
     import {Recipe} from "$lib/recipe";
-    import {Button, Input, InputGroup, InputGroupText} from "$lib/ui";
     import Operation from "$lib/Operation.svelte";
+    import Options from "$lib/Options.svelte";
 
     let {
         id,
@@ -22,33 +22,15 @@
     function edit() {
         Recipe.edit_operation(id, index, options);
     }
+
+    const fields = [
+        {key: 'decode_predicate', label: 'Decode predicate', help: "Its atoms contain the CSV text", placeholder: 'decode predicate', testid: 'ParseCSV-decode-predicate'},
+        {key: 'separator', label: 'Separator', help: "Between the values: TAB, COMMA, SPACE or a character", placeholder: 'TAB|SPACE|char', testid: 'ParseCSV-separator'},
+        {key: 'output_predicate', label: 'Predicate for the cells', help: "Used as cell(row, column, value)", placeholder: 'predicate', testid: 'ParseCSV-output-predicate'},
+        {key: 'echo_encoded_content', label: 'Keep encoded content', help: "Leaves the CSV text in the output"},
+    ];
 </script>
 
 <Operation {id} {operation} {options} {index} {default_extra_options} {add_to_recipe} {keybinding}>
-    <InputGroup>
-        <InputGroupText>Decode</InputGroupText>
-        <Input type="text"
-               bind:value={options.decode_predicate}
-               placeholder="decode predicate"
-               oninput={edit}
-               data-testid="ParseCSV-decode-predicate"
-        />
-        <Button outline={!options.echo_encoded_content} onclick={() => { options.echo_encoded_content = !options.echo_encoded_content; edit(); }}>Echo</Button>
-        <InputGroupText>Separator</InputGroupText>
-        <Input type="text"
-               bind:value={options.separator}
-               placeholder="TAB|SPACE|char"
-               oninput={edit}
-               data-testid="ParseCSV-separator"
-        />
-    </InputGroup>
-    <InputGroup>
-        <InputGroupText>Output predicate</InputGroupText>
-        <Input type="text"
-               bind:value={options.output_predicate}
-               placeholder="predicate"
-               oninput={edit}
-               data-testid="ParseCSV-output-predicate"
-        />
-    </InputGroup>
+    <Options {id} bind:options defaults={default_extra_options} {fields} onedit={edit} />
 </Operation>

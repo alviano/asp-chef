@@ -8,7 +8,9 @@ The **Output** ingredient provides a formatted text view of the atoms in each mo
 
 #### How it works
 
-It simply iterates through each model and prints its atoms. Each model is usually displayed within its own container or separated visually to help distinguish between multiple solutions.
+It simply iterates through each model and prints its atoms. The first three models are open, the others open with a click. **Copy** takes all of them, as text.
+
+To look at the models of one step you don't need this ingredient: click the number of models below any ingredient.
 
 #### Use Case: Debugging and Inspection
 

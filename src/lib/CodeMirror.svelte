@@ -1,10 +1,14 @@
 <script>
     import CodeMirror from "svelte-codemirror-editor";
+    import {asp as asp_language, code_colors} from "$lib/asp_language";
     import {consts} from "$lib/consts";
     import {tick} from "svelte";
 
     // no default value: binding a missing option (as in old links) would be an error
-    let {value = $bindable(), onready = undefined, label = undefined, ...props} = $props();
+    let {value = $bindable(), onready = undefined, label = undefined, asp = false, extensions = undefined, ...props} = $props();
+
+    // asp: with the colors of ASP programs and models
+    const all_extensions = $derived([asp ? asp_language : code_colors, ...extensions ?? []]);
 
     // name for screen readers
     const name = $derived(label ?? props.placeholder?.split('\n')[0] ?? 'Editor');
@@ -38,5 +42,5 @@
     <!-- in tests, a plain textarea: like the editor, it reports changes (to save them in the recipe) -->
     <textarea class="w-100 vh-100" aria-label={name} bind:this={textarea} bind:value oninput={() => props.onchange?.(value)}></textarea>
 {:else}
-    <CodeMirror bind:value={() => value ?? '', (text) => value = text} onready={handle_ready} {...props} />
+    <CodeMirror bind:value={() => value ?? '', (text) => value = text} onready={handle_ready} extensions={all_extensions} {...props} />
 {/if}

@@ -9,35 +9,71 @@
   exclude: card, table, navbar, collapse, progress, alert, stat;
 }
 
-/* the look of ASP Chef so far: Bootswatch Sandstone (on Bootstrap 5), with square corners */
+/*
+  The look of ASP Chef 2. Every color of the interface is a variable, here or in :root below: components use
+  var(--color-...), never a fixed color, so that another theme only has to change these values.
+*/
 @plugin 'daisyui/theme' {
-  name: 'sandstone';
+  name: 'chef';
   default: true;
   color-scheme: light;
   --color-base-100: #ffffff;
-  --color-base-200: #f8f5f0;
-  --color-base-300: #dfd7ca;
-  --color-base-content: #3e3f3a;
-  --color-primary: #325d88;
+  --color-base-200: #f6f5f2;
+  --color-base-300: #e4e2dc;
+  --color-base-content: #2b2c28;
+  --color-primary: #4c6b20;
   --color-primary-content: #ffffff;
-  --color-secondary: #6e6d65;
+  --color-secondary: #62615a;
   --color-secondary-content: #ffffff;
-  --color-accent: #f8f5f0;
-  --color-accent-content: #3e3f3a;
-  --color-neutral: #3e3f3a;
+  --color-accent: #e9efdf;
+  --color-accent-content: #2b2c28;
+  --color-neutral: #2b2c28;
   --color-neutral-content: #ffffff;
-  --color-info: #16749b;
+  --color-info: #2f5fa8;
   --color-info-content: #ffffff;
-  --color-success: #557626;
+  --color-success: #4c6b20;
   --color-success-content: #ffffff;
-  --color-warning: #bb480b;
+  --color-warning: #a84d08;
   --color-warning-content: #ffffff;
-  --color-error: #cc312c;
+  --color-error: #b3261e;
   --color-error-content: #ffffff;
   /* with a unit: daisyUI computes with them (e.g., clamp(1px, var(--radius-field) / 8, 2px) for the tooltip tail) */
-  --radius-selector: 0rem;
-  --radius-field: 0rem;
-  --radius-box: 0rem;
+  --radius-selector: 0.375rem;
+  --radius-field: 0.5rem;
+  --radius-box: 0.75rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
+@plugin 'daisyui/theme' {
+  name: 'chef-dark';
+  color-scheme: dark;
+  --color-base-100: #1e1f1c;
+  --color-base-200: #151613;
+  --color-base-300: #363830;
+  --color-base-content: #e6e5df;
+  --color-primary: #a5c46a;
+  --color-primary-content: #1b1c19;
+  --color-secondary: #a9a79d;
+  --color-secondary-content: #1b1c19;
+  --color-accent: #2c3520;
+  --color-accent-content: #e6e5df;
+  --color-neutral: #e6e5df;
+  --color-neutral-content: #1b1c19;
+  --color-info: #8fb2ea;
+  --color-info-content: #1b1c19;
+  --color-success: #a5c46a;
+  --color-success-content: #1b1c19;
+  --color-warning: #eda765;
+  --color-warning-content: #1b1c19;
+  --color-error: #f2938b;
+  --color-error-content: #1b1c19;
+  --radius-selector: 0.375rem;
+  --radius-field: 0.5rem;
+  --radius-box: 0.75rem;
   --size-selector: 0.25rem;
   --size-field: 0.25rem;
   --border: 1px;
@@ -48,10 +84,64 @@
 @theme {
   --font-sans: Roboto, -apple-system, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
   --font-mono: SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
-  --color-danger: #cc312c;
-  --color-light: #f8f5f0;
-  --color-dark: #3e3f3a;
-  --color-muted: #6e6d65;
+  --color-danger: var(--color-error);
+  --color-light: var(--color-base-200);
+  --color-dark: var(--color-base-content);
+  --color-muted: var(--color-secondary);
+}
+
+:root, [data-theme='chef'] {
+  --color-field: #cfcdc4;             /* the border of what can be edited */
+  --color-link: #4c6b20;
+  --color-link-hover: #2f4512;
+  --color-code: #a3195b;
+  --color-scrollbar: #cbc8bf;
+  --color-variable: #6b3fa0;          /* of ASP programs */
+  --color-hover: #efede8;
+  --color-on: #e9efdf;                /* what is active (green), and the tints of messages */
+  --color-on-border: #b9c7a3;
+  --color-error-soft: #fbeceb;
+  --color-warning-soft: #fdf1e6;
+  --color-info-soft: #eaf0f9;
+  --color-shadow: rgb(43 44 40 / 0.16);
+  --color-placeholder: #666660;
+  --color-selection: #d5dfc4;         /* in the text editors */
+}
+
+[data-theme='chef-dark'] {
+  --color-field: #55574e;
+  --color-link: #a9c873;
+  --color-link-hover: #c9e09f;
+  --color-code: #f08cb8;
+  --color-scrollbar: #4b4d45;
+  --color-variable: #c3a2ee;
+  --color-hover: #2a2c27;
+  --color-on: #2c3520;
+  --color-on-border: #55683a;
+  --color-error-soft: #3a2220;
+  --color-warning-soft: #38291a;
+  --color-info-soft: #212c3d;
+  --color-shadow: rgb(0 0 0 / 0.5);
+  --color-placeholder: #97968d;
+  --color-selection: #43512c;
+}
+
+/* the variables that refer to others: also where the theme changes inside the page */
+[data-theme] {
+  --color-danger: var(--color-error);
+  --color-light: var(--color-base-200);
+  --color-dark: var(--color-base-content);
+  --color-muted: var(--color-secondary);
+}
+
+/*
+  What libraries and authors draw with their own colors (charts, graphs, tables...) is on a light sheet, with the
+  light colors: `class="paper" data-theme="chef"`.
+*/
+[data-theme='chef-dark'] .paper {
+  color: var(--color-base-content);
+  background-color: var(--color-base-100);
+  border-radius: var(--radius-field);
 }
 
 @import './lib/ui/bootstrap.css';
@@ -62,7 +152,7 @@ h3,
 h4,
 h5,
 h6 {
-  font-family: 'Paytone One', sans-serif;
+  font-weight: 600;
 }
 
 .d-test {
@@ -80,10 +170,9 @@ h6 {
 }
 
 blockquote {
-  background: #f9f9f9;
-  border-left: 10px solid #ccc;
+  border-left: 3px solid var(--color-on-border);
   margin: 1.5em 0;
-  padding: 0.5em 10px;
+  padding: 0.25em 1em;
 }
 
 blockquote p:last-child {
@@ -95,9 +184,9 @@ p:has(+ pre), p:has(+ ul), p:has(+ ol) {
 }
 
 pre {
-  background: #f9f9f9;
-  border: 2px solid #ccc;
-  padding: 0.5em;
+  background: var(--color-base-200);
+  border-radius: var(--radius-field);
+  padding: 0.75em 1em;
 }
 
 pre.container {
@@ -109,24 +198,49 @@ pre.scroll div:has(button:first-child) {
   display: none;
 }
 
-/* width */
+/*
+  Scrollbars: a thin rounded line, without track and arrows; darker and thicker under the pointer.
+  Chrome ignores ::-webkit-scrollbar where scrollbar-color or scrollbar-width are set, also inherited (daisyUI sets
+  the color on :root): they are for the browsers without ::-webkit-scrollbar (Firefox).
+*/
+@supports selector(::-webkit-scrollbar) {
+  *, ::before, ::after, :root:root {
+    scrollbar-color: auto;
+    scrollbar-width: auto;
+  }
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-scrollbar) transparent;
+  }
+}
+
 ::-webkit-scrollbar {
   width: 10px;
+  height: 10px;
 }
 
-/* Track */
-::-webkit-scrollbar-track {
-  background: #f1f1f1;
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner {
+  background: transparent;
 }
 
-/* Handle */
+::-webkit-scrollbar-button {
+  display: none;
+}
+
+/* the transparent border makes it thinner than the space where it can be grabbed */
 ::-webkit-scrollbar-thumb {
-  background: #888;
+  min-height: 2rem;
+  background: var(--color-scrollbar) padding-box;
+  border: 3px solid transparent;
+  border-radius: 99px;
 }
 
-/* Handle on hover */
-::-webkit-scrollbar-thumb:hover {
-  background: #555;
+::-webkit-scrollbar-thumb:hover, ::-webkit-scrollbar-thumb:active {
+  background-color: var(--color-placeholder);
+  border-width: 2px;
 }
 
 .inputButton{
@@ -174,17 +288,17 @@ body .cm-editor .cm-placeholder,
 body .input::placeholder,
 body .input input::placeholder,
 body .textarea::placeholder {
-  color: #666;
+  color: var(--color-placeholder);
 }
 
 /*
-  The notifications: a white box, as the panels, with the color of the message in the icon and in the border. The same
+  The notifications: a white box, as the menus, with the color of the message in the icon and in the border. The same
   colors when the system is dark (svelte-sonner follows it, the app does not yet). `body` wins over its own styles.
 */
 body [data-sonner-toaster][data-sonner-theme] {
   --border-radius: var(--radius-box);
   --normal-bg: var(--color-base-100);
-  --normal-bg-hover: var(--color-base-200);
+  --normal-bg-hover: var(--color-hover);
   --normal-border: var(--color-base-300);
   --normal-border-hover: var(--color-base-300);
   --normal-text: var(--color-base-content);
@@ -198,7 +312,7 @@ body [data-sonner-toaster] [data-sonner-toast][data-styled='true'][data-type] {
   background: var(--color-base-100);
   border-color: var(--color-base-300);
   color: var(--color-base-content);
-  box-shadow: 0 0.5rem 1.5rem rgb(62 63 58 / 0.2);
+  box-shadow: 0 0.5rem 1.5rem var(--color-shadow);
 }
 
 body [data-sonner-toaster] [data-sonner-toast][data-styled='true'][data-type='success'] {
@@ -207,14 +321,14 @@ body [data-sonner-toaster] [data-sonner-toast][data-styled='true'][data-type='su
 
 body [data-sonner-toaster] [data-sonner-toast][data-styled='true'][data-type='warning'] {
   --toast-color: var(--color-warning);
-  background: #fdf0e8;
-  border-color: color-mix(in srgb, var(--color-warning) 35%, #fdf0e8);
+  background: var(--color-warning-soft);
+  border-color: color-mix(in srgb, var(--color-warning) 35%, var(--color-warning-soft));
 }
 
 body [data-sonner-toaster] [data-sonner-toast][data-styled='true'][data-type='error'] {
   --toast-color: var(--color-error);
-  background: #fcecec;
-  border-color: color-mix(in srgb, var(--color-error) 35%, #fcecec);
+  background: var(--color-error-soft);
+  border-color: color-mix(in srgb, var(--color-error) 35%, var(--color-error-soft));
 }
 
 body [data-sonner-toaster] [data-sonner-toast][data-styled='true'] [data-icon] {
@@ -233,5 +347,673 @@ body [data-sonner-toaster][data-sonner-theme] [data-sonner-toast][data-styled='t
 
 body [data-sonner-toaster][data-sonner-theme] [data-sonner-toast][data-styled='true'][data-type] [data-close-button]:hover {
   color: var(--color-base-content);
-  background: var(--color-base-200);
+  background: var(--color-hover);
+}
+
+/* ---------------------------------------------------------------- the panels of the app */
+
+/* the top bar, and the columns in the rest of the window */
+.app-page {
+  display: flex;
+  flex-direction: column;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+}
+
+.app-columns {
+  flex: 1;
+  min-height: 0;
+  flex-wrap: nowrap;
+}
+
+.app-column {
+  height: 100%;
+}
+
+#recipe_panel_column {
+  position: relative;
+}
+
+.recipe-io {
+  padding: 0.625rem 0.75rem 0;
+}
+
+.ingredient-item .recipe-io {
+  padding: 0.375rem 0;
+}
+
+.recipe-page .ingredient-item .recipe-io {
+  padding-inline: 1rem;
+}
+
+/* whatever is under the pointer */
+.dragging, .dragging * {
+  cursor: move !important;
+}
+
+/* the ingredient in use: Ctrl K adds after it */
+.recipe-editable .ingredient-item:focus-within .ingredient-with-header:not(.ingredient-error) {
+  border-color: color-mix(in oklab, var(--color-primary) 50%, var(--color-base-300));
+}
+
+.recipe-editable .ingredient-item:focus {
+  outline: none;
+}
+
+.recipe-editable .ingredient-item:focus-visible .ingredient-with-header {
+  outline: 2px solid var(--color-primary);
+}
+
+/* where a dragged panel goes */
+.drop-line {
+  position: relative;
+  height: 0;    /* what is below does not move */
+  margin: 0 0.75rem;
+}
+
+.drop-line::after {
+  content: '';
+  position: absolute;
+  inset: -2px 0 auto;
+  height: 4px;
+  border-radius: 2px;
+  background-color: var(--color-info);
+}
+
+/* in Input and Output */
+.place-note {
+  display: block;
+  max-width: 100%;
+  padding: 0 1rem 0.375rem;
+  overflow: hidden;
+  font-size: 0.75rem;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-info);
+  cursor: pointer;
+}
+
+.recipe-io-end {
+  padding-bottom: 20em;
+}
+
+.recipe-io > .card {
+  overflow: hidden;
+  border: 1px solid var(--color-base-300);
+  border-radius: var(--radius-box);
+}
+
+.recipe-page .recipe-io {
+  padding-inline: 1rem;
+}
+
+/* on a phone, the editor shows one part at a time; the others keep their size, as charts are drawn also there */
+.app-phone {
+  height: 100dvh;
+}
+
+.app-phone .app-columns {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+
+.app-phone .app-column {
+  grid-area: 1 / 1;
+  min-width: 0 !important;
+  max-width: none !important;
+  width: 100%;
+}
+
+.app-phone .output-place-below {
+  border-top: none;
+}
+
+.app-phone .io-column {
+  position: relative;
+  border-left: none;
+}
+
+.app-phone .io-column > div {
+  position: absolute;
+  inset: 0;
+  height: 100% !important;
+}
+
+.app-phone:not(.app-phone-recipe) #recipe_panel_column,
+.app-phone.app-phone-recipe .io-column,
+.app-phone:not(.app-phone-input) .io-column > .input-place,
+.app-phone:not(.app-phone-output) .io-column > .output-place {
+  visibility: hidden;
+}
+
+/* smaller text in a field makes some phones zoom the page */
+@media (max-width: 48rem) and (pointer: coarse) {
+  body :is(input, textarea, select), .cm-editor.cm-editor {
+    font-size: 1rem;
+  }
+}
+
+/* pages can be read on a phone: one column, that scrolls as a whole */
+@media (max-width: 48rem) {
+  .app-page-view {
+    height: 100dvh;
+    overflow-y: auto;
+  }
+
+  .app-page-view .app-columns {
+    flex: none;
+    flex-direction: column;
+  }
+
+  .app-page-view .app-column {
+    min-width: 0 !important;
+    max-width: none !important;
+    width: 100%;
+    height: auto;
+    overflow: visible !important;
+  }
+
+  .app-page-view .io-column {
+    border-top: 1px solid var(--color-base-300);
+    border-left: none;
+  }
+
+  .app-page-view .io-column > div {
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  .app-page-view #recipe_ingredients {
+    padding-bottom: 1.5rem !important;
+  }
+
+  .app-page-view .recipe-io-end {
+    padding-bottom: 2rem;
+  }
+}
+
+.io-column {
+  border-left: 1px solid var(--color-base-300);
+}
+
+.output-place-below {
+  border-top: 1px solid var(--color-base-300);
+}
+
+#recipe_ingredients {
+  padding-top: 0.3125rem;
+}
+
+.recipe-panel, #recipe_panel_column {
+  background-color: var(--color-base-200);
+}
+
+/* without title bars, the recipe is a page */
+#recipe_panel_column.recipe-page, .recipe-page .recipe-panel {
+  background-color: var(--color-base-100);
+}
+
+.recipe-panel .alert-warning[data-fix-ingredient-index] {
+  margin: 0.5rem 0.75rem;
+  border-radius: var(--radius-box);
+}
+
+/* an ingredient: a white card on the background of the recipe; without its title bar, it continues the previous one */
+.ingredient-place {
+  padding: 0.3125rem 0.75rem;
+}
+
+/* the space is that of IngredientGap */
+.recipe-editable .ingredient-place {
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.recipe-editable #recipe_ingredients {
+  padding-top: 0.625rem;
+}
+
+.recipe-editable .recipe-start + #recipe_ingredients {
+  padding-top: 0;
+}
+
+#recipe_panel_column:not(.recipe-page) .ingredient-item:not(.ingredient-place) {
+  padding: 0 0.75rem;
+}
+
+.ingredient-with-header {
+  border: 1px solid var(--color-base-300);
+  border-radius: var(--radius-box);
+}
+
+.ingredient-body {
+  padding: 0;
+}
+
+.ingredient-with-header > .ingredient-body {
+  padding-bottom: 0.5rem;
+}
+
+.ingredient-body > .alert-danger,
+.ingredient-body > .alert-warning {
+  margin: 0.25rem 1rem 0.5rem;
+  border-radius: var(--radius-field);
+  font-size: 0.875rem;
+}
+
+/* skipped, or after an ingredient that stops the recipe */
+.ingredient-skipped.ingredient-with-header {
+  background-color: transparent;
+}
+
+.ingredient-skipped .ingredient-name {
+  color: var(--color-secondary);
+}
+
+.recipe-stop {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.5rem 0.75rem 0.25rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.ingredient-place > .recipe-stop {
+  padding: 0.375rem 0;
+}
+
+.recipe-stop::before,
+.recipe-stop::after {
+  content: '';
+  flex: 1;
+  height: 2px;
+  background-color: var(--color-base-content);
+}
+
+/* ingredients without title bar: a small bar at the top right, when the pointer is on them */
+.ingredient-item {
+  position: relative;
+}
+
+.floating-bar {
+  position: absolute;
+  top: 0.25rem;
+  right: 0.75rem;
+  z-index: 5;
+  transform: translateY(-85%);  /* over the previous ingredient: it must not cover the controls of this one */
+  opacity: 0;
+  pointer-events: none;
+  box-shadow: 0 0.25rem 0.75rem var(--color-shadow);
+  border-radius: var(--radius-field);
+}
+
+.ingredient-item:first-child > .floating-bar {
+  transform: none;
+}
+
+.ingredient-item:hover > .floating-bar,
+.floating-bar:focus-within,
+.floating-bar:has([aria-expanded='true']) {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* those that show nothing */
+.hidden-ingredients {
+  display: block;
+  width: 100%;
+  padding: 0.375rem 0.5rem;
+  font-size: 0.8125rem;
+  text-align: left;
+  color: var(--color-secondary);
+  cursor: pointer;
+}
+
+.hidden-ingredients span {
+  color: var(--color-base-content);
+}
+
+.hidden-ingredients:hover span {
+  text-decoration: underline;
+}
+
+.hidden-ingredient {
+  padding: 0.125rem 0 0.125rem 1.5rem;
+}
+
+.ingredient-error {
+  border-color: var(--color-error);
+}
+
+/* a field or a button alone in an ingredient */
+.ingredient-body > .input {
+  width: calc(100% - 2rem);
+  margin: 0.25rem 1rem;
+}
+
+.ingredient-body > .btn {
+  margin: 0.25rem 1rem;
+}
+
+/* the rows of options of an ingredient */
+.ingredient-body > .input-group,
+.ingredient-body > div > .input-group {
+  padding: 0.25rem 1rem;
+}
+
+/* the options of an ingredient */
+.options {
+  container-type: inline-size;
+  padding: 0.125rem 1rem 0.375rem;
+  font-size: 0.8125rem;
+}
+
+.option-row {
+  display: grid;
+  grid-template-columns: 11rem 11rem minmax(0, 1fr);
+  gap: 0.25rem 1rem;
+  align-items: center;
+  min-height: 2.375rem;
+  padding: 0.1875rem 0;
+}
+
+.options-title ~ .option-row {
+  border-top: 1px solid var(--color-base-300);
+}
+
+.option-control {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.option-control > .input, .option-control > .select {
+  width: 100%;
+}
+
+.option-control > .select {
+  height: 2rem;
+}
+
+.option-control .checkbox:checked {
+  color: var(--color-base-100);
+  border-color: var(--color-primary);
+  background-color: var(--color-primary);
+}
+
+.option-control > input[type="number"] {
+  width: 5.5rem;
+}
+
+.option-row-wide .option-control {
+  grid-column: 2 / -1;
+}
+
+.option-help {
+  color: var(--color-secondary);
+  overflow-wrap: anywhere;
+}
+
+/* narrow: the explanation is under the option */
+@container (max-width: 34rem) {
+  .option-row {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    padding: 0.375rem 0;
+  }
+
+  .option-help {
+    grid-column: 1 / -1;
+  }
+}
+
+.options-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.375rem;
+  min-height: 2rem;
+}
+
+.options-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.125rem 0.375rem 0.125rem 0;
+  color: var(--color-secondary);
+  cursor: pointer;
+}
+
+.options-toggle:hover {
+  color: var(--color-base-content);
+}
+
+.option-changed, .choice {
+  max-width: 100%;
+  padding: 0.0625rem 0.5625rem;
+  overflow: hidden;
+  font-size: 0.75rem;
+  line-height: 1.25rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border: 1px solid var(--color-base-300);
+  border-radius: 1rem;
+  cursor: pointer;
+}
+
+.option-changed:hover, .choice:hover {
+  border-color: var(--color-secondary);
+}
+
+/* some of many (e.g., the predicates to select) */
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.5rem 1rem;
+}
+
+.choice {
+  color: var(--color-secondary);
+}
+
+.choice[aria-pressed="true"] {
+  color: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+.choice-remove {
+  margin-left: -0.25rem;
+  font-size: 0.6875rem;
+  color: var(--color-secondary);
+  cursor: pointer;
+}
+
+.choices .input {
+  width: 9rem;
+}
+
+.height-grip {
+  position: relative;
+  height: 0.75rem;
+  cursor: ns-resize;
+  touch-action: none;
+}
+
+.height-grip::after {
+  content: '';
+  position: absolute;
+  top: 0.25rem;
+  left: calc(50% - 1.125rem);
+  width: 2.25rem;
+  height: 0.25rem;
+  border-radius: 0.125rem;
+  background-color: var(--color-base-300);
+}
+
+.height-grip:is(:hover, :focus-visible)::after, .height-grip-active::after {
+  background-color: var(--color-secondary);
+}
+
+.operation-button.btn.btn {
+  justify-content: flex-start;
+  border-color: transparent;
+  color: var(--color-base-content);
+  font-weight: 400;
+  text-align: left;
+}
+
+/* the text editors */
+/* § in a line of its own: the text is still there */
+.cm-editor .cm-models-separator {
+  background: repeating-linear-gradient(90deg, var(--color-field) 0 7px, transparent 7px 12px) 1.75rem 50% / calc(100% - 2.25rem) 2px no-repeat;
+}
+
+.cm-editor .cm-gutters {
+  background-color: transparent;
+  color: var(--color-placeholder);
+  border-right: 0;
+}
+
+.cm-editor .cm-activeLine,
+.cm-editor .cm-activeLineGutter {
+  background-color: var(--color-base-200);
+}
+
+.cm-editor {
+  font-size: 0.875rem;
+}
+
+.cm-editor .cm-content.cm-content {
+  caret-color: var(--color-base-content);
+}
+
+.cm-editor .cm-cursor.cm-cursor {
+  border-left-color: var(--color-base-content);
+}
+
+.cm-editor.cm-editor > .cm-scroller > .cm-selectionLayer .cm-selectionBackground {
+  background: var(--color-selection);
+}
+
+.cm-editor .cm-tooltip.cm-tooltip,
+.cm-editor .cm-panels.cm-panels {
+  color: var(--color-base-content);
+  background-color: var(--color-base-100);
+  border-color: var(--color-base-300);
+}
+
+/* code in Markdown: its library has only fixed colors */
+[data-theme='chef-dark'] pre:not(.paper *) {
+  & :is(.hljs-comment, .hljs-quote) { color: var(--color-secondary); }
+  & :is(.hljs-keyword, .hljs-selector-tag, .hljs-tag, .hljs-name, .hljs-deletion) { color: var(--color-code); }
+  & :is(.hljs-string, .hljs-symbol, .hljs-bullet, .hljs-addition) { color: var(--color-link); }
+  & :is(.hljs-number, .hljs-literal, .hljs-type, .hljs-meta, .hljs-built_in, .hljs-params) { color: var(--color-warning); }
+  & :is(.hljs-variable, .hljs-template-variable, .hljs-regexp, .hljs-link, .hljs-attr, .hljs-attribute) { color: var(--color-variable); }
+  & :is(.hljs-title, .hljs-section) { color: var(--color-info); }
+}
+
+.operations-filter {
+  position: relative;
+  container-type: inline-size;
+  padding: 0.625rem 0.75rem 0.25rem;
+}
+
+.operations-filter .input.input {
+  padding-left: 2rem;
+}
+
+.operations-magnifier {
+  position: absolute;
+  top: 0.9375rem;
+  left: 1.375rem;
+  z-index: 1;
+  font-size: 0.8125rem;
+  line-height: 1.375rem;
+  color: var(--color-secondary);
+  pointer-events: none;
+}
+
+/* the filter is always visible: only the list scrolls */
+.operations-column > .card, .operations-column .card-body {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.operations-column .operations-filter {
+  flex: none;
+}
+
+.operations-column .operations-list {
+  flex: 1;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: scroll;
+}
+
+.operations-intercepted .input.input {
+  border-color: var(--color-warning);
+}
+
+.operations-intercepted .operations-magnifier {
+  color: var(--color-warning);
+}
+
+/* the operation joined to the interceptor */
+.operations-intercepted + .operations-list .operation-button.btn.btn:is(:hover, :focus-visible) {
+  color: var(--color-warning);
+  background-color: var(--color-warning-soft);
+}
+
+.operations-shortcut {
+  position: absolute;
+  top: 0.9375rem;
+  right: 1.25rem;
+  font-size: 0.75rem;
+  line-height: 1.375rem;
+  color: var(--color-secondary);
+  background-color: var(--color-base-100);
+  cursor: pointer;
+}
+
+/* no room for it: it would cover the text of the field */
+@container (max-width: 11.5rem) {
+  .operations-shortcut {
+    display: none;
+  }
+}
+
+.operations-list {
+  padding: 0 0.5rem 0.5rem;
+}
+
+.count {
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  font-weight: 400;
+  color: var(--color-secondary);
+}
+
+.count-error {
+  color: var(--color-error);
+  font-weight: 500;
+}
+
+.table code {
+  color: inherit;
+}
+
+.modal-box .input-group + .input-group {
+  margin-top: 0.375rem;
+}
+
+/* a small tag over an editor */
+.badge.badge-warning {
+  border-color: transparent;
+  background-color: var(--color-warning-soft);
+  color: var(--color-warning);
 }

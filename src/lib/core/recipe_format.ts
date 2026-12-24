@@ -53,7 +53,7 @@ export interface RecipeData {
  * Version of the format of recipes, saved in links (`version`). Links without a version are version 0 (before
  * versions were introduced): they keep working, through the migrations.
  */
-export const RECIPE_FORMAT_VERSION = 1;
+export const RECIPE_FORMAT_VERSION = 2;
 
 /**
  * `MIGRATIONS[n]` turns the JSON of a recipe of version n into version n + 1 (e.g., renaming an operation or an
@@ -62,6 +62,8 @@ export const RECIPE_FORMAT_VERSION = 1;
  */
 export const MIGRATIONS: ((json: JSONObject) => JSONObject)[] = [
     // 0 → 1: the version is recorded, nothing else changes
+    (json) => json,
+    // 1 → 2: in the site, recipes of version 1 open with the app as it was before 2.0 (see core/versions)
     (json) => json,
 ];
 

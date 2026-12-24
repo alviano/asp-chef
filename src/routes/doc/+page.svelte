@@ -1,3 +1,5 @@
 <script>
-    location.href = '/docs';
+    import {resolve} from "$app/paths";
+
+    location.href = resolve('/docs');
 </script>

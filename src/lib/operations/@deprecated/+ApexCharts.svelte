@@ -39,7 +39,7 @@
     });
 </script>
 
-<div class="chart" bind:this={chart}>
+<div class="chart paper" data-theme="chef" bind:this={chart}>
 </div>
 
 <style>

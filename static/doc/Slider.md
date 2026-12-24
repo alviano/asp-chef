@@ -9,13 +9,13 @@ This operation provides an interactive range input directly in your recipe, allo
 #### How it works
 
 The **Slider** ingredient displays a horizontal slider in the UI. When you move the slider, it updates a specific integer fact in your models.
-- **Output Predicate**: The name of the fact added to the model (default: `__slider__`).
+- **Predicate for the value**: The name of the fact added to the model (default: `__slider__`).
 - **Value**: The current selection (default `1`) becomes the first argument of the fact: `__slider__(VALUE).`.
 - **Label**: An optional label shown with the slider (default: empty).
 
 #### Dynamic Ranges
 
-You can define the slider's **Minimum value** and **Maximum value** (defaults `1` and `10`) in two ways:
+You can define the slider's **Minimum** and **Maximum** (defaults `1` and `10`) in two ways:
 1.  **Static Constants**: Manually enter numbers in the ingredient options.
 2.  **Dynamic Predicates**: Specify a predicate name. The operation will automatically find the minimum and maximum values of the first arguments of that predicate across all input models. This is useful for creating a slider that adapts to the data (e.g., sliding through years found in a dataset).
 

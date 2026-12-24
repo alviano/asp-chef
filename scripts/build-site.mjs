@@ -2,7 +2,8 @@
 //
 //   /      what is in this folder
 //   /v1/   branch v1: the app as it was before 2.0, for the recipes made with it
-//   /v2/   branch v2: the preview of 2.0
+//
+// /v2/, the address of the preview of 2.0, redirects to / (netlify.toml): links made there keep working.
 //
 // Usage: node scripts/build-site.mjs           (then: node scripts/serve-build.mjs)
 // VERSIONS_FROM is the repository to take the branches from (default: GitHub). A failure of any version stops the build,
@@ -12,7 +13,7 @@ import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync } fr
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
-const VERSIONS = ['v1', 'v2'];
+const VERSIONS = ['v1'];
 const REPOSITORY = process.env.VERSIONS_FROM ?? 'https://github.com/alviano/asp-chef.git';
 const here = resolve(import.meta.dirname, '..');
 
@@ -37,7 +38,7 @@ function build_version(name, folder) {
     }
 }
 
-run('npm', ['run', 'build']);
+run('npm', ['run', 'build'], { env: { ...process.env, VITE_ALL_VERSIONS: 'true' } });
 for (const name of VERSIONS) {
     const target = join(here, 'build', name);
     if (existsSync(target)) {

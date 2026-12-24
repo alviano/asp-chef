@@ -25,13 +25,15 @@
 
 [[redirects]]
   from = "/v2/_app/*"
-  to = "/v2/index.html"
+  to = "/index.html"
   status = 404
 
+# the preview of 2.0 was here: its links open with the app (the browser keeps what follows #). Not 301, that browsers
+# remember forever
 [[redirects]]
   from = "/v2/*"
-  to = "/v2/index.html"
-  status = 200
+  to = "/:splat"
+  status = 302
 
 # a missing file of the app (e.g., of a previous deploy, asked by a page opened before it) is an error, not the page
 # below: the app reports it, and HTML is not taken for a script
@@ -62,10 +64,5 @@
 
 [[headers]]
   for = "/v1/_app/immutable/*"
-  [headers.values]
-    cache-control = "public, immutable, max-age=31536000"
-
-[[headers]]
-  for = "/v2/_app/immutable/*"
   [headers.values]
     cache-control = "public, immutable, max-age=31536000"
