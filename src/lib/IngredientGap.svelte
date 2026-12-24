@@ -5,6 +5,7 @@
     import ModelsPeek from "$lib/ModelsPeek.svelte";
     import {Recipe} from "$lib/recipe";
     import {ui} from "$lib/state.svelte";
+    import {SHORTCUT} from "$lib/shortcut";
     import {recipe} from "$lib/stores";
     import {Icon} from "$lib/ui";
 
@@ -35,7 +36,7 @@
         <ModelCount {index} bind:open />
     {/if}
     <span class="gap-buttons">
-        <button type="button" class="gap-add" title="Add an ingredient here" aria-label="Add an ingredient {place}"
+        <button type="button" class="gap-add" title="Add an ingredient here ({SHORTCUT} adds after the ingredient in use, twice: above it)" aria-label="Add an ingredient {place}"
                 onclick={() => { ui.palette = {index: index + 1}; }}>
             <Icon name="plus-lg" />
         </button>

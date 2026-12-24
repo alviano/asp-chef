@@ -31,7 +31,6 @@
     let operation_to_add = $state.raw(null);
 
     const interceptor = $derived(index === undefined && !ui.readonly_ingredients ? interceptor_index($recipe) : -1);
-    const shortcut = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl K';
 
     $effect.pre(() => {
         if (filter === 'TEST-3faf3fb6-5c02-451a-be19-2a55708d5194') {
@@ -114,7 +113,7 @@
         <div>
             <p>Use a regular expression to filter the list of operation.</p>
             {#if index === undefined}
-                <p>Jump to this filter with the keybinding <code>F</code>.</p>
+                <p>Jump to this filter with the keybinding <code>F</code> (<code>Esc</code> before, if another field is in use).</p>
             {/if}
             <p>
                 When filtering, the keybinding shown in the buttons below can be used to add ingredients to the recipe.
@@ -133,7 +132,8 @@
     />
 </Popover>
 {#if index === undefined && !filter && !filter_focused}
-    <button type="button" class="operations-shortcut" title="Find an operation or a command" onclick={() => { ui.palette = {}; }}>{shortcut}</button>
+    <button type="button" class="operations-shortcut" title="Press Esc (to leave the field in use, if any) and then F to go to this field"
+            onclick={() => document.getElementById('OperationsDetail-search').focus()}>Esc F</button>
 {/if}
 </div>
 <div class="operations-list" {style} bind:this={list}>

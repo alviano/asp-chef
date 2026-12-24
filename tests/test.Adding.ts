@@ -189,6 +189,41 @@ test.describe("Adding ingredients", () => {
         await expect(page.getByTestId('InputPanel').locator('.cm-content')).toHaveText('a.');
     });
 
+    test("Ctrl K adds after the ingredient in use, and twice above it", async ({ page }) => {
+        await open(page);
+        const place = page.getByTestId('Palette-place'), field = page.getByTestId('Palette-search');
+        await page.getByTestId('Operation').first().locator('.cm-content').click();
+        await page.keyboard.press('ControlOrMeta+k');
+        await expect(place).toHaveText('The new ingredient goes after #1. Search Models');
+        await page.keyboard.press('ControlOrMeta+k');
+        await expect(place).toHaveText('The new ingredient goes above #1. Search Models');
+        await page.getByTestId('Palette-side').click();
+        await expect(place).toHaveText('The new ingredient goes after #1. Search Models');
+        await field.fill('nop');
+        await field.press('Enter');
+        await expect(names(page)).toHaveText([/#1. Search Models/, /#2. Nop/, /#3/, /#4/]);
+        // the new one is in use now
+        await page.keyboard.press('ControlOrMeta+k');
+        await expect(place).toHaveText('The new ingredient goes after #2. Nop');
+        await page.keyboard.press('ControlOrMeta+k');
+        await field.fill('unique');
+        await field.press('Enter');
+        await expect(names(page)).toHaveText([/#1. Search Models/, /#2. Unique/, /#3. Nop/, /#4/, /#5/]);
+    });
+
+    test("Esc F goes to the field that finds an operation", async ({ page }) => {
+        await page.setViewportSize({ width: 1440, height: 800 });   // in a narrow list, the key is not shown
+        await open(page);
+        const filter = page.getByTestId('OperationsDetail-search');
+        await page.getByTestId('InputPanel').locator('.cm-content').click();
+        await page.keyboard.press('Escape');
+        await page.keyboard.press('f');
+        await expect(filter).toBeFocused();
+        await filter.blur();
+        await page.getByText('Esc F').click();
+        await expect(filter).toBeFocused();
+    });
+
     test("a recipe that cannot be edited has commands only", async ({ page }) => {
         await open(page, { readonly_ingredients: true });
         await expect(page.getByTestId('IngredientGap')).toHaveCount(0);

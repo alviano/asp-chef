@@ -71,8 +71,10 @@
     const flipDurationMs = 300;
     async function handleDndConsider(e) {
         items = e.detail.items;
+        document.body.classList.add('dragging');
     }
     async function handleDndFinalize(e) {
+        document.body.classList.remove('dragging');
         for (let index = 0; index < $recipe.length; index++) {
             if ($recipe[index]?.id !== e.detail.items[index]?.id) {
                 Recipe.invalidate_cached_output(index);

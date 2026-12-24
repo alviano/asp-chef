@@ -1,6 +1,7 @@
 <script lang="ts">
     // A dashed line from something beside the recipe to a line in the recipe, in the space between the columns: it never goes
     // over the ingredients. If the line in the recipe is out of view, it ends in a button that goes there (or just ends).
+    import {pill_top} from "$lib/pills";
     import {Icon} from "$lib/ui";
 
     interface Props {
@@ -19,6 +20,7 @@
 
     const RADIUS = 8;       // of the corners
 
+    let button: HTMLElement | undefined = $state();
     let path = $state('');
     let start = $state.raw({x: 0, y: 0});
     let last = '';          // what is shown
@@ -41,9 +43,11 @@
         const from = {x: left ? source.right : source.left, y: source.top + (from_top ?? source.height / 2)};
         const y = target.top + target.height / 2;
         const above = y < column.top + 8, below = y > column.bottom - 8;
-        const pill = above || below ? {left: x, top: above ? column.top + 8 : column.bottom - 44, above} : undefined;
+        const width = button?.offsetWidth ?? 0;
+        const pill = above || below
+            ? {left: x, top: pill_top(`${name}-go`, column, above, left ? x : x - width, width), above} : undefined;
         const end = pill && !text ? {x, y: above ? column.top : column.bottom}
-            : {x: pill ? pill.left + 12 : left ? target.left : target.right, y: pill ? pill.top + 16 : y};
+            : {x: pill ? pill.left + 12 * forward : left ? target.left : target.right, y: pill ? pill.top + 16 : y};
         const down = Math.sign(end.y - from.y);
         const r = Math.min(RADIUS, Math.abs(end.y - from.y) / 2);
         const r_end = Math.min(r, Math.abs(end.x - x));
@@ -74,7 +78,8 @@
     </svg>
 {/if}
 {#if out_of_view && text}
-    <button type="button" class="wire-pill d-print-none" style="left: {out_of_view.left}px; top: {out_of_view.top}px; --wire: {color}; --wire-soft: {color_soft};"
+    <button type="button" class={['wire-pill d-print-none', side === 'right' && 'wire-pill-right']} bind:this={button}
+            style="left: {out_of_view.left}px; top: {out_of_view.top}px; --wire: {color}; --wire-soft: {color_soft};"
             onclick={() => to()?.scrollIntoView({behavior: 'smooth', block: 'center'})} data-testid="{name}-go">
         <Icon name={out_of_view.above ? 'arrow-up' : 'arrow-down'} />
         {text}
@@ -114,6 +119,11 @@
         color: var(--wire);
         background-color: var(--color-base-100);
         cursor: pointer;
+    }
+
+    /* its right side is there */
+    .wire-pill-right {
+        transform: translateX(-100%);
     }
 
     .wire-pill:hover {

@@ -1,10 +1,12 @@
 <script lang="ts">
-    // Ctrl K (or the + between two ingredients): finds an operation to add, or a command.
+    // Ctrl K: finds an operation to add after the ingredient in use, or a command. Ctrl K again: above that ingredient.
+    // Also opened by the + between two ingredients.
     import AddOperation from "$lib/AddOperation.svelte";
-    import {describe_place, insertion_index} from "$lib/insertion";
+    import {describe_place, insertion_index, other_side} from "$lib/insertion";
     import {first_sentence, search} from "$lib/palette";
     import {Recipe} from "$lib/recipe";
     import {ui} from "$lib/state.svelte";
+    import {SHORTCUT, is_shortcut} from "$lib/shortcut";
     import {recipe} from "$lib/stores";
     import {Icon, Modal} from "$lib/ui";
     import type {MenuEntry} from "$lib/ui/Menu.svelte";
@@ -17,17 +19,25 @@
     let to_add: {operation: string, index: number} | undefined = $state.raw();
     let list: HTMLElement | undefined = $state();
 
-    const place = $derived(insertion_index($recipe, ui.palette?.index));
+    const usual_place = $derived(insertion_index($recipe, ui.palette?.index));
+    const place = $derived(ui.palette?.above ? other_side(usual_place) : usual_place);
+    const place_text = $derived(ui.palette?.above && usual_place > 0 ? `above #${usual_place}. ${$recipe[usual_place - 1].operation}`
+        : describe_place($recipe, place));
     const operations = $derived(ui.palette && !ui.readonly_ingredients ? search(Recipe.operations(''), name => name, text) : []);
-    // from the + only an operation makes sense
-    const found_commands = $derived(ui.palette && ui.palette.index === undefined
+    const found_commands = $derived(ui.palette?.commands
         ? search(commands, command => command.label, text) : []);
     const number_of_results = $derived(operations.length + found_commands.length);
 
-    function open(index?: number) {
-        text = '';
-        selected = 0;
-        ui.palette = {index};
+    function open() {
+        const items = [...document.getElementById('recipe_ingredients')?.children ?? []];
+        const index = ui.readonly_ingredients ? -1 : items.findIndex(item => item.contains(document.activeElement));
+        ui.palette = {commands: true, ...index !== -1 && {index: index + 1, in_use: true}};
+    }
+
+    function change_side() {
+        if (ui.palette && $recipe.length > 0 && operations.length > 0) {
+            ui.palette.above = !ui.palette.above;
+        }
     }
 
     // after the dialog is moved to its place in the page (it would lose the focus)
@@ -45,8 +55,9 @@
         const operation = operations[position], command = found_commands[position - operations.length];
         const index = place;
         // from the + after an ingredient: above the line where the recipe stops, if any
-        const previous = ui.palette?.index === undefined ? undefined : $recipe[index - 1]?.id;
+        const previous = ui.palette?.index === undefined || ui.palette.above ? undefined : $recipe[index - 1]?.id;
         const length = $recipe.length;
+        const use_it = ui.palette?.in_use;
         close();
         if (operation !== undefined) {
             to_add = {operation, index};
@@ -57,6 +68,9 @@
                 Recipe.move_stop(previous, $recipe[index].id);
             }
             document.getElementById('recipe_ingredients')?.children[index]?.scrollIntoView({behavior: 'smooth', block: 'nearest'});
+            if (use_it) {   // Ctrl K goes on from the new one
+                (document.getElementById('recipe_ingredients')?.children[index] as HTMLElement)?.focus({preventScroll: true});
+            }
         } else if (command?.href) {
             window.open(command.href, '_blank');
         } else {
@@ -86,24 +100,22 @@
     }
 
     // also from the editors, that have the focus (capture: before their own shortcuts)
-    const mac = /Mac|iPhone|iPad/.test(navigator.platform);
     function on_window_keydown(event: KeyboardEvent) {
-        const ctrl = mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
-        if (!ctrl || event.altKey || event.shiftKey || event.key.toLowerCase() !== 'k') {
+        if (!is_shortcut(event)) {
             return;
         }
         event.preventDefault();
         event.stopPropagation();
         if (ui.palette) {
-            close();
+            change_side();
         } else if (!document.querySelector('dialog[open]')) {
             open();
         }
     }
 
-    // the + sets the place only
+    const is_open = $derived(ui.palette !== undefined);
     $effect(() => {
-        if (ui.palette) {
+        if (is_open) {
             text = '';
             selected = 0;
         }
@@ -144,13 +156,20 @@
     <div class="palette-search">
         <Icon name="search" />
         <input type="text" bind:value={text} oninput={() => { selected = 0; }} {onkeydown} {@attach focus}
-               placeholder={ui.readonly_ingredients ? 'Find a command' : ui.palette?.index === undefined ? 'Find an operation or a command' : 'Find an operation'}
+               placeholder={ui.readonly_ingredients ? 'Find a command' : ui.palette?.commands ? 'Find an operation or a command' : 'Find an operation'}
                aria-label="Find" role="combobox" aria-expanded="true" aria-controls="palette-results" autocomplete="off" spellcheck="false"
                aria-activedescendant={number_of_results ? `palette-${selected}` : undefined} data-testid="Palette-search" />
         <button type="button" class="palette-close" title="Close (Esc)" aria-label="Close" onclick={close} data-testid="Palette-close"><Icon name="x-lg" /></button>
     </div>
     {#if operations.length > 0}
-        <div class="palette-title palette-place" id="palette-place" data-testid="Palette-place">The new ingredient goes {describe_place($recipe, place)}</div>
+        <div class="palette-title palette-place">
+            <span id="palette-place" data-testid="Palette-place" aria-live="polite">The new ingredient goes {place_text}</span>
+            {#if $recipe.length > 0}
+                <button type="button" class="palette-side" onclick={change_side} data-testid="Palette-side">
+                    {!!ui.palette?.above === (usual_place > 0) ? 'Put it after' : 'Put it above'} <span class="palette-key">{SHORTCUT}</span>
+                </button>
+            {/if}
+        </div>
     {/if}
     <div class="palette-results" id="palette-results" role="listbox" aria-label="Results" bind:this={list}>
         {#if operations.length > 0}
@@ -223,8 +242,21 @@
     }
 
     .palette-place {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 0.25rem 1rem;
         padding: 0.625rem 1.25rem 0;
         color: var(--color-warning);
+    }
+
+    .palette-side {
+        color: var(--color-link);
+        cursor: pointer;
+    }
+
+    .palette-side:hover {
+        text-decoration: underline;
     }
 
     .palette-commands:not(:first-child) {

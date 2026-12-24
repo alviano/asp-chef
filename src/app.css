@@ -240,6 +240,24 @@ body [data-sonner-toaster][data-sonner-theme='light'] {
   padding-inline: 1rem;
 }
 
+/* whatever is under the pointer */
+.dragging, .dragging * {
+  cursor: grabbing !important;
+}
+
+/* the ingredient in use: Ctrl K adds after it */
+.recipe-editable .ingredient-item:focus-within .ingredient-with-header:not(.ingredient-error) {
+  border-color: color-mix(in oklab, var(--color-primary) 50%, var(--color-base-300));
+}
+
+.recipe-editable .ingredient-item:focus {
+  outline: none;
+}
+
+.recipe-editable .ingredient-item:focus-visible .ingredient-with-header {
+  outline: 2px solid var(--color-primary);
+}
+
 /* where a dragged panel goes */
 .drop-line {
   position: relative;
