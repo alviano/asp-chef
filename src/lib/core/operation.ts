@@ -49,15 +49,15 @@ export type Options<D> = {
 };
 
 /** The default values of options (nested groups of options give nested objects). */
-export function get_defaults(options: DefaultExtraOptions): any {
+export function get_defaults<D extends DefaultExtraOptions>(options: D): Options<D> {
     return Object.fromEntries(
-        Object.entries(options).map(([key, value]: [string, any]) => {
+        Object.entries(options).map(([key, value]) => {
             if (value && typeof value === 'object' && value.default === undefined) {
-                return [key, get_defaults(value)];
+                return [key, get_defaults(value as DefaultExtraOptions)];
             }
             return [key, (value && typeof value === 'object' && 'default' in value) ? value.default : value];
         })
-    );
+    ) as Options<D>;
 }
 
 /** Clingo, as offered to operations (models are lists of atoms as strings, to be parsed with `parse_atoms`). */

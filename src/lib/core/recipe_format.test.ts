@@ -26,7 +26,7 @@ describe('recipe format', () => {
     it('writes the version', () => {
         const link = encode_recipe_json({input: ['a.'], recipe: [ingredient]});
         expect(link.endsWith('!')).toBe(true);
-        expect(uncompress(link.slice(0, -1)).version).toBe(RECIPE_FORMAT_VERSION);
+        expect(uncompress(link.slice(0, -1))).toMatchObject({version: RECIPE_FORMAT_VERSION});
         expect(decode_recipe_json(link).recipe).toEqual([ingredient]);
     });
 
@@ -62,6 +62,24 @@ describe('recipe format', () => {
         const data = decode_recipe_hash(hash);
         expect(data.input).toBe('x.');
         expect(data.recipe).toEqual([ingredient]);
+    });
+
+    it.each([
+        ['nothing', null, /must be an object/],
+        ['a list', [1], /must be an object/],
+        ['ingredients not in a list', {recipe: 'x'}, /ingredients must be a list/],
+        ['an empty ingredient', {recipe: [ingredient, null]}, /ingredient #2/],
+        ['an ingredient without options', {recipe: [{id: 'x', operation: 'Union'}]}, /ingredient #1/],
+        ['an ingredient without operation', {recipe: [{id: 'x', options: {}}]}, /ingredient #1/],
+        ['a list as encoded input', {encode_input: true, input: ['a.'], recipe: []}, /input must be text/],
+        ['a text as input', {input: 'a.', recipe: []}, /input must be a list/],
+    ])('refuses a recipe that is %s, or has it', (_name, json, message) => {
+        expect(() => decode_recipe_json(compress(json) + '!')).toThrow(message);
+    });
+
+    it('accepts recipes without input, or without ingredients', () => {
+        expect(decode_recipe(compress({encode_input: true, recipe: [ingredient]}) + '!').input).toBe('');
+        expect(decode_recipe(compress({input: ''}) + '!')).toEqual({recipe: [], input: '', encode_input: false, decode_output: false});
     });
 
     it('refuses incomplete links', () => {
