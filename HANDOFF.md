@@ -358,11 +358,11 @@ median of 5. Earlier measures used `vite preview`, which serves other HTML (see 
 
 ## Known gaps
 
-- In Node: MiniZinc (it imports its solver from a CDN when it runs, which Node refuses; the npm package `minizinc`
-  runs in Node, but it is a heavy dependency: the owner's decision), remote JavaScript operations (registered with
+- In Node: remote JavaScript operations (registered with
   `@config/Register Javascript`), the remote clingo server. Operations that only show data do nothing (no UI), as in
   `/headless`.
-- The command line is not published on npm (needs the owner's decision: package name, account).
+- Servers: use `ask_server` (`core/ask_server.ts`), which reports what the server says, and what to do if it is not reachable.
+  Browsers ask for the permission to access `localhost` (tests with Playwright: `permissions: ['local-network-access']`).
 - Not migrated (see step 2): Timer, Documentation, the 2 preview AI assistants (partly).
 
 ## Environment

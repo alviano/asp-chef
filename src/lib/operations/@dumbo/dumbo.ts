@@ -2,6 +2,7 @@
 import {Base64} from "js-base64";
 import {parse_atom} from "$lib/core/atoms";
 import type {ServerAccess} from "$lib/core/operation";
+import {ask_server} from "$lib/core/ask_server";
 
 export class Dumbo {
     private static __core_templates = null;
@@ -22,18 +23,7 @@ export class Dumbo {
     }
 
     public static async fetch(server: ServerAccess, url, data) {
-        const response = await server.fetch(`${server.config.server_url}/dumbo/${url}`, {
-            method: "POST",
-            mode: "cors",
-            credentials: "same-origin",
-            headers: new Headers([["Content-Type", "application/json"]]),
-            body: JSON.stringify(data),
-        });
-        const json = await response.json();
-        if ("error" in json) {
-            throw new Error(json.error);
-        }
-        return json;
+        return await ask_server(server, `${server.config.server_url}/dumbo/${url}`, data);
     }
 
     public static async fetch_core_templates(server: ServerAccess) {

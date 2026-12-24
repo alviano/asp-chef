@@ -6,7 +6,7 @@ import {Base64} from "js-base64";
 export const operation = "@dumbo/Move Before";
 export const default_extra_options = {
     program_predicate: Option('__program__', "Predicate containing the Dumbo program (Base64 JSON)", "predicate_name"),
-    atoms: Option('', "Predicate(s) to move before others (regex)", "string"),
+    atoms: Option('', "Atoms to move before the others, as facts (e.g., c. d(X).)", "string"),
 };
 
 export async function apply(input: Model[], options: Options<typeof default_extra_options>, context: OperationContext): Promise<Model[]> {
