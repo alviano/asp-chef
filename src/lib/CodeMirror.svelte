@@ -1,6 +1,6 @@
 <script>
     import CodeMirror from "svelte-codemirror-editor";
-    import {asp as asp_language} from "$lib/asp_language";
+    import {asp as asp_language, code_colors} from "$lib/asp_language";
     import {consts} from "$lib/consts";
     import {tick} from "svelte";
 
@@ -8,7 +8,7 @@
     let {value = $bindable(), onready = undefined, label = undefined, asp = false, extensions = undefined, ...props} = $props();
 
     // asp: with the colors of ASP programs and models
-    const all_extensions = $derived(asp ? [asp_language, ...extensions ?? []] : extensions);
+    const all_extensions = $derived([asp ? asp_language : code_colors, ...extensions ?? []]);
 
     // name for screen readers
     const name = $derived(label ?? props.placeholder?.split('\n')[0] ?? 'Editor');

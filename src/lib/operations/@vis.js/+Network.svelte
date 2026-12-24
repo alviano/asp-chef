@@ -40,5 +40,5 @@
     });
 </script>
 
-<div bind:this={chart} style="height: {height}px;">
+<div class="paper" data-theme="chef" bind:this={chart} style="height: {height}px;">
 </div>

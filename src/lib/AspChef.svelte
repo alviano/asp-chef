@@ -57,6 +57,7 @@
             readonly_ingredients: ui.readonly_ingredients,
             show_ingredient_headers: ui.show_ingredient_headers,
             pause_baking: ui.pause_baking,
+            page_colors: ui.page_colors,
         });
     }
 
@@ -113,6 +114,7 @@
         }, first_run ? 0 : Recipe.is_quick() ? Math.min(settings.baking_delay, consts.QUICK_BAKING_DELAY) : settings.baking_delay);
     }
 
+    ui.opening = location.hash.length > 1;
     let recipe_unsubscribe = null;
     let show_operations = $state(true);
     const show_io_panel = $derived(ui.input_place === 'side' || ui.output_place === 'side');
@@ -143,7 +145,7 @@
         untrack(() => delayed_process(...args));
     });
     $effect.pre(() => {
-        track(ui.recipe_name, ui.show_help, show_operations, ui.input_place, ui.output_place, ui.input_after, ui.output_after);
+        track(ui.recipe_name, ui.show_help, show_operations, ui.input_place, ui.output_place, ui.input_after, ui.output_after, ui.page_colors);
         track(ui.show_ingredient_details, ui.readonly_ingredients, ui.show_ingredient_headers, ui.pause_baking);
         const args = [ui.recipe_input, ui.encode_input, ui.decode_output];
         untrack(() => update_url(...args));
@@ -180,8 +182,10 @@
                 ui.readonly_ingredients = data.readonly_ingredients;
                 ui.show_ingredient_headers = data.show_ingredient_headers;
                 ui.pause_baking = data.pause_baking;
+                ui.page_colors = data.page_colors;
             }
         }
+        ui.opening = false;
         rerun_recipe();
     }
 

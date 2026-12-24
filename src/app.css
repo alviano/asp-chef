@@ -48,6 +48,39 @@
   --noise: 0;
 }
 
+@plugin 'daisyui/theme' {
+  name: 'chef-dark';
+  color-scheme: dark;
+  --color-base-100: #1e1f1c;
+  --color-base-200: #151613;
+  --color-base-300: #363830;
+  --color-base-content: #e6e5df;
+  --color-primary: #a5c46a;
+  --color-primary-content: #1b1c19;
+  --color-secondary: #a9a79d;
+  --color-secondary-content: #1b1c19;
+  --color-accent: #2c3520;
+  --color-accent-content: #e6e5df;
+  --color-neutral: #e6e5df;
+  --color-neutral-content: #1b1c19;
+  --color-info: #8fb2ea;
+  --color-info-content: #1b1c19;
+  --color-success: #a5c46a;
+  --color-success-content: #1b1c19;
+  --color-warning: #eda765;
+  --color-warning-content: #1b1c19;
+  --color-error: #f2938b;
+  --color-error-content: #1b1c19;
+  --radius-selector: 0.375rem;
+  --radius-field: 0.5rem;
+  --radius-box: 0.75rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
 @theme {
   --font-sans: Roboto, -apple-system, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
   --font-mono: SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
@@ -57,7 +90,7 @@
   --color-muted: var(--color-secondary);
 }
 
-:root {
+:root, [data-theme='chef'] {
   --color-field: #cfcdc4;             /* the border of what can be edited */
   --color-link: #4c6b20;
   --color-link-hover: #2f4512;
@@ -72,6 +105,43 @@
   --color-info-soft: #eaf0f9;
   --color-shadow: rgb(43 44 40 / 0.16);
   --color-placeholder: #666660;
+  --color-selection: #d5dfc4;         /* in the text editors */
+}
+
+[data-theme='chef-dark'] {
+  --color-field: #55574e;
+  --color-link: #a9c873;
+  --color-link-hover: #c9e09f;
+  --color-code: #f08cb8;
+  --color-scrollbar: #4b4d45;
+  --color-variable: #c3a2ee;
+  --color-hover: #2a2c27;
+  --color-on: #2c3520;
+  --color-on-border: #55683a;
+  --color-error-soft: #3a2220;
+  --color-warning-soft: #38291a;
+  --color-info-soft: #212c3d;
+  --color-shadow: rgb(0 0 0 / 0.5);
+  --color-placeholder: #97968d;
+  --color-selection: #43512c;
+}
+
+/* the variables that refer to others: also where the theme changes inside the page */
+[data-theme] {
+  --color-danger: var(--color-error);
+  --color-light: var(--color-base-200);
+  --color-dark: var(--color-base-content);
+  --color-muted: var(--color-secondary);
+}
+
+/*
+  What libraries and authors draw with their own colors (charts, graphs, tables...) is on a light sheet, with the
+  light colors: `class="paper" data-theme="chef"`.
+*/
+[data-theme='chef-dark'] .paper {
+  color: var(--color-base-content);
+  background-color: var(--color-base-100);
+  border-radius: var(--radius-field);
 }
 
 @import './lib/ui/bootstrap.css';
@@ -769,6 +839,35 @@ body [data-sonner-toaster][data-sonner-theme] [data-sonner-toast][data-styled='t
 
 .cm-editor {
   font-size: 0.875rem;
+}
+
+.cm-editor .cm-content.cm-content {
+  caret-color: var(--color-base-content);
+}
+
+.cm-editor .cm-cursor.cm-cursor {
+  border-left-color: var(--color-base-content);
+}
+
+.cm-editor.cm-editor > .cm-scroller > .cm-selectionLayer .cm-selectionBackground {
+  background: var(--color-selection);
+}
+
+.cm-editor .cm-tooltip.cm-tooltip,
+.cm-editor .cm-panels.cm-panels {
+  color: var(--color-base-content);
+  background-color: var(--color-base-100);
+  border-color: var(--color-base-300);
+}
+
+/* code in Markdown: its library has only fixed colors */
+[data-theme='chef-dark'] pre:not(.paper *) {
+  & :is(.hljs-comment, .hljs-quote) { color: var(--color-secondary); }
+  & :is(.hljs-keyword, .hljs-selector-tag, .hljs-tag, .hljs-name, .hljs-deletion) { color: var(--color-code); }
+  & :is(.hljs-string, .hljs-symbol, .hljs-bullet, .hljs-addition) { color: var(--color-link); }
+  & :is(.hljs-number, .hljs-literal, .hljs-type, .hljs-meta, .hljs-built_in, .hljs-params) { color: var(--color-warning); }
+  & :is(.hljs-variable, .hljs-template-variable, .hljs-regexp, .hljs-link, .hljs-attr, .hljs-attribute) { color: var(--color-variable); }
+  & :is(.hljs-title, .hljs-section) { color: var(--color-info); }
 }
 
 .operations-filter {

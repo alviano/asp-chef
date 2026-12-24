@@ -5,6 +5,7 @@
     import renderMathInElement from 'katex/dist/contrib/auto-render.mjs';
     import 'katex/dist/katex.min.css';
     import QRious from "qrious";
+    import {has_own_colors} from "$lib/own_colors";
     import {view_errors} from "$lib/view_errors.svelte";
 
     let {
@@ -17,6 +18,7 @@
     const report_error = view_errors(() => index);
 
     let output_div = $state();
+    let own_colors = $state(false);     // chosen on white: on a light sheet, if the theme is dark
 
     onMount(async () => {
         if (!output_div) {
@@ -38,6 +40,7 @@
             const content = Base64.decode(atom.string);
             const expanded_content = await Utils.expand_mustache_queries(part, content, index, multistage);
             output_div.innerHTML = await Utils.render_markdown_async(expanded_content);  // render_markdown sanifies the content
+            own_colors = has_own_colors(output_div.innerHTML);
         } catch (err) {
             report_error(err);
         }
@@ -67,7 +70,7 @@
     });
 </script>
 
-<div bind:this={output_div} class="px-3 py-2 output">
+<div bind:this={output_div} class={['px-3 py-2 output', own_colors && 'paper']} data-theme={own_colors ? 'chef' : undefined}>
 </div>
 
 <style>
