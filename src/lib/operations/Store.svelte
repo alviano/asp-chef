@@ -7,9 +7,13 @@
 </script>
 
 <script>
-    import {Button, Icon, Input} from "$lib/ui";
+    import {go_to_ingredient} from "$lib/go_to";
+    import {interceptor_index} from "$lib/insertion";
+    import {Recipe} from "$lib/recipe";
+    import {RESTORE, restores_of} from "$lib/stored";
+    import {recipe} from "$lib/stores";
+    import {Button} from "$lib/ui";
     import Operation from "$lib/Operation.svelte";
-    import {Tooltip} from "dumbo-svelte";
     import {Utils} from "$lib/utils";
 
     let {
@@ -20,6 +24,16 @@
         keybinding
     } = $props();
 
+    const restores = $derived(restores_of($recipe, id));
+
+    // where new ingredients go, if it is below this one
+    async function restore() {
+        const line = interceptor_index($recipe);
+        const at = line > index ? line : $recipe.length;
+        await Recipe.add_operation(RESTORE, {...Recipe.operation_default_options(RESTORE), store: id, echo: true}, at);
+        go_to_ingredient(at);
+    }
+
     async function copy_to_clipboard() {
         await navigator.clipboard.writeText(id);
         Utils.snackbar("ID ready to be pasted!");
@@ -29,14 +43,18 @@
 <Operation {id} {operation} {options} {index} {default_extra_options} {add_to_recipe} {keybinding}>
     <div class="options">
         <div class="option-row option-row-wide">
-            <label for="{id}-store">ID, for Restore</label>
-            <div class="option-control">
-                <Input id="{id}-store" value={id} readonly data-testid="Store-id" />
-                <Button size="sm" onclick={() => copy_to_clipboard()}>
-                    <Tooltip value="Copy to clipboard" placement="top">
-                        <Icon name="clipboard-plus" />
-                    </Tooltip>
-                </Button>
+            <span>Restored by</span>
+            <div class="option-control flex-wrap" data-testid="Store-restores">
+                {#each restores as position (position)}
+                    <button type="button" class={['choice', position < index && 'text-danger']} onclick={() => go_to_ingredient(position)}
+                            aria-label="Go to #{position + 1}. {RESTORE}"
+                            title={position < index ? 'It is above this ingredient: it cannot restore these models' : 'Go to this ingredient'}>#{position + 1}</button>
+                {:else}
+                    <span class="option-help">no ingredient, for now</span>
+                {/each}
+                <Button size="sm" onclick={restore} title="Add an ingredient Restore for these models, where new ingredients go" data-testid="Store-add">Add a Restore</Button>
+                <Button size="sm" onclick={copy_to_clipboard} title="For recipes written by hand">Copy ID</Button>
+                <input type="hidden" value={id} data-testid="Store-id" />
             </div>
         </div>
     </div>

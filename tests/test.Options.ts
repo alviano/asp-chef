@@ -38,7 +38,8 @@ test.describe("Options of the ingredients", () => {
     test("main options are always visible", async () => {
         const ingredient = await recipe.ingredient('Restore');
         await expect(ingredient.getByTestId('Restore-store')).toBeVisible();
-        await expect(ingredient.getByLabel('Add to the input')).toHaveCount(0);
+        await expect(ingredient.getByLabel('Add to the input')).toBeVisible();
+        await expect(ingredient.getByTestId('Options-toggle')).toHaveCount(0);
     });
 
     test("the height is changed by dragging, and saved", async ({ page }) => {

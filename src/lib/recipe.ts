@@ -13,6 +13,7 @@ import {type Model, process_input} from "$lib/core/atoms";
 import {decode_recipe_json, encode_recipe_json, expand_short_link, type Ingredient, input_of} from "$lib/core/recipe_format";
 import {LLMs} from "$lib/operations/@LLMs/llms";
 import {type DefaultExtraOptions, get_defaults, Option, type OperationContext, type OperationLogic} from "$lib/core/operation";
+import {RESTORE, restore_problem, store_above} from "$lib/stored";
 import {RecipeError, run_ingredients, run_recipe} from "$lib/core/pipeline";
 
 // moved to $lib/core (no UI), re-exported for existing code
@@ -44,7 +45,8 @@ export class Recipe {
     // run computes outputs of the old recipe, which must not be cached
     private static stale_from = Infinity;
     private static aborted = false;
-    private static stores = new Map();
+    // the models of each Store, and the ingredient of the recipe that stored them
+    private static stores = new Map<string, {models: Model[], owner: string}>();
     // UI of ingredients that receive data from the logic of their operation (OperationContext.show), by id
     private static views = new Map<string, (...data: unknown[]) => unknown>();
     // data sent to ingredients whose UI was not mounted yet (components are loaded lazily): given to their view later
@@ -272,8 +274,8 @@ export class Recipe {
             expand_mustache_queries: (part, message, multistage = false) =>
                 Utils.expand_mustache_queries(part, message, index, multistage),
             store: {
-                set: (key, models) => this.store(key, models),
-                get: (key) => this.restore(key),
+                set: (key, models) => this.store(key, models, index),
+                get: (key) => this.restore(key, index),
             },
             invalidate_cached_output: () => this.clear_cached_output(index),
             rerun_every: (seconds) => this.rerun_every(id, seconds),
@@ -691,15 +693,18 @@ export class Recipe {
         }
     }
 
-    static store(id: string, value: Model[]) {
-        this.stores.set(id, value);
+    static store(id: string, models: Model[], index: number) {
+        this.stores.set(id, {models, owner: this.recipe[index]?.id ?? id});
     }
 
-    static restore(id: string) {
-        if (this.stores.has(id)) {
-            return this.stores.get(id);
+    /** The models of a Store, for the ingredient at `index`: never those left by a previous run. */
+    static restore(id: string, index: number): Model[] {
+        const stored = this.stores.get(id);
+        const problem = restore_problem(this.recipe, index, id, stored?.owner);
+        if (problem !== undefined || stored === undefined) {
+            throw new Error(problem ?? "The models are not stored yet.");
         }
-        throw new Error('Unknown store ' + id)
+        return stored.models;
     }
 
     static async abort() {
@@ -821,6 +826,9 @@ export class Recipe {
         if (index === undefined) {
             index = operation !== INTERCEPTOR ? interceptor_index : -1;
         }
+        if (operation === RESTORE && !ingredient.options.store) {
+            ingredient.options.store = the_recipe[store_above(the_recipe, index === -1 ? the_recipe.length : index)]?.id ?? '';
+        }
         if (index === -1) {
             index = this.number_of_ingredients;
             the_recipe.push(ingredient);
@@ -887,6 +895,13 @@ export class Recipe {
         const tmp = the_recipe[index_1];
         the_recipe[index_1] = the_recipe[index_2];
         the_recipe[index_2] = tmp;
+        recipe.set(the_recipe);
+    }
+
+    static move_operation(from: number, to: number) {
+        this.invalidate_cached_output(Math.min(from, to));
+        const the_recipe = this.recipe;
+        the_recipe.splice(to, 0, ...the_recipe.splice(from, 1));
         recipe.set(the_recipe);
     }
 

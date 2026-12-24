@@ -11,6 +11,7 @@ export interface Field {
     max?: number;
     step?: number;
     choices?: string[][];       // value and text of each one
+    unavailable?: string[];     // the choices that cannot be selected
     placeholder?: string;
     inverted?: boolean;         // the option hides what the label names
     disabled?: boolean;

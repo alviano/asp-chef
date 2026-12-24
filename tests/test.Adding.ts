@@ -96,7 +96,7 @@ test.describe("Adding ingredients", () => {
         const gaps = page.getByTestId('IngredientGap');
         await expect(gaps.first()).toHaveText('1 error', { timeout: 15000 });
         await expect(gaps.last()).toHaveText('');
-        await expect(gaps.last().getByRole('button')).toHaveCount(2);
+        await expect(gaps.last().getByRole('button')).toHaveCount(3);
     });
 
     test("the + adds an operation there", async ({ page }) => {
@@ -155,7 +155,7 @@ test.describe("Adding ingredients", () => {
         await open(page);
         const start = page.getByTestId('IngredientGap-start');
         await expect(start).toHaveText('');
-        await expect(start.getByRole('button')).toHaveCount(2);
+        await expect(start.getByRole('button')).toHaveCount(3);
         await start.hover();
         await start.getByRole('button', { name: 'Add an ingredient at the start' }).click();
         await expect(page.getByTestId('Palette-place')).toHaveText('The new ingredient goes at the start of the recipe');

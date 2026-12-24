@@ -564,8 +564,7 @@ export class TestRecipe {
          echo = false,
                  } = {}) {
         return this.ingredient('Restore', async ingredient => {
-            await open_options(ingredient);
-            await ingredient.getByTestId('Restore-store').fill(store);
+            await ingredient.getByTestId('Restore-store').selectOption(store);
             if (echo) {
                 await ingredient.getByLabel('Add to the input', { exact: true }).click();
             }
@@ -627,8 +626,8 @@ export async function add_ingredient(page, operation) {
         await expect(page.getByTestId('Interceptor')).toContainText(`#${operations + 1}.`);
         return page.getByTestId('Interceptor');
     }
-    const locator = page.getByTestId('Operation').filter({ hasText: `#${operations + 1}.` });
-    await expect(locator.getByText(`#${operations + 1}. ${operation}`)).toBeVisible();
+    const locator = page.getByTestId('Operation').filter({ has: page.locator('h5', { hasText: `#${operations + 1}.` }) });
+    await expect(locator.locator('h5').getByText(`#${operations + 1}. ${operation}`)).toBeVisible();
     return locator;
 }
 

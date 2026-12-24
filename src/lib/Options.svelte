@@ -54,7 +54,7 @@
             {:else if field.choices}
                 <Input type="select" bind:value={options[field.key]} onchange={onedit} {...common}>
                     {#each field.choices as [value, text] (value)}
-                        <option {value}>{text}</option>
+                        <option {value} disabled={field.unavailable?.includes(value)}>{text}</option>
                     {/each}
                 </Input>
             {:else if field.min !== undefined}
