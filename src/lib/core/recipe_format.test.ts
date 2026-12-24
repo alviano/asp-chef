@@ -23,6 +23,12 @@ describe('recipe format', () => {
         expect(decode_recipe(old_link).input).toBe('a.§b.');
     });
 
+    it('knows the old names of operations', () => {
+        const recipe = ['ApexCharts', '@deprecated/ApexCharts', 'constructor'].map(operation => ({...ingredient, operation}));
+        expect(decode_recipe_json(dumbo_compress({recipe}) + '!').recipe.map(({operation}) => operation))
+            .toEqual(['@deprecated/Apex Charts', '@deprecated/Apex Charts', 'constructor']);
+    });
+
     it('writes the version', () => {
         const link = encode_recipe_json({input: ['a.'], recipe: [ingredient]});
         expect(link.endsWith('!')).toBe(true);
