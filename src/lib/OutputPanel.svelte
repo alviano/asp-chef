@@ -1,6 +1,6 @@
 <script>
     import CodeMirror from "$lib/CodeMirror.svelte";
-    import {Badge, Button, Card, CardBody, CardHeader, CardTitle, Icon} from "$lib/ui";
+    import {Button, Card, CardBody, CardHeader, CardTitle, Icon} from "$lib/ui";
     import {AutoHideBadge} from "dumbo-svelte";
     import Popover from "$lib/Popover.svelte";
     import {Utils} from "$lib/utils";
@@ -33,10 +33,11 @@
                                 {/each}
                             </div>
                         {/snippet}
-                        <Badge color="danger" class="me-3">Errors</Badge>
+                        <span class="me-3 count count-error">{errors.length} {errors.length === 1 ? 'error' : 'errors'}</span>
                     </Popover>
+                {:else}
+                    <span class="me-3 count">{value.length} {value.length === 1 ? 'model' : 'models'}</span>
                 {/if}
-                <code class="me-3 count">models: {value.length}</code>
                 <Popover title="Set as input" value="Replace input with the current content in output.">
                     <Button size="sm" onclick={() => change_input(Utils.flatten_output(value, ''))}>
                         <Icon name="arrow-up-square" />

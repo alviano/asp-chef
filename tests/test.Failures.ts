@@ -121,7 +121,7 @@ test.describe("Failures", () => {
             }
             await expect(ingredient.getByRole('heading', { name: 'Errors', exact: true })).toBeVisible({ timeout: 10000 });
             await expect(ingredient).toContainText(message);
-            await expect(page.getByTestId('OutputPanel').getByText('Errors')).toBeVisible();
+            await expect(page.getByTestId('OutputPanel').getByText('1 error')).toBeVisible();
             if (operation === 'Markdown') {
                 await page.getByTestId('Encode-content').getByRole('textbox').fill('Hello {{ #show X : say(X). }}');
                 await expect(ingredient.getByTestId('Markdown-output')).toHaveText('Hello you', { timeout: 10000 });

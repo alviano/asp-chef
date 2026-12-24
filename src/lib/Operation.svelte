@@ -5,6 +5,7 @@
     import {type DefaultExtraOptions, Recipe} from "$lib/recipe";
     import Popover from "$lib/Popover.svelte";
     import {ui} from "$lib/state.svelte";
+    import {recipe} from "$lib/stores";
 
     interface Props {
         default_extra_options: DefaultExtraOptions | Record<never, never>;
@@ -40,15 +41,18 @@
     if (add_to_recipe) {
         Recipe.add_operation(operation, options, index);
     }
+
+    // after an ingredient that stops the recipe
+    const not_run = $derived(id !== undefined && $recipe.slice(0, index).some(ingredient => ingredient.options.stop));
 </script>
 
 {#if id !== undefined}
     <Card class={['ingredient', ui.show_ingredient_headers && !options.hide_header && 'ingredient-with-header',
-                  !options.apply && 'ingredient-skipped', options.stop && 'ingredient-stop',
+                  (!options.apply || not_run) && 'ingredient-skipped',
                   ui.errors_at_index[index] && 'ingredient-error']}
           data-testid="Operation">
         {#if ui.show_ingredient_headers && !options.hide_header}
-            <IngredientHeader {id} {operation} {index} {options} />
+            <IngredientHeader {operation} {index} {options} />
         {/if}
         {#if ui.show_ingredient_details && options.show}
             <CardBody class="ingredient-body" style="cursor: auto;">

@@ -11,6 +11,8 @@
         /** A short text at the right, instead of the key. */
         note?: string;
         danger?: boolean;
+        disabled?: boolean;
+        testid?: string;
         href?: string;      // opened in a new tab
         onclick?: () => void;
         help?: string | Snippet;
@@ -50,7 +52,7 @@
     const GAP = 6;
     const key_names = {ArrowLeft: '←', ArrowRight: '→'};
     const trigger = () => anchor?.querySelector('button');
-    const items = () => [...menu?.querySelectorAll<HTMLElement>('[role^="menuitem"]') ?? []];
+    const items = () => [...menu?.querySelectorAll<HTMLElement>('[role^="menuitem"]:not(:disabled)') ?? []];
 
     async function toggle() {
         open = !open;
@@ -81,7 +83,7 @@
         }
         const all = items();
         const index = all.indexOf(document.activeElement as HTMLElement);
-        const shortcut = groups.flatMap(group => group.entries).find(({key}) => key?.toLowerCase() === event.key.toLowerCase());
+        const shortcut = groups.flatMap(group => group.entries).find(({key, disabled}) => !disabled && key?.toLowerCase() === event.key.toLowerCase());
         if (event.key === 'ArrowDown') {
             all[(index + 1) % all.length]?.focus();
         } else if (event.key === 'ArrowUp') {
@@ -150,6 +152,7 @@
                         {:else}
                             <button type="button" class={['menu-entry', entry.danger && 'menu-danger']} tabindex="-1"
                                     role={entry.checked === undefined ? 'menuitem' : 'menuitemcheckbox'} aria-checked={entry.checked}
+                                    disabled={entry.disabled} data-testid={entry.testid}
                                     onclick={(event) => choose(entry, event.detail === 0)}>{@render content(entry)}</button>
                         {/if}
                     </Popover>
@@ -212,6 +215,12 @@
     .menu-entry:focus-visible {
         outline: 2px solid var(--color-primary);
         outline-offset: -2px;
+    }
+
+    .menu-entry:disabled {
+        opacity: 0.45;
+        cursor: default;
+        background: none;
     }
 
     .menu-danger {

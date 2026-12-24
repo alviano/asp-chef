@@ -12,7 +12,13 @@ test.describe("Ingredient header", () => {
     }
 
     async function click(index: number, button: string) {
-        await ingredient(index).getByTestId(`IngredientHeader-${button}`).click();
+        if (['skip', 'stop'].includes(button)) {
+            await ingredient(index).hover();
+            await ingredient(index).getByTestId(`IngredientHeader-${button}`).click();
+        } else {
+            await ingredient(index).getByTestId('IngredientHeader-menu').click();
+            await page.getByTestId(`IngredientHeader-${button}`).click();
+        }
     }
 
     // the output in the page (recipe.output also opens the recipe in /headless, leaving the page)
@@ -59,7 +65,38 @@ test.describe("Ingredient header", () => {
 
     test("terminate the recipe", async () => {
         await click(1, 'stop');
+        await expect_output(`a.`);
+        await expect(ingredient(1).getByText('Not run')).toHaveCount(0);
+        await expect(ingredient(2).getByText('Not run')).toBeVisible();
+        await page.getByTestId('RecipePanel-stop').getByRole('button', { name: 'Go on' }).click();
+        await expect_output(`a. c.`);
+        await expect(page.getByTestId('RecipePanel-stop')).toHaveCount(0);
+        await click(1, 'stop');
         await recipe.output(`a.`);
+    });
+
+    test("without title bar: a small bar on the ingredient, or a row if there is nothing to see", async () => {
+        await click(2, 'hide-header');
+        await expect(ingredient(2).getByText('#2.')).toHaveCount(0);
+        const item = page.locator('#recipe_ingredients > *').nth(1);
+        const show = item.getByRole('button', { name: 'Show title bar' });
+        await item.hover();
+        await expect(item.locator('.floating-bar')).toHaveCSS('opacity', '1');
+        await expect(page.getByTestId('RecipePanel-hidden')).toHaveCount(0);
+        await show.click();
+        await expect_ingredients('Select Predicates', 'Search Models');
+
+        await click(2, 'show');     // no details, then no title bar: nothing to see
+        await click(1, 'show');
+        await click(1, 'hide-header');
+        await expect(page.getByTestId('RecipePanel-hidden')).toHaveText(/1 hidden ingredient:\s*Select Predicates/);
+        await click(2, 'hide-header');
+        await expect(page.getByTestId('RecipePanel-hidden')).toHaveText(/2 hidden ingredients:\s*Select Predicates, Search Models/);
+        await expect(page.getByRole('button', { name: 'Show title bar' })).toHaveCount(0);
+        await page.getByTestId('RecipePanel-hidden').click();
+        await page.getByRole('button', { name: 'Show title bar' }).nth(1).click();
+        await expect(page.getByTestId('RecipePanel-hidden')).toHaveText(/1 hidden ingredient:/);
+        await expect_output(`a. c.`);
     });
 
     test("move down and up", async () => {
@@ -72,8 +109,11 @@ test.describe("Ingredient header", () => {
     });
 
     test("the first ingredient can't move up, the last can't move down", async () => {
-        await expect(ingredient(1).getByTestId('IngredientHeader-move-up')).toBeDisabled();
-        await expect(ingredient(2).getByTestId('IngredientHeader-move-down')).toBeDisabled();
+        await ingredient(1).getByTestId('IngredientHeader-menu').click();
+        await expect(page.getByTestId('IngredientHeader-move-up')).toBeDisabled();
+        await page.keyboard.press('Escape');
+        await ingredient(2).getByTestId('IngredientHeader-menu').click();
+        await expect(page.getByTestId('IngredientHeader-move-down')).toBeDisabled();
     });
 
     test("duplicate", async () => {
@@ -94,12 +134,6 @@ test.describe("Ingredient header", () => {
         await expect_ingredients('Select Predicates', 'Interceptor', 'Search Models');
         await page.getByTestId('OperationsPanel-list').getByRole('button', { name: 'Nop', exact: true }).click();
         await expect_ingredients('Select Predicates', 'Nop', 'Interceptor', 'Search Models');
-    });
-
-    test("add an Operations ingredient above", async () => {
-        await click(2, 'operations');
-        await expect_ingredients('Select Predicates', 'Operations', 'Search Models');
-        await recipe.output(`a. c.`);
     });
 
     test("ingredients are moved by dragging their index", async () => {
