@@ -9,8 +9,10 @@
   import '../app.css';
   import { Button, Container, Offcanvas, Row } from "$lib/ui";
   import {resolve} from "$app/paths";
+  import {flushSync} from "svelte";
   import { Keybindings } from 'dumbo-svelte';
-  import {settings} from "$lib/state.svelte";
+  import {settings, ui} from "$lib/state.svelte";
+  import {apply_theme, is_dark} from "$lib/theme.svelte";
   /**
    * @typedef {Object} Props
    * @property {import('svelte').Snippet} [children]
@@ -18,7 +20,17 @@
 
   /** @type {Props} */
   let { children } = $props();
+
+  let printing = $state(false);   // on paper, always the light colors
+  const dark = $derived(is_dark() && !printing);
+  $effect.pre(() => {
+    if (!ui.opening) {
+      apply_theme(dark);
+    }
+  });
 </script>
+
+<svelte:window onbeforeprint={() => { printing = true; flushSync(); }} onafterprint={() => { printing = false; }} />
 
 <Container fluid class="vw-100 vh-100 p-0" style="overflow: hidden;">
   {@render children?.()}

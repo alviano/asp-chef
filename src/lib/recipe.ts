@@ -1,5 +1,5 @@
 import {INTERCEPTOR} from "$lib/insertion";
-import {decode_after, decode_places, encode_places, type Place, type View} from "$lib/view";
+import {decode_after, decode_places, encode_places, type Place, type View, decode_page_colors, type PageColors} from "$lib/view";
 import {get} from "svelte/store";
 import {type Component, tick} from "svelte";
 import {Utils} from "$lib/utils";
@@ -513,6 +513,7 @@ export class Recipe {
         readonly_ingredients = false,
         show_ingredient_headers = true,
         pause_baking = false,
+        page_colors = 'light' as PageColors,
     } = {}) {
         // after which ingredient, from 1 (0: none)
         const number_of = (id: string | undefined) => this.recipe.findIndex(ingredient => ingredient.id === id) + 1;
@@ -530,6 +531,7 @@ export class Recipe {
             readonly_ingredients,
             show_ingredient_headers,
             pause_baking,
+            ...(page_colors !== 'light' && {page_colors}),
             recipe: this.recipe,
         };
         return encode_recipe_json(json).slice(0, -1) + '%21';
@@ -550,6 +552,7 @@ export class Recipe {
             pause_baking: ui.pause_baking,
             input_after: ui.input_after,
             output_after: ui.output_after,
+            page_colors: ui.page_colors,
             ...view,
         });
         return res.toString();
@@ -584,6 +587,7 @@ export class Recipe {
             readonly_ingredients: Boolean(json.readonly_ingredients),
             show_ingredient_headers: json.show_ingredient_headers !== false,
             pause_baking: Boolean(json.pause_baking),
+            page_colors: decode_page_colors((json as {[key: string]: unknown}).page_colors),
         };
     }
 

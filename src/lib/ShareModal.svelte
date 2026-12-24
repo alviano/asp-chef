@@ -2,9 +2,10 @@
     // Share the recipe: what readers see (the editor or a page), and the links.
     import {Recipe} from "$lib/recipe";
     import {after, place_of, position_of, type Panel} from "$lib/places.svelte";
+    import {ui} from "$lib/state.svelte";
     import {recipe} from "$lib/stores";
     import {Button, Icon, Modal, ModalBody, ModalFooter, ModalHeader} from "$lib/ui";
-    import {PAGE, type Place} from "$lib/view";
+    import {PAGE, type PageColors, type Place} from "$lib/view";
 
     interface Props {
         open?: boolean;
@@ -22,7 +23,10 @@
     const page_input = $derived(input_place ?? default_place('input'));
     const page_output = $derived(output_place ?? default_place('output'));
 
-    const url = () => as_page ? Recipe.link_with_view({...PAGE, input_place: page_input, output_place: page_output}) : Recipe.as_url();
+    let page_colors: PageColors | undefined = $state();
+    const colors = $derived(page_colors ?? ui.page_colors);
+
+    const url = () => as_page ? Recipe.link_with_view({...PAGE, page_colors: colors, input_place: page_input, output_place: page_output}) : Recipe.as_url();
 
     const where = (panel: Panel, usual: string) => {
         const position = position_of(panel, $recipe);
@@ -38,6 +42,12 @@
         recipe: where('output', 'After the last ingredient.'),
         side: 'In a column.',
     });
+
+    const COLORS_HELP: Record<PageColors, string> = {
+        light: 'The same for all readers.',
+        dark: 'The same for all readers. Charts, graphs and tables stay on a light sheet.',
+        reader: 'Light or dark, as the system of who reads. Check the page in both.',
+    };
 
     const close = () => { open = false; };
 </script>
@@ -67,6 +77,8 @@
                 [['hidden', 'Hidden'], ['recipe', 'In the page'], ['side', 'At the side']], page_input, (value) => { input_place = value as Place; })}
             {@render choice('output', 'Output', OUTPUT_HELP[page_output],
                 [['hidden', 'Hidden'], ['recipe', position_of('output', $recipe) === undefined ? 'At the end' : 'In the page'], ['side', 'At the side']], page_output, (value) => { output_place = value as Place; })}
+            {@render choice('colors', 'Colors', COLORS_HELP[colors],
+                [['light', 'Light'], ['dark', 'Dark'], ['reader', "Reader's"]], colors, (value) => { page_colors = value as PageColors; })}
         {/if}
         <details class="share-help share-more">
             <summary>About the links</summary>

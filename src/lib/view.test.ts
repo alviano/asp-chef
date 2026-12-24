@@ -1,5 +1,5 @@
 import {still_there} from "./places.svelte";
-import {decode_after, decode_places, encode_places, is_page, PAGE, type Place} from "./view";
+import {decode_after, decode_page_colors, decode_places, encode_places, is_page, PAGE, type Place} from "./view";
 
 describe('how a recipe is shown', () => {
     const places: Place[] = ['side', 'recipe', 'hidden'];
@@ -23,6 +23,11 @@ describe('how a recipe is shown', () => {
     it('reads after which ingredient a panel is, if it exists', () => {
         expect([1, 3, 0, 4, 1.5, '1', null, undefined].map(value => decode_after(value, 3)))
             .toEqual([1, 3, undefined, undefined, undefined, undefined, undefined, undefined]);
+    });
+
+    it('reads the colors of a page: light if not chosen', () => {
+        expect(['dark', 'reader', 'light', undefined, 'x', 1].map(decode_page_colors))
+            .toEqual(['dark', 'reader', 'light', 'light', 'light', 'light']);
     });
 
     it('a panel after a removed ingredient goes after the previous one', () => {

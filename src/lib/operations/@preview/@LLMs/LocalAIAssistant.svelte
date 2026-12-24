@@ -510,7 +510,7 @@
 </style>
 
 <Operation {id} {operation} {options} {index} {default_extra_options} {add_to_recipe} {keybinding}>
-    <div class="p-3 border-0 rounded-3 bg-white shadow-sm" style="border: 1px solid #e2e8f0 !important; overflow: visible;">
+    <div data-theme="chef" class="paper p-3 border-0 rounded-3 bg-white shadow-sm" style="border: 1px solid #e2e8f0 !important; overflow: visible;">
         <div class="mb-3 p-2 bg-light border rounded-pill d-flex justify-content-between align-items-center px-3">
             <div class="d-flex align-items-center gap-2">
                 <div class="rounded-circle {($kitchenState.activeModel && $kitchenState.activeModel === options.model) ? 'bg-success' : 'bg-secondary'}" style="width: 8px; height: 8px; box-shadow: 0 0 5px {($kitchenState.activeModel && $kitchenState.activeModel === options.model) ? '#198754' : '#6c757d'}"></div>

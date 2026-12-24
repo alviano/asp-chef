@@ -14,6 +14,7 @@
     import {Recipe} from "$lib/recipe";
     import {settings, ui} from "$lib/state.svelte";
     import {recipe} from "$lib/stores";
+    import {is_dark, toggle_dark} from "$lib/theme.svelte";
     import {Button, Icon, Menu} from "$lib/ui";
     import type {MenuEntry, MenuGroup} from "$lib/ui/Menu.svelte";
     import {Utils} from "$lib/utils";
@@ -212,6 +213,8 @@
             {label: 'Ingredient details', key: 'D', checked: ui.show_ingredient_details, onclick: shortcuts.D,
                 help: 'You may want to hide details when ordering your recipe. It also runs the recipe again.'},
             {label: 'Title bars', key: 'B', checked: ui.show_ingredient_headers, onclick: shortcuts.B, help: title_bars_help},
+            {label: 'Dark colors', checked: is_dark(), onclick: toggle_dark, testid: 'RecipePanel-dark',
+                help: 'Of the editor, in this browser. As your system, until you change them here.'},
             {label: 'Inline help', key: 'H', checked: ui.show_help, onclick: shortcuts.H,
                 help: 'Explanations like this one, on operations and main controls.'},
         ]},

@@ -20,6 +20,7 @@ const recipe = [
     { id: '3', operation: '@preview/@LLMs/Local AI Assistant', options: common },
 ];
 
+for (const colorScheme of ['light', 'dark'] as const) {
 for (const [name, path] of Object.entries({
     'home page': `/#${compress({ version: 1, input: ['a.'], recipe })}%21`,
     'tour': '/?tour',
@@ -29,7 +30,8 @@ for (const [name, path] of Object.entries({
     'privacy policy': '/privacy-policy',
     'documentation': '/docs',
 })) {
-    test(`Accessibility of the ${name}`, async ({ page }) => {
+    test(`Accessibility of the ${name}${colorScheme === 'dark' ? ' (dark)' : ''}`, async ({ page }) => {
+        await page.emulateMedia({ colorScheme });
         await page.goto(path);
         if (name === 'home page') {
             await expect(page.getByTestId('SearchModels-rules')).toBeVisible({ timeout: 15000 });
@@ -67,4 +69,5 @@ for (const [name, path] of Object.entries({
         });
         expect(problems).toEqual([]);
     });
+}
 }

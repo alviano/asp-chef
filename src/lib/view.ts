@@ -3,6 +3,9 @@
 /** Where Input and Output are: in the column at the side, in the recipe (Input before it, Output after it), or nowhere. */
 export type Place = 'side' | 'recipe' | 'hidden';
 
+/** The colors of a page: chosen by the author, or as the system of the reader. */
+export type PageColors = 'light' | 'dark' | 'reader';
+
 export interface View {
     input_place: Place;
     output_place: Place;
@@ -11,6 +14,7 @@ export interface View {
     readonly_ingredients: boolean;
     show_ingredient_details: boolean;
     show_help: boolean;
+    page_colors: PageColors;
 }
 
 /** What readers see of a recipe shared as a page: the results, no bars and no editing. */
@@ -25,6 +29,11 @@ export const PAGE = {
 /** Recipes shared before 2.0 without title bars and without editing are pages, too. */
 export function is_page(view: Pick<View, 'show_ingredient_headers' | 'readonly_ingredients'>): boolean {
     return !view.show_ingredient_headers && view.readonly_ingredients;
+}
+
+/** The colors in the JSON of a recipe: light if not there (as before they could be chosen) or not valid. */
+export function decode_page_colors(value: unknown): PageColors {
+    return value === 'dark' || value === 'reader' ? value : 'light';
 }
 
 /** The places in the JSON of a recipe. `show_io_panel` is enough (as before 2.0) if both are at the side or hidden. */

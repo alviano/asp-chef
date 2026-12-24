@@ -87,7 +87,8 @@ export const asp_parser = {
     },
 };
 
-const colors = HighlightStyle.define([
+/** The colors of the theme, for the languages of all editors. */
+export const code_colors = syntaxHighlighting(HighlightStyle.define([
     {tag: tags.lineComment, color: 'var(--color-secondary)', fontStyle: 'italic'},
     {tag: tags.string, color: 'var(--color-link)'},
     {tag: tags.number, color: 'var(--color-warning)'},
@@ -95,7 +96,12 @@ const colors = HighlightStyle.define([
     {tag: tags.variableName, color: 'var(--color-variable)'},
     {tag: tags.function(tags.variableName), color: 'var(--color-info)'},
     {tag: tags.contentSeparator, color: 'var(--color-secondary)'},
-]);
+    {tag: [tags.blockComment, tags.meta], color: 'var(--color-secondary)'},
+    {tag: [tags.bool, tags.null, tags.atom, tags.typeName], color: 'var(--color-warning)'},
+    {tag: [tags.propertyName, tags.attributeName], color: 'var(--color-variable)'},
+    {tag: [tags.tagName, tags.heading], color: 'var(--color-info)'},
+    {tag: [tags.link, tags.url, tags.regexp], color: 'var(--color-link)'},
+]));
 
 const separator_line = Decoration.line({class: 'cm-models-separator'});
 
@@ -127,4 +133,4 @@ const separator_lines = ViewPlugin.fromClass(class {
     }
 }, {decorations: plugin => plugin.decorations});
 
-export const asp: Extension = [StreamLanguage.define(asp_parser), syntaxHighlighting(colors), separator_lines];
+export const asp: Extension = [StreamLanguage.define(asp_parser), code_colors, separator_lines];
