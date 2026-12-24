@@ -41,6 +41,7 @@ export const settings = $state({
     privacy_policy: stored('privacy-policy') ?? '',
     // 'done' when the welcome was answered; not a first visit for who accepted the privacy policy before the tour existed
     tour: stored('tour') ?? (stored('privacy-policy') ? 'done' : ''),
+    new_version: stored('new-version') ?? '',     // 'done' when the offer to try version 2 was answered
     operations_panel_width: stored_int_in_range('operations-panel-width', consts.OPERATIONS_PANEL_MIN_VALUE, consts.OPERATIONS_PANEL_MAX_VALUE, consts.OPERATIONS_PANEL_DEFAULT_VALUE),
     io_panel_width: stored_int_in_range('io-panel-width', consts.IO_PANEL_MIN_VALUE, consts.IO_PANEL_MAX_VALUE, consts.IO_PANEL_DEFAULT_VALUE),
     input_height: stored_int_in_range('input-height', consts.INPUT_HEIGHT_MIN_VALUE, consts.INPUT_HEIGHT_MAX_VALUE, consts.INPUT_HEIGHT_DEFAULT_VALUE),
@@ -62,6 +63,7 @@ type Setting = keyof typeof settings;
 const STORAGE: Record<Setting, [string, 'string' | 'json', boolean]> = {
     privacy_policy: ['privacy-policy', 'string', false],
     tour: ['tour', 'string', true],
+    new_version: ['new-version', 'string', false],
     operations_panel_width: ['operations-panel-width', 'string', false],
     io_panel_width: ['io-panel-width', 'string', false],
     input_height: ['input-height', 'string', false],

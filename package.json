@@ -1,6 +1,6 @@
 {
     "name": "asp-chef",
-    "version": "1.28.4",
+    "version": "1.29.0",
     "private": true,
     "scripts": {
         "dev": "vite dev --port 5188",

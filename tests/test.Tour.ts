@@ -1,5 +1,5 @@
 import {expect, test} from '@playwright/test';
-import {compress} from 'dumbo-svelte/compress';
+import {compress, uncompress} from 'dumbo-svelte/compress';
 
 /*
  * The welcome of the first visit, and the guided tour.
@@ -98,5 +98,31 @@ test.describe("Tour", () => {
         await tab.keyboard.press('Escape');
         await expect(tab.getByTestId('Tour')).toBeHidden();
         await expect(page.getByTestId('Tour')).toBeHidden();
+    });
+
+    test("version 2 is offered to who comes back, until they answer", async ({ page }) => {
+        await open(page);
+        await accept_privacy_policy(page);
+        await page.getByRole('button', { name: 'No, thanks' }).click();
+        await expect(page.getByTestId('TryNewVersion')).toHaveCount(0);     // one offer is enough for the first visit
+        await page.reload();
+        await page.getByTestId('TryNewVersion').getByRole('button', { name: 'Not now' }).click();
+        await expect(page.getByTestId('TryNewVersion')).toHaveCount(0);
+        await page.reload();
+        await expect(page.getByTestId('OperationsPanel-list')).toBeVisible({ timeout: 15000 });
+        await expect(page.getByTestId('TryNewVersion')).toHaveCount(0);
+    });
+
+    test("a copy of the recipe opens in version 2", async ({ page, context }) => {
+        await context.route('**/v2/**', route => route.fulfill({ contentType: 'text/html', body: 'version 2' }));
+        await open(page, `/#${compress({version: 1, input: ['a.'], recipe: [{id: '1', operation: 'Nop', options: {apply: true, show: true}}]})}%21`);
+        await accept_privacy_policy(page);
+        const opened = context.waitForEvent('page');
+        await page.getByTestId('RecipePanel-new-version').click();
+        const url = new URL((await opened).url());
+        expect(url.pathname).toBe('/v2/');
+        const recipe = uncompress(url.hash.slice(1).replace(/%21$/, '')) as {version: number, input: unknown, recipe: {operation: string}[]};
+        expect(recipe.version).toBe(2);
+        expect(recipe.recipe.map(({ operation }) => operation)).toEqual(['Nop']);
     });
 });
