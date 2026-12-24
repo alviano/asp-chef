@@ -10,6 +10,7 @@
     import {settings, ui} from "$lib/state.svelte";
     import InterceptorWire from "$lib/InterceptorWire.svelte";
     import {interceptor_index} from "$lib/insertion";
+    import StopPill from "$lib/StopPill.svelte";
     import TopBar from "$lib/TopBar.svelte";
     import RecipePanel from "$lib/RecipePanel.svelte";
     import Tour from "$lib/Tour.svelte";
@@ -23,6 +24,8 @@
     import {consts} from "$lib/consts";
 
     let output_value = $state.raw([]);  // models: replaced as a whole, no need to proxy every atom
+
+    const stop_index = $derived($recipe.findIndex(ingredient => ingredient.options.stop));
 
     let process_timeout = $state(null);
     let processing = $state(false);
@@ -285,6 +288,9 @@
     </div>
     {#if show_operations && ui.show_ingredient_headers && !ui.readonly_ingredients && interceptor_index($recipe) !== -1}
         <InterceptorWire index={interceptor_index($recipe)} />
+    {/if}
+    {#if ui.show_ingredient_headers && stop_index !== -1}
+        <StopPill index={stop_index} />
     {/if}
     {#if ui.tour && settings.privacy_policy}
         <Tour onclose={() => { ui.tour = false; settings.tour = 'done'; }} />

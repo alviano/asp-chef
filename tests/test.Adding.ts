@@ -105,6 +105,31 @@ test.describe("Adding ingredients", () => {
         await expect.poll(async () => Math.max(...await end_of())).toBeLessThan(3);
     });
 
+    test("where the recipe stops is reported when it is out of view, at the top or at the bottom", async ({ page }) => {
+        const fillers = [4, 5, 6, 7, 8].map(id => search(`${id}`, ''));
+        const interceptor = { id: 'x', operation: 'Interceptor', options: common };
+        await page.setViewportSize({ width: 900, height: 700 });
+        await open(page, { recipe: [...recipe, ...fillers, search('9', '', { stop: true }), interceptor, search('10', '', { stop: true }), ...fillers.map(({ options }, i) => search(`${20 + i}`, '', options))] });
+        const line = page.getByTestId('RecipePanel-stop').first();
+        const go = page.getByTestId('RecipePanel-stop-go');
+        await expect(go).toHaveText('Recipe stops at #9');      // the first one
+
+        // not over the button of the interceptor
+        const box = await go.boundingBox(), other = await page.getByTestId('Interceptor-go').boundingBox();
+        expect(box.y + box.height).toBeLessThanOrEqual(other.y);
+        expect(box.y).toBeGreaterThan(350);
+
+        await go.click();
+        await expect(line).toBeInViewport();
+        await expect(go).toHaveCount(0);
+
+        await page.locator('#recipe_ingredients > *').last().scrollIntoViewIfNeeded();
+        await expect(go).toBeVisible();
+        expect((await go.boundingBox()).y).toBeLessThan(200);
+        await go.click();
+        await expect(line).toBeInViewport();
+    });
+
     test("in a page the interceptor is not shown", async ({ page }) => {
         await open(page, { recipe: [recipe[0], { id: 'x', operation: 'Interceptor', options: common }], show_ingredient_headers: false });
         await expect(page.getByTestId('SearchModels-models').first()).toBeVisible({ timeout: 15000 });
