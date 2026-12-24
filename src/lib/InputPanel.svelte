@@ -11,7 +11,7 @@
     import {Recipe} from "$lib/recipe";
 
     // named input_value here: Popover content below is a snippet named `value`
-    let { value: input_value = $bindable() } = $props();
+    let { value: input_value = $bindable(), plain = false } = $props();  // plain: in a page, only the editor
 
     let editor = $state();
 
@@ -43,7 +43,8 @@
     });
 </script>
 
-<Card class="p-0" data-testid="InputPanel">
+<Card class={['p-0', plain && 'plain-io']} data-testid="InputPanel">
+    {#if !plain}
     <CardHeader>
         <CardTitle>
             Input
@@ -58,6 +59,7 @@
             </span>
         </CardTitle>
     </CardHeader>
+    {/if}
     <CardBody class="p-0">
         <Popover block placement="left" title="Input panel">
             {#snippet value()}
@@ -68,7 +70,7 @@
             {/snippet}
             <div data-testid="InputPanel-textarea">
                 <CodeMirror label="Input" bind:this={editor} bind:value={input_value}
-                            placeholder={`One or more models separated by ${consts.SYMBOLS.MODELS_SEPARATOR}\n\nDON'T KNOW HOW TO USE ASP CHEF?!?\nHave a look at our tutorials and examples at\n    ${consts.DOMAIN}/s/`}
+                            placeholder={plain ? 'Input' : `One or more models separated by ${consts.SYMBOLS.MODELS_SEPARATOR}\n\nDON'T KNOW HOW TO USE ASP CHEF?!?\nHave a look at our tutorials and examples at\n    ${consts.DOMAIN}/s/`}
                             lineWrapping={true}
                 />
                 <pre class="d-test">{input_value}</pre>

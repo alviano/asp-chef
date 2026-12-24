@@ -10,6 +10,7 @@
     import {settings, ui} from "$lib/state.svelte";
     import InterceptorWire from "$lib/InterceptorWire.svelte";
     import {interceptor_index} from "$lib/insertion";
+    import {is_page} from "$lib/view";
     import StopPill from "$lib/StopPill.svelte";
     import TopBar from "$lib/TopBar.svelte";
     import RecipePanel from "$lib/RecipePanel.svelte";
@@ -41,7 +42,8 @@
             decode_output,
             show_help: ui.show_help,
             show_operations: show_operations,
-            show_io_panel: show_io_panel,
+            input_place: ui.input_place,
+            output_place: ui.output_place,
             show_ingredient_details: ui.show_ingredient_details,
             readonly_ingredients: ui.readonly_ingredients,
             show_ingredient_headers: ui.show_ingredient_headers,
@@ -103,10 +105,18 @@
     }
 
     let recipe_unsubscribe = null;
-    let input_panel_div = $state();
-    let output_panel_div = $state();
     let show_operations = $state(true);
-    let show_io_panel = $state(true);
+    const show_io_panel = $derived(ui.input_place === 'side' || ui.output_place === 'side');
+    const page_view = $derived(is_page(ui));    // what readers see: no bars, no list of operations
+
+    /** Moves what is at the side out of it or, if nothing is there, what is hidden back to it. */
+    function toggle_io_panel() {
+        /** @type {import('$lib/view').Place[]} */
+        const [from, to] = show_io_panel ? ['side', 'hidden'] : ['hidden', 'side'];
+        ui.input_place = ui.input_place === from ? to : ui.input_place;
+        ui.output_place = ui.output_place === from ? to : ui.output_place;
+    }
+
 
     const keydown_uuid = uuidv4();
 
@@ -124,7 +134,7 @@
         untrack(() => delayed_process(...args));
     });
     $effect.pre(() => {
-        track(ui.recipe_name, ui.show_help, show_operations, show_io_panel);
+        track(ui.recipe_name, ui.show_help, show_operations, ui.input_place, ui.output_place);
         track(ui.show_ingredient_details, ui.readonly_ingredients, ui.show_ingredient_headers, ui.pause_baking);
         const args = [ui.recipe_input, ui.encode_input, ui.decode_output];
         untrack(() => update_url(...args));
@@ -153,7 +163,8 @@
                 Recipe.set_decode_output(data.decode_output);
                 ui.show_help = data.show_help;
                 show_operations = data.show_operations;
-                show_io_panel = data.show_io_panel;
+                ui.input_place = data.input_place;
+                ui.output_place = data.output_place;
                 ui.show_ingredient_details = data.show_ingredient_details;
                 ui.readonly_ingredients = data.readonly_ingredients;
                 ui.show_ingredient_headers = data.show_ingredient_headers;
@@ -167,7 +178,7 @@
     $effect.pre(() => {
         if (ui.tour) {
             show_operations = true;
-            show_io_panel = true;
+            ui.input_place = ui.output_place = 'side';
         }
     });
 
@@ -184,7 +195,7 @@
                 Utils.snackbar(show_operations ? "Operations panel shown..." : "Operations panel hidden...");
                 return true;
             } else if (event.key === 'ArrowRight') {
-                show_io_panel = !show_io_panel;
+                toggle_io_panel();
                 Utils.snackbar(show_io_panel ? "I/O panel shown..." : "I/O panel hidden...");
                 return true;
             } else if (event.key === 'PageDown') {
@@ -252,6 +263,13 @@
 
 </script>
 
+{#snippet input_panel()}
+    <InputPanel bind:value={ui.recipe_input} plain={page_view && ui.input_place === 'recipe'} />
+{/snippet}
+{#snippet output_panel()}
+    <OutputPanel value={output_value} change_input={(value) => ui.recipe_input = value} plain={page_view && ui.output_place === 'recipe'} />
+{/snippet}
+
 {#await loading}
     <Alert color="info">
         <h5 class="alert-heading">ASP Chef is loading!</h5>
@@ -262,26 +280,31 @@
         <code>Operation {file} ready!</code><br />
     {/each}
 {:then _}
-    <div class="app-page">
+    <div class={['app-page', page_view && 'app-page-view']}>
     <TopBar activity={processing ? 'baking' : process_timeout !== null ? 'waiting' : 'ready'} {reload_recipe} {rerun_recipe}
-            bind:show_operations bind:show_io_panel />
+            {page_view} {show_io_panel} {toggle_io_panel} bind:show_operations />
     <Row class="app-columns m-0">
-        {#if show_operations}
+        {#if show_operations && !page_view}
             <Col class="p-0 app-column operations-column" style="min-width: {settings.operations_panel_width}%; max-width: {settings.operations_panel_width}%; overflow-x: hidden; overflow-y: scroll;">
                 <Operations />
             </Col>
         {/if}
         <Col id="recipe_panel_column" class={['p-0 app-column', !ui.show_ingredient_headers && 'recipe-page']} style="overflow-x: hidden; overflow-y: scroll;">
-            <RecipePanel />
+            <RecipePanel before={ui.input_place === 'recipe' ? input_panel : undefined} after={ui.output_place === 'recipe' ? output_panel : undefined} />
         </Col>
         {#if show_io_panel}
+            {const both = $derived(ui.input_place === ui.output_place)}
             <Col class="p-0 app-column io-column" style="min-width: {settings.io_panel_width}%; max-width: {settings.io_panel_width}%; overflow: hidden;">
-                <div bind:this={input_panel_div} style="height: {settings.input_height}%; overflow-x: hidden; overflow-y: scroll;">
-                    <InputPanel bind:value={ui.recipe_input} />
-                </div>
-                <div bind:this={output_panel_div} class="output-place" style="height: {100 - settings.input_height}%; padding-bottom: 1em; overflow-x: hidden; overflow-y: scroll;">
-                    <OutputPanel value={output_value} change_input={(value) => ui.recipe_input = value} />
-                </div>
+                {#if ui.input_place === 'side'}
+                    <div style="height: {both ? settings.input_height : 100}%; overflow-x: hidden; overflow-y: scroll;">
+                        {@render input_panel()}
+                    </div>
+                {/if}
+                {#if ui.output_place === 'side'}
+                    <div class={[both && 'output-place']} style="height: {both ? 100 - settings.input_height : 100}%; padding-bottom: 1em; overflow-x: hidden; overflow-y: scroll;">
+                        {@render output_panel()}
+                    </div>
+                {/if}
             </Col>
         {/if}
     </Row>

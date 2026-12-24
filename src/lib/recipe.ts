@@ -1,4 +1,5 @@
 import {INTERCEPTOR} from "$lib/insertion";
+import {decode_places, encode_places, type Place, type View} from "$lib/view";
 import {get} from "svelte/store";
 import {type Component, tick} from "svelte";
 import {Utils} from "$lib/utils";
@@ -485,13 +486,15 @@ export class Recipe {
         };
     }
 
-    static serialize(input: string, {
+    /** The recipe as in the part of a link after `#`. */
+    private static encode(input: string, {
         name = '',
         encode_input = false,
         decode_output = false,
         show_help = true,
         show_operations = true,
-        show_io_panel = true,
+        input_place = 'side' as Place,
+        output_place = 'side' as Place,
         show_ingredient_details = true,
         readonly_ingredients = false,
         show_ingredient_headers = true,
@@ -504,15 +507,32 @@ export class Recipe {
             decode_output,
             show_help,
             show_operations,
-            show_io_panel,
+            ...encode_places(input_place, output_place),
             show_ingredient_details,
             readonly_ingredients,
             show_ingredient_headers,
             pause_baking,
             recipe: this.recipe,
         };
-        this.last_serialization = encode_recipe_json(json).slice(0, -1) + '%21';
+        return encode_recipe_json(json).slice(0, -1) + '%21';
+    }
+
+    static serialize(...args: Parameters<typeof this.encode>) {
+        this.last_serialization = this.encode(...args);
         return this.last_serialization;
+    }
+
+    /** A link to the recipe shown in another way: the current link (and what the user sees) does not change. */
+    static link_with_view(view: Partial<View>) {
+        const res = new URL(location.toString());
+        res.hash = this.encode(ui.recipe_input, {
+            name: ui.recipe_name,
+            encode_input: ui.encode_input,
+            decode_output: ui.decode_output,
+            pause_baking: ui.pause_baking,
+            ...view,
+        });
+        return res.toString();
     }
 
     static deserialize(serialized_data: string) {
@@ -534,7 +554,7 @@ export class Recipe {
             decode_output: Boolean(json.decode_output),
             show_help: json.show_help !== false,
             show_operations: json.show_operations !== false,
-            show_io_panel: json.show_io_panel !== false,
+            ...decode_places(json),
             show_ingredient_details: json.show_ingredient_details !== false,
             readonly_ingredients: Boolean(json.readonly_ingredients),
             show_ingredient_headers: json.show_ingredient_headers !== false,

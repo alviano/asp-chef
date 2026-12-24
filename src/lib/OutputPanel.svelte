@@ -10,7 +10,7 @@
     import {Recipe} from "$lib/recipe";
 
 
-    let { value = [], change_input = (_input) => {} } = $props();
+    let { value = [], change_input = (_input) => {}, plain = false } = $props();
 
     let text_value = $derived(!ui.decode_output ? Utils.flatten_output(value) : value.map(model =>
         model.length === 0 ? 'EMPTY MODEL' :
@@ -19,7 +19,8 @@
     let errors = $derived(ui.errors_at_index.map((value, index) => value ? `#${index + 1}. ${value}` : value).filter(value => value));
 </script>
 
-<Card class="p-0" data-testid="OutputPanel">
+<Card class={['p-0', plain && 'plain-io']} data-testid="OutputPanel">
+    {#if !plain}
     <CardHeader>
         <CardTitle>
             Output
@@ -49,8 +50,9 @@
             </span>
         </CardTitle>
     </CardHeader>
+    {/if}
     <CardBody class="p-0">
-        <AutoHideBadge color="warning">readonly</AutoHideBadge>
+        {#if !plain}<AutoHideBadge color="warning">readonly</AutoHideBadge>{/if}
         <div data-testid="OutputPanel-textarea">
             <CodeMirror label="Output" bind:value={text_value} readonly placeholder="NO MODELS" lineWrapping={true} />
             <pre class="d-test">{text_value}</pre>

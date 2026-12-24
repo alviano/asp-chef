@@ -8,31 +8,36 @@
     import Palette from "$lib/Palette.svelte";
     import Popover from "$lib/Popover.svelte";
     import SafelyLoadRecipeModal from "$lib/SafelyLoadRecipeModal.svelte";
+    import ShareModal from "$lib/ShareModal.svelte";
     import {Recipe} from "$lib/recipe";
     import {settings, ui} from "$lib/state.svelte";
     import {recipe} from "$lib/stores";
     import {Button, Icon, Menu} from "$lib/ui";
-    import type {MenuGroup} from "$lib/ui/Menu.svelte";
+    import type {MenuEntry, MenuGroup} from "$lib/ui/Menu.svelte";
     import {Utils} from "$lib/utils";
     import {keydown} from "dumbo-svelte";
-    import {onDestroy, onMount} from "svelte";
+    import {onDestroy, onMount, tick} from "svelte";
     import {v4 as uuidv4} from "uuid";
 
     interface Props {
         /** What the recipe is doing: waiting for the user to stop typing, running, or nothing. */
         activity: 'waiting' | 'baking' | 'ready';
         show_operations: boolean;
-        show_io_panel: boolean;
+        show_io_panel: boolean;     // Input or Output are at the side
+        toggle_io_panel: () => void;
+        /** The recipe is shown as a page: only a small menu, on the recipe. */
+        page_view: boolean;
         reload_recipe: () => void;
         rerun_recipe: () => void;
     }
 
-    let {activity, show_operations = $bindable(), show_io_panel = $bindable(), reload_recipe, rerun_recipe}: Props = $props();
+    let {activity, show_operations = $bindable(), show_io_panel, toggle_io_panel, page_view, reload_recipe, rerun_recipe}: Props = $props();
 
     let set_options = $state(false);
     let safely_open_recipe = $state(false);
     let hidden_headers = $state(false);
     let about = $state(false);
+    let share = $state(false);
 
     // the ingredients with errors, by index
     const errors = $derived(ui.errors_at_index.flatMap((error, index) => error ? [index] : []));
@@ -52,17 +57,17 @@
         snackbar("Recipe reloaded!");
     }
 
-    async function copy_to_clipboard() {
-        await navigator.clipboard.writeText(Recipe.as_url());
+    async function copy_link(url: string) {
+        await navigator.clipboard.writeText(url);
         snackbar("URL ready to be pasted!");
     }
 
-    async function copy_short_url() {
+    function copy_short_link(long_url: string) {
         Utils.confirm({
             message: `The recipe contains no sensitive information and I want to create a short URL (path ${settings.github_path}) for it.`,
             onconfirm: async () => {
                 try {
-                    const url = await Recipe.shorten_link(Recipe.as_url().replace("http://localhost:5188", "https://asp-chef.alviano.net"));
+                    const url = await Recipe.shorten_link(long_url.replace("http://localhost:5188", "https://asp-chef.alviano.net"));
                     await navigator.clipboard.writeText(url);
                     snackbar("Short URL ready to be pasted!");
                 } catch (error) {
@@ -76,6 +81,42 @@
         ui.readonly_ingredients = !ui.readonly_ingredients;
         rerun_recipe();
     }
+
+    /** From a page to the editor, with all its panels. */
+    function edit_page() {
+        ui.readonly_ingredients = false;
+        ui.show_ingredient_headers = true;
+        ui.show_help = true;
+        show_operations = true;
+        if (!show_io_panel) {
+            toggle_io_panel();
+        }
+        rerun_recipe();
+    }
+
+    /** The small menu of a page is in the recipe, and scrolls with it. */
+    function in_recipe(node: HTMLElement) {
+        tick().then(() => document.getElementById('recipe_panel_column')?.prepend(node));
+        return () => node.remove();
+    }
+
+    // It must not cover a control (e.g., the last button of a slider): then it has its own row, above the recipe. The
+    // ingredients are loaded and shown little by little: it is checked a few times after the recipe ran.
+    let page_bar: HTMLElement | undefined = $state();
+    let own_row = $state(false);
+    function check_page_bar() {
+        const menu = page_bar?.getBoundingClientRect();
+        const column = document.getElementById('recipe_panel_column');
+        own_row ||= menu !== undefined && [...column.querySelectorAll('.recipe-panel :is(button, a, input, select, .cm-editor)')]
+            .map(control => control.getBoundingClientRect())
+            .some(rect => rect.width > 0 && rect.left < menu.right && rect.right > menu.left && rect.top < menu.bottom && rect.bottom > menu.top);
+    }
+    $effect(() => {
+        if (page_view && activity === 'ready') {
+            const timeouts = [50, 500, 2000].map(delay => setTimeout(check_page_bar, delay));
+            return () => timeouts.forEach(clearTimeout);
+        }
+    });
 
     function toggle_show_details() {
         ui.show_ingredient_details = !ui.show_ingredient_details;
@@ -116,10 +157,10 @@
 
     const shortcuts: Record<string, () => void> = {
         D: toggle_show_details,
-        C: copy_to_clipboard,
+        C: () => copy_link(Recipe.as_url()),
         P: toggle_pause_baking,
         H: () => { ui.show_help = !ui.show_help; },
-        E: toggle_readonly_ingredients,
+        E: () => { if (page_view) { edit_page(); } else { toggle_readonly_ingredients(); } },
         B: () => { ui.show_ingredient_headers = !ui.show_ingredient_headers; },
         O: () => { set_options = true; },
         S: () => { safely_open_recipe = true; },
@@ -127,21 +168,34 @@
     };
 
     const FIND = 'Find an operation or a command';
-    const share_menu: MenuGroup[] = $derived([{entries: [
-        {label: 'Copy link', icon: 'clipboard-plus', key: 'C', onclick: shortcuts.C, help: copy_link_help},
-        {label: 'Copy short link', icon: 'arrows-angle-contract', onclick: copy_short_url, help: short_link_help},
-    ]}]);
+    const about_entry: MenuEntry = {label: 'What is ASP Chef?', icon: 'question-circle', onclick: () => { about = true; }};
+    const reload_entry: MenuEntry = $derived({label: 'Reload recipe', icon: 'arrow-repeat', key: 'R', onclick: shortcuts.R, help: reload_help});
+
+    // the menu of a page: all that readers see of the app
+    const page_menu: MenuGroup[] = $derived([
+        {entries: [
+            {label: 'Edit this recipe', icon: 'sliders', key: 'E', onclick: edit_page, testid: 'Page-edit'},
+            {label: 'Copy link', icon: 'clipboard-plus', key: 'C', onclick: shortcuts.C},
+            {...reload_entry, help: undefined},
+        ]},
+        {entries: [about_entry]},
+    ]);
+
+    const share_commands: MenuGroup = $derived({entries: [
+        {label: 'Share', icon: 'box-arrow-up', onclick: () => { share = true; }},
+        {label: 'Copy link', icon: 'clipboard-plus', key: 'C', onclick: shortcuts.C},
+    ]});
 
     const recipe_menu: MenuGroup[] = $derived([
         {entries: [
             {label: 'Open a link safely', icon: 'envelope-open', key: 'S', onclick: shortcuts.S,
                 help: 'Load a recipe from a link without baking it.'},
-            {label: 'Reload recipe', icon: 'arrow-repeat', key: 'R', onclick: shortcuts.R, help: reload_help},
+            reload_entry,
             {label: FIND, icon: 'search', onclick: () => { ui.palette = {}; }},
         ]},
         {title: 'Show', entries: [
             {label: 'Operations', key: 'ArrowLeft', checked: show_operations, onclick: () => { show_operations = !show_operations; }},
-            {label: 'Input and output', key: 'ArrowRight', checked: show_io_panel, onclick: () => { show_io_panel = !show_io_panel; }},
+            {label: 'Input and output', key: 'ArrowRight', checked: show_io_panel, onclick: toggle_io_panel},
             {label: 'Ingredient details', key: 'D', checked: ui.show_ingredient_details, onclick: shortcuts.D,
                 help: 'You may want to hide details when ordering your recipe. It also runs the recipe again.'},
             {label: 'Title bars', key: 'B', checked: ui.show_ingredient_headers, onclick: shortcuts.B, help: title_bars_help},
@@ -163,7 +217,7 @@
             {label: 'Take the tour', icon: 'signpost-split', href: `${resolve('/')}?tour`,
                 help: 'Cook a small recipe, step by step (in a new tab).'},
             {label: 'Examples and tutorials', icon: 'book', href: '/s'},
-            {label: 'What is ASP Chef?', icon: 'question-circle', onclick: () => { about = true; }},
+            about_entry,
         ]},
         {entries: [
             {label: 'Remove all ingredients', icon: 'trash', danger: true, onclick: remove_all},
@@ -185,15 +239,6 @@
     });
 </script>
 
-{#snippet copy_link_help()}
-    <p>The link contains the whole recipe.</p>
-    <p>It also runs in a terminal, with Node: <code>npx asp-chef '&lt;recipe URL&gt;'</code></p>
-{/snippet}
-{#snippet short_link_help()}
-    <p>The recipe is saved on GitHub (according to the options), and a short link to it is copied.</p>
-    <p>Note that a GitHub API token with write permission is required (use an ad-hoc repository).</p>
-    <p><strong>Important!</strong> Don't include sensitive data in shortened recipes.</p>
-{/snippet}
 {#snippet reload_help()}
     <p>
         Your browser history keeps track of changes you do to your recipe, but moving back and forth in the history does not
@@ -210,10 +255,39 @@
     <p>It also runs the recipe again.</p>
 {/snippet}
 
+{#snippet state()}
+    <div data-testid="AspChef-baking-bar">
+        <span class="d-test">{activity === 'baking' ? "Baking..." : "Ready!"}</span>
+        {#if ui.pause_baking}
+            <span class="recipe-status status-off"><Icon name="pause-fill" />Paused</span>
+        {:else if activity === 'baking'}
+            <span class="recipe-status status-busy"><Icon name="fire" />Baking...</span>
+        {:else if activity === 'waiting'}
+            <span class="recipe-status status-off status-waiting"><Icon name="hourglass-split" />Heating the oven...</span>
+        {:else if errors.length > 0}
+            <button type="button" class="recipe-status status-error" title="Go to the error" onclick={() => show_ingredient(errors[0])}>
+                <Icon name="exclamation-triangle" />{errors.length === 1 ? '1 error' : `${errors.length} errors, the first`}
+                in #{errors[0] + 1}. {$recipe[errors[0]]?.operation}
+            </button>
+        {:else}
+            <span class="recipe-status status-ready"><Icon name="check-lg" />Ready</span>
+        {/if}
+    </div>
+{/snippet}
+
 <svelte:head>
     <title>{ui.recipe_name ? `${ui.recipe_name} - ASP Chef` : 'ASP Chef'}</title>
 </svelte:head>
 
+{#if page_view}
+    <div class={['page-bar d-print-none', own_row && 'page-bar-row']} data-testid="PageBar" bind:this={page_bar} {@attach in_recipe}>
+        {@render state()}
+        {#if ui.pause_baking}
+            <Button color="primary" onclick={toggle_pause_baking} aria-label="Resume baking"><Icon name="play-fill" /> Run</Button>
+        {/if}
+        <Menu label="Menu of the page" groups={page_menu} data-testid="PageBar-menu"><Icon name="three-dots" /></Menu>
+    </div>
+{:else}
 <header class="top-bar d-print-none" data-testid="TopBar">
     <!-- a new recipe: the page is loaded again also if only the part after # is different -->
     <a class="logo" href={resolve('/')} onclick={() => location.assign(resolve('/'))}>ASP Chef</a>
@@ -229,23 +303,7 @@
     {/if}
 
     <div class="top-bar-end">
-        <div data-testid="AspChef-baking-bar">
-            <span class="d-test">{activity === 'baking' ? "Baking..." : "Ready!"}</span>
-            {#if ui.pause_baking}
-                <span class="recipe-status status-off"><Icon name="pause-fill" />Paused</span>
-            {:else if activity === 'baking'}
-                <span class="recipe-status status-busy"><Icon name="fire" />Baking...</span>
-            {:else if activity === 'waiting'}
-                <span class="recipe-status status-off"><Icon name="hourglass-split" />Heating the oven...</span>
-            {:else if errors.length > 0}
-                <button type="button" class="recipe-status status-error" title="Go to the error" onclick={() => show_ingredient(errors[0])}>
-                    <Icon name="exclamation-triangle" />{errors.length === 1 ? '1 error' : `${errors.length} errors, the first`}
-                    in #{errors[0] + 1}. {$recipe[errors[0]]?.operation}
-                </button>
-            {:else}
-                <span class="recipe-status status-ready"><Icon name="check-lg" />Ready</span>
-            {/if}
-        </div>
+        {@render state()}
         <Popover title={ui.pause_baking ? 'Resume baking' : 'Pause baking'}>
             {#snippet value()}
                 <p>You may want to pause the baking of your recipe if it becomes too expensive.</p>
@@ -256,18 +314,20 @@
                 <Icon name={ui.pause_baking ? 'play-fill' : 'pause-fill'} /><span class="top-bar-text">{ui.pause_baking ? 'Resume' : 'Pause'}</span>
             </Button>
         </Popover>
-        <Menu label="Share the recipe" groups={share_menu} color="primary" data-testid="TopBar-share">
+        <Button color="primary" onclick={() => { share = true; }} aria-label="Share the recipe" data-testid="TopBar-share">
             <Icon name="box-arrow-up" /><span class="top-bar-text">Share</span>
-        </Menu>
+        </Button>
         <Menu label="Recipe menu" groups={recipe_menu} data-testid="TopBar-menu"><Icon name="three-dots" /></Menu>
     </div>
 </header>
+{/if}
 
 <OptionsModal bind:open={set_options} />
 <SafelyLoadRecipeModal bind:open={safely_open_recipe} />
 <HiddenHeadersModal bind:open={hidden_headers} />
 <AboutModal bind:open={about} />
-<Palette commands={[...share_menu, ...recipe_menu].flatMap(group => group.entries).filter(entry => entry.label !== FIND)} />
+<ShareModal bind:open={share} {copy_link} {copy_short_link} />
+<Palette commands={(page_view ? page_menu : [share_commands, ...recipe_menu]).flatMap(group => group.entries).filter(entry => entry.label !== FIND)} />
 
 <style>
     .top-bar {
@@ -357,6 +417,38 @@
         align-items: center;
         gap: 0.5rem;
         margin-left: auto;
+    }
+
+    /* on the top right corner of a page; the state is shown only if there is something to say */
+    .page-bar {
+        position: absolute;
+        top: 0.5rem;
+        right: 1rem;
+        z-index: 6;
+        display: flex;
+        align-items: center;
+        gap: 0.25rem;
+        border-radius: var(--radius-field);
+        background-color: color-mix(in srgb, var(--color-base-100) 85%, transparent);
+    }
+
+    .page-bar-row {
+        position: static;
+        justify-content: flex-end;
+        padding: 0.375rem 1rem 0;
+    }
+
+    .page-bar .status-ready, .page-bar .status-waiting {
+        display: none;
+    }
+
+    .page-bar .status-busy {
+        animation: appear 0s 1s both;   /* not for a moment */
+    }
+
+    @keyframes appear {
+        from { visibility: hidden; }
+        to { visibility: visible; }
     }
 
     .recipe-status {

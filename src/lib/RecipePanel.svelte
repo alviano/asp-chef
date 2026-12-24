@@ -22,6 +22,9 @@
         Recipe.fix_operation(id, index, operation);
     }
 
+    // Input and Output, if they are in the recipe
+    let {before = undefined, after = undefined} = $props();
+
     // Not $state: a deep proxy would give operations proxies of their options, so that edits would not reach the
     // recipe store and options could not be sent to web workers.
     let items = $state.raw([]);
@@ -93,7 +96,8 @@
         {#if items.length === 0 && ui.recipe_input === '' && !settings.tour && settings.privacy_policy && !ui.tour}
             <Welcome />
         {/if}
-        <section id="recipe_ingredients" style="padding-bottom: 20em;" {@attach fromAction(dndzone, () => ({items, dragDisabled, flipDurationMs}))} onconsider={handleDndConsider} onfinalize={handleDndFinalize}>
+        {#if before}<div class="recipe-io">{@render before()}</div>{/if}
+        <section id="recipe_ingredients" style="padding-bottom: {after ? 0 : '20em'};" {@attach fromAction(dndzone, () => ({items, dragDisabled, flipDurationMs}))} onconsider={handleDndConsider} onfinalize={handleDndFinalize}>
             {#each items as item, index (item.id)}
                 <div animate:flip="{{duration: flipDurationMs}}"
                      class={['ingredient-item', ui.show_ingredient_headers && !item.options.hide_header && 'ingredient-place']}>
@@ -150,5 +154,6 @@
                 </div>
             {/each}
         </section>
+        {#if after}<div class="recipe-io recipe-io-end">{@render after()}</div>{/if}
     </CardBody>
 </Card>
