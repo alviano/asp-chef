@@ -3,6 +3,7 @@
     import {Button, Icon, Menu} from "$lib/ui";
     import {recipe} from "$lib/stores";
     import {ui} from "$lib/state.svelte";
+    import IngredientHelp from "$lib/IngredientHelp.svelte";
     import Popover from "$lib/Popover.svelte";
     import {Recipe} from "$lib/recipe";
 
@@ -19,6 +20,16 @@
     const not_run = $derived($recipe.slice(0, index).some(ingredient => ingredient.options.stop));
 
     const add_interceptor = (where: number) => Recipe.add_operation('Interceptor', Recipe.common_default_options(), where);
+
+    // the title bar is dragged from everywhere, but its buttons; on touch screens only from the grip (the rest scrolls)
+    function over(event: PointerEvent) {
+        const target = event.target as Element;
+        ui.drag_disabled = event.pointerType === 'mouse' ? target.closest('.ingredient-actions, button, a') !== null
+            : target.closest('.drag') === null;
+    }
+
+    let help = $state(false);
+    let header: HTMLElement | undefined = $state();
 
     const menu = $derived([
         {entries: [
@@ -52,6 +63,9 @@
             ] : []),
         ]},
         {entries: [
+            {label: `Help of ${operation}`, icon: 'question-circle', testid: 'IngredientHeader-help-entry', onclick: () => { help = true; }},
+        ]},
+        {entries: [
             {label: 'Remove', icon: 'trash', danger: true, testid: 'IngredientHeader-remove', onclick: () => Recipe.remove_operation(index)},
         ]},
     ]);
@@ -61,31 +75,21 @@
     <Menu label="More actions for #{index + 1}. {operation}" title="More actions" groups={menu} size="sm" data-testid="IngredientHeader-menu">
         <Icon name="three-dots" />
     </Menu>
+    <IngredientHelp {operation} anchor={() => header} bind:open={help} />
 {/snippet}
 
-<div class={['ingredient-header', floating && 'ingredient-header-floating']}>
-    <span aria-hidden="true" onmouseenter={() => { ui.drag_disabled = false; }} onmouseleave={() => { ui.drag_disabled = true; }}
-          class="drag" title="Drag to move">
+<div class={['ingredient-header', floating && 'ingredient-header-floating']} role="presentation" bind:this={header}
+     onpointerover={over} onpointerleave={() => { ui.drag_disabled = true; }}>
+    <span aria-hidden="true" class="drag">
         <Icon name="grip-vertical" />
     </span>
-    <Popover title="Ingredient #{index + 1}" class="mw-70">
-        {#snippet value()}
-            <div>
-                {#await Recipe.operation_doc(operation, true)}
-                    <em>Loading documentation...</em>
-                {:then doc}
-                    {@html doc}
-                {/await}
-            </div>
-        {/snippet}
-        <h5 class="ingredient-name">
-            <span role="presentation" onmouseenter={() => { ui.drag_disabled = false; }} onmouseleave={() => { ui.drag_disabled = true; }} class="ingredient-number drag">#{index + 1}.</span>
-            {operation}{options.name ? ": " + options.name : ""}
-            {#if operation.startsWith("@deprecated")}
-                <span title="Deprecated operation! Check the documentation for details."><Icon name="exclamation-triangle" /></span>
-            {/if}
-        </h5>
-    </Popover>
+    <h5 class="ingredient-name">
+        <span class="ingredient-number">#{index + 1}.</span>
+        {operation}{options.name ? ": " + options.name : ""}
+        {#if operation.startsWith("@deprecated")}
+            <span title="Deprecated operation! Check the documentation for details."><Icon name="exclamation-triangle" /></span>
+        {/if}
+    </h5>
     {#if floating}
         <Button size="sm" onclick={() => Recipe.toggle_hide_header_operation(index)}>Show title bar</Button>
         {@render actions()}
@@ -105,6 +109,9 @@
         <span class="ingredient-actions">
             {#if options.apply}
                 <span class="ingredient-hover-actions">
+                    <Button size="sm" title="Help" aria-label="Help of {operation}" aria-expanded={help} onclick={() => { help = !help; }} data-testid="IngredientHeader-help">
+                        <Icon name="question-lg" />
+                    </Button>
                     <Popover title="Skip this ingredient" value="Its input goes to the next ingredient, unchanged.">
                         <Button size="sm" onclick={() => Recipe.toggle_apply_operation(index)} data-testid="IngredientHeader-skip">
                             <Icon name="skip-forward" />
@@ -138,6 +145,17 @@
         padding: 0.25rem 0.5rem 0.25rem 0.625rem;
     }
 
+    @media (hover: hover) {
+        .ingredient-header {
+            cursor: move;
+            user-select: none;
+        }
+
+        .ingredient-actions {
+            cursor: auto;
+        }
+    }
+
     .ingredient-name {
         margin: 0;
         font-size: 0.875rem;
@@ -154,7 +172,7 @@
 
     .drag {
         color: var(--color-secondary);
-        cursor: grab;
+        cursor: move;
     }
 
     .ingredient-tag {

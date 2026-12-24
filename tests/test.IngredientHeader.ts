@@ -1,4 +1,5 @@
 import {expect, test} from '@playwright/test';
+import {compress} from 'dumbo-svelte/compress';
 import {TestRecipe, with_d_test_elements} from "./utils.js";
 
 // the buttons in the header of an ingredient (browser only: they edit the recipe in the page)
@@ -114,6 +115,75 @@ test.describe("Ingredient header", () => {
         await page.keyboard.press('Escape');
         await ingredient(2).getByTestId('IngredientHeader-menu').click();
         await expect(page.getByTestId('IngredientHeader-move-down')).toBeDisabled();
+    });
+
+    test("the help opens on request only, and closes with its button, Escape and a click outside", async () => {
+        const help = page.getByTestId('IngredientHelp');
+        const button = ingredient(2).getByTestId('IngredientHeader-help');
+        await ingredient(2).getByText('#2. Search Models').hover();
+        await page.waitForTimeout(600);     // more than the pause of the popovers
+        await expect(page.locator('.help-popover')).toHaveCount(0);
+        await button.click();
+        await expect(help).toContainText('replaces each model in input');
+        await expect(help).toBeInViewport({ ratio: 1 });
+        await button.click();
+        await expect(help).toHaveCount(0);
+        await button.click();
+        await page.keyboard.press('Escape');
+        await expect(help).toHaveCount(0);
+        await expect(button).toBeFocused();
+        await click(1, 'help-entry');
+        await expect(help).toContainText('Select Predicates');
+        await page.locator('#recipe_panel_column').click({ position: { x: 3, y: 3 } });
+        await expect(help).toHaveCount(0);
+        await button.click();
+        const link = help.getByRole('link', { name: 'Full documentation' });
+        const docs = await page.context().newPage();
+        await docs.goto(await link.evaluate((a: HTMLAnchorElement) => a.href));
+        await expect(docs.getByRole('heading', { name: 'Search Models', exact: true })).toBeVisible({ timeout: 15000 });
+        await docs.close();
+    });
+
+    test("the title bar has the pointer of what can be dragged, not its buttons; it is dragged by the name, too", async () => {
+        const title = ingredient(2).getByText('#2. Search Models');
+        await title.hover();
+        const cursor = (locator) => locator.evaluate(element => getComputedStyle(element).cursor);
+        expect(await cursor(title)).toBe('move');
+        expect(await cursor(ingredient(2).getByTestId('IngredientHeader-menu'))).toBe('pointer');
+        const [first, second] = [await ingredient(1).boundingBox(), await title.boundingBox()];
+        const x = second.x + second.width - 10;
+        await page.mouse.move(x, second.y + second.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(x, second.y - 10, { steps: 5 });
+        await page.mouse.move(x, first.y + 10, { steps: 15 });
+        await page.waitForTimeout(500);
+        await page.mouse.up();
+        await expect_ingredients('Search Models', 'Select Predicates');
+    });
+
+    test("what an ingredient shows is still there after dragging it, also to the same place", async () => {
+        const options = { stop: false, apply: true, show: true, readonly: false, hide_header: false, height: 100 };
+        const doc = { id: 'd', operation: 'Documentation', options: { ...options, filter: '^Nop$' } };
+        await page.goto('about:blank');
+        await page.goto(`/#${compress({ version: 2, input: ['a.'], recipe: [doc, { id: 'n', operation: 'Nop', options }] })}%21`);
+        const shown = page.getByTestId('Operation').getByRole('heading', { name: 'Nop', exact: true });
+        await expect(shown).toBeVisible({ timeout: 15000 });
+        const drag = async (index: number, to_y: (y: number) => Promise<number>) => {
+            const box = await ingredient(index).getByText(`#${index}.`).first().boundingBox();
+            const [x, y] = [box.x + 5, box.y + box.height / 2];
+            await page.mouse.move(x, y);
+            await page.mouse.down();
+            await page.mouse.move(x, await to_y(y), { steps: 15 });
+            await page.waitForTimeout(500);
+            await page.mouse.up();
+            await page.waitForTimeout(1500);     // it goes to its place, and the recipe runs
+        };
+        await drag(1, async y => y + 12);
+        await expect(ingredient(1).getByText('#1. Documentation')).toBeVisible();
+        await expect(shown).toBeVisible();
+        await drag(2, async () => (await ingredient(1).boundingBox()).y + 4);
+        await expect(ingredient(2).getByText('#2. Documentation')).toBeVisible();
+        await expect(shown).toBeVisible();
     });
 
     test("duplicate", async () => {

@@ -324,7 +324,7 @@ test.describe("Adding ingredients", () => {
 
         // not over the button of the interceptor
         const box = await go.boundingBox(), other = await page.getByTestId('Interceptor-go').boundingBox();
-        expect(box.y + box.height).toBeLessThanOrEqual(other.y);
+        expect(box.y >= other.y + other.height || other.y >= box.y + box.height).toBe(true);
         expect(box.y).toBeGreaterThan(350);
 
         await go.click();

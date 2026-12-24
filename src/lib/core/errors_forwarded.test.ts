@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { error_of, parse_atoms, type Model } from './atoms';
+import { expand_mustache_queries } from './mustache';
 import { models, options_of, strings, test_context } from './testing';
 import * as input_union from '$lib/operations/InputUnion.logic';
 import * as merge from '$lib/operations/Merge.logic';
@@ -44,6 +45,15 @@ describe('errors of previous ingredients', () => {
         expect(ctx.programs).toEqual([]);
         const merged = await merge.apply([ERROR], options_of(merge.default_extra_options), ctx);
         expect(error_of(merged[0])).toEqual(ERROR);
+    });
+
+    it('are told by Mustache queries, that would hide them with a syntax error', async () => {
+        const ctx = context();
+        const expand = (part: Model, message: string) => expand_mustache_queries(ctx.clingo, () => {}, part, message, 2, false);
+        await expect(expand([{ str: 'No API key found for this server' }], 'Answer: {{= {a} }}'))
+            .rejects.toThrow('An ingredient above failed: No API key found for this server');
+        expect(ctx.programs).toEqual([]);
+        expect(await expand(ERROR, 'no queries')).toBe('no queries');
     });
 
     it('are removed by Remove Errors, whatever their message', async () => {

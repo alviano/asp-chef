@@ -54,8 +54,7 @@
     {#if !plain}
     <CardHeader>
         <CardTitle>
-            {#if ui.input_place === 'recipe'}<PlaceGrip panel="input" />{/if}
-            Input
+            {#if ui.input_place === 'recipe'}<PlaceGrip panel="input" named />{:else}Input{/if}
             <span class="float-end">
                 <span class="me-3 count">{number_of_models} {number_of_models === 1 ? 'model' : 'models'}</span>
                 <Popover title="Encode input" value="If active, the input is Base64 encoded as a single fact.">

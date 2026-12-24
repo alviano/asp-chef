@@ -14,10 +14,10 @@
 
     const MOVED = [
         ['The buttons above the recipe', 'The menu ··· at the top right. Their keys are the same.'],
-        ['The buttons of an ingredient', 'Its menu ···. Skip and stop appear when the pointer is on the title.'],
+        ['The buttons of an ingredient', 'Its menu ···. Help, skip and stop appear when the pointer is on the ingredient.'],
         ['The options of an ingredient', 'Under “Options”: those you changed are named beside it. Some names are new: Echo is “Keep encoded content”.'],
         ['The height of an ingredient', 'Drag the short line at its bottom.'],
-        ['Input and Output', 'Still at the side; drag them by their title into the recipe, or hide them from their menu.'],
+        ['Input and Output', 'Still at the side. Their menu ··· moves them into the recipe, or hides them.'],
     ];
 </script>
 
