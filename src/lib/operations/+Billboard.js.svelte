@@ -4,6 +4,7 @@
     import {Utils} from "$lib/utils";
     import {Base64} from "js-base64";
     import {onMount} from "svelte";
+    import {view_errors} from "$lib/view_errors";
 
     let {
         part,
@@ -11,6 +12,8 @@
         configuration_atom,
         multistage
     } = $props();
+
+    const report_error = view_errors(() => index);
 
     // the bundle with every type of chart is not an ES module: the development server and the build expose it differently
     const bb = billboard.bb ?? billboard.default?.bb ?? billboard.default;
@@ -38,7 +41,7 @@
                 bindto: chart,
             });
         } catch (err) {
-            Utils.snackbar(`#${index + 1}. Billboard.js: ${err}`);
+            report_error(err);
         }
     });
 </script>

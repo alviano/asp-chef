@@ -33,6 +33,7 @@
     let hidden_headers = $state(false);
 
     function _reload_recipe() {
+        Utils.forget_downloads();   // the user may have changed a file on GitHub
         reload_recipe();
         Utils.snackbar("Recipe reloaded!", { position: "top-left" });
     }
@@ -353,6 +354,7 @@
                                     Moving back and forth in the history does not automatically reload the recipe.
                                     If you don't want to reload the page, you can use this button to reload just the recipe.
                                 </p>
+                                <p>Files on GitHub are downloaded again.</p>
                                 <p>Keybinding: <code>R</code></p>
                             </div>
                         {/snippet}

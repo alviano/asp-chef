@@ -3,6 +3,7 @@
     import {Utils} from "$lib/utils";
     import {Base64} from "js-base64";
     import {onMount} from "svelte";
+    import {view_errors} from "$lib/view_errors";
 
     let {
         part,
@@ -10,6 +11,8 @@
         configuration_atom,
         multistage
     } = $props();
+
+    const report_error = view_errors(() => index);
 
     let chart = $state.raw();
 
@@ -37,7 +40,7 @@
 
             new Graph2d(chart, configuration.items, configuration.groups, configuration.options);
         } catch (err) {
-            Utils.snackbar(`#${index + 1}. @vis.js/Graph2d: ${err}`);
+            report_error(err);
         }
     });
 </script>

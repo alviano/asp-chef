@@ -1,5 +1,5 @@
 import {Option, type OperationContext, type Options} from "$lib/core/operation";
-import {type Model, parse_atoms} from "$lib/core/atoms";
+import {type Model, parse_atoms, error_of} from "$lib/core/atoms";
 
 export const operation = "Project Argument";
 export const default_extra_options = {
@@ -17,6 +17,11 @@ export async function apply(input: Model[], options: Options<typeof default_extr
     ;
     const res = [];
     for (const part of input) {
+        const failure = error_of(part);
+        if (failure) {
+            res.push(failure);
+            continue;
+        }
         try {
             const model = await context.clingo.search_model(part.map(mapper).join('\n'));
             res.push(parse_atoms(model));

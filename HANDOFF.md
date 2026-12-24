@@ -104,8 +104,14 @@ each based on the previous one (the branch names below are gone; the commits are
   `lib/ui/bootstrap.css`) are those of Sandstone, darkened to have contrast 4.5:1 with white and beige. Names for screen readers come
   from the title of `Popover` (icon buttons), the text before an `Input` in its `InputGroup`, and the `label` or the
   placeholder of `CodeMirror`; otherwise give an `aria-label`.
+- An ingredient that fails gives a model with its message, not parsed: ingredients that run clingo pass it along
+  (`error_of` in `core/atoms.ts`), so the output shows the first error. New operations that run clingo should too.
+- Errors in what a component shows (`+Markdown.svelte`, charts...) are reported on the ingredient with `view_errors`.
 - Files on GitHub (short links, ingredient `GitHub`): `fetch_github` in `core/helpers.ts` asks the API first (fresh, but 60
   requests per hour without a token), then raw.githubusercontent.com and jsDelivr if it answers 403 or 429.
+  In the browser, `GitHub`, `List GitHub` and the short links of `Recipe` ingredients keep what they download for 5
+  minutes (`context.remember`, `core/recent.ts`): a change of the input runs them again. `Set HTTP Cache Policy` can ask
+  for fresh files; the button to reload the recipe forgets them.
 - First visit: `Welcome.svelte` in the empty recipe panel (setting `tour`, saved in the browser) starts `Tour.svelte`, which
   cooks a small recipe; `/?tour` starts it in a new tab (icon in the navigation bar). Never with a recipe in the link.
 - Dependabot (`.github/dependabot.yml`) proposes the updates every week; after one of Playwright, the Docker image of

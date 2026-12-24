@@ -33,7 +33,8 @@ If the **URL** option is empty, the input is forwarded unchanged.
 
 GitHub's API enforces rate limits on unauthenticated requests. To avoid hitting them, ASP-chef often uses `cdn.jsdelivr.net` for faster and more reliable access.
 
-You can control how long the fetched content is cached in your browser using the **Set HTTP Cache Policy** operation earlier in your recipe.
+Files are also remembered for 5 minutes, so that changing the input of the recipe does not download them again.
+If you have just changed a file on GitHub, use the button to reload the recipe (keybinding `R`), or add a **Set HTTP Cache Policy** operation with value `reload` earlier in your recipe.
 
 #### Usage Example: Remote Rules
 

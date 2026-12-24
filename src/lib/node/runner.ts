@@ -220,6 +220,7 @@ export async function run_recipe_in_node(data: RecipeData, options: NodeRunnerOp
             clingo,
             config,
             fetch: node_fetch,
+            remember: (_key, load) => load(),     // the recipe runs once
             fetch_github_content: (url, predicate = null, url_is_public = false) =>
                 fetch_github_content({ fetch: node_fetch, github_api_token: config.github_api_token }, url, predicate,
                     url_is_public),

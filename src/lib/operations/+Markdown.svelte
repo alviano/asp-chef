@@ -5,6 +5,7 @@
     import renderMathInElement from 'katex/dist/contrib/auto-render.mjs';
     import 'katex/dist/katex.min.css';
     import QRious from "qrious";
+    import {view_errors} from "$lib/view_errors";
 
     let {
         part,
@@ -12,6 +13,8 @@
         configuration_atom,
         multistage
     } = $props();
+
+    const report_error = view_errors(() => index);
 
     let output_div = $state();
 
@@ -36,7 +39,7 @@
             const expanded_content = await Utils.expand_mustache_queries(part, content, index, multistage);
             output_div.innerHTML = await Utils.render_markdown_async(expanded_content);  // render_markdown sanifies the content
         } catch (err) {
-            Utils.snackbar(`#${index + 1}. Markdown: ${err}`);
+            report_error(err);
         }
         await tick();
         renderMathInElement(output_div, {

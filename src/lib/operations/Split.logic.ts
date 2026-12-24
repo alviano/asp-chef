@@ -1,5 +1,5 @@
 import {Option, type OperationContext, type Options} from "$lib/core/operation";
-import {type Model, parse_atoms} from "$lib/core/atoms";
+import {type Model, parse_atoms, error_of} from "$lib/core/atoms";
 
 export const operation = "Split";
 export const default_extra_options = {
@@ -10,6 +10,11 @@ export async function apply(input: Model[], options: Options<typeof default_extr
     const res = [];
     for (let part_index = 0; part_index < input.length; part_index++) {
         const part = input[part_index];
+        const failure = error_of(part);
+        if (failure) {
+            res.push(failure);
+            continue;
+        }
         try {
             const models = await context.clingo.search_models(part.map(atom => `${atom.str}.`).join('\n') + `
 {${options.predicate}'(Index) : ${options.predicate}(Index)} = 1.

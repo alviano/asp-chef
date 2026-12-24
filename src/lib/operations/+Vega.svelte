@@ -3,6 +3,7 @@
     import {Utils} from "$lib/utils";
     import {Base64} from "js-base64";
     import {onMount} from "svelte";
+    import {view_errors} from "$lib/view_errors";
 
     let {
         part,
@@ -10,6 +11,8 @@
         configuration_atom,
         multistage
     } = $props();
+
+    const report_error = view_errors(() => index);
 
     let chart = $state.raw();
 
@@ -35,7 +38,7 @@
               renderer: 'svg'
             }).initialize(chart).hover().run();
         } catch (err) {
-            Utils.snackbar(`#${index + 1}. Vega: ${err}`);
+            report_error(err);
         }
     });
 </script>

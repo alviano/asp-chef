@@ -1,5 +1,5 @@
 import {Option, type OperationContext, type Options} from "$lib/core/operation";
-import {type Model, parse_atoms} from "$lib/core/atoms";
+import {type Model, parse_atoms, error_of} from "$lib/core/atoms";
 import {Base64} from "js-base64";
 
 export const operation = "Unreify Program";
@@ -104,6 +104,11 @@ function unreify(part, options) {
 export async function apply(input: Model[], options: Options<typeof default_extra_options>, context: OperationContext): Promise<Model[]> {
     const res = [];
     for (const part of input) {
+        const failure = error_of(part);
+        if (failure) {
+            res.push(failure);
+            continue;
+        }
         try {
             const unreified = unreify(part, options);
             const content = `${options.encode_predicate}("${Base64.encode(unreified)}").`
