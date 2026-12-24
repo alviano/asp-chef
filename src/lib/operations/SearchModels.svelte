@@ -36,7 +36,7 @@
 
 <Operation {id} {operation} {options} {index} {default_extra_options} {add_to_recipe} {keybinding}>
     <div style="height: {options.height}px; overflow-y: auto" data-testid="SearchModels-rules">
-        <CodeMirror bind:value={options.rules}
+        <CodeMirror asp bind:value={options.rules}
                     placeholder="One or more ASP rules..."
                     lineWrapping={true}
                     onchange={edit}

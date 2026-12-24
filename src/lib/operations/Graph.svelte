@@ -28,6 +28,7 @@
 
     let graphs = $state.raw([]);
     let number_of_models = $state.raw(undefined);     // not known yet
+    let has_graph = $state.raw(false);
 
     function edit() {
         Recipe.edit_operation(id, index, options);
@@ -40,6 +41,7 @@
     onMount(() => {
         Recipe.show_in_view(id, async (input, options) => {
             number_of_models = input.length;
+            has_graph = input.length > 0 && input[0].some(atom => atom.predicate === options.predicate);
             graphs = [];
             await tick();
             if (input.length > 0) {
@@ -51,6 +53,11 @@
     onDestroy(() => {
         Recipe.hide_view(id);
     });
+
+    const warning = $derived(number_of_models === undefined ? ''
+        : number_of_models === 0 ? "No model in input: there is nothing to show."
+        : [number_of_models > 1 && `Only the first of the ${number_of_models} models in input is shown.`,
+            !has_graph && `The ${number_of_models > 1 ? 'first ' : ''}model has no atoms ${options.predicate}: there is nothing to show.`].filter(Boolean).join(' '));
 
     const fields = [
         {key: 'predicate', label: 'Predicate', help: "Its atoms describe the graph", placeholder: 'predicate', testid: 'Graph-predicate'},
@@ -70,14 +77,14 @@
             <span class="option-help">Copies the position of nodes when one is dragged (not saved in the recipe)</span>
         </div>
     </Options>
-    {#if number_of_models > 1}
-        <Alert color="warning" class="d-flex flex-wrap align-items-center gap-2" role="status" data-testid="Graph-warning">
+    {#if warning}
+        <Alert color="warning" class="d-flex align-items-center gap-2" role="status" data-testid="Graph-warning">
             <Icon name="exclamation-triangle" />
-            <span class="flex-grow-1">Only the first of the <strong>{number_of_models} models</strong> in input is shown.</span>
-            <Button size="sm" onclick={select_model} title="Add Select Model before this ingredient">Choose the model</Button>
+            <span style="flex: 1; min-width: 0;">{warning}</span>
+            {#if number_of_models > 1}
+                <Button size="sm" onclick={select_model} title="Add Select Model before this ingredient">Choose the model</Button>
+            {/if}
         </Alert>
-    {:else if number_of_models === 0}
-        <p class="px-4 py-1 text-secondary">No model in input: nothing to show.</p>
     {/if}
     {#snippet output()}
         <div >

@@ -11,8 +11,7 @@
     import Operation from "$lib/Operation.svelte";
     import HeightGrip from "$lib/HeightGrip.svelte";
     import {onDestroy, onMount} from "svelte";
-    import CodeMirror from "$lib/CodeMirror.svelte";
-    import {AutoHideBadge} from "dumbo-svelte";
+    import ModelsView from "$lib/ModelsView.svelte";
     import {Utils} from "$lib/utils";
 
     let {id, options = $bindable(), index, add_to_recipe, keybinding} = $props();
@@ -38,8 +37,7 @@
 <Operation {id} {operation} {options} {index} {default_extra_options} {add_to_recipe} {keybinding}>
     {#snippet output()}
         <div style="height: {options.height}px; overflow-y: auto" data-testid="Output-textarea">
-            <AutoHideBadge color="warning">readonly</AutoHideBadge>
-            <CodeMirror value={text_value} readonly placeholder="NO MODELS" lineWrapping={true} />
+            <ModelsView {models} open_first={3} />
             <pre class="d-test">{text_value}</pre>
         </div>
         <HeightGrip bind:height={options.height} usual={default_extra_options.height.default} onedit={edit} readonly={options.readonly} />

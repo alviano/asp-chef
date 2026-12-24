@@ -23,7 +23,7 @@ test.describe("Pages", () => {
     }
 
     const input = (page) => page.getByTestId('InputPanel').locator('.cm-content');
-    const output = (page) => page.getByTestId('OutputPanel').locator('.cm-content');
+    const output = (page) => page.getByTestId('OutputPanel').locator('.atoms');
 
     test("a link of before 2.0 is a page, with a menu to edit it", async ({ page }) => {
         await open(page, { ...PAGE, show_operations: true });
@@ -62,7 +62,7 @@ test.describe("Pages", () => {
     test("Input and Output in the recipe: readers change the input", async ({ page }) => {
         await open(page, { ...PAGE, input_place: 'recipe', output_place: 'recipe' });
         await expect(page.locator('.io-column')).toHaveCount(0);
-        await expect(output(page)).toHaveText('a.b.', { timeout: 15000 });
+        await expect(output(page)).toHaveText('a. b.', { timeout: 15000 });
         await input(page).fill('c.');
         await expect(output(page)).toHaveText('c.');
         const [top, middle, bottom] = await Promise.all([input(page), page.getByTestId('Operation').first(), output(page)]
@@ -123,7 +123,7 @@ test.describe("Pages", () => {
         await expect(preview.getByTestId('PageBar')).toBeVisible({ timeout: 15000 });
         await expect(preview).toHaveTitle('My page - ASP Chef');
         await expect(preview.locator('.recipe-io').getByTestId('InputPanel')).toBeVisible();
-        await expect(output(preview)).toHaveText('a.b.', { timeout: 15000 });
+        await expect(output(preview)).toHaveText('a. b.', { timeout: 15000 });
 
         expect(page.url()).toBe(url);
         await page.keyboard.press('Escape');

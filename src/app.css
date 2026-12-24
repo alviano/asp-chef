@@ -62,6 +62,7 @@
   --color-link: #4c6b20;
   --color-link-hover: #2f4512;
   --color-code: #a3195b;
+  --color-variable: #6b3fa0;          /* of ASP programs */
   --color-hover: #efede8;
   --color-on: #e9efdf;                /* what is active (green), and the tints of messages */
   --color-on-border: #b9c7a3;
@@ -674,6 +675,11 @@ body [data-sonner-toaster][data-sonner-theme='light'] {
 }
 
 /* the text editors */
+/* § in a line of its own: the text is still there */
+.cm-editor .cm-models-separator {
+  background: repeating-linear-gradient(90deg, var(--color-field) 0 7px, transparent 7px 12px) 1.75rem 50% / calc(100% - 2.25rem) 2px no-repeat;
+}
+
 .cm-editor .cm-gutters {
   background-color: transparent;
   color: var(--color-placeholder);

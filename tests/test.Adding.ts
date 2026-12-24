@@ -26,7 +26,7 @@ test.describe("Adding ingredients", () => {
         const counts = page.getByTestId('ModelCount');
         await expect(counts).toHaveText(['2 models', '2 models', '1 model'], { timeout: 15000 });
         await counts.first().click();
-        const models = page.getByTestId('ModelsPeek-model');
+        const models = page.getByTestId('ModelsPeek').getByTestId('ModelsPeek-model');
         await expect(models).toHaveCount(2);
         await expect(page.getByTestId('ModelsPeek')).toContainText('b.');
         await models.first().getByRole('button').click();
@@ -39,16 +39,17 @@ test.describe("Adding ingredients", () => {
     test("many models are closed, and not all in the page", async ({ page }) => {
         await open(page, { recipe: [search('1', '{q(1..7)}.')] });
         await page.getByTestId('ModelCount').click({ timeout: 15000 });
-        const models = page.getByTestId('ModelsPeek-model'), atoms = page.getByTestId('ModelsPeek').locator('.atoms');
+        const peek = page.getByTestId('ModelsPeek');
+        const models = peek.getByTestId('ModelsPeek-model'), atoms = page.getByTestId('ModelsPeek').locator('.atoms');
         await expect(models).toHaveCount(50);
         await expect(atoms).toHaveCount(0);
-        await page.getByText('78 more models').click();
+        await peek.getByText('78 more models').click();
         await expect(models).toHaveCount(128);
         await models.last().getByRole('button').click();
         await expect(atoms).toHaveCount(1);
-        await page.getByTestId('ModelsPeek-all').click();
+        await peek.getByTestId('ModelsPeek-open').click();
         await expect(atoms).toHaveCount(128);
-        await page.getByTestId('ModelsPeek-all').click();
+        await peek.getByTestId('ModelsPeek-close').click();
         await expect(atoms).toHaveCount(0);
     });
 
@@ -59,7 +60,35 @@ test.describe("Adding ingredients", () => {
         await expect(warning).toContainText('Only the first of the 2 models', { timeout: 15000 });
         await warning.getByRole('button').click();
         await expect(names(page)).toHaveText([/#1. Search Models/, /#2. Select Model/, /#3. Graph/]);
+        await expect(warning).toHaveText('The model has no atoms __graph__: there is nothing to show.');
+        await page.getByTestId('InputPanel').locator('.cm-content').fill('__graph__(node(a)).');
         await expect(warning).toHaveCount(0);
+    });
+
+    test("Graph with no model says so", async ({ page }) => {
+        await open(page, { recipe: [search('1', ':- a.'), { id: 'g', operation: 'Graph', options: { ...common, predicate: '__graph__',
+            echo: false, search: '', search_color: 'yellow', search_text_color: 'red' } }] });
+        await expect(page.getByTestId('Graph-warning')).toHaveText('No model in input: there is nothing to show.', { timeout: 15000 });
+    });
+
+    test("Output has the first models open; decoded content is shown as text", async ({ page }) => {
+        await open(page, { recipe: [search('1', '{q(1..3)}. __base64__("SGVsbG8gd29ybGQ=").')] });
+        const output = page.getByTestId('OutputPanel');
+        await expect(output.getByTestId('ModelsPeek-model')).toHaveCount(8, { timeout: 15000 });
+        await expect(output.locator('.atoms')).toHaveCount(3);
+        await expect(output.locator('.atoms').first()).toContainText('__base64__("SGVsbG8gd29ybGQ=").');
+        await output.getByRole('button', { name: 'Decode' }).click();
+        await expect(output.locator('.atoms').first()).toContainText('Hello world');
+    });
+
+    test("ASP has colors in the editors, and the separator of models is a line", async ({ page }) => {
+        await open(page, { input: ['a.\n', '\nb(X) :- c(X), not d.  % why'] });
+        const editor = page.getByTestId('InputPanel').locator('.cm-content');
+        const color = (text: string) => editor.getByText(text, { exact: true }).first().evaluate(element => getComputedStyle(element).color);
+        await expect(editor.getByText('% why')).toBeVisible();
+        const colors = await Promise.all(['b', 'X', 'not', '% why'].map(color));
+        expect(new Set(colors).size).toBe(4);
+        await expect(editor.locator('.cm-models-separator')).toHaveText('§');
     });
 
     test("an error is counted as such, and ingredients that are not run have no number", async ({ page }) => {

@@ -29,7 +29,7 @@ test.describe("Places of Input and Output", () => {
     }
 
     const item = (page, index: number) => page.locator('#recipe_ingredients > *').nth(index);
-    const text = (page, panel: 'Input' | 'Output') => page.getByTestId(`${panel}Panel`).locator('.cm-content');
+    const text = (page, panel: 'Input' | 'Output') => page.getByTestId(`${panel}Panel`).locator(panel === 'Input' ? '.cm-content' : '.atoms');
 
     async function drag(page, grip, y: number) {
         const box = await grip.boundingBox();
@@ -62,7 +62,7 @@ test.describe("Places of Input and Output", () => {
         await page.getByRole('button', { name: 'Recipe menu' }).click();
         await expect(page.getByRole('menuitemcheckbox', { name: 'Output', exact: true })).toHaveAttribute('aria-checked', 'false');
         await page.getByRole('menuitemcheckbox', { name: 'Output', exact: true }).click();
-        await expect(text(page, 'Output')).toHaveText('a.b.', { timeout: 15000 });
+        await expect(text(page, 'Output')).toHaveText('a. b.', { timeout: 15000 });
         await choose(page, 'Input', 'At the side');
         await expect(page.locator('.io-column').getByTestId('InputPanel')).toBeVisible();
     });
@@ -126,7 +126,7 @@ test.describe("Places of Input and Output", () => {
 
     test("the pointer is a closed hand while something is dragged", async ({ page }) => {
         await open(page, { input_after: 1 });
-        await expect(text(page, 'Output')).toHaveText('a.b.', { timeout: 15000 });     // nothing moves any more
+        await expect(text(page, 'Output')).toHaveText('a. b.', { timeout: 15000 });     // nothing moves any more
         const cursor = (x: number, y: number) => page.evaluate(([x, y]) => getComputedStyle(document.elementFromPoint(x, y)).cursor, [x, y]);
         for (const grip of [page.getByRole('button', { name: 'Move Input' }), page.locator('.ingredient-header .drag').first()]) {
             await grip.hover();     // waits until it is still
@@ -143,7 +143,7 @@ test.describe("Places of Input and Output", () => {
 
     test("in the recipe, the panels are dragged; the data does not change", async ({ page }) => {
         await open(page, { input_place: 'recipe', output_place: 'recipe' });
-        await expect(text(page, 'Output')).toHaveText('a.b.', { timeout: 15000 });
+        await expect(text(page, 'Output')).toHaveText('a. b.', { timeout: 15000 });
         await drag(page, page.getByRole('button', { name: 'Move Input' }), await middle(item(page, 1)) + 5);
         await expect(item(page, 1).getByTestId('InputPanel')).toBeVisible();
         await expect(text(page, 'Input')).toHaveText('a.');

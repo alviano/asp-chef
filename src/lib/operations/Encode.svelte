@@ -6,12 +6,14 @@
     export const default_extra_options = logic.default_extra_options;
 
     // editor languages (UI only)
+    import { asp } from '$lib/asp_language';
     import { json } from '@codemirror/lang-json';
     import { python } from '@codemirror/lang-python';
     import { javascript } from '@codemirror/lang-javascript';
 
     const languages = new Map();
     languages.set('', null);
+    languages.set('ASP', asp);
     languages.set('JavaScript', javascript());
     languages.set('JSON', json());
     languages.set('Python', python());
