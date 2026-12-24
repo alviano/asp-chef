@@ -255,6 +255,16 @@ body [data-sonner-toaster][data-sonner-theme='light'] {
   padding: 0.3125rem 0.75rem;
 }
 
+/* the space is that of IngredientGap */
+.recipe-editable .ingredient-place {
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.recipe-editable #recipe_ingredients {
+  padding-top: 0.625rem;
+}
+
 #recipe_panel_column:not(.recipe-page) .ingredient-item:not(.ingredient-place) {
   padding: 0 0.75rem;
 }
@@ -298,7 +308,7 @@ body [data-sonner-toaster][data-sonner-theme='light'] {
 }
 
 .ingredient-place > .recipe-stop {
-  padding: 0.5rem 0 0;
+  padding: 0.375rem 0;
 }
 
 .recipe-stop::before,
@@ -405,7 +415,70 @@ body [data-sonner-toaster][data-sonner-theme='light'] {
 }
 
 .operations-filter {
+  position: relative;
+  container-type: inline-size;
   padding: 0.625rem 0.75rem 0.25rem;
+}
+
+.operations-filter .input.input {
+  padding-left: 2rem;
+}
+
+.operations-magnifier {
+  position: absolute;
+  top: 0.9375rem;
+  left: 1.375rem;
+  z-index: 1;
+  font-size: 0.8125rem;
+  line-height: 1.375rem;
+  color: var(--color-secondary);
+  pointer-events: none;
+}
+
+/* always visible: the list goes under it */
+.operations-column .operations-filter {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background-color: var(--color-base-100);
+}
+
+.operations-intercepted .input.input {
+  border-color: var(--color-warning);
+}
+
+.operations-intercepted .operations-magnifier {
+  color: var(--color-warning);
+}
+
+/* the operation joined to the interceptor */
+.operations-intercepted + .operations-list .operation-button.btn.btn:is(:hover, :focus-visible) {
+  color: var(--color-warning);
+  background-color: var(--color-warning-soft);
+}
+
+.operations-place {
+  padding: 0.25rem 0.625rem 0;
+  font-size: 0.75rem;
+  color: var(--color-warning);
+}
+
+.operations-shortcut {
+  position: absolute;
+  top: 0.9375rem;
+  right: 1.25rem;
+  font-size: 0.75rem;
+  line-height: 1.375rem;
+  color: var(--color-secondary);
+  background-color: var(--color-base-100);
+  cursor: pointer;
+}
+
+/* no room for it: it would cover the text of the field */
+@container (max-width: 11.5rem) {
+  .operations-shortcut {
+    display: none;
+  }
 }
 
 .operations-list {

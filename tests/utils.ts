@@ -609,6 +609,10 @@ export async function check_recipe(page, input, expected_output) {
 export async function add_ingredient(page, operation) {
     const operations = await page.getByTestId('Operation').count();
     await page.getByTestId('OperationsPanel-list').getByRole('button', { name: operation, exact: true }).click();
+    if (operation === 'Interceptor') {      // a line
+        await expect(page.getByTestId('Interceptor')).toContainText(`#${operations + 1}.`);
+        return page.getByTestId('Interceptor');
+    }
     const locator = page.getByTestId('Operation').filter({ hasText: `#${operations + 1}.` });
     await expect(locator.getByText(`#${operations + 1}. ${operation}`)).toBeVisible();
     return locator;

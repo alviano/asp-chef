@@ -7,6 +7,9 @@
     import {reactive_options, settings, ui} from "$lib/state.svelte";
     import {Button, Card, CardBody, Icon, Input, InputGroup} from "$lib/ui";
     import IngredientHeader from "$lib/IngredientHeader.svelte";
+    import IngredientGap from "$lib/IngredientGap.svelte";
+    import InterceptorLine from "$lib/InterceptorLine.svelte";
+    import {INTERCEPTOR} from "$lib/insertion";
     import Nop from "$lib/operations/Nop.svelte";
     import LazyOperation from "$lib/LazyOperation.svelte";
     import {onDestroy, onMount} from "svelte";
@@ -35,7 +38,7 @@
             settled = true;
         }
     });
-    const hidden = $derived(items.map(item => settled && item.options.hide_header && heights[item.id] === 0));
+    const hidden = $derived(items.map(item => settled && item.options.hide_header && item.operation !== INTERCEPTOR && heights[item.id] === 0));
 
     /** The indexes of the consecutive hidden ingredients around the given one. */
     function hidden_group(index) {
@@ -47,6 +50,13 @@
             last++;
         }
         return Array.from({length: last - first + 1}, (_, i) => first + i);
+    }
+
+    // the space after an ingredient; the interceptor has its own line, and ingredients without title bar are together
+    function has_gap(index) {
+        const item = items[index], next = items[index + 1];
+        return item.operation !== INTERCEPTOR && next?.operation !== INTERCEPTOR
+            && !(item.options.hide_header && next?.options.hide_header);
     }
 
     const flipDurationMs = 300;
@@ -78,7 +88,7 @@
     });
 </script>
 
-<Card class="p-0 recipe-panel">
+<Card class={['p-0 recipe-panel', small_bars && 'recipe-editable']}>
     <CardBody class="p-0">
         {#if items.length === 0 && ui.recipe_input === '' && !settings.tour && settings.privacy_policy && !ui.tour}
             <Welcome />
@@ -87,7 +97,7 @@
             {#each items as item, index (item.id)}
                 <div animate:flip="{{duration: flipDurationMs}}"
                      class={['ingredient-item', ui.show_ingredient_headers && !item.options.hide_header && 'ingredient-place']}>
-                    {#if small_bars && item.options.hide_header}
+                    {#if small_bars && item.options.hide_header && item.operation !== INTERCEPTOR}
                         {#if hidden[index]}
                             {const group = $derived(hidden_group(index))}
                             {#if group[0] === index}
@@ -106,7 +116,9 @@
                         {/if}
                     {/if}
                     <div bind:offsetHeight={heights[item.id]}>
-                    {#if Recipe.is_remote_javascript_operation(item.operation)}
+                    {#if item.operation === INTERCEPTOR}
+                        {#if small_bars}<InterceptorLine {index} />{/if}
+                    {:else if Recipe.is_remote_javascript_operation(item.operation)}
                         <Javascript remote_name={item.operation} id={item.id} bind:options={() => reactive_options(item.options), (options) => Recipe.edit_operation(item.id, index, options)} {index} add_to_recipe={undefined} keybinding={undefined} />
                     {:else if Recipe.is_remote_recipe_operation(item.operation)}
                         <RecipeOperation remote_name={item.operation} id={item.id} bind:options={() => reactive_options(item.options), (options) => Recipe.edit_operation(item.id, index, options)} {index} add_to_recipe={undefined} keybinding={undefined} />
@@ -132,6 +144,8 @@
                             <Icon name="pause-fill" />The recipe stops here
                             <Button size="sm" outline onclick={() => Recipe.toggle_stop_at_operation(index)}>Go on</Button>
                         </div>
+                    {:else if small_bars && has_gap(index)}
+                        <IngredientGap {index} />
                     {/if}
                 </div>
             {/each}

@@ -8,6 +8,8 @@
     import OutputPanel from "$lib/OutputPanel.svelte";
     import {recipe} from "$lib/stores";
     import {settings, ui} from "$lib/state.svelte";
+    import InterceptorWire from "$lib/InterceptorWire.svelte";
+    import {interceptor_index} from "$lib/insertion";
     import TopBar from "$lib/TopBar.svelte";
     import RecipePanel from "$lib/RecipePanel.svelte";
     import Tour from "$lib/Tour.svelte";
@@ -281,6 +283,9 @@
         {/if}
     </Row>
     </div>
+    {#if show_operations && ui.show_ingredient_headers && !ui.readonly_ingredients && interceptor_index($recipe) !== -1}
+        <InterceptorWire index={interceptor_index($recipe)} />
+    {/if}
     {#if ui.tour && settings.privacy_policy}
         <Tour onclose={() => { ui.tour = false; settings.tour = 'done'; }} />
     {/if}
