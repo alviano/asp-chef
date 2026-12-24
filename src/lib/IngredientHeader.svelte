@@ -147,7 +147,7 @@
 
     @media (hover: hover) {
         .ingredient-header {
-            cursor: grab;
+            cursor: move;
             user-select: none;
         }
 
@@ -172,7 +172,7 @@
 
     .drag {
         color: var(--color-secondary);
-        cursor: grab;
+        cursor: move;
     }
 
     .ingredient-tag {
