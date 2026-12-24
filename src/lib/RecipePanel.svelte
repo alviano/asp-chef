@@ -1,5 +1,8 @@
 <script>
     import {Recipe} from "$lib/recipe";
+    import {consts} from "$lib/consts";
+    import {link_in_new_version} from "$lib/core/new_version";
+    import TryNewVersion from "$lib/TryNewVersion.svelte";
     import {flip} from "svelte/animate";
     import {dndzone} from "svelte-dnd-action";
     import {fromAction} from "svelte/attachments";
@@ -36,6 +39,12 @@
         Utils.forget_downloads();   // the user may have changed a file on GitHub
         reload_recipe();
         Utils.snackbar("Recipe reloaded!", { position: "top-left" });
+    }
+
+    const first_visit = !settings.tour;
+
+    function open_in_new_version() {
+        window.open(link_in_new_version(consts.NEW_VERSION, new URL(Recipe.as_url()).hash.slice(1)), '_blank', 'noopener');
     }
 
     async function copy_to_clipboard() {
@@ -361,12 +370,25 @@
                         <Button size="sm" onclick={_reload_recipe}><Icon name="arrow-repeat" /></Button>
                     </Popover>
                 </ButtonGroup>
+                <ButtonGroup>
+                    <Popover title="Try version 2">
+                        {#snippet value()}
+                            <div>
+                                <p>Open a copy of the recipe with the preview of ASP Chef 2, in a new tab.</p>
+                                <p>This recipe and its link do not change.</p>
+                            </div>
+                        {/snippet}
+                        <Button size="sm" onclick={open_in_new_version} data-testid="RecipePanel-new-version"><Icon name="stars" /> Try version 2</Button>
+                    </Popover>
+                </ButtonGroup>
             </span>
         </CardTitle>
     </CardHeader>
     <CardBody class="p-0" style="background-color: lightgray;">
         {#if items.length === 0 && ui.recipe_input === '' && !settings.tour && settings.privacy_policy && !ui.tour}
             <Welcome />
+        {:else if items.length === 0 && ui.recipe_input === '' && !first_visit && !settings.new_version && settings.privacy_policy && !ui.tour}
+            <TryNewVersion />
         {/if}
         <section style="padding-bottom: 20em;" {@attach fromAction(dndzone, () => ({items, dragDisabled, flipDurationMs}))} onconsider={handleDndConsider} onfinalize={handleDndFinalize}>
             {#each items as item, index (item.id)}

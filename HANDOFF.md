@@ -406,7 +406,8 @@ The site has more versions of the app, so that 2.0 can change the interface with
   live site changes at the next deploy of `master`**, or with "Trigger deploy" in Netlify.
 - In `v1` and `v2`, `src/lib/core/versions.ts` says which app opens a link. Without `VITE_ALL_VERSIONS` (development,
   tests) an app opens old recipes by migrating them.
-- `v1` is frozen at 1.28.2: only security fixes. Its button "Open in the new version" opens a copy, saved with version 2.
+- `v1` is frozen at 1.28.4: only fixes. Its button "Open in the new version" (in `master`: "Try version 2", with an offer
+  in the empty recipe, once) opens a copy, saved with version 2.
 - Settings and API keys are shared by the versions (same origin): do not rename or change the format of the keys in
   `localStorage`.
 - Try the site: `VERSIONS_FROM=$PWD npm run build:site && node scripts/serve-build.mjs`, then
