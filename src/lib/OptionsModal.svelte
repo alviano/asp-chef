@@ -64,7 +64,7 @@
             />
         </FormGroup>
         <FormGroup>
-            <Label>Baking delay ({settings.baking_delay}ms)</Label>
+            <Label>Baking delay ({settings.baking_delay}ms; quick recipes wait less)</Label>
             <Input
                     type="range"
                     name="delay"

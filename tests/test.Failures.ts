@@ -117,9 +117,12 @@ test.describe("Failures", () => {
             await recipe.encode(content, true, operation === 'Markdown' ? '__base64__' : '__chart__');
             const ingredient = await recipe.ingredient(operation);
             if (operation === 'Chart.js') {
+                await recipe.complete_baking();     // the error must last after the run that follows
                 await ingredient.getByPlaceholder('predicate').fill('__chart__');
             }
             await expect(ingredient.getByRole('heading', { name: 'Errors', exact: true })).toBeVisible({ timeout: 10000 });
+            await expect(ingredient).toContainText(message);
+            await page.waitForTimeout(1500);        // the recipe may run again: the error is still there
             await expect(ingredient).toContainText(message);
             await expect(page.getByTestId('OutputPanel').getByText('Errors')).toBeVisible();
             if (operation === 'Markdown') {
