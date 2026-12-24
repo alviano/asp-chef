@@ -35,7 +35,7 @@
 
     async function copy_to_clipboard(url) {
         await navigator.clipboard.writeText(url);
-        Utils.snackbar("URL ready to be pasted!");
+        Utils.snackbar("URL ready to be pasted!", {color: 'success'});
     }
 
     function make_url(the_package, version, directory) {

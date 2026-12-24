@@ -217,10 +217,10 @@
             });
 
             mutateKitchen({ isLoading: false, activeModel: options.model });
-            Utils.snackbar(`${options.model} is loaded and ready.`);
+            Utils.snackbar(`${options.model} is loaded and ready.`, {color: 'success'});
         } catch (error) {
             console.error("Load Error:", error);
-            Utils.snackbar(`Load error: ${error.message}`);
+            Utils.snackbar(`Load error: ${error.message}`, {color: 'error'});
             mutateKitchen({ isLoading: false });
         }
     }
@@ -253,7 +253,7 @@
                         setTimeout(() => window.location.reload(), 500);
                     } catch (e) {
                         console.error("Reset failed:", e);
-                        Utils.snackbar("Reset failed: " + e.message);
+                        Utils.snackbar("Reset failed: " + e.message, {color: 'error'});
                     }
                 }
             }

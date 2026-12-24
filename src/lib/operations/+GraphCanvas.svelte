@@ -250,16 +250,21 @@
     }
 
     // Use the d3-force simulation to locate the node
+    function draggable_node(x, y) {
+        const node = simulation?.find(transform.invertX(x), transform.invertY(y), defaults.node_radius);
+        return node && !(node.undraggable ?? defaults.node_undraggable) ? node : null;
+    }
+
+    // on the nodes that can be dragged (`grab` is missing in some pointer themes: they would show the normal arrow)
+    function show_cursor(event) {
+        if (event.buttons === 0) {
+            canvas.style.cursor = draggable_node(event.offsetX, event.offsetY) ? 'move' : '';
+        }
+    }
+
     function drag_subject(currentEvent) {
-        const node = simulation.find(
-            transform.invertX(currentEvent.x),
-            transform.invertY(currentEvent.y),
-            defaults.node_radius
-        );
+        const node = draggable_node(currentEvent.x, currentEvent.y);
         if (node) {
-            if (node.undraggable === true || (defaults.node_undraggable === true && node.undraggable === undefined)) {
-                return null;
-            }
             node.x = transform.applyX(node.x);
             node.y = transform.applyY(node.y);
         }
@@ -331,20 +336,6 @@
             .force('collide', d3.forceCollide().radius((node) => (node.radius || defaults.node_radius) * 2))
             .on("tick", simulationUpdate);
 
-        // select node
-        // d3.select(context.canvas).on("mousemove", (event) => {
-        //     if (graph.selected_node === null) {
-        //         const node = simulation.find(
-        //             transform.invertX(event.offsetX),
-        //             transform.invertY(event.offsetY),
-        //             defaults.node_radius
-        //         );
-        //         if (node !== graph.selected_node) {
-        //             graph.selected_node = node;
-        //         }
-        //     }
-        // });
-
         d3.select(canvas)
             .call(
                 d3
@@ -372,5 +363,5 @@
 </script>
 
 <Card style="height: {max_height}px;">
-    <canvas bind:this={canvas}></canvas>
+    <canvas bind:this={canvas} onpointermove={show_cursor}></canvas>
 </Card>

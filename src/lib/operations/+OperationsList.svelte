@@ -37,7 +37,7 @@
 
     async function add_operation(component_index) {
         if (component_index >= operations.length) {
-            Utils.snackbar("Invalid selection");
+            Utils.snackbar("Invalid selection", {color: 'warning'});
             return;
         }
         operation_to_add = operations[component_index];

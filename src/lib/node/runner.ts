@@ -5,6 +5,7 @@
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { setFlagsFromString } from 'node:v8';
 import { Worker } from 'node:worker_threads';
 import { v4 as uuidv4 } from 'uuid';
 import { type Model, parse_atom } from '$lib/core/atoms';
@@ -46,6 +47,8 @@ async function clingo_worker_source(): Promise<{ source: string | URL, eval: boo
  * stopped by terminating the worker, as in the browser, and the next run starts a new one. Runs are serialized.
  */
 export async function node_clingo_run(wasm_path = default_wasm_path()): Promise<NodeClingoRun> {
+    // V8 of Node 24 may crash when workers with WebAssembly are stopped (https://github.com/nodejs/node/issues/66366)
+    setFlagsFromString('--no-wasm-code-gc');
     const { source, eval: is_eval } = await clingo_worker_source();
     let worker: Worker | null = null;
     const start = () => {

@@ -22,7 +22,7 @@
 
     async function copy_to_clipboard() {
         await navigator.clipboard.writeText(id);
-        Utils.snackbar("ID ready to be pasted!");
+        Utils.snackbar("ID ready to be pasted!", {color: 'success'});
     }
 </script>
 

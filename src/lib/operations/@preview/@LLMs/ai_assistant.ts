@@ -181,7 +181,7 @@ export const AIAssistantUtils = {
     async copyToClipboard(text: string) {
         try {
             await navigator.clipboard.writeText(text);
-            Utils.snackbar('Copied to clipboard!');
+            Utils.snackbar('Copied to clipboard!', { color: 'success' });
         } catch (err) {
             console.error('Failed to copy: ', err);
         }
