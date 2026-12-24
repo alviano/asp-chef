@@ -9,6 +9,8 @@
     import IngredientHeader from "$lib/IngredientHeader.svelte";
     import IngredientGap from "$lib/IngredientGap.svelte";
     import InterceptorLine from "$lib/InterceptorLine.svelte";
+    import PlaceLine from "$lib/PlaceLine.svelte";
+    import {after, drag, PANELS} from "$lib/places.svelte";
     import {INTERCEPTOR} from "$lib/insertion";
     import Nop from "$lib/operations/Nop.svelte";
     import LazyOperation from "$lib/LazyOperation.svelte";
@@ -22,8 +24,12 @@
         Recipe.fix_operation(id, index, operation);
     }
 
-    // Input and Output, if they are in the recipe
-    let {before = undefined, after = undefined} = $props();
+    // Input and Output (snippets), if they are in the recipe
+    let {input = undefined, output = undefined} = $props();
+    const panels = $derived({input, output});
+    // those after the ingredients, by id; a panel elsewhere has a line there, for who can edit the recipe
+    const at = (id) => PANELS.filter(panel => after(panel) === id && (panels[panel] || (id !== undefined && small_bars)));
+    const drop_line = (position) => drag.panel !== undefined && drag.position === position;
 
     // Not $state: a deep proxy would give operations proxies of their options, so that edits would not reach the
     // recipe store and options could not be sent to web workers.
@@ -96,11 +102,12 @@
         {#if items.length === 0 && ui.recipe_input === '' && !settings.tour && settings.privacy_policy && !ui.tour}
             <Welcome />
         {/if}
-        {#if before}<div class="recipe-io">{@render before()}</div>{/if}
+        {#if input && ui.input_after === undefined}<div class="recipe-io">{@render input()}</div>{/if}
+        {#if drop_line(0)}<div class="drop-line"></div>{/if}
         {#if small_bars && items.length > 0 && items[0].operation !== INTERCEPTOR}
             <div class="recipe-start"><IngredientGap index={-1} /></div>
         {/if}
-        <section id="recipe_ingredients" style="padding-bottom: {after ? 0 : '20em'};" {@attach fromAction(dndzone, () => ({items, dragDisabled, flipDurationMs}))} onconsider={handleDndConsider} onfinalize={handleDndFinalize}>
+        <section id="recipe_ingredients" style="padding-bottom: {output && ui.output_after === undefined ? 0 : '20em'};" {@attach fromAction(dndzone, () => ({items, dragDisabled, flipDurationMs}))} onconsider={handleDndConsider} onfinalize={handleDndFinalize}>
             {#each items as item, index (item.id)}
                 <div animate:flip="{{duration: flipDurationMs}}"
                      class={['ingredient-item', ui.show_ingredient_headers && !item.options.hide_header && 'ingredient-place']}>
@@ -155,9 +162,17 @@
                             <Button size="sm" outline onclick={() => Recipe.toggle_stop_at_operation(index)}>Go on</Button>
                         </div>
                     {/if}
+                    {#each at(item.id) as panel (panel)}
+                        {#if panels[panel]}
+                            <div class="recipe-io">{@render panels[panel]()}</div>
+                        {:else}
+                            <PlaceLine {panel} />
+                        {/if}
+                    {/each}
+                    {#if drop_line(index + 1)}<div class="drop-line"></div>{/if}
                 </div>
             {/each}
         </section>
-        {#if after}<div class="recipe-io recipe-io-end">{@render after()}</div>{/if}
+        {#if output && ui.output_after === undefined}<div class="recipe-io recipe-io-end">{@render output()}</div>{/if}
     </CardBody>
 </Card>

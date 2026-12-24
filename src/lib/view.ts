@@ -38,6 +38,11 @@ export function encode_places(input_place: Place, output_place: Place) {
     };
 }
 
+/** The number of the ingredient (from 1) after which Input or Output is, in the JSON of a recipe; undefined if not valid. */
+export function decode_after(value: unknown, length: number): number | undefined {
+    return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= length ? value : undefined;
+}
+
 export function decode_places(json: {[key: string]: unknown}) {
     const place = (value: unknown): Place => value === 'side' || value === 'recipe' || value === 'hidden' ? value :
         json.show_io_panel === false ? 'hidden' : 'side';

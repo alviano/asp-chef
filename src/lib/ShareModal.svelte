@@ -1,7 +1,8 @@
 <script lang="ts">
     // Share the recipe: what readers see (the editor or a page), and the links.
     import {Recipe} from "$lib/recipe";
-    import {ui} from "$lib/state.svelte";
+    import {after, place_of, position_of, type Panel} from "$lib/places.svelte";
+    import {recipe} from "$lib/stores";
     import {Button, Icon, Modal, ModalBody, ModalFooter, ModalHeader} from "$lib/ui";
     import {PAGE, type Place} from "$lib/view";
 
@@ -14,25 +15,29 @@
     let {open = $bindable(false), copy_link, copy_short_link}: Props = $props();
 
     let as_page = $state(false);
-    // of the page: what is in the recipe is there also for the readers, what is at the side usually is for the author
+    // of the page: what has a place in the recipe is there also for the readers, what is at the side usually is for the author
     let input_place: Place | undefined = $state();
     let output_place: Place | undefined = $state();
-    const default_place = (place: Place): Place => place === 'recipe' ? 'recipe' : 'hidden';
-    const page_input = $derived(input_place ?? default_place(ui.input_place));
-    const page_output = $derived(output_place ?? default_place(ui.output_place));
+    const default_place = (panel: Panel): Place => place_of(panel) === 'recipe' || after(panel) !== undefined ? 'recipe' : 'hidden';
+    const page_input = $derived(input_place ?? default_place('input'));
+    const page_output = $derived(output_place ?? default_place('output'));
 
     const url = () => as_page ? Recipe.link_with_view({...PAGE, input_place: page_input, output_place: page_output}) : Recipe.as_url();
 
-    const INPUT_HELP: Record<Place, string> = {
+    const where = (panel: Panel, usual: string) => {
+        const position = position_of(panel, $recipe);
+        return position === undefined ? usual : `After #${position}. ${$recipe[position - 1].operation}.`;
+    };
+    const INPUT_HELP: Record<Place, string> = $derived({
         hidden: 'Readers see the results only.',
-        recipe: 'At the start of the page. Readers can change it, and the recipe runs again.',
+        recipe: `${where('input', 'At the start of the page.')} Readers can change it, and the recipe runs again.`,
         side: 'In a column. Readers can change it, and the recipe runs again.',
-    };
-    const OUTPUT_HELP: Record<Place, string> = {
+    });
+    const OUTPUT_HELP: Record<Place, string> = $derived({
         hidden: 'Hide it when a graph or a table already shows the result.',
-        recipe: 'After the last ingredient.',
+        recipe: where('output', 'After the last ingredient.'),
         side: 'In a column.',
-    };
+    });
 
     const close = () => { open = false; };
 </script>
@@ -61,7 +66,7 @@
             {@render choice('input', 'Input', INPUT_HELP[page_input],
                 [['hidden', 'Hidden'], ['recipe', 'In the page'], ['side', 'At the side']], page_input, (value) => { input_place = value as Place; })}
             {@render choice('output', 'Output', OUTPUT_HELP[page_output],
-                [['hidden', 'Hidden'], ['recipe', 'At the end'], ['side', 'At the side']], page_output, (value) => { output_place = value as Place; })}
+                [['hidden', 'Hidden'], ['recipe', position_of('output', $recipe) === undefined ? 'At the end' : 'In the page'], ['side', 'At the side']], page_output, (value) => { output_place = value as Place; })}
         {/if}
         <details class="share-help share-more">
             <summary>About the links</summary>

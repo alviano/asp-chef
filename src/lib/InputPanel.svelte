@@ -1,5 +1,5 @@
 <script>
-    import {Button, Card, CardBody, CardHeader, CardTitle, Icon} from "$lib/ui";
+    import {Button, Card, CardBody, CardHeader, CardTitle} from "$lib/ui";
     import {consts} from "$lib/consts";
     import {keydown} from "dumbo-svelte";
     import Popover from "$lib/Popover.svelte";
@@ -9,6 +9,10 @@
     import {v4 as uuidv4} from "uuid";
     import {ui} from "$lib/state.svelte";
     import {Recipe} from "$lib/recipe";
+    import {recipe} from "$lib/stores";
+    import {position_of, show_line} from "$lib/places.svelte";
+    import PlaceGrip from "$lib/PlaceGrip.svelte";
+    import PlaceMenu from "$lib/PlaceMenu.svelte";
 
     // named input_value here: Popover content below is a snippet named `value`
     let { value: input_value = $bindable(), plain = false } = $props();  // plain: in a page, only the editor
@@ -41,24 +45,29 @@
     onDestroy(() => {
         $keydown = $keydown.filter(key_value => key_value[0] !== keydown_uuid);
     });
+
+    // where it is on the page, if it is not there in the editor
+    const note = $derived(ui.input_place !== 'recipe' && !ui.readonly_ingredients ? position_of('input', $recipe) : undefined);
 </script>
 
-<Card class={['p-0', plain && 'plain-io']} data-testid="InputPanel">
+<Card data-panel="input" class={['p-0', plain && 'plain-io']} data-testid="InputPanel">
     {#if !plain}
     <CardHeader>
         <CardTitle>
+            {#if ui.input_place === 'recipe'}<PlaceGrip panel="input" />{/if}
             Input
             <span class="float-end">
                 <span class="me-3 count">{number_of_models} {number_of_models === 1 ? 'model' : 'models'}</span>
-                <Popover title="Clear input" value="Remove input content.">
-                    <Button size="sm" color="danger" onclick={clear_input}><Icon name="trash" /></Button>
-                </Popover>
                 <Popover title="Encode input" value="If active, the input is Base64 encoded as a single fact.">
                     <Button size="sm" outline={!ui.encode_input} onclick={() => Recipe.toggle_encode_input()}>Encode</Button>
                 </Popover>
+                <PlaceMenu panel="input" commands={[{label: 'Clear input', icon: 'trash', danger: true, onclick: clear_input}]} />
             </span>
         </CardTitle>
     </CardHeader>
+    {#if note}
+        <button type="button" class="place-note" title="Go there" onclick={() => show_line('input')}>On the page: after #{note}. {$recipe[note - 1].operation}</button>
+    {/if}
     {/if}
     <CardBody class="p-0">
         <Popover block placement="left" title="Input panel">
