@@ -124,7 +124,10 @@ test.describe("Places of Input and Output", () => {
         await expect(page.getByTestId('PlaceLine-input')).toBeInViewport();
         await expect(input).toHaveCount(0);
 
+        await page.goto('about:blank');     // not only another hash
         await open(page, { recipe: nops, input_after: 1, output_after: 2 });
+        await expect(page.locator('#recipe_ingredients > *')).toHaveCount(30, { timeout: 15000 });
+        await expect(page.getByTestId('PlaceLine-output')).toBeVisible();
         await page.locator('#recipe_panel_column').evaluate(column => { column.scrollTop = column.scrollHeight; });
         await expect(input).toHaveText('Input is after #1');
         await expect(output).toHaveText('Output is after #2');
