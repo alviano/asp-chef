@@ -23,6 +23,7 @@ const recipe = [
 for (const [name, path] of Object.entries({
     'home page': `/#${compress({ version: 1, input: ['a.'], recipe })}%21`,
     'tour': '/?tour',
+    'menu': '/',
     'privacy policy': '/privacy-policy',
     'documentation': '/docs',
 })) {
@@ -31,6 +32,10 @@ for (const [name, path] of Object.entries({
         if (name === 'home page') {
             await expect(page.getByTestId('SearchModels-models')).toBeVisible({ timeout: 15000 });
             await expect(page.locator('.cm-content').first()).toBeVisible();
+        } else if (name === 'menu') {
+            await page.getByRole('button', { name: 'Accept and close' }).click();
+            await page.getByRole('button', { name: 'Recipe menu' }).click({ timeout: 15000 });
+            await page.waitForTimeout(500);
         } else if (name === 'tour') {
             await page.getByRole('button', { name: 'Accept and close' }).click();
             await expect(page.getByTestId('Tour')).toBeVisible({ timeout: 15000 });

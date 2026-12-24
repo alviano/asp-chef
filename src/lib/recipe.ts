@@ -485,6 +485,7 @@ export class Recipe {
     }
 
     static serialize(input: string, {
+        name = '',
         encode_input = false,
         decode_output = false,
         show_help = true,
@@ -496,6 +497,7 @@ export class Recipe {
         pause_baking = false,
     } = {}) {
         const json = {
+            ...(name && {name}),
             input: encode_input ? input : input.split(consts.SYMBOLS.MODELS_SEPARATOR),
             encode_input,
             decode_output,
@@ -525,6 +527,7 @@ export class Recipe {
         this.last_serialization = serialized_data;
         recipe.set(this.with_unique_ids(json.recipe));
         return {
+            name: typeof json.name === 'string' ? json.name.slice(0, 100) : '',
             input: input_of(json),
             encode_input: Boolean(json.encode_input),
             decode_output: Boolean(json.decode_output),
