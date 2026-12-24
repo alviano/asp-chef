@@ -22,7 +22,7 @@
 </script>
 
 <CardHeader>
-    <CardTitle class="h6">
+    <CardTitle>
         <Popover title="Ingredient #{index + 1}" class="mw-70">
             {#snippet value()}
                 <div>

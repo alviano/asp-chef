@@ -286,7 +286,7 @@
                     <LazyOperation operation={`@deprecated/${item.operation}`} id={item.id} options={leave_only_side_output(item.options)} {index} add_to_recipe={undefined} keybinding={undefined} />
                     {:else}
                         <Nop id={item.id} options={item.options} index={index} add_to_recipe={undefined} keybinding={undefined} />
-                        <div class="alert-warning" style="color: white" data-fix-ingredient-index={index}>
+                        <div class="alert-warning p-3" data-fix-ingredient-index={index}>
                             <h5 class="alert-heading">Oops!</h5>
                             Unknown operation replaced by Nop: {item.operation}.
                             Explode the recipe, fix it, and implode it back.

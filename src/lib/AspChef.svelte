@@ -261,7 +261,7 @@
                 <Operations />
             </Col>
         {/if}
-        <Col id="recipe_panel_column" class="p-0 vh-100" style="background-color: lightgray; overflow-x: hidden; overflow-y: scroll;">
+        <Col id="recipe_panel_column" class={['p-0 vh-100', !ui.show_ingredient_headers && 'recipe-page']} style="overflow-x: hidden; overflow-y: scroll;">
             <RecipePanel
                     reload_recipe={reload_recipe}
                     rerun_recipe={rerun_recipe}
@@ -276,12 +276,12 @@
                 </div>
                 <div bind:this={progress_panel_div} data-testid="AspChef-baking-bar">
                     <span class="d-test">{processing ? "Baking..." : "Ready!"}</span>
-                    <Progress class="mb-0" multi style="font-family: monospace; font-weight: bold;">
+                    <Progress class="mb-0 baking-bar" multi>
                         <Progress label="Baking" bar animated color={processing ? "danger" : "warning"} value={process_timeout !== null ? 100 : 0}>
-                            <span style="color: white;">{processing ? "Baking..." : "Heating the oven..."}</span>
+                            <span>{processing ? "Baking..." : "Heating the oven..."}</span>
                         </Progress>
                         <Progress label="Ready" bar color="success" value={process_timeout !== null ? 0 : 100}>
-                            <span style="color: white;">Ready!</span>
+                            <span>Ready!</span>
                         </Progress>
                     </Progress>
                 </div>

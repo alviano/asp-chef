@@ -1,17 +1,17 @@
 /*
- * What the markup of ASP Chef took from Bootstrap 5 (and the Bootswatch Sandstone theme), on Tailwind 4 + daisyUI 5:
+ * What the markup of ASP Chef took from Bootstrap 5 with the look of ASP Chef 2, on Tailwind 4 + daisyUI 5:
  * the base styles that Tailwind's reset removes, the Bootstrap utility classes used in the markup, and a few
  * Bootstrap components used as plain classes. The components of $lib/ui use these classes too.
  */
 
-/* ---------------------------------------------------------------- base (Bootstrap's reboot, Sandstone) */
+/* ---------------------------------------------------------------- base (Bootstrap's reboot) */
 @layer base {
   body {
     font-family: var(--font-sans);
     font-size: 1rem;
     line-height: 1.5;
-    color: #3e3f3a;
-    background-color: #fff;
+    color: var(--color-base-content);
+    background-color: var(--color-base-100);
   }
 
   h1, h2, h3, h4, h5, h6 {
@@ -20,12 +20,12 @@
     font-weight: 400;
     line-height: 1.2;
   }
-  h1 { font-size: 2.5rem; }
-  h2 { font-size: 2rem; }
-  h3 { font-size: 1.75rem; }
-  h4 { font-size: 1.5rem; }
-  h5 { font-size: 1.25rem; }
-  h6 { font-size: 1rem; }
+  h1 { font-size: 2rem; }
+  h2 { font-size: 1.5rem; }
+  h3 { font-size: 1.25rem; }
+  h4 { font-size: 1.125rem; }
+  h5 { font-size: 1rem; }
+  h6 { font-size: 0.875rem; }
 
   p, ul, ol, dl, pre, table, blockquote, figure {
     margin-top: 0;
@@ -41,11 +41,11 @@
   }
 
   a {
-    color: #557626;
+    color: var(--color-link);
     text-decoration: underline;
   }
   a:hover {
-    color: #415721;
+    color: var(--color-link-hover);
   }
 
   b, strong { font-weight: bolder; }
@@ -62,7 +62,7 @@
   }
   code {
     font-size: 0.875em;
-    color: #d0196d;
+    color: var(--color-code);
     overflow-wrap: break-word;
   }
   pre {
@@ -100,21 +100,19 @@
     position: relative;
     display: flex;
     flex-wrap: wrap;
-    align-items: stretch;
+    align-items: center;
+    gap: 0.375rem 0.5rem;
     width: 100%;
   }
   .input-group-text {
     display: flex;
     align-items: center;
-    padding: 0.375rem 0.75rem;
-    font-size: 1rem;
-    font-weight: 400;
+    min-height: 2rem;
+    padding: 0 0.125rem;
+    font-size: 0.8125rem;
     line-height: 1.5;
-    color: #3e3f3a;
-    text-align: center;
+    color: var(--color-secondary);
     white-space: nowrap;
-    background-color: #f8f5f0;
-    border: 1px solid #ced4da;
   }
   .card {
     position: relative;
@@ -122,33 +120,40 @@
     flex-direction: column;
     min-width: 0;
     overflow-wrap: break-word;
-    background-color: #fff;
-    border: 1px solid rgba(223, 215, 202, 0.75);
+    background-color: var(--color-base-100);
   }
   .card-header {
-    padding: 0.5rem 1rem;
+    padding: 0.5rem 0.75rem 0.25rem 1rem;
     margin-bottom: 0;
-    background-color: rgba(248, 245, 240, 0.25);
-    border-bottom: 1px solid rgba(223, 215, 202, 0.75);
   }
   .card-body {
     flex: 1 1 auto;
     padding: 1rem;
   }
+  .card-title > .float-end {
+    margin-left: auto;
+  }
   .card-footer {
     padding: 0.5rem 1rem;
-    background-color: rgba(0, 0, 0, 0.03);
-    border-top: 1px solid rgba(0, 0, 0, 0.125);
+    border-top: 1px solid var(--color-base-300);
   }
-  .card-title {
-    margin-bottom: 0.5rem;
+  .card-title.card-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 0.5rem;
+    min-height: 2rem;
+    margin-bottom: 0;
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 2rem;
   }
 
   /* Bootstrap's heading classes */
   .h1, .h2, .h3, .h4, .h5, .h6 {
     margin-top: 0;
     margin-bottom: 0.5rem;
-    font-weight: 400;
+    font-weight: 600;
     line-height: 1.2;
   }
   .h1 { font-size: 2.5rem; }
@@ -158,23 +163,18 @@
   .h5 { font-size: 1.25rem; }
   .h6 { font-size: 1rem; }
 
-  .alert-primary, .alert-secondary, .alert-success, .alert-info, .alert-warning, .alert-danger, .alert-light, .alert-dark {
-    color: #fff;
-  }
-  .alert-primary { background-color: #325d88; }
-  .alert-secondary { background-color: #6e6d65; }
-  .alert-success { background-color: #557626; }
-  .alert-info { background-color: #16749b; }
-  .alert-warning { background-color: #bb480b; }
-  .alert-danger { background-color: #cc312c; }
-  .alert-light { background-color: #f8f5f0; color: #3e3f3a; }
-  .alert-dark { background-color: #3e3f3a; }
+  .alert-primary, .alert-success { background-color: var(--color-on); color: var(--color-base-content); }
+  .alert-secondary, .alert-light { background-color: var(--color-hover); color: var(--color-base-content); }
+  .alert-info { background-color: var(--color-info-soft); color: var(--color-base-content); }
+  .alert-warning { background-color: var(--color-warning-soft); color: var(--color-warning); }
+  .alert-danger { background-color: var(--color-error-soft); color: var(--color-error); }
+  .alert-dark { background-color: var(--color-neutral); color: var(--color-neutral-content); }
   .alert-heading { color: inherit; }
   .alert, .bs-alert {
     position: relative;
     padding: 1rem;
     margin-bottom: 1rem;
-    border: 1px solid transparent;
+    border-radius: var(--radius-field);
   }
 
   .table {
@@ -184,16 +184,16 @@
   }
   .table > :not(caption) > * > * {
     padding: 0.5rem;
-    border-bottom: 1px solid #dfd7ca;
+    border-bottom: 1px solid var(--color-base-300);
   }
   .table-sm > :not(caption) > * > * {
     padding: 0.25rem;
   }
   .table-bordered > :not(caption) > * > * {
-    border: 1px solid #dfd7ca;
+    border: 1px solid var(--color-base-300);
   }
 
-  /* Sandstone's range: a thin rounded track, a round blue thumb */
+  /* The range: a thin rounded track, a round thumb */
   .form-range {
     width: 100%;
     height: 1.5rem;
@@ -205,10 +205,10 @@
     outline: 0;
   }
   .form-range:focus::-webkit-slider-thumb {
-    box-shadow: 0 0 0 1px #fff, 0 0 0 0.25rem rgba(50, 93, 136, 0.25);
+    box-shadow: 0 0 0 1px var(--color-base-100), 0 0 0 0.25rem var(--color-on-border);
   }
   .form-range:focus::-moz-range-thumb {
-    box-shadow: 0 0 0 1px #fff, 0 0 0 0.25rem rgba(50, 93, 136, 0.25);
+    box-shadow: 0 0 0 1px var(--color-base-100), 0 0 0 0.25rem var(--color-on-border);
   }
   .form-range::-moz-focus-outer {
     border: 0;
@@ -217,40 +217,40 @@
     width: 1rem;
     height: 1rem;
     margin-top: -0.25rem;
-    background-color: #325d88;
+    background-color: var(--color-primary);
     border: 0;
     border-radius: 1rem;
     appearance: none;
   }
   .form-range::-webkit-slider-thumb:active {
-    background-color: #c2cedb;
+    background-color: var(--color-on-border);
   }
   .form-range::-webkit-slider-runnable-track {
     width: 100%;
     height: 0.5rem;
     color: transparent;
     cursor: pointer;
-    background-color: #dfd7ca;
+    background-color: var(--color-base-300);
     border-color: transparent;
     border-radius: 1rem;
   }
   .form-range::-moz-range-thumb {
     width: 1rem;
     height: 1rem;
-    background-color: #325d88;
+    background-color: var(--color-primary);
     border: 0;
     border-radius: 1rem;
     appearance: none;
   }
   .form-range::-moz-range-thumb:active {
-    background-color: #c2cedb;
+    background-color: var(--color-on-border);
   }
   .form-range::-moz-range-track {
     width: 100%;
     height: 0.5rem;
     color: transparent;
     cursor: pointer;
-    background-color: #dfd7ca;
+    background-color: var(--color-base-300);
     border-color: transparent;
     border-radius: 1rem;
   }
@@ -258,10 +258,10 @@
     pointer-events: none;
   }
   .form-range:disabled::-webkit-slider-thumb {
-    background-color: #98978b;
+    background-color: var(--color-field);
   }
   .form-range:disabled::-moz-range-thumb {
-    background-color: #98978b;
+    background-color: var(--color-field);
   }
   .form-check {
     display: block;
@@ -308,7 +308,7 @@
     width: 100%;
     padding: 0.25rem 1rem;
     clear: both;
-    color: #3e3f3a;
+    color: var(--color-base-content);
     text-align: inherit;
     white-space: nowrap;
     background-color: transparent;
@@ -316,7 +316,7 @@
     text-decoration: none;
   }
   .dropdown-item:hover {
-    background-color: #f8f5f0;
+    background-color: var(--color-base-200);
   }
 
   .container-fluid {
@@ -358,34 +358,31 @@
   .nav-link {
     display: block;
     padding: 0.5rem 0.9rem;
-    color: #557626;
+    color: var(--color-link);
     text-decoration: none;
   }
-  /* Sandstone: the links of tabs, pills and navbars are small and uppercase (not the navbar itself: the logo) */
+  /* the links of tabs, pills and navbars are small (not the navbar itself: the logo) */
   .nav-tabs .nav-link, .nav-pills .nav-link, .navbar .nav-link {
-    font-size: 13px;
-    line-height: 22px;
+    font-size: 0.8125rem;
+    line-height: 1.375rem;
     font-weight: 500;
-    text-transform: uppercase;
   }
   .nav-link.disabled {
-    color: #dfd7ca;
+    color: var(--color-base-300);
     pointer-events: none;
     cursor: default;
   }
   .nav-tabs {
-    border-bottom: 1px solid #dfd7ca;
-    background-color: #f8f5f0;
+    border-bottom: 1px solid var(--color-base-300);
   }
   .nav-tabs .nav-link {
     margin-bottom: -1px;
-    color: #6e6d65;
+    color: var(--color-secondary);
     border: 1px solid transparent;
   }
   .nav-tabs .nav-link.active {
-    color: #3e3f3a;
-    background-color: #fff;
-    border-color: #dfd7ca #dfd7ca #fff;
+    color: var(--color-base-content);
+    border-bottom-color: var(--color-primary);
   }
 
   .navbar {
@@ -405,34 +402,34 @@
   .navbar-brand {
     padding: 0.3125rem 0;
     margin-right: 1rem;
-    font-size: 1.25rem;
-    color: #fff;
+    font-size: 1.125rem;
+    color: var(--color-base-content);
     text-decoration: none;
     white-space: nowrap;
   }
   .navbar .nav-link {
-    color: rgba(255, 255, 255, 0.55);
+    color: var(--color-secondary);
   }
   .navbar .nav-link:hover {
-    color: #fff;
+    color: var(--color-base-content);
   }
 
   .progress {
     display: flex;
-    height: 1rem;
+    height: 1.25rem;
     overflow: hidden;
     font-size: 0.75rem;
-    background-color: #dfd7ca;
+    background-color: var(--color-hover);
   }
   .progress-bar {
     display: flex;
     flex-direction: column;
     justify-content: center;
     overflow: hidden;
-    color: #fff;
+    color: var(--color-base-100);
     text-align: center;
     white-space: nowrap;
-    background-color: #325d88;
+    background-color: var(--color-primary);
     transition: width 0.6s ease;
   }
   .progress-bar-striped {
@@ -465,37 +462,92 @@
 /* ------------------------------------------------- daisyUI components, as in Bootstrap/Sandstone
  * daisyUI emits its components in the utilities layer: these rules are there too, with doubled classes to win. */
 @layer utilities {
-  /* Sandstone buttons: small, uppercase */
   .btn.btn {
-    gap: 0.2rem;  /* Bootstrap's buttons are inline: icon and text are a space apart */
+    gap: 0.375rem;
     height: auto;
-    min-height: 0;
-    padding: 0.375rem 0.75rem;
-    font-size: 13px;
-    line-height: 22px;
+    min-height: 2rem;
+    padding: 0.25rem 0.75rem;
+    font-size: 0.8125rem;
+    line-height: 1.375rem;
     font-weight: 500;
-    text-transform: uppercase;
     flex-wrap: nowrap;
   }
   .btn-sm.btn-sm {
+    min-width: 2rem;
     padding: 0.25rem 0.5rem;
   }
   .btn-lg.btn-lg {
     padding: 0.5rem 1rem;
   }
+
+  /* quiet buttons ($lib/ui/Button): most of them have no background until the pointer is over them */
+  .btn-quiet.btn-quiet, .btn-off.btn-off, .btn-on.btn-on {
+    color: var(--color-secondary);
+    background-color: transparent;
+    border-color: transparent;
+    box-shadow: none;
+  }
+  .btn-quiet.btn-quiet:hover, .btn-off.btn-off:hover {
+    color: var(--color-base-content);
+    background-color: var(--color-hover);
+  }
+  .btn-quiet-danger.btn-quiet-danger, .btn-quiet-danger.btn-quiet-danger:hover {
+    color: var(--color-error);
+  }
+  .btn-quiet-danger.btn-quiet-danger:hover {
+    background-color: var(--color-error-soft);
+  }
+  .btn-on.btn-on {
+    color: var(--color-base-content);
+    background-color: var(--color-on);
+    border-color: var(--color-on-border);
+  }
+  .btn-on-danger.btn-on-danger {
+    color: var(--color-error);
+    background-color: var(--color-error-soft);
+    border-color: transparent;
+  }
+  .btn-on-warning.btn-on-warning {
+    color: var(--color-warning);
+    background-color: var(--color-warning-soft);
+    border-color: transparent;
+  }
+  /* outside the title bars, a border says that they are buttons */
+  .btn-off.btn-off, .input-group .btn-quiet.btn-quiet, .modal-box .btn-quiet.btn-quiet {
+    border-color: var(--color-base-300);
+  }
+  .card-header .btn-off.btn-off, .card-header .btn-on.btn-on {
+    border-color: transparent;
+  }
+  .card-header .btn-on:not(.btn-on-danger, .btn-on-warning) {
+    background-color: var(--color-hover);
+  }
+  .btn.btn:disabled {
+    color: var(--color-secondary);
+    background-color: transparent;
+    border-color: transparent;
+    opacity: 0.45;
+  }
+  .btn.btn:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 1px;
+  }
   .btn-light.btn-light {
-    --btn-color: #f8f5f0;
-    --btn-fg: #3e3f3a;
+    --btn-color: var(--color-base-200);
+    --btn-fg: var(--color-base-content);
   }
 
 
   /* inputs as in Bootstrap: full width, the same paddings */
   .input.input, .select.select, .textarea.textarea, .form-control {
-    padding: 0.375rem 0.75rem;
-    font-size: 1rem;
-    line-height: 1.5;
-    border-color: #ced4da;
-    background-color: #fff;
+    min-height: 2rem;
+    padding: 0.25rem 0.625rem;
+    font-size: 0.875rem;
+    line-height: 1.375rem;
+    border-color: var(--color-field);
+    border-radius: var(--radius-field);
+    background-color: var(--color-base-100);
+    box-shadow: none;
   }
   .input.input, .form-control {
     width: 100%;
@@ -510,22 +562,22 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  /* switches are round, as in Bootstrap (the theme has square selectors) */
+  /* switches are round, as in Bootstrap (the theme has almost square selectors) */
   .toggle.toggle {
     --radius-selector: 1rem;
   }
   /* Bootstrap: disabled and readonly fields are gray, with dark text (daisyUI fades them) */
   .input.input:disabled, .input.input[readonly], .select.select:disabled, .textarea.textarea:disabled,
   .textarea.textarea[readonly] {
-    background-color: #f8f5f0;
-    color: #3e3f3a;
+    background-color: var(--color-base-200);
+    color: var(--color-base-content);
     opacity: 1;
-    border-color: #ced4da;
+    border-color: var(--color-field);
     box-shadow: none;
   }
   .form-control {
     display: block;
-    border: 1px solid #ced4da;
+    border: 1px solid var(--color-field);
   }
 
 
@@ -536,11 +588,8 @@
     position: relative;
     flex: 1 1 auto;
     width: 1%;
-    min-width: 0;
+    min-width: 4rem;
     height: auto;
-  }
-  .input-group > :not(:first-child) {
-    margin-left: -1px;
   }
   .input-group > .input.input:focus,
   .input-group > .select.select:focus,
@@ -567,8 +616,8 @@
     padding: 0.35em 0.65em;
     font-size: 0.75em;
     line-height: 1;
-    border-radius: 0.25rem;
-    font-weight: 700;
+    border-radius: 99px;
+    font-weight: 500;
     gap: 0;
   }
 
@@ -737,10 +786,10 @@
   .fw-normal { font-weight: 400 !important; }
   .fst-italic { font-style: italic !important; }
   .font-monospace { font-family: var(--font-mono) !important; }
-  .text-muted { color: #6e6d65 !important; }
-  .text-danger { color: #cc312c !important; }
-  .text-dark { color: #3e3f3a !important; }
-  .text-light { color: #f8f5f0 !important; }
+  .text-muted { color: var(--color-secondary) !important; }
+  .text-danger { color: var(--color-error) !important; }
+  .text-dark { color: var(--color-base-content) !important; }
+  .text-light { color: var(--color-base-200) !important; }
   .text-decoration-none { text-decoration: none !important; }
   .text-uppercase { text-transform: uppercase !important; }
   .text-end { text-align: right !important; }
@@ -748,9 +797,9 @@
   .small { font-size: 0.875em !important; }
   .lh-1 { line-height: 1 !important; }
 
-  .bg-light { background-color: #f8f5f0 !important; }
-  .bg-dark { background-color: #6e6d65 !important; }  /* Sandstone */
-  .bg-danger { background-color: #cc312c !important; }
+  .bg-light { background-color: var(--color-base-200) !important; }
+  .bg-dark { background-color: var(--color-secondary) !important; }
+  .bg-danger { background-color: var(--color-error) !important; }
   .bg-transparent { background-color: transparent !important; }
 
   .w-25 { width: 25% !important; }
@@ -772,8 +821,8 @@
   .start-50 { left: 50% !important; }
   .translate-middle-x { transform: translateX(-50%) !important; }
 
-  .border { border: 1px solid #dfd7ca; }
-  .border-top { border-top: 1px solid #dfd7ca !important; }
+  .border { border: 1px solid var(--color-base-300); }
+  .border-top { border-top: 1px solid var(--color-base-300) !important; }
   .border-end-0 { border-right: 0 !important; }
   .border-start-0 { border-left: 0 !important; }
   .border-opacity-25 { border-color: rgb(0 0 0 / 0.25); }

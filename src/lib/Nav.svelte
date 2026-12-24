@@ -6,7 +6,7 @@
   import {resolve} from '$app/paths';
 </script>
 
-<Navbar color="dark" expand="md" class="navbar-dark d-print-none" dark>
+<Navbar expand="md" class="d-print-none app-navbar">
   <NavbarBrand href={resolve('/')} onclick={() => location.assign(resolve('/'))}>
     <span class="logo">
       ASP Chef

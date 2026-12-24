@@ -195,7 +195,7 @@ __graph__(link(X,Y), undirected) :- border(X,Y).`;
         position: fixed;
         z-index: 1050;
         pointer-events: none;
-        outline: 3px solid #325d88;
+        outline: 3px solid var(--color-primary);
         box-shadow: 0 0 0 200vmax rgba(0, 0, 0, 0.35);
     }
 
@@ -204,8 +204,9 @@ __graph__(link(X,Y), undirected) :- border(X,Y).`;
         z-index: 1060;
         width: 22rem;
         max-width: calc(100vw - 24px);
-        background-color: #fff;
-        border: 1px solid #dfd7ca;
+        background-color: var(--color-base-100);
+        border: 1px solid var(--color-base-300);
+        border-radius: var(--radius-box);
         box-shadow: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.3);
     }
 

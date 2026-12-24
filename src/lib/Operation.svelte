@@ -43,19 +43,21 @@
 </script>
 
 {#if id !== undefined}
-    <Card style="{ui.show_ingredient_headers && !options.hide_header ? 'border-top: 3px solid black;' : 'border: 0px;'} {options.stop ? 'border-bottom: 3px solid red;' : ''} {options.apply ? '' : 'border-left: 3px dashed #bb480b; border-right: 3px dashed #bb480b;'}"
+    <Card class={['ingredient', ui.show_ingredient_headers && !options.hide_header && 'ingredient-with-header',
+                  !options.apply && 'ingredient-skipped', options.stop && 'ingredient-stop',
+                  ui.errors_at_index[index] && 'ingredient-error']}
           data-testid="Operation">
         {#if ui.show_ingredient_headers && !options.hide_header}
             <IngredientHeader {id} {operation} {index} {options} />
         {/if}
         {#if ui.show_ingredient_details && options.show}
-            <CardBody class="p-0" style="cursor: auto;">
+            <CardBody class="ingredient-body" style="cursor: auto;">
                 {#if !ui.readonly_ingredients && !options.readonly}
                     {@render children?.()}
                 {/if}
                 {@render output?.()}
                 {#if ui.errors_at_index[index]}
-                    <div class="alert-danger p-3" style="color: white">
+                    <div class="alert-danger p-3">
                         <h5 class="alert-heading">Errors</h5>
                         <div class="font-monospace" style="white-space: pre; overflow: auto;">{ui.errors_at_index[index]}</div>
                     </div>
@@ -78,7 +80,7 @@
                 {/if}
             </div>
         {/snippet}
-        <Button block outline class="justify-start" style="border-radius: 0; text-align: left; text-transform: revert;"
+        <Button block outline class="operation-button"
                 onclick={() => Recipe.add_operation(operation, {...options}, index)}>
             {operation}
             {#if keybinding !== undefined}
