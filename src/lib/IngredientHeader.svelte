@@ -147,6 +147,6 @@
 
 <style>
     span.drag {
-        cursor: grab;
+        cursor: move;
     }
 </style>

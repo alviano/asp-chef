@@ -255,10 +255,10 @@
         return node && !(node.undraggable ?? defaults.node_undraggable) ? node : null;
     }
 
-    // the hand on the nodes that can be dragged
+    // on the nodes that can be dragged (`grab` is missing in some pointer themes: they would show the normal arrow)
     function show_cursor(event) {
         if (event.buttons === 0) {
-            canvas.style.cursor = draggable_node(event.offsetX, event.offsetY) ? 'grab' : '';
+            canvas.style.cursor = draggable_node(event.offsetX, event.offsetY) ? 'move' : '';
         }
     }
 
@@ -272,7 +272,6 @@
     }
 
     function drag_started(currentEvent) {
-        canvas.style.cursor = 'grabbing';
         if (!currentEvent.active) {
             simulation.alphaTarget(0.3).restart();
         }
@@ -292,7 +291,6 @@
     }
 
     function drag_ended(currentEvent) {
-        canvas.style.cursor = 'grab';
         copy_layout_to_clipboard();
 
         if (!currentEvent.active) {

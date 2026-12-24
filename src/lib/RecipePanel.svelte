@@ -118,7 +118,9 @@
     }
     async function handleDndFinalize(e) {
         for (let index = 0; index < $recipe.length; index++) {
-            if ($recipe[index]?.id !== e.detail.items[index]?.id) {
+            // also from the dragged one, if it is again in its place: its component is a new one, with nothing to show
+            const id = e.detail.items[index]?.id;
+            if ($recipe[index]?.id !== id || id === e.detail.info.id) {
                 Recipe.invalidate_cached_output(index);
                 break;
             }
