@@ -53,7 +53,7 @@
 
     async function copy() {
         await navigator.clipboard.writeText(text ?? format_models(models));
-        Utils.snackbar(models.length === 1 ? "Model ready to be pasted!" : "Models ready to be pasted!");
+        Utils.snackbar(models.length === 1 ? "Model ready to be pasted!" : "Models ready to be pasted!", {color: 'success'});
     }
 
     const plural = (number: number, name: string) => `${number} ${name}${number === 1 ? '' : 's'}`;

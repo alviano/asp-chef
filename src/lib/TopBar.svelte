@@ -49,19 +49,19 @@
         document.getElementById('recipe_ingredients')?.children[index]?.scrollIntoView({behavior: 'smooth', block: 'start'});
     }
 
-    function snackbar(message: string) {
-        Utils.snackbar(message, {position: "top-left"});
+    function snackbar(message: string, options = {}) {
+        Utils.snackbar(message, {position: "top-left", ...options});
     }
 
     function _reload_recipe() {
         Utils.forget_downloads();   // the user may have changed a file on GitHub
         reload_recipe();
-        snackbar("Recipe reloaded!");
+        snackbar("Recipe reloaded!", {color: 'success'});
     }
 
     async function copy_link(url: string) {
         await navigator.clipboard.writeText(url);
-        snackbar("URL ready to be pasted!");
+        snackbar("URL ready to be pasted!", {color: 'success'});
     }
 
     function copy_short_link(long_url: string) {
@@ -71,9 +71,9 @@
                 try {
                     const url = await Recipe.shorten_link(long_url.replace("http://localhost:5188", "https://asp-chef.alviano.net"));
                     await navigator.clipboard.writeText(url);
-                    snackbar("Short URL ready to be pasted!");
+                    snackbar("Short URL ready to be pasted!", {color: 'success'});
                 } catch (error) {
-                    snackbar(String(error));
+                    snackbar(String(error), {color: 'error'});
                 }
             },
         });
