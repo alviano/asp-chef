@@ -92,6 +92,8 @@ test.describe("Tour", () => {
         const [tab] = await Promise.all([context.waitForEvent('page'), page.getByRole('link', { name: 'Tour' }).click()]);
         await tab.addInitScript(() => localStorage.setItem('privacy-policy', 'accepted'));
         await expect(tab.getByTestId('Tour').getByRole('heading')).toHaveText('The input', { timeout: 15000 });
+        // the facts are written while the editor starts
+        await expect(tab.getByTestId('InputPanel').locator('.cm-content')).toContainText('border(calabria,basilicata).');
         expect(tab.url()).not.toContain('tour');    // not in the links to the recipe
         await tab.keyboard.press('Escape');
         await expect(tab.getByTestId('Tour')).toBeHidden();
