@@ -3,10 +3,11 @@
   import Popover from "$lib/Popover.svelte";
   import {consts} from "$lib/consts";
   import {page} from '$app/state';
+  import {resolve} from '$app/paths';
 </script>
 
 <Navbar color="dark" expand="md" class="navbar-dark d-print-none" dark>
-  <NavbarBrand href='/' onclick={() => location.assign('/')}>
+  <NavbarBrand href={resolve('/')} onclick={() => location.assign(resolve('/'))}>
     <span class="logo">
       ASP Chef
     </span>
@@ -14,7 +15,7 @@
   <Nav class="ms-auto" navbar>
     <NavItem>
       <Popover title="Tour" value="Cook a small recipe, step by step (in a new tab).">
-        <NavLink href="/?tour" target="_blank"><Icon name="signpost-split" /></NavLink>
+        <NavLink href="{resolve('/')}?tour" target="_blank"><Icon name="signpost-split" /></NavLink>
       </Popover>
     </NavItem>
     <NavItem>

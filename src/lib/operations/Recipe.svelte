@@ -11,6 +11,7 @@
 </script>
 
 <script>
+    import {resolve} from "$app/paths";
     import {Button, Icon, Input, InputGroup, InputGroupText} from "$lib/ui";
     import Operation from "$lib/Operation.svelte";
     import {onMount} from "svelte";
@@ -90,7 +91,7 @@
     }
 
     function implode(number) {
-        options.url = `${consts.DOMAIN}/#${Recipe.serialize_ingredients(index + 1, number)}`;
+        options.url = `${consts.DOMAIN}${resolve('/')}#${Recipe.serialize_ingredients(index + 1, number)}`;
         edit();
         Recipe.remove_operations(index + 1, number);
     }

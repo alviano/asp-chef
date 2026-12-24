@@ -10,6 +10,9 @@ const options = {
         vitePreprocess()
     ],
 
+    // The site has more versions of the app, each at its address (scripts/build-site.mjs): BASE_PATH is '/v1' or '/v2'
+    paths: { base: /** @type {'' | `/${string}`} */ (process.env.BASE_PATH ?? '') },
+
     // a static site (no server functions): the app runs in the browser (ssr = false), every page is served by the
     // fallback page, as netlify.toml says
     adapter: adapter({

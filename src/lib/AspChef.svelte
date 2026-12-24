@@ -1,4 +1,5 @@
 <script>
+    import {leave_for_other_version} from "$lib/other_version";
     import {track} from "$lib/track";
     import Operations from "$lib/OperationsPanel.svelte";
     import {Alert, Col, Progress, Row} from "$lib/ui";
@@ -124,6 +125,9 @@
     });
 
     function reload_recipe() {
+        if (leave_for_other_version('/')) {     // a link pasted in the address bar, then R
+            return;
+        }
         if (location.hash.length > 1) {
             let data = null;
             try {

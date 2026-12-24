@@ -46,6 +46,7 @@
 </script>
 
 <script>
+    import {resolve} from "$app/paths";
     import {track} from "$lib/track";
 
     import { onMount, onDestroy, tick, untrack } from "svelte";
@@ -102,7 +103,7 @@
 
     onMount(async () => {
         if ("serviceWorker" in navigator) {
-            await navigator.serviceWorker.register("/service-worker.js", { type: "module" });
+            await navigator.serviceWorker.register(`${resolve("/")}service-worker.js`, { type: "module" });
             await navigator.serviceWorker.ready;
 
             if (syncChannel) {
