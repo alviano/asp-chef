@@ -67,28 +67,22 @@
     });
 </script>
 
-<div bind:this={output_div} class="p-2 output">
+<div bind:this={output_div} class="px-3 py-2 output">
 </div>
 
 <style>
     .output :global(td), .output :global(th) {
-        border: 1px solid #ddd;
-        padding: 8px;
-    }
-
-    .output :global(tr:nth-child(even)) {
-        background-color: #f2f2f2;
+        border-bottom: 1px solid var(--color-base-300);
+        padding: 8px 12px;
     }
 
     .output :global(tr:hover) {
-        background-color: #ddd;
+        background-color: var(--color-base-200);
     }
 
     .output :global(th) {
-        padding-top: 12px;
-        padding-bottom: 12px;
         text-align: left;
-        background-color: #666;
-        color: white;
+        font-weight: 500;
+        color: var(--color-secondary);
     }
 </style>

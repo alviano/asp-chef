@@ -146,22 +146,20 @@
     position: fixed;
     z-index: 1070;
     max-width: 276px;
-    font-size: 0.875rem;
+    font-size: 0.8125rem;
     line-height: 1.5;
-    background-color: #fff;
-    border: 1px solid rgba(0, 0, 0, 0.2);
-    box-shadow: 0 0.25rem 0.75rem rgba(0, 0, 0, 0.15);
+    background-color: var(--color-base-100);
+    border: 1px solid var(--color-base-300);
+    border-radius: var(--radius-box);
+    box-shadow: 0 0.5rem 1.5rem var(--color-shadow);
     pointer-events: none;
     overflow-wrap: break-word;
   }
   :global(.help-popover-header) {
-    padding: 0.5rem 1rem;
-    font-family: 'Paytone One', sans-serif;
-    font-size: 1rem;
-    background-color: #f8f5f0;
-    border-bottom: 1px solid #dfd7ca;
+    padding: 0.75rem 1rem 0;
+    font-weight: 600;
   }
   :global(.help-popover-body) {
-    padding: 1rem;
+    padding: 0.5rem 1rem 0.75rem;
   }
 </style>

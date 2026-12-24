@@ -46,7 +46,7 @@
         <CardTitle>
             Input
             <span class="float-end">
-                <code class="me-3" style="font-size: 70%;">models: {input_value.split(consts.SYMBOLS.MODELS_SEPARATOR).length}</code>
+                <code class="me-3 count">models: {input_value.split(consts.SYMBOLS.MODELS_SEPARATOR).length}</code>
                 <Popover title="Clear input" value="Remove input content.">
                     <Button size="sm" color="danger" onclick={clear_input}><Icon name="trash" /></Button>
                 </Popover>

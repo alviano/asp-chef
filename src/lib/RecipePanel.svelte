@@ -166,9 +166,9 @@
     });
 </script>
 
-<Card class="p-0">
+<Card class="p-0 recipe-panel">
     <CardHeader data-testid="RecipePanel-header">
-        <CardTitle class="h4">
+        <CardTitle>
             Recipe
             <span class="float-end">
                 <ButtonGroup>
@@ -364,13 +364,13 @@
             </span>
         </CardTitle>
     </CardHeader>
-    <CardBody class="p-0" style="background-color: lightgray;">
+    <CardBody class="p-0">
         {#if items.length === 0 && ui.recipe_input === '' && !settings.tour && settings.privacy_policy && !ui.tour}
             <Welcome />
         {/if}
         <section style="padding-bottom: 20em;" {@attach fromAction(dndzone, () => ({items, dragDisabled, flipDurationMs}))} onconsider={handleDndConsider} onfinalize={handleDndFinalize}>
             {#each items as item, index (item.id)}
-                <div animate:flip="{{duration: flipDurationMs}}" class={{'mt-1': ui.show_ingredient_headers && !item.options.hide_header}}>
+                <div animate:flip="{{duration: flipDurationMs}}" class={{'ingredient-place': ui.show_ingredient_headers && !item.options.hide_header}}>
                     {#if Recipe.is_remote_javascript_operation(item.operation)}
                         <Javascript remote_name={item.operation} id={item.id} bind:options={() => reactive_options(item.options), (options) => Recipe.edit_operation(item.id, index, options)} {index} add_to_recipe={undefined} keybinding={undefined} />
                     {:else if Recipe.is_remote_recipe_operation(item.operation)}
@@ -381,7 +381,7 @@
                         <LazyOperation operation={`@deprecated/${item.operation}`} id={item.id} bind:options={() => reactive_options(item.options), (options) => Recipe.edit_operation(item.id, index, options)} {index} add_to_recipe={undefined} keybinding={undefined} />
                     {:else}
                         <Nop id={item.id} bind:options={() => reactive_options(item.options), (options) => Recipe.edit_operation(item.id, index, options)} index={index} add_to_recipe={undefined} keybinding={undefined} />
-                        <div class="alert-warning" style="color: white" data-fix-ingredient-index={index}>
+                        <div class="alert-warning p-3" data-fix-ingredient-index={index}>
                             <h5 class="alert-heading">Oops!</h5>
                             Unknown operation replaced by Nop: {item.operation}.
                             Can you fix it manually?

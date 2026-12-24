@@ -96,6 +96,7 @@
     });
 </script>
 
+<div class="operations-filter">
 <Popover block placement="right" title="Filter operations">
     {#snippet value()}
         <div>
@@ -112,14 +113,15 @@
            id="OperationsDetail-search"
            data-testid="OperationsDetail-search"
            bind:value={filter}
-           placeholder=">>> Filter operations..."
+           placeholder="Find an operation"
            autocomplete="off"
            onkeydown={onkeydown}
            onfocus={() => filter_focused = true}
            onblur={() => filter_focused = false}
     />
 </Popover>
-<div {style}>
+</div>
+<div class="operations-list" {style}>
     {#each operations as operation, number (operation)}
         {#if Recipe.is_remote_javascript_operation(operation)}
             <Javascript id={undefined} options={undefined} {index} add_to_recipe={undefined}
