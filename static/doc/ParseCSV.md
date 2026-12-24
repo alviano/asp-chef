@@ -14,7 +14,7 @@ This operation is used to transform comma-separated data into a format that ASP 
 The operation processes each model in the input separately.
 Every atom of the **Decode predicate** (default `__base64__`) is expected to contain the CSV text, Base64-encoded (as produced by **Encode Input** or **GitHub**).
 1. The content is decoded and parsed as a CSV (quoting supported).
-2. For each cell, it generates a fact of the **Output predicate** (default `__cell__`):
+2. For each cell, it generates a fact of the **Predicate for the cells** (default `__cell__`):
    - **Row Index**: The 1-based index of the row.
    - **Column Index**: The 1-based index of the column.
    - **Value**: The content of the cell.

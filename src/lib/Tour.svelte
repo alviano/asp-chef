@@ -4,6 +4,7 @@
     import {onMount, tick} from "svelte";
     import {Button, portal} from "$lib/ui";
     import {Recipe} from "$lib/recipe";
+    import {SHORTCUT} from "$lib/shortcut";
     import {ui} from "$lib/state.svelte";
 
     let {onclose}: {onclose: () => void} = $props();
@@ -61,8 +62,14 @@ __graph__(link(X,Y), undirected) :- border(X,Y).`;
         {
             title: 'The output',
             text: 'The result of the last ingredient: the input, and a color for each region. It is an answer set of our '
-                + 'program. Ask for more models in the ingredient, and you get other colorings.',
+                + 'program. Change “Models to find” in the ingredient, and you get other colorings.',
             target: () => by_id('OutputPanel'),
+        },
+        {
+            title: 'Between ingredients',
+            text: 'Here you read how many models go on to the next step: a click shows them. Move the pointer here to find '
+                + `more buttons: + adds an ingredient in this place. From the keyboard, press ${SHORTCUT}.`,
+            target: () => by_id('IngredientGap'),
         },
         {
             title: 'More ingredients',
@@ -76,8 +83,8 @@ __graph__(link(X,Y), undirected) :- border(X,Y).`;
         },
         {
             title: 'Bon appétit!',
-            text: 'Your recipe is saved in the address of this page: Share copies it, to give the recipe to others or to continue later. '
-                + 'Now change this recipe as you like, or remove all ingredients with the menu at the right and start yours.',
+            text: 'Your recipe is saved in the address of this page. Share gives a link to it, or to a page with only the results. '
+                + 'Now change this recipe as you like, or remove all ingredients with the menu ··· and start yours.',
             target: () => by_id('TopBar'),
         },
     ];
