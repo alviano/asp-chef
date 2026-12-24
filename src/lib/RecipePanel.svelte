@@ -378,7 +378,7 @@
                                 <p>This recipe and its link do not change.</p>
                             </div>
                         {/snippet}
-                        <Button size="sm" onclick={open_in_new_version} data-testid="RecipePanel-new-version"><Icon name="stars" /> Try version 2</Button>
+                        <Button size="sm" onclick={open_in_new_version} data-testid="RecipePanel-new-version"><Icon name="stars" /> Try v2</Button>
                     </Popover>
                 </ButtonGroup>
             </span>
