@@ -2,6 +2,7 @@
 // status 404 for missing files of the app), no frames.
 //
 //   npm run build && node scripts/serve-build.mjs [port]          (default port: 5199)
+//   npm run build:site && node scripts/serve-build.mjs    with the other versions, at /v1/ and /v2/
 //
 // Measure the app here, not on `vite preview`: preview renders each page with SvelteKit's server, whose HTML also
 // links the stylesheets of every component loaded on use (about 20 files, 300 KB of them for SurveyJS).
@@ -26,8 +27,9 @@ createServer(async (request, response) => {
             throw new Error('not a file');
         }
     } catch {
-        file = join(root, 'index.html');
-        status = path.startsWith('/_app/') ? 404 : 200;
+        const version = /^\/(v\d+)(?=\/|$)/.exec(path)?.[1] ?? '';     // another version of the app (build-site.mjs)
+        file = join(root, version, 'index.html');
+        status = path.slice(version ? version.length + 1 : 0).startsWith('/_app/') ? 404 : 200;
     }
     response.writeHead(status, {
         'content-type': types[extname(file)] ?? 'application/octet-stream',
