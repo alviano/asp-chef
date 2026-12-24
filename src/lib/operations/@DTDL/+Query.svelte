@@ -58,12 +58,12 @@
 
 	async function executeQuery() {
 		if (!naturalLanguageQuery.trim()) {
-			Utils.snackbar('[DTDL/Query] Please enter a query in natural language.');
+			Utils.snackbar('[DTDL/Query] Please enter a query in natural language.', {color: 'warning'});
 			return;
 		}
 
 		if (!inputData || inputData.length === 0) {
-			Utils.snackbar('[DTDL/Query] No DTDL data available. Make sure to connect @DTDL/Parse output.');
+			Utils.snackbar('[DTDL/Query] No DTDL data available. Make sure to connect @DTDL/Parse output.', {color: 'warning'});
 			return;
 		}
 
@@ -82,7 +82,7 @@
 		// Step 3: Generate natural language answer from results
 		await generateNaturalLanguageAnswer();
 		// } catch (error) {
-		// 	Utils.snackbar(`[DTDL/Query] Query error: ${error.message}`);
+		// 	Utils.snackbar(`[DTDL/Query] Query error: ${error.message}`, {color: 'error'});
 		// 	console.error(error);
 		// } finally {
 		// 	isProcessing = false;
@@ -271,7 +271,7 @@ Now translate this query:`;
 			} else if (atom.terms[0].functor === 'temperature') {
 				actual_config.temperature = LLMs.decode_string(atom.terms[1].string);
 			} else {
-				Utils.snackbar(`[DTDL/Query] Cannot interpret configuration atom ${atom.str}`);
+				Utils.snackbar(`[DTDL/Query] Cannot interpret configuration atom ${atom.str}`, {color: 'warning'});
 			}
 		}
 		if (!actual_config.server) {

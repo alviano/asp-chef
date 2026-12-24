@@ -60,7 +60,7 @@
 
     async function tryToFixWithLLM(i) {
         if (!debugData || !debugData.errors || !debugData.errors[i]) {
-            Utils.snackbar('[DTDL/Debug] No error information available for this item.');
+            Utils.snackbar('[DTDL/Debug] No error information available for this item.', {color: 'warning'});
             return;
         }
 
@@ -211,7 +211,7 @@
         }
 
         if (config_atoms.length === 0) {
-            Utils.snackbar(`[DTDL/Debug] No LLM configuration found. Using default configuration.`);
+            Utils.snackbar(`[DTDL/Debug] No LLM configuration found. Using default configuration.`, {color: 'warning'});
             actual_config = { ...default_config };
         }
 
@@ -227,7 +227,7 @@
             } else if (atom.terms[0].functor === 'temperature') {
                 actual_config.temperature = LLMs.decode_string(atom.terms[1].string);
             } else {
-                Utils.snackbar(`[DTDL/Debug] Cannot interpret configuration atom ${atom.str}`);
+                Utils.snackbar(`[DTDL/Debug] Cannot interpret configuration atom ${atom.str}`, {color: 'warning'});
             }
         }
         if (!actual_config.server) {

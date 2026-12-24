@@ -98,7 +98,7 @@
 
     async function copy_to_clipboard(url) {
         await navigator.clipboard.writeText(url);
-        Utils.snackbar("URL ready to be pasted!");
+        Utils.snackbar("URL ready to be pasted!", {color: 'success'});
     }
 
     async function resolve_url() {
@@ -126,7 +126,7 @@
 
     async function register(options) {
         await Recipe.new_remote_recipe_operation(options.name, options.url, options.predicate_mapping.map(([a, _]) => a), 'Undocumented recipe');
-        Utils.snackbar("Registered! Search in the Operations panel to find the new operation");
+        Utils.snackbar("Registered! Search in the Operations panel to find the new operation", {color: 'success'});
     }
 
     onMount(() => {

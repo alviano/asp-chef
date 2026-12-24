@@ -40,7 +40,7 @@
             onconfirm: () => {
                 operations.forEach((operation, index) => {
                     Recipe.unregister_remote_recipe_operation(operation, index === operations.length - 1);
-                    Utils.snackbar("Unregistered " + operation);
+                    Utils.snackbar("Unregistered " + operation, {color: 'success'});
                 });
                 get_operations();
             }

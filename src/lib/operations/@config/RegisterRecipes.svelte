@@ -30,7 +30,7 @@
 
     async function register_url(name, url, remappable_predicates, doc) {
         const operation = await Recipe.new_remote_recipe_operation(`${options.prefix}/${name}`, url, remappable_predicates, doc);
-        Utils.snackbar("Registered " + operation);
+        Utils.snackbar("Registered " + operation, {color: 'success'});
     }
 
     async function register() {

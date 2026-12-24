@@ -29,13 +29,13 @@
     function register_in_session_storage() {
         if (!tenant_id || !client_id || !client_secret) return;
         AzureDT.save_credentials_in_session_storage(tenant_id, client_id, client_secret);
-        Utils.snackbar('Azure credentials registered for this session.');
+        Utils.snackbar('Azure credentials registered for this session.', {color: 'success'});
     }
 
     function register_in_local_storage() {
         if (!tenant_id || !client_id || !client_secret) return;
         AzureDT.save_credentials_in_local_storage(tenant_id, client_id, client_secret);
-        Utils.snackbar('Azure credentials registered permanently (Local Storage).');
+        Utils.snackbar('Azure credentials registered permanently (Local Storage).', {color: 'success'});
     }
 </script>
 

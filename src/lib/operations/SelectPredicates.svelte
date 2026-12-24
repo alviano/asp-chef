@@ -52,7 +52,7 @@
 
     function add_predicate(predicate) {
         if (options.predicates.includes(predicate)) {
-            Utils.snackbar(`${predicate} already included!`)
+            Utils.snackbar(`${predicate} already included!`, {color: 'warning'})
         } else {
             toggle_predicate(predicate);
         }

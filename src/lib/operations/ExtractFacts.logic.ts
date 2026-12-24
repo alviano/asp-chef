@@ -16,7 +16,7 @@ function handle_error(context, error, raise_error, index, res) {
     if (raise_error) {
         context.error(error, res);
     } else {
-        context.notify(`Error at index ${index}: ${error}`)
+        context.notify(`Error at index ${index}: ${error}`, { color: 'error' })
     }
 }
 

@@ -265,7 +265,7 @@ export class Recipe {
                 }
             },
             error: (error, result = null) => this.set_errors_at_index(index, error as string, result),
-            notify: (message, options) => Utils.snackbar(message, options),
+            notify: (message, options) => Utils.snackbar(message, {color: 'warning', ...options}),
             clingo: Utils,
             config: {
                 get clingo_timeout() { return Utils.clingo_timeout; },

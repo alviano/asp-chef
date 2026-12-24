@@ -23,13 +23,13 @@
         try {
             recipe_url = await Recipe.expand_if_short_link(url);
         } catch (error) {
-            Utils.snackbar(error);
+            Utils.snackbar(error, {color: 'error'});
         }
         try {
             const hash = new URL(recipe_url).hash;
             return `${resolve('/safe-open')}${hash}`;
         } catch {
-            Utils.snackbar("Invalid URL");
+            Utils.snackbar("Invalid URL", {color: 'warning'});
         }
     }
 

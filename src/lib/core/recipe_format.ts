@@ -67,6 +67,17 @@ export const MIGRATIONS: ((json: JSONObject) => JSONObject)[] = [
     (json) => json,
 ];
 
+/** Operations that changed name without a new version of the format: links of any version may have the old names. */
+const RENAMED_OPERATIONS: Record<string, string> = {
+    'ApexCharts': '@deprecated/Apex Charts',
+    '@deprecated/ApexCharts': '@deprecated/Apex Charts',
+};
+
+function with_current_names(recipe: Ingredient[]): Ingredient[] {
+    return recipe.map(ingredient => Object.hasOwn(RENAMED_OPERATIONS, ingredient.operation) ?
+        {...ingredient, operation: RENAMED_OPERATIONS[ingredient.operation]} : ingredient);
+}
+
 function is_object(value: unknown): value is JSONObject {
     return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -89,7 +100,7 @@ function check_recipe_json(json: JSONObject): RecipeJSON {
     if (json.input && (json.encode_input ? typeof json.input !== 'string' : !Array.isArray(json.input))) {
         throw new Error(`Invalid recipe (its input must be ${json.encode_input ? 'text' : 'a list of models'})`);
     }
-    return {...json, recipe} as RecipeJSON;
+    return {...json, recipe: with_current_names(recipe)} as RecipeJSON;
 }
 
 /** The input in the JSON of a recipe, as text. */

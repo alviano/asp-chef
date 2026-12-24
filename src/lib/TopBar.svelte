@@ -49,19 +49,19 @@
         document.getElementById('recipe_ingredients')?.children[index]?.scrollIntoView({behavior: 'smooth', block: 'start'});
     }
 
-    function snackbar(message: string) {
-        Utils.snackbar(message, {position: "top-left"});
+    function snackbar(message: string, options = {}) {
+        Utils.snackbar(message, {position: "top-left", ...options});
     }
 
     function _reload_recipe() {
         Utils.forget_downloads();   // the user may have changed a file on GitHub
         reload_recipe();
-        snackbar("Recipe reloaded!");
+        snackbar("Recipe reloaded!", {color: 'success'});
     }
 
     async function copy_link(url: string) {
         await navigator.clipboard.writeText(url);
-        snackbar("URL ready to be pasted!");
+        snackbar("URL ready to be pasted!", {color: 'success'});
     }
 
     function copy_short_link(long_url: string) {
@@ -71,9 +71,9 @@
                 try {
                     const url = await Recipe.shorten_link(long_url.replace("http://localhost:5188", "https://asp-chef.alviano.net"));
                     await navigator.clipboard.writeText(url);
-                    snackbar("Short URL ready to be pasted!");
+                    snackbar("Short URL ready to be pasted!", {color: 'success'});
                 } catch (error) {
-                    snackbar(String(error));
+                    snackbar(String(error), {color: 'error'});
                 }
             },
         });
@@ -102,15 +102,22 @@
         return () => node.remove();
     }
 
-    // It must not cover a control (e.g., the last button of a slider): then it has its own row, above the recipe. The
+    // It must not cover a control (e.g., the last button of a slider) or a long title: then it has its own row, above the recipe. The
     // ingredients are loaded and shown little by little: it is checked a few times after the recipe ran.
     let page_bar: HTMLElement | undefined = $state();
     let own_row = $state(false);
+    function lines_of(element: Element): DOMRect[] {    // of its text, not of the whole row
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        return [...range.getClientRects()];
+    }
+
     function check_page_bar() {
         const menu = page_bar?.getBoundingClientRect();
         const column = document.getElementById('recipe_panel_column');
         own_row ||= menu !== undefined && [...column.querySelectorAll('.recipe-panel :is(button, a, input, select, .cm-editor)')]
             .map(control => control.getBoundingClientRect())
+            .concat([...column.querySelectorAll('.recipe-panel :is(h1, h2, h3, h4, h5, h6, p, li)')].flatMap(lines_of))
             .some(rect => rect.width > 0 && rect.left < menu.right && rect.right > menu.left && rect.top < menu.bottom && rect.bottom > menu.top);
     }
     $effect(() => {
