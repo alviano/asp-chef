@@ -203,7 +203,7 @@
             }
 
             if (patches.length === 0) {
-                Utils.snackbar('[DTDL/Instances] No changes to send.');
+                Utils.snackbar('[DTDL/Instances] No changes to send.', {color: 'warning'});
                 isLoading = false;
                 return;
             }
@@ -488,7 +488,7 @@
             }
         }
         if (pendingPatches.length === 0) {
-            Utils.snackbar('[DTDL/Instances] No changes to send.');
+            Utils.snackbar('[DTDL/Instances] No changes to send.', {color: 'warning'});
             return;
         }
         confirmModalOpen = true;

@@ -29,13 +29,13 @@
 
     function register_in_session_storage() {
         LLMs.add_api_key_in_session_storage(options.server, api_key);
-        Utils.snackbar("LLMs API key registered in session storage!");
+        Utils.snackbar("LLMs API key registered in session storage!", {color: 'success'});
     }
 
     function register_in_local_storage() {
         LLMs.add_api_key_in_local_storage(options.server, api_key)
         LLMs.add_api_key_in_session_storage(options.server, api_key);
-        Utils.snackbar("LLMs API key registered in local storage!");
+        Utils.snackbar("LLMs API key registered in local storage!", {color: 'success'});
     }
 </script>
 

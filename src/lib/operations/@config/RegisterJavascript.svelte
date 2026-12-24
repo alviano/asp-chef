@@ -34,7 +34,7 @@
         } catch { /* empty */ }
 
         const operation = await Recipe.new_remote_javascript_operation(options.prefix, url);
-        Utils.snackbar("Registered " + operation);
+        Utils.snackbar("Registered " + operation, {color: 'success'});
     }
 
     async function register() {

@@ -31,7 +31,7 @@ export async function apply(input: Model[], options: Options<typeof default_extr
     }
     const recipe_url = await context.expand_short_link(options.url);
     if (recipe_url !== options.url) {
-        context.notify(`Fetched recipe ${recipe_url.substring(0, 25)}...`, { position: "top-left" });
+        context.notify(`Fetched recipe ${recipe_url.substring(0, 25)}...`, { position: "top-left", color: "info" });
     }
     if (recipe_url.indexOf('#') === -1) {
         context.error('Error: invalid URL, must contain #. Forward input.');
