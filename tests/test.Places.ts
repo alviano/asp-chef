@@ -134,7 +134,7 @@ test.describe("Places of Input and Output", () => {
         await input_is_above();
     });
 
-    test("the pointer is a closed hand while something is dragged", async ({ page }) => {
+    test("the pointer tells what can be dragged, and does not change while it is dragged", async ({ page }) => {
         await open(page, { input_after: 1 });
         await expect(text(page, 'Output')).toHaveText('a. b.', { timeout: 15000 });     // nothing moves any more
         const cursor = (x: number, y: number) => page.evaluate(([x, y]) => getComputedStyle(document.elementFromPoint(x, y)).cursor, [x, y]);
@@ -142,10 +142,10 @@ test.describe("Places of Input and Output", () => {
             await grip.hover();     // waits until it is still
             const box = await grip.boundingBox();
             const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
-            expect(await cursor(x, y)).toBe('grab');
+            expect(await cursor(x, y)).toBe('move');
             await page.mouse.down();
             await page.mouse.move(x, y + 15, { steps: 5 });
-            await expect.poll(() => cursor(x, y + 15)).toBe('grabbing');
+            await expect.poll(() => cursor(x, y + 15)).toBe('move');
             await page.mouse.up();
             await expect(page.locator('body')).not.toHaveClass(/dragging/);
         }

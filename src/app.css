@@ -319,7 +319,7 @@ body [data-sonner-toaster][data-sonner-theme] [data-sonner-toast][data-styled='t
 
 /* whatever is under the pointer */
 .dragging, .dragging * {
-  cursor: grabbing !important;
+  cursor: move !important;
 }
 
 /* the ingredient in use: Ctrl K adds after it */

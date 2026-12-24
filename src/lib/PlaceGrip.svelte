@@ -23,7 +23,7 @@
         border-radius: var(--radius-field);
         font-size: 0.8125rem;
         touch-action: none;
-        cursor: grab;
+        cursor: move;
     }
 
     .place-name {

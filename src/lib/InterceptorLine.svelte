@@ -60,7 +60,7 @@
     }
 
     .drag {
-        cursor: grab;
+        cursor: move;
     }
 
     button {
