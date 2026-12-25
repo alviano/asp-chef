@@ -52,6 +52,19 @@ describe('AzureDT', () => {
         expect(JSON.parse(requests[2].body)).toEqual({ query: 'SELECT', continuationToken: 'next' });
     });
 
+    it.each([`${ENDPOINT}/digitaltwins/t/relationships?page=2`, '/digitaltwins/t/relationships?page=2'])('reads all the pages of relationships (%s)', async (nextLink) => {
+        answers = [{ value: [{ $relationshipId: 'a' }], nextLink }, { value: [{ $relationshipId: 'b' }] }];
+        expect(await AzureDT.get_relationships(ENDPOINT, 'v', 't')).toEqual([{ $relationshipId: 'a' }, { $relationshipId: 'b' }]);
+        expect(requests.slice(1).map(request => request.url)).toEqual([
+            `${ENDPOINT}/digitaltwins/t/relationships?api-version=v`, `${ENDPOINT}/digitaltwins/t/relationships?page=2`]);
+    });
+
+    it('does not send the token to a next page on another site', async () => {
+        answers = [{ value: [], nextLink: 'https://evil.example/' }];
+        await expect(AzureDT.get_relationships(ENDPOINT, 'v', 't')).rejects.toThrow('another site');
+        expect(requests).toHaveLength(2);   // the token, and the first page
+    });
+
     it('asks for another token when the credentials change', async () => {
         await AzureDT.query_twins(ENDPOINT, 'v', 'q');
         AzureDT.save_credentials_in_session_storage('other', 'client', 'secret');

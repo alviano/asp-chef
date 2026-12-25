@@ -18,7 +18,8 @@
         Table
     } from '$lib/ui';
     import { Base64 } from 'js-base64';
-    import { onDestroy, untrack } from 'svelte';
+    import { untrack } from 'svelte';
+    import { Recipe } from '$lib/recipe';
     import { Utils } from '$lib/utils.js';
     import { set_derived_facts } from '$lib/operations/@DTDL/Instances.svelte';
     import { AzureDT } from '$lib/operations/@DTDL/azure_dt';
@@ -28,7 +29,7 @@
         id,
         inputData,
         options = $bindable(),
-        index: _index,
+        index,
     } = $props();
 
     let activeTab = $state.raw('instances');
@@ -39,10 +40,11 @@
     let writableProps = $state.raw({});
     let selectedTwinId = $state.raw('');
     let editValues = $state({});
+    let loadedValues = {};    // editValues as loaded, to know which ones the user changed
     let pushError = $state.raw('');
     let pushSuccess = $state.raw(false);
 
-    let rulesText = $state.raw(options.rules || '');
+    let rulesText = $derived(options.rules || '');
     let derivedFacts = $state.raw([]);
     let rulesError = $state.raw('');
     let rulesRunning = $state.raw(false);
@@ -91,11 +93,6 @@
 
     // Fetch instances from Azure DT
     async function fetchInstances() {
-        // MOCK LIVE UPDATE — remove once Azure DT access is available
-        if (_mockInterval) {
-            clearInterval(_mockInterval);
-            _mockInterval = null;
-        }
         isLoading = true;
         errorMessage = '';
         twins = [];
@@ -139,10 +136,7 @@
 
             writableProps = read_writable_props();
 
-            if (twins.length > 0 && !selectedTwinId) {
-                selectedTwinId = twins[0]['$dtId'];
-                buildEditValues();
-            }
+            refreshEditValues();
         } catch (err) {
             errorMessage = err.message || String(err);
         } finally {
@@ -157,6 +151,21 @@
         for (const [key, val] of Object.entries(twin)) {
             if (key.startsWith('$')) continue;
             if (is_scalar(val)) editValues[key] = val;
+        }
+        loadedValues = { ...editValues };
+    }
+
+    // The values of the form follow those just read from Azure (old ones would be pushed over them), except the changes
+    // of the user that are not pushed yet
+    function refreshEditValues() {
+        const changes = Object.entries(editValues).filter(([key, val]) => val !== loadedValues[key]);
+        const sameTwin = twins.some((t) => t['$dtId'] === selectedTwinId);
+        if (!sameTwin) selectedTwinId = twins[0]?.['$dtId'] ?? '';
+        buildEditValues();
+        if (sameTwin) {
+            for (const [key, val] of changes) {
+                if (key in editValues) editValues[key] = val;
+            }
         }
     }
 
@@ -223,6 +232,9 @@
                         twins[idx][k] = v;
                     }
                 }
+                for (const { path, value } of patches) {
+                    loadedValues[path.replace(/^\//, '')] = value;
+                }
                 twins = [...twins];
             }
         } catch (err) {
@@ -244,6 +256,10 @@
             }
         }
         return Array.from(keys);
+    }
+
+    function save_options() {
+        Recipe.edit_operation(id, index, options);
     }
 
     async function run_rules() {
@@ -281,6 +297,7 @@
         } finally {
             rulesRunning = false;
             set_derived_facts(id, derivedFacts);
+            save_options();     // runs the recipe again, with the derived facts in the output
         }
     }
 
@@ -396,39 +413,6 @@
         return result;
     }
 
-    // MOCK LIVE UPDATE — remove once Azure DT access is available (remove onDestroy call too)
-    let _mockInterval = null;
-    onDestroy(() => {
-        if (_mockInterval) {
-            clearInterval(_mockInterval);
-            _mockInterval = null;
-        }
-    });
-    function _mockTick() {
-        if (twins.length === 0) return;
-        twins = twins.map((t) => {
-            const m = t['$metadata']?.['$model'] || '';
-            if (m === 'dtmi:example:Room;1')
-                return {
-                    ...t,
-                    temperature: +(t.temperature + (Math.random() - 0.5) * 0.4).toFixed(1),
-                    humidity: Math.min(
-                        100,
-                        Math.max(0, +(t.humidity + (Math.random() - 0.5) * 1).toFixed(0))
-                    )
-                };
-            if (m === 'dtmi:example:TemperatureSensor;2')
-                return {
-                    ...t,
-                    currentTemperature: +(
-                        t.currentTemperature +
-                        (Math.random() - 0.5) * 0.3
-                    ).toFixed(1)
-                };
-            return t;
-        });
-    }
-
     function handleWindowClick(e) {
         if (exportMenuOpen && !e.target.closest('[data-export-menu]')) {
             exportMenuOpen = false;
@@ -511,76 +495,6 @@
         }
     }
 
-    // MOCK DATA — remove once Azure DT access is available
-    function loadMockData() {
-        twins = [
-            {
-                $dtId: 'room-001',
-                $metadata: {
-                    $model: 'dtmi:example:Room;1',
-                    $lastUpdateTime: '2024-01-10T09:00:00Z'
-                },
-                temperature: 22.5,
-                humidity: 45,
-                occupied: true,
-                name: 'Conference Room A'
-            },
-            {
-                $dtId: 'room-002',
-                $metadata: {
-                    $model: 'dtmi:example:Room;1',
-                    $lastUpdateTime: '2024-01-10T09:15:00Z'
-                },
-                temperature: 19.0,
-                humidity: 55,
-                occupied: false,
-                name: 'Office 102'
-            },
-            {
-                $dtId: 'sensor-temp-01',
-                $metadata: {
-                    $model: 'dtmi:example:TemperatureSensor;2',
-                    $lastUpdateTime: '2024-01-10T09:30:00Z'
-                },
-                currentTemperature: 21.3,
-                unit: 'Celsius',
-                batteryLevel: 87,
-                active: true
-            },
-            {
-                $dtId: 'floor-1',
-                $metadata: {
-                    $model: 'dtmi:example:Floor;1',
-                    $lastUpdateTime: '2024-01-09T18:00:00Z'
-                },
-                floorNumber: 1,
-                area: 450.0,
-                label: 'Ground Floor'
-            }
-        ];
-        writableProps = {
-            '"dtmi:example:Room;1"': new Set(['temperature', 'humidity', 'occupied']),
-            '"dtmi:example:TemperatureSensor;2"': new Set(['active'])
-        };
-        selectedTwinId = twins[0]['$dtId'];
-        buildEditValues();
-        relationships = [
-            { $sourceId: 'room-001', $relationshipName: 'contains', $targetId: 'sensor-temp-01' },
-            { $sourceId: 'room-002', $relationshipName: 'contains', $targetId: 'sensor-temp-01' },
-            { $sourceId: 'floor-1', $relationshipName: 'hasRoom', $targetId: 'room-001' },
-            { $sourceId: 'floor-1', $relationshipName: 'hasRoom', $targetId: 'room-002' }
-        ];
-        errorMessage = '';
-        // MOCK LIVE UPDATE — remove with loadMockData
-        if (_mockInterval) clearInterval(_mockInterval);
-        _mockInterval = setInterval(_mockTick, 2000);
-    }
-    $effect.pre(() => {
-        track(options, rulesText);  // dependencies of the legacy `$:` statement
-        untrack(() => {
-            options.rules = rulesText;
-        });
-    });
     let columns = $derived(scalar_keys(twins));
     let detailFacts = $derived(detailTwinId ? correlated_facts_for(detailTwinId) : []);
     let filteredTwins = $derived((() => {
@@ -657,16 +571,6 @@
             {:else}
                 <i class="bi bi-arrow-clockwise"></i> Refresh
             {/if}
-        </Button>
-        <!-- MOCK — remove once Azure DT access is available -->
-        <Button
-            color="warning"
-            size="sm"
-            onclick={loadMockData}
-            disabled={isLoading}
-            title="Load fake data for UI development"
-        >
-            <i class="bi bi-database-fill-gear"></i> Load MOCK Data
         </Button>
         <Button
             color={groupByModel ? 'secondary' : 'outline-secondary'}
@@ -1050,8 +954,7 @@
                     {#if fetchRelationships}
                         No relationships found. Press Refresh to reload.
                     {:else}
-                        Enable "Fetch relationships" in the toolbar and press Refresh, or load mock
-                        data.
+                        Enable "Fetch relationships" in the toolbar and press Refresh.
                     {/if}
                 </em>
             {:else}
@@ -1143,7 +1046,8 @@
         <!-- Tab: Rules -->
         {#if activeTab === 'rules'}
             <textarea
-                bind:value={rulesText}
+                bind:value={options.rules}
+                oninput={save_options}
                 rows="8"
                 placeholder={'% Write ASP rules here. You can use:\n% dtdl_instance(T, Model) and dtdl_property_value(T, Prop, Val)\n%\n% Example:\n% alert(T, "hot") :- dtdl_property_value(T, "temperature", V), @expr(V, " > 25") = true.'}
                 style="width:100%; font-family:monospace; font-size:0.82em; border:1px solid #ced4da; border-radius:4px; padding:0.5em; resize:vertical;"

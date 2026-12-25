@@ -6,6 +6,8 @@ import { Base64 } from 'js-base64';
 import { node_clingo_run, type NodeClingoRun } from '$lib/node/runner';
 import { models, options_of, strings, test_context } from '$lib/core/testing';
 import { DTDL } from './dtdl';
+import { constraint_program, describe_constraints, quality_program, quality_score, VIOLATED } from './generated';
+import debug_program from './res/debug.lp?raw';
 import { ignores_decimals, read_config, rules_program, twins_to_facts } from './instances';
 import * as config from './Config.logic';
 import * as generate from './Generate.logic';
@@ -175,5 +177,47 @@ describe('the facts of twins', () => {
         expect(ignores_decimals(facts('real("21.5")'), rules)).toBe(false);
         expect(ignores_decimals(facts(21.5), '')).toBe(false);
         expect(rules_program(facts(21), rules)).not.toContain('#script');
+    });
+});
+
+describe('@DTDL/Debug', () => {
+    const errors = async (...contents: object[]) =>
+        (await atoms(`${await DTDL.parser(JSON.stringify(content(...contents)), '')}\n${debug_program}`)).filter(atom => atom.startsWith('__debug__("duplicate'));
+    const target = { target: 'dtmi:ex:A;1' };
+
+    it.each([['Property', { schema: 'double' }], ['Telemetry', { schema: 'double' }], ['Relationship', target], ['Command', {}]])('finds the repeated names of %s', async (type, values) => {
+        const named = (name: string) => ({ '@type': type, name, ...values });
+        expect(await errors(named('x'), named('y'))).toEqual([]);
+        expect(await errors(named('x'), named('x'), named('x'))).toEqual([`__debug__("duplicate_${type.toLowerCase()}_name",${A},"x")`]);
+    });
+});
+
+describe('the checks of @DTDL/Generate', () => {
+    const check = async (...interfaces: object[]) => {
+        const result = await clingo_run(constraint_program({ interfaces }), 1);
+        expect(result.Error).toBeUndefined();
+        return describe_constraints((result.Call[0].Witnesses ?? []).map(witness => witness.Value));
+    };
+    const sensor = { name: 'Thermo "1"', type: 'Sensor', telemetries: [{ name: 'temperature', schema: 'double' }] };
+
+    it('describe the suggestions', async () => {
+        const text = await check(sensor, { name: 'Hub', type: 'controller' }, { name: 'Other' });
+        expect(text).toContain('Missing unit annotation: needs_unit("Thermo \\"1\\"","temperature")');
+        expect(text).toContain('Generated ID: dtmi_id("Hub","dtmi:custom:Hub;1")');
+        expect(text).toContain('Controller without relationships: warning_no_relationships("Hub")');
+    });
+
+    it('find violations', async () => {
+        expect(await check({ name: 'S', type: 'sensor' })).toBe(VIOLATED);
+        expect(await check(sensor, { name: 'H', relationships: [{ name: 'r', target: 'Missing' }] })).toBe(VIOLATED);
+        expect(await check({ name: 'H', relationships: [{ name: 'r', target: 'H' }] })).not.toBe(VIOLATED);
+    });
+
+    it('score the documents', async () => {
+        const score = async (document: object) => quality_score([await atoms(quality_program(await DTDL.parser(JSON.stringify(document), '')))]);
+        const complete = the_interface({ displayName: 'A', description: 'The A' });
+        expect(await score(complete)).toBe(100);
+        expect(await score([complete, { ...the_interface({ displayName: 'B' }), '@id': 'dtmi:ex:B;1' }])).toBe(50);
+        expect(await score(the_interface({}))).toBe(0);
     });
 });

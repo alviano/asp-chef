@@ -1,11 +1,12 @@
 <script>
     import { DTDL } from '$lib/operations/@DTDL/dtdl.js';
+    import { constraint_program, describe_constraints, quality_program, quality_score, VIOLATED } from '$lib/operations/@DTDL/generated';
     import { LLMs } from '$lib/operations/@LLMs/llms';
     import { Utils } from '$lib/utils.js';
     import { Recipe } from '$lib/recipe';
     import { HumanMessage, SystemMessage } from '@langchain/core/messages';
-import { ChatOpenRouter } from "@langchain/openrouter";    
-import {
+    import { ChatOpenAI } from '@langchain/openai';
+    import {
         Alert,
         Button,
         ButtonGroup,
@@ -208,9 +209,9 @@ import {
             return;
         }
 
-        if (!actual_config.api_key || !actual_config.api_key.startsWith('sk-')) {
+        if (!actual_config.api_key) {
             Utils.snackbar(
-                '[DTDL/Generate] Please configure LLM API key using @LLMs/Config first.'
+                `[DTDL/Generate] No API key for ${actual_config.server}. Register one with @LLMs/Register API Key.`
             );
             return;
         }
@@ -250,10 +251,13 @@ import {
     }
 
     async function extractEntities(description) {
-        const llm = new ChatOpenRouter(actual_config.model, {
+        const llm = new ChatOpenAI({
+            model: actual_config.model,
             temperature: LLMs.scale_temperature(actual_config.server_type, actual_config.temperature || 0),
             apiKey: actual_config.api_key,
             streamUsage: actual_config.stream_usage || false,
+            // the server of the API key: it must not be sent to others
+            configuration: { baseURL: LLMs.chat_base_url(actual_config.server, actual_config.endpoint) },
         });
 
         const systemPrompt = `You are a DTDL (Digital Twin Definition Language) expert.
@@ -324,103 +328,21 @@ Extract only what is explicitly mentioned. Do not add extra features.`;
     }
 
     async function validateWithASP(extracted) {
-        const aspProgram = generateConstraintProgram(extracted);
-
-        try {
-            const result = await Utils.search_model(aspProgram);
-            if (!result.Result || result.Result === 'UNSATISFIABLE') {
-                Utils.snackbar('Generated structure violates DTDL constraints', {color: 'warning'});
-            }
-            const suggestions = result.Call?.[0]?.Witnesses?.[0]?.Value || [];
-            return formatConstraintOutput(suggestions);
-        } catch {
-            return 'No constraints applied';
+        const constraints = describe_constraints(await Utils.search_models(constraint_program(extracted), 1, false));
+        if (constraints === VIOLATED) {
+            Utils.snackbar('[DTDL/Generate] Generated structure violates DTDL constraints', {color: 'warning'});
         }
-    }
-
-    function generateConstraintProgram(extracted) {
-        let program = '% Generated constraint program\n\n';
-
-        // Dichiarazione interfacce
-        extracted.interfaces.forEach((iface) => {
-            program += `proposed_interface("${iface.name}", ${iface.type}).\n`;
-
-            iface.telemetries?.forEach((tel) => {
-                program += `proposed_telemetry("${iface.name}", "${tel.name}", "${tel.schema}").\n`;
-            });
-
-            iface.properties?.forEach((prop) => {
-                program += `proposed_property("${iface.name}", "${prop.name}", "${prop.schema}").\n`;
-                if (prop.writable) {
-                    program += `proposed_writable("${iface.name}", "${prop.name}").\n`;
-                }
-            });
-
-            iface.commands?.forEach((cmd) => {
-                program += `proposed_command("${iface.name}", "${cmd.name}").\n`;
-            });
-
-            iface.relationships?.forEach((rel) => {
-                program += `proposed_relationship("${iface.name}", "${rel.name}", "${rel.target}").\n`;
-            });
-        });
-
-        // Constraint rules
-        program += `
-% Sensors devono avere almeno una telemetry
-:- proposed_interface(I, sensor), not proposed_telemetry(I, _, _).
-
-% Controllers dovrebbero avere relazioni
-warning_no_relationships(I) :- proposed_interface(I, controller), not proposed_relationship(I, _, _).
-
-% Suggersci telemetry standard
-suggest_telemetry(I, "lastUpdateTime", "dateTime") :- proposed_interface(I, sensor).
-suggest_telemetry(I, "status", "string") :- proposed_interface(I, _).
-
-% Temperature dovrebbe avere unit
-needs_unit(I, Tel) :- proposed_telemetry(I, Tel, "double"), Tel = "temperature".
-
-% Relazioni devono puntare a interfacce esistenti
-:- proposed_relationship(I1, _, I2), not proposed_interface(I2, _).
-
-% Genera DTMI IDs
-dtmi_id(I, ID) :-
-	proposed_interface(I, Type),
-	ID = @concat("dtmi:custom:", Type, ":", I, ";1").
-
-#show suggest_telemetry/3.
-#show needs_unit/2.
-#show dtmi_id/2.
-#show warning_no_relationships/1.
-`;
-
-        return program;
-    }
-
-    function formatConstraintOutput(suggestions) {
-        if (!suggestions || suggestions.length === 0) return 'All constraints satisfied';
-
-        return suggestions
-            .map((atom) => {
-                if (atom.startsWith('suggest_telemetry')) {
-                    return `Consider adding telemetry: ${atom}`;
-                }
-                if (atom.startsWith('needs_unit')) {
-                    return `Missing unit annotation: ${atom}`;
-                }
-                if (atom.startsWith('dtmi_id')) {
-                    return `Generated ID: ${atom}`;
-                }
-                return atom;
-            })
-            .join('\n');
+        return constraints;
     }
 
     async function generateDTDLJSON(extracted, constraints) {
-        const llm = new ChatOpenRouter(actual_config.model, {
+        const llm = new ChatOpenAI({
+            model: actual_config.model,
             temperature: LLMs.scale_temperature(actual_config.server_type, actual_config.temperature || 0),
             apiKey: actual_config.api_key,
             streamUsage: actual_config.stream_usage || false,
+            // the server of the API key: it must not be sent to others
+            configuration: { baseURL: LLMs.chat_base_url(actual_config.server, actual_config.endpoint) },
         });
 
         const systemPrompt = `You are a DTDL v4 code generator.
@@ -567,42 +489,10 @@ ${constraints}`;
 
     async function checkQuality(dtdlString) {
         try {
-            // Parse DTDL to ASP
-            const aspFacts = await DTDL.parser(dtdlString, '');
-
-            // Quality check program
-            const qualityProgram = `
-${aspFacts}
-
-% Quality metrics
-quality_issue("missing_displayName", I) :- interface(I), not displayName(I, _).
-quality_issue("missing_description", I) :- interface(I), not description(I, _).
-
-has_displayName(I) :- interface(I), displayName(I, _).
-has_description(I) :- interface(I), description(I, _).
-
-completeness_score(Score) :-
-	#count{I : interface(I)} = Total,
-	#count{I : has_displayName(I), has_description(I)} = Complete,
-	Total > 0,
-	Score = (Complete * 100) / Total.
-
-#show quality_issue/2.
-#show completeness_score/1.
-`;
-
-            const result = await Utils.search_models(qualityProgram, 1, false);
-            const atoms = result.Call?.[0]?.Witnesses?.[0]?.Value || [];
-
-            const scoreAtom = atoms.find((a) => a.startsWith('completeness_score'));
-            if (scoreAtom) {
-                const match = scoreAtom.match(/completeness_score\((\d+)\)/);
-                if (match) {
-                    qualityScore = parseInt(match[1]);
-                }
-            }
+            const facts = await DTDL.parser(dtdlString, '');
+            qualityScore = quality_score(await Utils.search_models(quality_program(facts), 1, false));
         } catch {
-            qualityScore = null;
+            qualityScore = null;    // the document is not valid, as reported by validateDTDL
         }
     }
 
