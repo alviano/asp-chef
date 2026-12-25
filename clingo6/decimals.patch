@@ -1,0 +1,2564 @@
+diff --git a/lib/c-api/include/clingo/core.h b/lib/c-api/include/clingo/core.h
+index 3445f3d..84c3e19 100644
+--- a/lib/c-api/include/clingo/core.h
++++ b/lib/c-api/include/clingo/core.h
+@@ -73,7 +73,7 @@ typedef uint32_t clingo_atom_t;
+ //! Unsigned integer type used in various places.
+ typedef uint32_t clingo_id_t;
+ //! Signed integer type for weights in sum aggregates and minimize constraints.
+-typedef int32_t clingo_weight_t;
++typedef int64_t clingo_weight_t;
+ //! A literal with an associated weight.
+ typedef struct clingo_weighted_literal {
+     clingo_literal_t literal; //!< the literal
+diff --git a/lib/control/src/aggregate.cc b/lib/control/src/aggregate.cc
+index 6536f75..d34ce3e 100644
+--- a/lib/control/src/aggregate.cc
++++ b/lib/control/src/aggregate.cc
+@@ -424,10 +424,18 @@ void build_bd_lit(BuildContext &ctx, Input::BdLitAggregate const &lit, Ground::P
+         auto add_neutral = true;
+         for (auto const &guard : state.guards()) {
+             if (auto const *rhs = dynamic_cast<Ground::TermSymbol const *>(guard.second.get()); rhs != nullptr) {
+-                if (!evaluate(neutral, guard.first, rhs->symbol())) {
++                auto same = guard.first == Relation::equal && fun != AggregateFunction::min &&
++                            fun != AggregateFunction::max && compare_value(neutral, rhs->symbol()) == 0;
++                if (!same && !evaluate(neutral, guard.first, rhs->symbol())) {
+                     add_neutral = false;
+                     break;
+                 }
++            } else if (guard.first == Relation::equal && Number::decimals_used() && fun != AggregateFunction::min &&
++                       fun != AggregateFunction::max) {
++                for (auto rel : {Relation::less_equal, Relation::greater_equal}) {
++                    body.emplace_back(std::make_unique<Ground::LitComparison>(
++                        std::make_unique<Ground::TermSymbol>(lit.loc(), neutral), rel, guard.second->copy()));
++                }
+             } else {
+                 body.emplace_back(std::make_unique<Ground::LitComparison>(
+                     std::make_unique<Ground::TermSymbol>(lit.loc(), neutral), guard.first, guard.second->copy()));
+diff --git a/lib/control/src/controller.cc b/lib/control/src/controller.cc
+index 7dd58bb..92f7464 100644
+--- a/lib/control/src/controller.cc
++++ b/lib/control/src/controller.cc
+@@ -1,3 +1,4 @@
++#include <clingo/core/location.hh>
+ #include "clingo/control/controller.hh"
+ 
+ #include "clingo/control/base.hh"
+@@ -7,6 +8,7 @@
+ #include "clingo/output/text.hh"
+ 
+ #include <clasp/clasp_facade.h>
++#include <clasp/cost_scale.h>
+ #include <clasp/cli/clasp_options.h>
+ #include <clasp/shared_context.h>
+ #include <clasp/solver.h>
+@@ -117,6 +119,9 @@ class AbstractProgramBackendImpl : public ProgramBackend, public TheoryBackend {
+     void do_assume(PrgLitSpan literals) override { prg_->assume(as_lits_(literals)); }
+ 
+     void do_minimize(prg_weight_t priority, WeightedPrgLitSpan body) override {
++        if (auto it = CppClingo::cost_scales().find(priority); it != CppClingo::cost_scales().end() && it->second > 0) {
++            Clasp::cost_scales()[priority] = it->second;
++        }
+         prg_->minimize(priority, as_wlits_(body));
+     }
+ 
+@@ -1455,14 +1460,14 @@ class Controller::Impl::AspifBackend : public ProgramBackend, public TheoryBacke
+             facts_.emplace_back(head.front());
+         }
+     }
+-    void do_bd_aggr(PrgLitSpan head, WeightedPrgLitSpan body, int32_t bound, bool choice) override {
++    void do_bd_aggr(PrgLitSpan head, WeightedPrgLitSpan body, prg_weight_t bound, bool choice) override {
+         controller_->impl_->backend_->bd_aggr(head, body, bound, choice);
+     }
+     void do_show_term(Symbol sym, PrgLitSpan body) override { controller_->impl_->backend_->show_term(sym, body); }
+     void do_show_term(Symbol sym, prg_id_t id) override { controller_->impl_->backend_->show_term(sym, id); }
+     void do_show_term(prg_id_t id, PrgLitSpan body) override { controller_->impl_->backend_->show_term(id, body); }
+     void do_edge(prg_id_t u, prg_id_t v, PrgLitSpan body) override { controller_->impl_->backend_->edge(u, v, body); }
+-    void do_heuristic(prg_lit_t atom, prg_weight_t weight, prg_weight_t prio, HeuristicType type,
++    void do_heuristic(prg_lit_t atom, int32_t weight, int32_t prio, HeuristicType type,
+                       PrgLitSpan body) override {
+         controller_->impl_->backend_->heuristic(atom, weight, prio, type, body);
+     }
+@@ -1584,7 +1589,7 @@ void Scripts::main(Controller &controller) {
+ }
+ 
+ auto Scripts::do_callable(std::string_view name, size_t args) -> bool {
+-    return find_(name, args) != nullptr;
++    return find_(name, args) != nullptr || ((name == "round" || name == "__grid") && args == 2) || (name == "int" && args == 1);
+ }
+ 
+ void Scripts::do_call(Location const &loc, std::string_view name, SymbolSpan args, SymbolVec &out) {
+@@ -2214,3 +2219,11 @@ auto Controller::base() const -> BaseView const & {
+ }
+ 
+ } // namespace CppClingo::Control
++
++//! To be called before running another program in the same process.
++extern "C" void clingo_reset_decimals() {
++    CppClingo::weight_location().reset();
++    CppClingo::Number::reset_decimals();
++    CppClingo::cost_scales().clear();
++    Clasp::cost_scales().clear();
++}
+diff --git a/lib/core/include/clingo/core/backend.hh b/lib/core/include/clingo/core/backend.hh
+index 09cdd78..0e5f24b 100644
+--- a/lib/core/include/clingo/core/backend.hh
++++ b/lib/core/include/clingo/core/backend.hh
+@@ -1,5 +1,8 @@
+ #pragma once
+ 
++#include <cstdint>
++#include <map>
++
+ #include <clingo/core/core.hh>
+ #include <clingo/core/symbol.hh>
+ 
+@@ -30,7 +33,15 @@ using prg_lit_t = int32_t;
+ //! A program atom must be in the range of 1 to `lit_max`.
+ using prg_atom_t = uint32_t;
+ //! A weight used in weight and minimize constraints.
+-using prg_weight_t = int32_t;
++using prg_weight_t = int64_t;
++
++//! The number of digits after the point of the weights with the given priority.
++//!
++//! The solver multiplies the weights with this power of ten.
++inline auto cost_scales() -> std::map<int64_t, uint32_t> & {
++    static auto scales = std::map<int64_t, uint32_t>{};
++    return scales;
++}
+ //! Type to represent sums of weights.
+ using prg_sum_t = int64_t;
+ //! A span of program literals.
+@@ -108,7 +119,7 @@ class ProgramBackend {
+     //! @param body the weighted body literals
+     //! @param bound the lower bound of the constraint
+     //! @param choice whether the rule has a choice head
+-    void bd_aggr(PrgLitSpan head, WeightedPrgLitSpan body, int32_t bound, bool choice) {
++    void bd_aggr(PrgLitSpan head, WeightedPrgLitSpan body, prg_weight_t bound, bool choice) {
+         assert(std::ranges::all_of(head, [](auto const &x) { return x > 0; }));
+         do_bd_aggr(head, body, bound, choice);
+     }
+@@ -214,13 +225,13 @@ class ProgramBackend {
+     virtual auto do_fact_lit() -> std::optional<prg_lit_t> = 0;
+ 
+     virtual void do_rule(PrgLitSpan head, PrgLitSpan body, bool choice) = 0;
+-    virtual void do_bd_aggr(PrgLitSpan head, WeightedPrgLitSpan body, int32_t bound, bool choice) = 0;
++    virtual void do_bd_aggr(PrgLitSpan head, WeightedPrgLitSpan body, prg_weight_t bound, bool choice) = 0;
+     virtual void do_show_term(Symbol sym, PrgLitSpan body) = 0;
+     virtual void do_show_term(Symbol sym, prg_id_t id) = 0;
+     virtual void do_show_term(prg_id_t id, PrgLitSpan body) = 0;
+     virtual void do_show_atom(Symbol sym, prg_lit_t lit) = 0;
+     virtual void do_edge(prg_id_t u, prg_id_t v, PrgLitSpan body) = 0;
+-    virtual void do_heuristic(prg_lit_t atom, prg_weight_t weight, prg_weight_t prio, HeuristicType type,
++    virtual void do_heuristic(prg_lit_t atom, int32_t weight, int32_t prio, HeuristicType type,
+                               PrgLitSpan body) = 0;
+     virtual void do_external(prg_lit_t atom, ExternalType type) = 0;
+     virtual void do_project(PrgLitSpan atoms) = 0;
+@@ -242,7 +253,7 @@ class TheoryBackend {
+     //!
+     //! @param id the unique term id
+     //! @param num the number
+-    void num(prg_id_t id, prg_weight_t num) { do_num(id, num); }
++    void num(prg_id_t id, int32_t num) { do_num(id, num); }
+     //! Add a theory string.
+     //!
+     //! @note The caller is responsible to assign unique ids.
+@@ -291,7 +302,7 @@ class TheoryBackend {
+     }
+ 
+   private:
+-    virtual void do_num(prg_id_t id, prg_weight_t num) = 0;
++    virtual void do_num(prg_id_t id, int32_t num) = 0;
+     virtual void do_str(prg_id_t id, std::string_view str) = 0;
+     virtual void do_fun(prg_id_t id, prg_id_t name, PrgIdSpan args) = 0;
+     virtual void do_tup(prg_id_t id, TheoryTermTupleType type, PrgIdSpan args) = 0;
+diff --git a/lib/core/include/clingo/core/core.hh b/lib/core/include/clingo/core/core.hh
+index 02a616d..c1a0bb8 100644
+--- a/lib/core/include/clingo/core/core.hh
++++ b/lib/core/include/clingo/core/core.hh
+@@ -1,5 +1,7 @@
+ #pragma once
+ 
++#include <stdexcept>
++#include <string>
+ #include <clingo/core/number.hh>
+ #include <clingo/core/symbol.hh>
+ 
+@@ -58,21 +60,34 @@ auto evaluate(auto const &lhs, Relation rel, auto const &rhs) -> bool {
+             return lhs != rhs;
+         }
+         case Relation::less: {
+-            return lhs < rhs;
++            return compare_value(lhs, rhs) < 0;
+         }
+         case Relation::less_equal: {
+-            return lhs <= rhs;
++            return compare_value(lhs, rhs) <= 0;
+         }
+         case Relation::greater: {
+-            return lhs > rhs;
++            return compare_value(lhs, rhs) > 0;
+         }
+         case Relation::greater_equal: {
+-            return lhs >= rhs;
++            return compare_value(lhs, rhs) >= 0;
+         }
+     }
+     Util::unreachable();
+ }
+ 
++//! Refuse to compare a sum of integers with a decimal and vice versa using `=` or `!=`.
++//!
++//! The result would not depend on the values: 1 and 1.0 are different terms.
++inline void check_mixed(Relation rel, Symbol const &guard, bool decimal, bool empty) {
++    if ((rel == Relation::equal || rel == Relation::not_equal) && !empty && guard.type() == SymbolType::number &&
++        guard.num().is_decimal() != decimal) {
++        throw std::runtime_error(std::string{"mixed integers and decimals: a sum of "} +
++                                 (decimal ? "decimals" : "integers") + " is compared with " + (decimal ? "integer " : "decimal ") +
++                                 guard.num().as_string() + " using `=` or `!=`" +
++                                 (decimal ? " (write " + (guard.num() + Number{std::string_view{"0.0"}}).as_string() + " instead)" : ""));
++    }
++}
++
+ //! Output the given relation.
+ auto operator<<(std::ostream &out, Relation rel) -> std::ostream &;
+ //! Output the given relation.
+@@ -152,7 +167,7 @@ inline auto relevant_val(AggregateFunction fun, Symbol sym) -> bool {
+             return sym.type() == SymbolType::number && sym.num() != 0;
+         }
+         case AggregateFunction::sump: {
+-            return sym.type() == SymbolType::number && sym.num() > 0;
++            return sym.type() == SymbolType::number && sym.num() > 0; // NOTE: includes 0.0, which makes the sum a decimal
+         }
+         case AggregateFunction::count: {
+             return true;
+diff --git a/lib/core/include/clingo/core/location.hh b/lib/core/include/clingo/core/location.hh
+index 92b9821..54d14d9 100644
+--- a/lib/core/include/clingo/core/location.hh
++++ b/lib/core/include/clingo/core/location.hh
+@@ -4,6 +4,9 @@
+ 
+ #include <cstddef>
+ #include <optional>
++#include <sstream>
++#include <stdexcept>
++#include <string>
+ #include <type_traits>
+ #include <variant>
+ 
+@@ -119,6 +122,31 @@ class Location {
+ // NOTE: locations are stored and copied a lot in the AST
+ static_assert(std::is_trivially_copyable_v<Position> && std::is_trivially_copyable_v<Location>);
+ 
++//! An error with the location where it occurred.
++class LocatedError : public std::range_error {
++  public:
++    using std::range_error::range_error;
++};
++
++//! Add the location to the message of the exception being handled, if it has none yet.
++[[noreturn]] inline void rethrow_located(Location const &loc) {
++    try {
++        throw;
++    } catch (LocatedError const &) {
++        throw;
++    } catch (std::runtime_error const &e) {
++        auto out = std::ostringstream{};
++        out << loc << ": error: " << e.what();
++        throw LocatedError(out.str());
++    }
++}
++
++//! The location of the weak constraint being output (its weight), if known.
++inline auto weight_location() -> std::optional<Location> & {
++    static auto loc = std::optional<Location>{};
++    return loc;
++}
++
+ //! Create a location from the given two positions.
+ inline auto operator+(Position a, Position b) -> Location {
+     return {a, b};
+diff --git a/lib/core/include/clingo/core/number.hh b/lib/core/include/clingo/core/number.hh
+index b2f085a..331b9ff 100644
+--- a/lib/core/include/clingo/core/number.hh
++++ b/lib/core/include/clingo/core/number.hh
+@@ -48,6 +48,23 @@ class Number {
+     //! Convert the number to an integer if possible.
+     [[nodiscard]] auto as_int() const -> std::optional<int32_t>;
+ 
++    //! Check whether the number is a decimal, e.g., 1.5 or 2.0.
++    //!
++    //! Decimals are exact: an integer divided by a power of ten.
++    [[nodiscard]] auto is_decimal() const noexcept -> bool;
++    //! The number of digits after the point (zero for integers).
++    [[nodiscard]] auto scale() const noexcept -> uint32_t;
++    //! Get the number times ten to the power of n (at least the scale) as an integer.
++    [[nodiscard]] auto scaled(uint32_t n) const -> Number;
++    //! Round half away from zero to at most n digits after the point; the result is a decimal.
++    [[nodiscard]] auto rounded(uint32_t n) const -> Number;
++    //! Convert into an integer dropping the digits after the point.
++    [[nodiscard]] auto truncated() const -> Number;
++    //! Check whether any decimal has been created so far.
++    [[nodiscard]] static auto decimals_used() noexcept -> bool;
++    //! Forget that decimals have been created: for a new program in the same process.
++    static void reset_decimals() noexcept;
++
+     //! Convert the number into a string.
+     [[nodiscard]] auto as_string() const -> std::string;
+ 
+@@ -66,6 +83,12 @@ class Number {
+     //! Compare to numbers returning a comparator.
+     friend auto compare(int32_t a, Number const &b) -> int;
+ 
++    //! Compare the values of two numbers.
++    //!
++    //! Function compare() is a total order that puts an integer before the
++    //! decimal with the same value; here, 1 and 1.0 are equal.
++    friend auto compare_value(Number const &a, Number const &b) -> int;
++
+     //! Equality compare two numbers.
+     friend auto operator==(Number const &a, Number const &b) { return compare(a, b) == 0; }
+     //! Equality compare two numbers.
+diff --git a/lib/core/include/clingo/core/symbol.hh b/lib/core/include/clingo/core/symbol.hh
+index bbe46bc..e2f9a35 100644
+--- a/lib/core/include/clingo/core/symbol.hh
++++ b/lib/core/include/clingo/core/symbol.hh
+@@ -331,6 +331,7 @@ enum ExtRepType : uint64_t {
+     EXT_REP_NUM = 0,              //!< a small number
+     EXT_REP_INF = 1 << TYPE_SIZE, //!< the infimum
+     EXT_REP_SUP = 2 << TYPE_SIZE, //!< the supremum
++    EXT_REP_DEC = 3 << TYPE_SIZE, //!< a small decimal
+ };
+ 
+ } // namespace SymbolRep
+@@ -402,6 +403,12 @@ class Symbol {
+ 
+     //! Compare two symbols.
+     friend auto compare(Symbol const &a, Symbol const &b) -> int;
++    //! Compare the values of numbers and symbols.
++    friend auto compare_value(Number const &a, Symbol const &b) -> int;
++    //! Get the first (or last) number in the order having the same value, e.g., 1 (or 1.0) for 1 and 1.0.
++    friend auto same_value(Symbol const &a, bool last) -> Symbol;
++    //! Compare two symbols like compare() but by value if both are numbers (1 and 1.0 are equal).
++    friend auto compare_value(Symbol const &a, Symbol const &b) -> int;
+     //! Compare two symbols.
+     friend auto compare(Number const &a, Symbol const &b) -> int;
+     //! Compare two symbols.
+@@ -485,6 +492,7 @@ inline auto Symbol::type() const noexcept -> SymbolType {
+     switch (rep_ & SymbolRep::TYPE_MASK) {
+         case SymbolRep::REP_NUM_OR_CONSTANT: {
+             switch (rep_ & SymbolRep::EXT_TYPE_MASK) {
++                case SymbolRep::EXT_REP_DEC:
+                 case SymbolRep::EXT_REP_NUM: {
+                     return SymbolType::number;
+                 }
+diff --git a/lib/core/src/number.cc b/lib/core/src/number.cc
+index 2d69723..3adf767 100644
+--- a/lib/core/src/number.cc
++++ b/lib/core/src/number.cc
+@@ -11,7 +11,9 @@
+ #include <bit>
+ #include <climits>
+ #include <memory>
++#include <stdexcept>
+ #include <utility>
++#include <vector>
+ 
+ namespace CppClingo {
+ 
+@@ -20,16 +22,33 @@ namespace {
+ constexpr int BASE = 10;
+ constexpr uint64_t BIGINT_MASK = 7;
+ 
++// Small decimals have the layout: 53 bits mantissa, 6 bits scale, 5 bits tag.
++// Bigger ones are big integers with a positive scale. Decimals have at least
++// one digit after the point and no further trailing zeros.
++constexpr uint64_t EXT_MASK = 31;
++constexpr uint64_t DEC_TAG = 24;
++constexpr uint64_t DEC_SCALE_SHIFT = 5;
++constexpr uint64_t DEC_SCALE_MASK = 63;
++constexpr uint64_t DEC_MANT_SHIFT = 11;
++constexpr int64_t DEC_LIMIT = int64_t{1} << 52;
++constexpr uint32_t MAX_SCALE = 30;
++constexpr uint32_t DIV_SCALE = 10;
++constexpr int32_t CHUNK = int32_t{1} << 30;
++__extension__ using int128 = __int128;
++
++std::atomic<bool> decimals_used_ = false;
++
+ // NOLINTBEGIN(readability-magic-numbers,cppcoreguidelines-pro-type-reinterpret-cast,performance-no-int-to-ptr,cppcoreguidelines-avoid-c-arrays,cppcoreguidelines-pro-bounds-pointer-arithmetic)
+ 
+ struct mpz_ref_t {
+     mpz_t num;
+     std::atomic_size_t ref_count = 0;
++    uint32_t scale = 0; // the number of digits after the point
+ };
+ using mp_int_ref = mpz_ref_t *;
+ 
+ auto repr_is_int(uint64_t repr) -> bool {
+-    return (repr & BIGINT_MASK) == 0;
++    return (repr & EXT_MASK) == 0;
+ }
+ 
+ auto repr_is_bigint(uint64_t repr) -> bool {
+@@ -44,6 +63,13 @@ auto repr_to_bigint(uint64_t repr) -> mp_int_ref {
+     return reinterpret_cast<mp_int_ref>(static_cast<uintptr_t>(repr & ~BIGINT_MASK));
+ }
+ 
++auto repr_scale(uint64_t repr) -> uint32_t {
++    if ((repr & EXT_MASK) == DEC_TAG) {
++        return static_cast<uint32_t>((repr >> DEC_SCALE_SHIFT) & DEC_SCALE_MASK);
++    }
++    return repr_is_bigint(repr) ? repr_to_bigint(repr)->scale : 0;
++}
++
+ auto int_to_repr(int32_t num) -> uint64_t {
+     return static_cast<uint64_t>(num) << 32;
+ }
+@@ -55,6 +81,7 @@ auto mp_int_ref_alloc() -> mp_int_ref {
+     if (out != nullptr) {
+         mp_int_init(&out->num);
+         new (&out->ref_count) std::atomic_size_t{0};
++        out->scale = 0;
+     }
+ 
+     return out;
+@@ -414,6 +441,169 @@ class Number::Impl {
+     using Op = mp_result(mp_int, mp_int, mp_int);
+     using OpValue = mp_result(mp_int, mp_small, mp_int);
+ 
++    // decimals
++
++    //! Check whether one of the numbers is a decimal.
++    static auto has_dec(Number const &a, Number const &b) -> bool {
++        return ((a.repr_ | b.repr_) & EXT_MASK) != 0 && (repr_scale(a.repr_) | repr_scale(b.repr_)) != 0;
++    }
++
++    //! Get ten to the power of n.
++    static auto pow10(uint32_t n) -> Number const & {
++        static auto const table = [] {
++            auto res = std::vector<Number>{};
++            res.emplace_back(1);
++            while (res.size() < 128) {
++                res.emplace_back(res.back() * Number{10});
++            }
++            return res;
++        }();
++        return table.at(n);
++    }
++
++    //! Get mantissa and scale if the mantissa has at most 53 bits.
++    static auto small(Number const &a, int64_t &m) -> bool {
++        if (repr_is_bigint(a.repr_)) {
++            return false;
++        }
++        m = repr_is_int(a.repr_) ? repr_to_int(a.repr_) : static_cast<int64_t>(a.repr_) >> DEC_MANT_SHIFT;
++        return true;
++    }
++
++    static auto from_int128(int128 v) -> Number {
++        auto neg = v < 0;
++        if (neg) {
++            v = -v;
++        }
++        auto chunks = std::array<int32_t, 5>{};
++        for (auto &c : chunks) {
++            c = static_cast<int32_t>(v % CHUNK);
++            v /= CHUNK;
++        }
++        auto res = Number{0};
++        for (auto it = chunks.rbegin(); it != chunks.rend(); ++it) {
++            res = res * Number{CHUNK} + Number{*it};
++        }
++        return neg ? -std::move(res) : res;
++    }
++
++    //! Get the mantissa of a number as an integer.
++    static auto mantissa(Number const &a) -> Number {
++        if (repr_is_int(a.repr_)) {
++            return a;
++        }
++        if (int64_t m = 0; small(a, m)) {
++            return from_int128(m);
++        }
++        auto res = a;
++        repr_to_bigint(res.repr_)->scale = 0;
++        return res;
++    }
++
++    static void check_scale(uint32_t scale) {
++        if (scale > MAX_SCALE) {
++            throw std::range_error("decimal with more than 30 digits after the point, use @round(X,N)");
++        }
++        decimals_used_.store(true, std::memory_order::relaxed);
++    }
++
++    //! Create a decimal (scale has to be positive).
++    static auto make(int128 m, uint32_t scale) -> Number {
++        while (scale > 1 && m % 10 == 0) {
++            m /= 10;
++            --scale;
++        }
++        if (-DEC_LIMIT <= m && m < DEC_LIMIT) {
++            check_scale(scale);
++            return Number{(static_cast<uint64_t>(static_cast<int64_t>(m)) << DEC_MANT_SHIFT) |
++                          (uint64_t{scale} << DEC_SCALE_SHIFT) | DEC_TAG};
++        }
++        return make(from_int128(m), scale);
++    }
++
++    static auto make(Number m, uint32_t scale) -> Number {
++        while (scale > 1) {
++            auto q = m / Number{10};
++            if (q * Number{10} != m) {
++                break;
++            }
++            m = std::move(q);
++            --scale;
++        }
++        auto q = m / Number{CHUNK};
++        if (auto hi = q.as_int(); hi && -(1 << 22) <= *hi && *hi < (1 << 22)) {
++            auto lo = (m - q * Number{CHUNK}).as_int();
++            return make((static_cast<int128>(*hi) * CHUNK) + *lo, scale);
++        }
++        check_scale(scale);
++        repr_to_bigint(m.repr_)->scale = scale;
++        return m;
++    }
++
++    //! Divide integers rounding half away from zero.
++    static auto div_round(Number const &n, Number const &d) -> Number {
++        auto neg = (get_sign(n) < 0) != (get_sign(d) < 0);
++        auto y = abs(d);
++        auto q = (abs(n) * Number{2} + y) / (y * Number{2});
++        return neg ? -std::move(q) : q;
++    }
++
++    static auto op_dec(Op op, Number const &a, Number const &b) -> Number {
++        auto sa = repr_scale(a.repr_);
++        auto sb = repr_scale(b.repr_);
++        auto s = std::max(sa, sb);
++        int64_t ma = 0;
++        int64_t mb = 0;
++        // NOTE: 53 bits times 10^18 fit into 128 bits
++        auto fast = small(a, ma) && small(b, mb) && s - std::min(sa, sb) <= 18;
++        if (op == mp_int_mul) {
++            if (fast) {
++                return make(static_cast<int128>(ma) * mb, sa + sb);
++            }
++            return make(mantissa(a) * mantissa(b), sa + sb);
++        }
++        if (op == mp_int_add || op == mp_int_sub) {
++            if (fast) {
++                auto x = static_cast<int128>(ma) * pow10_small(s - sa);
++                auto y = static_cast<int128>(mb) * pow10_small(s - sb);
++                return make(op == mp_int_add ? x + y : x - y, s);
++            }
++            auto x = mantissa(a) * pow10(s - sa);
++            auto y = mantissa(b) * pow10(s - sb);
++            return make(op == mp_int_add ? x + y : x - y, s);
++        }
++        if (op == mp_int_floordiv) {
++            if (get_sign(b) == 0) {
++                throw std::range_error("division by zero");
++            }
++            return make(div_round(mantissa(a) * pow10(DIV_SCALE + sb), mantissa(b) * pow10(sa)), DIV_SCALE);
++        }
++        throw std::logic_error("operation undefined for decimals");
++    }
++
++    static auto pow10_small(uint32_t n) -> int64_t {
++        int64_t res = 1;
++        while (n-- > 0) {
++            res *= 10;
++        }
++        return res;
++    }
++
++    //! Compare the values of numbers.
++    static auto cmp_dec(Number const &a, Number const &b) -> int {
++        auto sa = repr_scale(a.repr_);
++        auto sb = repr_scale(b.repr_);
++        auto s = std::max(sa, sb);
++        int64_t ma = 0;
++        int64_t mb = 0;
++        if (small(a, ma) && small(b, mb) && s - std::min(sa, sb) <= 18) {
++            auto x = static_cast<int128>(ma) * pow10_small(s - sa);
++            auto y = static_cast<int128>(mb) * pow10_small(s - sb);
++            return x < y ? -1 : (x > y ? 1 : 0);
++        }
++        return cmp(mantissa(a) * pow10(s - sa), mantissa(b) * pow10(s - sb));
++    }
++
+     static auto op_binary(Op op, OpValue op_value, OpValue op_value_inv, OpCheck op_check, Number const &a,
+                           Number const &b) -> Number {
+         // op(int, int)
+@@ -426,6 +616,9 @@ class Number::Impl {
+             handle_error(op_value(z.num(), repr_to_int(b.repr_), z.num()));
+             return Number{z.release_repr(true)};
+         }
++        if (has_dec(a, b)) {
++            return op_dec(op, a, b);
++        }
+         mp_int_ptr z;
+         // op(int, big)
+         if (repr_is_int(a.repr_)) {
+@@ -444,7 +637,7 @@ class Number::Impl {
+ 
+     static auto op_binary(Op op, OpValue op_value, OpValue op_value_inv, OpCheck op_check, Number &&a, Number const &b)
+         -> Number {
+-        if (!repr_is_int(a.repr_)) {
++        if (!repr_is_int(a.repr_) && !has_dec(a, b)) {
+             auto *int_a = repr_to_bigint(a.repr_);
+             // op(big, int)
+             if (repr_is_int(b.repr_)) {
+@@ -462,7 +655,7 @@ class Number::Impl {
+ 
+     static auto op_binary(Op op, OpValue op_value, OpValue op_value_inv, OpCheck op_check, Number const &a, Number &&b)
+         -> Number {
+-        if (!repr_is_int(b.repr_)) {
++        if (!repr_is_int(b.repr_) && !has_dec(a, b)) {
+             auto *int_b = repr_to_bigint(b.repr_);
+             // op(int, big)
+             if (repr_is_int(a.repr_)) {
+@@ -493,6 +686,9 @@ class Number::Impl {
+ 
+     static auto op_assign(Op op, OpValue op_value, OpValue op_value_inv, OpCheck op_check, Number &a, Number const &b)
+         -> Number & {
++        if (has_dec(a, b)) {
++            return a = op_dec(op, a, b);
++        }
+         if (repr_is_int(a.repr_)) {
+             // op(int, int)
+             if (repr_is_int(b.repr_)) {
+@@ -530,7 +726,7 @@ class Number::Impl {
+     static auto op_assign(Op op, OpValue op_value, OpValue op_value_inv, OpCheck op_check, Number &a, Number &&b)
+         -> Number & {
+         // op(int, big)
+-        if (repr_is_int(a.repr_) && !repr_is_int(b.repr_)) {
++        if (repr_is_int(a.repr_) && !repr_is_int(b.repr_) && !has_dec(a, b)) {
+             std::swap(a.repr_, b.repr_);
+             auto *int_a = repr_to_bigint(a.repr_);
+             handle_error(op_value_inv(&int_a->num, repr_to_int(b.repr_), &int_a->num));
+@@ -556,6 +752,9 @@ class Number::Impl {
+         if (repr_is_int(a.repr_)) {
+             return cmp(repr_to_int(a.repr_), b);
+         }
++        if (a.is_decimal()) {
++            return cmp(a, Number{b});
++        }
+         // int == big
+         return mp_int_compare_value(&repr_to_bigint(a.repr_)->num, b);
+     }
+@@ -565,6 +764,9 @@ class Number::Impl {
+         if (repr_is_int(b.repr_)) {
+             return cmp(a, repr_to_int(b.repr_));
+         }
++        if (b.is_decimal()) {
++            return cmp(Number{a}, b);
++        }
+         // int == big
+         return -mp_int_compare_value(&repr_to_bigint(b.repr_)->num, a);
+     }
+@@ -574,6 +776,13 @@ class Number::Impl {
+         if (repr_is_int(a.repr_) && repr_is_int(b.repr_)) {
+             return cmp(repr_to_int(a.repr_), repr_to_int(b.repr_));
+         }
++        if (has_dec(a, b)) {
++            if (auto res = cmp_dec(a, b); res != 0) {
++                return res;
++            }
++            // NOTE: an integer comes before the decimal with the same value
++            return static_cast<int>(a.is_decimal()) - static_cast<int>(b.is_decimal());
++        }
+         // int <=> big
+         if (repr_is_int(a.repr_)) {
+             return -mp_int_compare_value(&repr_to_bigint(b.repr_)->num, repr_to_int(a.repr_));
+@@ -620,7 +829,7 @@ auto parse_num(char const *str, Base base) {
+     return parse_big(std::string{str}.c_str(), base);
+ }
+ 
+-auto parse_num(std::string_view str, Base base) {
++auto parse_num(std::string_view str, Base base) -> uint64_t {
+     int32_t num = 0;
+     // NOLINTBEGIN
+     auto const *end = str.data() + str.size();
+@@ -636,7 +845,13 @@ auto parse_num(std::string_view str, Base base) {
+ Number::Number(char const *str, Base base) : repr_{parse_num(str, base)} {
+ }
+ 
+-Number::Number(std::string_view str, Base base) : repr_{parse_num(str, base)} {
++Number::Number(std::string_view str, Base base) : repr_{0} {
++    if (auto pos = str.find('.'); pos != std::string_view::npos && base == Base::dec) {
++        auto digits = std::string{str.substr(0, pos)}.append(str.substr(pos + 1));
++        *this = Impl::make(Number{std::string_view{digits}}, static_cast<uint32_t>(str.size() - pos - 1));
++    } else {
++        repr_ = parse_num(str, base);
++    }
+ }
+ 
+ Number::Number(Number const &other) : repr_{0} {
+@@ -652,23 +867,25 @@ auto Number::operator=(Number const &other) -> Number & {
+     if (this == &other) {
+         return *this;
+     }
+-    // * = int
+-    if (repr_is_int(other.repr_)) {
++    // * = int or small decimal
++    if (!repr_is_bigint(other.repr_)) {
+         if (repr_is_bigint(repr_)) {
+             mp_int_ref_free(repr_to_bigint(repr_));
+         }
+         repr_ = other.repr_;
+     }
+     // int = big
+-    else if (repr_is_int(repr_)) {
++    else if (!repr_is_bigint(repr_)) {
+         mp_int_ptr z;
+         handle_error(mp_int_init_copy(z.num(), &repr_to_bigint(other.repr_)->num));
+         repr_ = z.release_repr(true);
++        repr_to_bigint(repr_)->scale = repr_to_bigint(other.repr_)->scale;
+     }
+     // big = big
+     else {
+         // NOTE: mp_int_copy(a, c) copies a into c
+         handle_error(mp_int_copy(&repr_to_bigint(other.repr_)->num, &repr_to_bigint(repr_)->num));
++        repr_to_bigint(repr_)->scale = repr_to_bigint(other.repr_)->scale;
+     }
+     return *this;
+ }
+@@ -691,10 +908,58 @@ Number::~Number() noexcept {
+     return std::nullopt;
+ }
+ 
++auto Number::is_decimal() const noexcept -> bool {
++    return repr_scale(repr_) != 0;
++}
++
++auto Number::scale() const noexcept -> uint32_t {
++    return repr_scale(repr_);
++}
++
++auto Number::scaled(uint32_t n) const -> Number {
++    return n == 0 ? *this : Impl::mantissa(*this) * Impl::pow10(n - scale());
++}
++
++auto Number::rounded(uint32_t n) const -> Number {
++    if (!is_decimal() || scale() <= n) {
++        return *this;
++    }
++    auto q = Impl::div_round(Impl::mantissa(*this), Impl::pow10(scale() - n));
++    return n == 0 ? Impl::make(q * Number{10}, 1) : Impl::make(std::move(q), n);
++}
++
++auto Number::truncated() const -> Number {
++    if (!is_decimal()) {
++        return *this;
++    }
++    auto q = abs(Impl::mantissa(*this)) / Impl::pow10(scale());
++    return get_sign(*this) < 0 ? -std::move(q) : q;
++}
++
++void Number::reset_decimals() noexcept {
++    decimals_used_ = false;
++}
++
++auto Number::decimals_used() noexcept -> bool {
++    return decimals_used_.load(std::memory_order::relaxed);
++}
++
++auto compare_value(Number const &a, Number const &b) -> int {
++    return Number::Impl::has_dec(a, b) ? Number::Impl::cmp_dec(a, b) : Number::Impl::cmp(a, b);
++}
++
+ [[nodiscard]] auto Number::as_string() const -> std::string {
+     if (repr_is_int(repr_)) {
+         return std::to_string(repr_to_int(repr_));
+     }
++    if (auto s = scale(); s > 0) {
++        auto res = abs(Impl::mantissa(*this)).as_string();
++        if (res.size() <= s) {
++            res.insert(0, s + 1 - res.size(), '0');
++        }
++        res.insert(res.size() - s, 1, '.');
++        return get_sign(*this) < 0 ? "-" + res : res;
++    }
+     std::string ret;
+     auto *z = repr_to_bigint(repr_);
+     auto len = mp_int_string_len(&z->num, BASE);
+@@ -875,6 +1140,9 @@ auto operator%=(Number &a, Number &&b) -> Number & {
+ // unary minus
+ 
+ auto operator-(Number const &a) -> Number {
++    if (a.is_decimal()) {
++        return Number::Impl::make(-Number::Impl::mantissa(a), a.scale());
++    }
+     bool is_int = repr_is_int(a.repr_);
+     if (is_int) {
+         if (auto res = Util::check_neg(repr_to_int(a.repr_)); res.has_value()) {
+@@ -892,7 +1160,7 @@ auto operator-(Number const &a) -> Number {
+ }
+ 
+ auto operator-(Number &&a) -> Number {
+-    if (repr_is_int(a.repr_)) {
++    if (repr_is_int(a.repr_) || a.is_decimal()) {
+         return -a;
+     }
+     auto *int_a = repr_to_bigint(a.repr_);
+@@ -1069,6 +1337,9 @@ auto huge_pow(Number const &a, Number const &b) -> bool {
+ // absolute
+ 
+ auto abs(Number const &a) -> Number {
++    if (a.is_decimal()) {
++        return get_sign(a) < 0 ? -a : a;
++    }
+     bool is_int = repr_is_int(a.repr_);
+     if (is_int) {
+         if (auto res = Util::check_abs(repr_to_int(a.repr_))) {
+@@ -1086,7 +1357,7 @@ auto abs(Number const &a) -> Number {
+ }
+ 
+ auto abs(Number &&a) -> Number {
+-    if (repr_is_int(a.repr_)) {
++    if (repr_is_int(a.repr_) || a.is_decimal()) {
+         return abs(a);
+     }
+     auto *int_a = repr_to_bigint(a.repr_);
+@@ -1096,6 +1367,9 @@ auto abs(Number &&a) -> Number {
+ }
+ 
+ auto get_sign(Number const &a) -> int {
++    if (int64_t m = 0; a.is_decimal() && Number::Impl::small(a, m)) {
++        return m < 0 ? -1 : (m > 0 ? 1 : 0);
++    }
+     if (repr_is_int(a.repr_)) {
+         auto num = repr_to_int(a.repr_);
+         if (num > 0) {
+@@ -1115,6 +1389,9 @@ auto Number::hash() const noexcept -> size_t {
+     if (repr_is_int(repr_)) {
+         return Util::value_hash(repr_to_int(repr_));
+     }
++    if (!repr_is_bigint(repr_)) {
++        return Util::value_hash(repr_);
++    }
+     auto *int_a = repr_to_bigint(repr_);
+     size_t hash = 0;
+     if (int_a->num.used == 1) {
+@@ -1124,7 +1401,7 @@ auto Number::hash() const noexcept -> size_t {
+         hash = std::hash<std::string_view>{}(
+             std::string_view(reinterpret_cast<char const *>(int_a->num.digits), sizeof(mp_digit) * int_a->num.used));
+     }
+-    return Util::hash_combine(static_cast<size_t>(int_a->num.sign), hash);
++    return Util::hash_combine(static_cast<size_t>(int_a->num.sign) + (size_t{int_a->scale} << 1), hash);
+ }
+ 
+ // output
+@@ -1141,6 +1418,8 @@ auto operator<<(std::ostream &out, Number const &num) -> std::ostream & {
+ auto operator<<(Util::OutputBuffer &out, Number const &num) -> Util::OutputBuffer & {
+     if (repr_is_int(num.repr_)) {
+         out << repr_to_int(num.repr_);
++    } else if (num.is_decimal()) {
++        out << num.as_string();
+     } else {
+         auto *z = repr_to_bigint(num.repr_);
+         auto len = mp_int_string_len(&z->num, BASE);
+@@ -1154,6 +1433,8 @@ auto operator<<(Util::OutputBuffer &out, Number const &num) -> Util::OutputBuffe
+ void append(Util::OutputBuffer &out, Number const &num, int base) {
+     if (repr_is_int(num.repr_)) {
+         out.append(repr_to_int(num.repr_), base);
++    } else if (num.is_decimal()) {
++        out << num.as_string();
+     } else {
+         auto *z = repr_to_bigint(num.repr_);
+         auto len = mp_int_string_len(&z->num, base);
+diff --git a/lib/core/src/symbol.cc b/lib/core/src/symbol.cc
+index 43cf3c5..c1b9e0c 100644
+--- a/lib/core/src/symbol.cc
++++ b/lib/core/src/symbol.cc
+@@ -1455,7 +1455,7 @@ auto SymbolStore::str(SharedString str) noexcept -> SharedSymbol {
+ }
+ 
+ auto SymbolStore::num(Number num) noexcept -> SharedSymbol {
+-    if (auto res = num.as_int(); res) {
++    if ((Number::to_repr(num) & TYPE_MASK) != REP_BIGINT) {
+         return SharedSymbol{Symbol::from_rep(Number::to_repr(num)), false};
+     }
+     return SharedSymbol{do_num(std::move(num), true), false};
+@@ -1496,7 +1496,7 @@ auto SymbolStore::str_ref(String str) noexcept -> Symbol {
+ }
+ 
+ auto SymbolStore::num_ref(Number num) noexcept -> Symbol {
+-    if (auto res = num.as_int(); res) {
++    if ((Number::to_repr(num) & TYPE_MASK) != REP_BIGINT) {
+         return Symbol::from_rep(Number::to_repr(num));
+     }
+     return do_num(std::move(num), false);
+@@ -1590,6 +1590,31 @@ auto compare(Symbol const &a, Number const &b) -> int {
+     return compare(a, reinterpret_cast<Symbol const &>(b));
+ }
+ 
++auto compare_value(Number const &a, Symbol const &b) -> int {
++    return compare_value(reinterpret_cast<Symbol const &>(a), b);
++}
++
++auto same_value(Symbol const &a, bool last) -> Symbol {
++    // NOTE: only considers numbers that do not need a store
++    if (auto n = a.small_num(); n && last && Number::decimals_used()) {
++        return Symbol::from_rep(Number::to_repr(Number{*n} + Number{std::string_view{"0.0"}}));
++    }
++    if (!last && a.type() == SymbolType::number && a.num().is_decimal()) {
++        auto n = a.num().truncated();
++        if (n.as_int() && compare_value(n, a.num()) == 0) {
++            return Symbol::from_rep(Number::to_repr(n));
++        }
++    }
++    return a;
++}
++
++auto compare_value(Symbol const &a, Symbol const &b) -> int {
++    if (a.type() == SymbolType::number && b.type() == SymbolType::number) {
++        return compare_value(a.num(), b.num());
++    }
++    return compare(a, b);
++}
++
+ auto compare(Symbol const &a, Symbol const &b) -> int {
+     if (a == b) {
+         return 0;
+@@ -1606,6 +1631,7 @@ auto compare(Symbol const &a, Symbol const &b) -> int {
+         switch (x.rep_ & TYPE_MASK) {
+             case REP_NUM_OR_CONSTANT: {
+                 switch (x.rep_ & EXT_TYPE_MASK) {
++                    case EXT_REP_DEC:
+                     case EXT_REP_NUM: {
+                         return Class::number;
+                     }
+diff --git a/lib/ground/include/clingo/ground/aggregate.hh b/lib/ground/include/clingo/ground/aggregate.hh
+index 217fab8..3a9572d 100644
+--- a/lib/ground/include/clingo/ground/aggregate.hh
++++ b/lib/ground/include/clingo/ground/aggregate.hh
+@@ -1,5 +1,6 @@
+ #pragma once
+ 
++#include <clingo/core/location.hh>
+ #include <clingo/ground/literal.hh>
+ #include <clingo/ground/matcher.hh>
+ #include <clingo/ground/term.hh>
+@@ -68,6 +69,19 @@ class BoundAggr {
+     [[nodiscard]] auto decide(AggregateFunction fun, GuardVec const &guards, Symbol const *vals) const
+         -> std::optional<bool>;
+ 
++    //! Mark the symbols of the bound.
++    void check(GuardVec const &guards, Symbol const *vals) const {
++        if (std::holds_alternative<std::pair<Number, Number>>(bound_)) {
++            for (auto const &guard : guards) {
++                try {
++                    check_mixed(guard.first, *vals++, decimal_, empty_);
++                } catch (...) {
++                    rethrow_located(guard.second->loc());
++                }
++            }
++        }
++    }
++
+     //! Mark the symbols of the bound.
+     void mark(SymbolCollector &gc) const {
+         if (auto const *bound = std::get_if<1>(&bound_); bound != nullptr) {
+@@ -84,6 +98,8 @@ class BoundAggr {
+     static auto init_(AggregateFunction fun) -> Bound;
+ 
+     Bound bound_;
++    bool decimal_ = false;
++    bool empty_ = true;
+ };
+ 
+ //! The elements of an atom of a multi-pass body or head aggregate.
+diff --git a/lib/ground/src/aggregate.cc b/lib/ground/src/aggregate.cc
+index 213dc0a..f2fdf75 100644
+--- a/lib/ground/src/aggregate.cc
++++ b/lib/ground/src/aggregate.cc
+@@ -7,6 +7,18 @@
+ 
+ namespace CppClingo::Ground {
+ 
++namespace {
++
++//! Sums are compared by value: 1.0 = #sum { 0.5,a; 0.5,b } and so does 1.
++auto same(Number const &a, Symbol const &b) -> bool {
++    return compare_value(a, b) == 0;
++}
++auto same(Symbol const &a, Symbol const &b) -> bool {
++    return a == b;
++}
++
++} // namespace
++
+ // definition of BoundAggr
+ 
+ void BoundAggr::accumulate(AggregateFunction fun, SymbolSpan tup, bool fact) {
+@@ -27,6 +39,8 @@ void BoundAggr::accumulate(AggregateFunction fun, SymbolSpan tup, bool fact) {
+         // NOTE: the element keys only store numeric weights, non-negative
+         // ones for #sum+; zero weights do not change the bounds
+         auto const &num = tup.front().num();
++        decimal_ = decimal_ || num.is_decimal();
++        empty_ = false;
+         auto &val = std::get<0>(bound_);
+         if (fact) {
+             val.first += num;
+@@ -44,26 +58,34 @@ auto BoundAggr::propagate(GuardVec const &guards, Symbol const *vals) const -> s
+     bool fact = true;
+     for (auto const &guard : guards) {
+         auto rel = guard.first;
++        // NOTE: more elements might follow, which can only turn a sum of integers into one of decimals
++        if (decimal_) {
++            try {
++                check_mixed(rel, *it, true, empty_);
++            } catch (...) {
++                rethrow_located(guard.second->loc());
++            }
++        }
+         auto res = std::visit(
+             [it, rel]<class T>(T const &x) -> std::pair<bool, bool> {
+                 switch (rel) {
+                     case Relation::less: {
+-                        return {x.first < *it, x.second < *it};
++                        return {compare_value(x.first, *it) < 0, compare_value(x.second, *it) < 0};
+                     }
+                     case Relation::less_equal: {
+-                        return {x.first <= *it, x.second <= *it};
++                        return {compare_value(x.first, *it) <= 0, compare_value(x.second, *it) <= 0};
+                     }
+                     case Relation::greater: {
+-                        return {x.second > *it, x.first > *it};
++                        return {compare_value(x.second, *it) > 0, compare_value(x.first, *it) > 0};
+                     }
+                     case Relation::greater_equal: {
+-                        return {x.second >= *it, x.first >= *it};
++                        return {compare_value(x.second, *it) >= 0, compare_value(x.first, *it) >= 0};
+                     }
+                     case Relation::equal: {
+-                        return {x.first <= *it && *it <= x.second, *it == x.first && *it == x.second};
++                        return {compare_value(x.first, *it) <= 0 && compare_value(x.second, *it) >= 0, same(x.first, *it) && same(x.second, *it)};
+                     }
+                     case Relation::not_equal: {
+-                        return {*it != x.first || *it != x.second, x.first > *it || *it > x.second};
++                        return {!same(x.first, *it) || !same(x.second, *it), compare_value(x.first, *it) > 0 || compare_value(x.second, *it) < 0};
+                     }
+                 }
+                 Util::unreachable();
+@@ -95,18 +117,18 @@ auto BoundAggr::decide(AggregateFunction fun, GuardVec const &guards, Symbol con
+                     auto const &l = x.first;
+                     switch (rel) {
+                         case Relation::less: {
+-                            return {l < *it, false};
++                            return {compare_value(l, *it) < 0, false};
+                         }
+                         case Relation::less_equal:
+                         case Relation::equal: {
+-                            return {l <= *it, false};
++                            return {compare_value(l, *it) <= 0, false};
+                         }
+                         case Relation::greater:
+                         case Relation::not_equal: {
+-                            return {true, l > *it};
++                            return {true, compare_value(l, *it) > 0};
+                         }
+                         case Relation::greater_equal: {
+-                            return {true, l >= *it};
++                            return {true, compare_value(l, *it) >= 0};
+                         }
+                     }
+                 } else {
+@@ -114,17 +136,17 @@ auto BoundAggr::decide(AggregateFunction fun, GuardVec const &guards, Symbol con
+                     switch (rel) {
+                         case Relation::less:
+                         case Relation::not_equal: {
+-                            return {true, u < *it};
++                            return {true, compare_value(u, *it) < 0};
+                         }
+                         case Relation::less_equal: {
+-                            return {true, u <= *it};
++                            return {true, compare_value(u, *it) <= 0};
+                         }
+                         case Relation::greater: {
+-                            return {u > *it, false};
++                            return {compare_value(u, *it) > 0, false};
+                         }
+                         case Relation::greater_equal:
+                         case Relation::equal: {
+-                            return {u >= *it, false};
++                            return {compare_value(u, *it) >= 0, false};
+                         }
+                     }
+                 }
+diff --git a/lib/ground/src/assignment_aggregate.cc b/lib/ground/src/assignment_aggregate.cc
+index 81e6e61..41752f9 100644
+--- a/lib/ground/src/assignment_aggregate.cc
++++ b/lib/ground/src/assignment_aggregate.cc
+@@ -47,6 +47,13 @@ void AtomAssignAggr::accumulate(AggregateFunction fun, SymbolSpan tup, bool fact
+         default: {
+             auto const &num = val.num();
+             auto &vals = std::get<Util::small_vector<Number>>(values_);
++            if (num.is_decimal() && !vals.empty() && !vals.front().is_decimal()) {
++                // NOTE: with a decimal among the weights, all values are decimals
++                propagated_vals_ = 0;
++                for (auto &val : vals) {
++                    val += Number{std::string_view{"0.0"}};
++                }
++            }
+             if (fact) {
+                 propagated_vals_ = 0;
+                 for (auto &val : vals) {
+@@ -295,7 +302,7 @@ void StateAssignAggr::output([[maybe_unused]] Logger &log, [[maybe_unused]] Symb
+             }
+             guards.clear();
+             guards.emplace_back(Relation::equal, key.second);
+-            out.bd_aggr(uid, fun_, elems, guards);
++            try { out.bd_aggr(uid, fun_, elems, guards); } catch (...) { rethrow_located(term().loc()); }
+         }
+     }
+ }
+@@ -592,7 +599,7 @@ auto StateAssignAggrStrat::output_lit(EvalContext const &ctx, size_t index, size
+     }
+     out_guards_.clear();
+     out_guards_.emplace_back(Relation::equal, atom.values()[value]);
+-    ctx.out().bd_aggr(uid, fun_, out_elems_, out_guards_);
++    try { ctx.out().bd_aggr(uid, fun_, out_elems_, out_guards_); } catch (...) { rethrow_located(term_->loc()); }
+     atom.define(value, uid);
+     return true;
+ }
+diff --git a/lib/ground/src/body_aggregate.cc b/lib/ground/src/body_aggregate.cc
+index 6ecd013..8eea96c 100644
+--- a/lib/ground/src/body_aggregate.cc
++++ b/lib/ground/src/body_aggregate.cc
+@@ -188,7 +188,7 @@ auto StateBdAggr::base() -> BaseBdAggr & {
+ 
+ void StateBdAggr::output([[maybe_unused]] Logger &log, [[maybe_unused]] SymbolStore &store, OutputStm &out) {
+     output_aggr(base_.atoms(), tuples_, global_.size(), guards_,
+-                [&](size_t uid, auto const &elems, auto const &guards) { out.bd_aggr(uid, fun_, elems, guards); });
++                [&](size_t uid, auto const &elems, auto const &guards) { try { out.bd_aggr(uid, fun_, elems, guards); } catch (...) { rethrow_located(guards_.front().second->loc()); } });
+ }
+ 
+ // definition of LitBdAggr
+@@ -437,6 +437,10 @@ void StateBdAggrStrat::derive() {
+         for (auto const &[key, conds] : elems_) {
+             bound.accumulate(fun_, key->span(), conds.empty());
+         }
++        if (fun_ == AggregateFunction::sum || fun_ == AggregateFunction::sump) {
++            // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-pointer-arithmetic)
++            bound.check(guards_, it.key() + global_.size());
++        }
+         // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-pointer-arithmetic)
+         if (auto [match, fact] = bound.propagate(guards_, it.key() + global_.size()); match) {
+             // NOTE: all elements are known, so the elements of facts are not
+@@ -481,7 +485,7 @@ auto StateBdAggrStrat::output_lit(EvalContext const &ctx, size_t index, Sign sig
+     }
+     // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-pointer-arithmetic)
+     guard_values(guards_, it.key() + global_.size(), out_guards_);
+-    ctx.out().bd_aggr(uid, fun_, out_elems_, out_guards_);
++    try { ctx.out().bd_aggr(uid, fun_, out_elems_, out_guards_); } catch (...) { rethrow_located(guards_.front().second->loc()); }
+     atom.define(uid);
+     return true;
+ }
+diff --git a/lib/ground/src/head_aggregate.cc b/lib/ground/src/head_aggregate.cc
+index 16ca336..07fa391 100644
+--- a/lib/ground/src/head_aggregate.cc
++++ b/lib/ground/src/head_aggregate.cc
+@@ -90,6 +90,10 @@ auto StateHdAggr::satisfiable_(AtomMap::const_iterator it) const -> bool {
+         auto elem = tuples_.nth(elem_idx);
+         bound.accumulate(fun_, elem.key()->span(), elem.key()->fact());
+     }
++    if (fun_ == AggregateFunction::sum || fun_ == AggregateFunction::sump) {
++        // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-pointer-arithmetic)
++        bound.check(guards_, it->first + global_.size());
++    }
+     // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-pointer-arithmetic)
+     return bound.propagate(guards_, it->first + global_.size()).first;
+ }
+@@ -165,7 +169,7 @@ void StateHdAggr::print(std::ostream &out, bool print_index) const {
+ 
+ void StateHdAggr::output([[maybe_unused]] Logger &log, [[maybe_unused]] SymbolStore &store, OutputStm &out) {
+     output_aggr(base_.atoms(), tuples_, global_.size(), guards_,
+-                [&](size_t uid, auto const &elems, auto const &guards) { out.hd_aggr(uid, fun_, elems, guards); });
++                [&](size_t uid, auto const &elems, auto const &guards) { try { out.hd_aggr(uid, fun_, elems, guards); } catch (...) { rethrow_located(guards_.front().second->loc()); } });
+ }
+ 
+ // definition of StmHdAggr
+diff --git a/lib/ground/src/literal.cc b/lib/ground/src/literal.cc
+index 7ab5ba8..f79828d 100644
+--- a/lib/ground/src/literal.cc
++++ b/lib/ground/src/literal.cc
+@@ -1,3 +1,4 @@
++#include <clingo/core/location.hh>
+ #include <clingo/ground/literal.hh>
+ #include <clingo/ground/matcher.hh>
+ 
+@@ -150,7 +151,8 @@ auto interval_size(Term const &lower, Term const &upper) -> std::optional<double
+     }
+     auto sl = l->symbol();
+     auto su = u->symbol();
+-    if (sl.type() != SymbolType::number || su.type() != SymbolType::number || sl.num() > su.num()) {
++    if (sl.type() != SymbolType::number || su.type() != SymbolType::number || sl.num().is_decimal() ||
++        su.num().is_decimal() || sl.num() > su.num()) {
+         return 0;
+     }
+     auto d = su.num() - sl.num();
+@@ -367,6 +369,26 @@ auto LitExternal::do_matcher([[maybe_unused]] std::pmr::monotonic_buffer_resourc
+                 }
+             }
+             lit_->ctx_->call(lit_->loc_, lit_->name_->view(), syms_, matches_);
++            // built-in functions for decimals, which scripts can override
++            if (matches_.empty() && !syms_.empty() && syms_.front().type() == SymbolType::number) {
++                auto name = lit_->name_->view();
++                auto const &num = syms_.front().num();
++                if (name == "int" && syms_.size() == 1) {
++                    matches_.emplace_back(ctx.store().num_ref(num.truncated()));
++                } else if (name == "__grid" && syms_.size() == 2) {
++                    auto res = num * syms_.back().num();
++                    auto cut = res.truncated();
++                    auto logged = false;
++                    if (compare_value(res, cut) == 0 ||
++                        expect(ctx, lit_->loc_, logged, "bound ", num, " has more digits after the point than the range")) {
++                        matches_.emplace_back(ctx.store().num_ref(cut));
++                    }
++                } else if (name == "round" && syms_.size() == 2 && syms_.back().type() == SymbolType::number) {
++                    if (auto n = syms_.back().num().as_int(); n && *n >= 0) {
++                        matches_.emplace_back(ctx.store().num_ref(num.rounded(static_cast<uint32_t>(*n))));
++                    }
++                }
++            }
+             cur_ = matches_.begin();
+         }
+         auto do_next(EvalContext const &ctx) -> bool override {
+@@ -887,6 +909,8 @@ auto LitSimpleAggr::do_matcher([[maybe_unused]] std::pmr::monotonic_buffer_resou
+             }
+             tuples_.clear();
+             auto rhs_num = Number(0);
++            auto decimal = false;
++            auto empty = true;
+             auto rhs_sym = neutral_val(lit_->fun_);
+             auto it = syms_.begin();
+             auto jt = logged_.begin();
+@@ -924,6 +948,8 @@ auto LitSimpleAggr::do_matcher([[maybe_unused]] std::pmr::monotonic_buffer_resou
+                         case AggregateFunction::sum: {
+                             if (tuples_.emplace(&syms).second && weight.type() == SymbolType::number) {
+                                 rhs_num += weight.num();
++                                decimal = decimal || weight.num().is_decimal();
++                                empty = false;
+                             }
+                             break;
+                         }
+@@ -931,6 +957,8 @@ auto LitSimpleAggr::do_matcher([[maybe_unused]] std::pmr::monotonic_buffer_resou
+                             if (tuples_.emplace(&syms).second && weight.type() == SymbolType::number &&
+                                 weight.num() > 0) {
+                                 rhs_num += weight.num();
++                                decimal = decimal || weight.num().is_decimal();
++                                empty = false;
+                             }
+                             break;
+                         }
+@@ -943,10 +971,17 @@ auto LitSimpleAggr::do_matcher([[maybe_unused]] std::pmr::monotonic_buffer_resou
+             if (lit_->fun_ != AggregateFunction::max && lit_->fun_ != AggregateFunction::min) {
+                 rhs_sym = ctx.store().num_ref(rhs_num);
+             }
+-            if (lit_->cmp_ == Relation::equal) {
++            auto sum = lit_->fun_ != AggregateFunction::max && lit_->fun_ != AggregateFunction::min;
++            if (lit_->cmp_ == Relation::equal && (!sum || !free_.empty())) {
+                 return lit_->lhs_->match(ctx, rhs_sym);
+             }
+             if (auto lhs = lit_->lhs_->eval(ctx)) {
++                if (sum) {
++                    try { check_mixed(lit_->cmp_, *lhs, decimal, empty); } catch (...) { rethrow_located(lit_->lhs_->loc()); }
++                }
++                if (sum && (lit_->cmp_ == Relation::equal || lit_->cmp_ == Relation::not_equal)) {
++                    return (compare_value(*lhs, rhs_sym) == 0) == (lit_->cmp_ == Relation::equal);
++                }
+                 return evaluate(*lhs, lit_->cmp_, rhs_sym);
+             }
+             return false;
+diff --git a/lib/ground/src/matcher.cc b/lib/ground/src/matcher.cc
+index 21eca01..fadf95c 100644
+--- a/lib/ground/src/matcher.cc
++++ b/lib/ground/src/matcher.cc
+@@ -23,16 +23,16 @@ class CmpMatcher : public OnceMatcher {
+                 return *lhs == *rhs;
+             }
+             case Relation::greater: {
+-                return *lhs > *rhs;
++                return compare_value(*lhs, *rhs) > 0;
+             }
+             case Relation::greater_equal: {
+-                return *lhs >= *rhs;
++                return compare_value(*lhs, *rhs) >= 0;
+             }
+             case Relation::less: {
+-                return *lhs < *rhs;
++                return compare_value(*lhs, *rhs) < 0;
+             }
+             case Relation::less_equal: {
+-                return *lhs <= *rhs;
++                return compare_value(*lhs, *rhs) <= 0;
+             }
+             case Relation::not_equal: {
+                 return *lhs != *rhs;
+@@ -79,7 +79,8 @@ class IntervalMatcher : public Matcher {
+         val_current_ = 1;
+         val_upper_ = 0;
+         auto number = [&](Symbol const &val, Location const &loc) {
+-            return val.type() == SymbolType::number || expect(ctx, loc, *logged_, "number expected (got ", val, ")");
++            return (val.type() == SymbolType::number && !val.num().is_decimal()) ||
++                   expect(ctx, loc, *logged_, val.type() == SymbolType::number ? "integer expected (got " : "number expected (got ", val, ")");
+         };
+         // NOTE: failing terms have already been reported
+         if (auto lower = lower_->eval(ctx), upper = upper_->eval(ctx);
+@@ -90,7 +91,7 @@ class IntervalMatcher : public Matcher {
+             }
+             // Note: that the case free is empty could be handled a little more
+             // efficiently. I would not expect a big impact, though.
+-            else if (auto lhs = lhs_->eval(ctx); lhs && lhs->type() == SymbolType::number &&
++            else if (auto lhs = lhs_->eval(ctx); lhs && lhs->type() == SymbolType::number && !lhs->num().is_decimal() &&
+                                                  lower->num() <= lhs->num() && lhs->num() <= upper->num()) {
+                 val_current_ = lhs->num();
+                 val_upper_ = lhs->num();
+diff --git a/lib/ground/src/statement.cc b/lib/ground/src/statement.cc
+index 22a59d3..616867d 100644
+--- a/lib/ground/src/statement.cc
++++ b/lib/ground/src/statement.cc
+@@ -1,3 +1,4 @@
++#include <clingo/core/location.hh>
+ #include <clingo/ground/matcher.hh>
+ #include <clingo/ground/statement.hh>
+ 
+@@ -803,6 +804,7 @@ void StmWeakConstraint::do_print_head(std::ostream &out) const {
+ 
+ auto StmWeakConstraint::do_report(EvalContext const &ctx) -> bool {
+     output_lits(ctx, body_, ctx.out().body());
++    weight_location() = weight_->loc();
+     ctx.out().weak_constraint(res_weight_.num(), prio_ ? &res_prio_.num() : nullptr, res_terms_);
+     return true;
+ }
+diff --git a/lib/ground/src/term.cc b/lib/ground/src/term.cc
+index 0404bbe..76ffd96 100644
+--- a/lib/ground/src/term.cc
++++ b/lib/ground/src/term.cc
+@@ -1,3 +1,4 @@
++#include <clingo/core/location.hh>
+ #include <clingo/ground/term.hh>
+ 
+ #include <clingo/util/checked_math.hh>
+@@ -566,7 +567,7 @@ auto TermLinear::do_match(EvalContext const &ctx, Symbol sym) const -> bool {
+     return solve_ma(ctx, m_, n_, sym, x);
+ }
+ 
+-auto TermLinear::do_eval(EvalContext const &ctx) const -> std::optional<Symbol> {
++auto TermLinear::do_eval(EvalContext const &ctx) const -> std::optional<Symbol> try {
+     if (auto const &var = ctx.ass()[var_]; small_ && var.has_value()) {
+         if (auto sx = var->small_num(); sx.has_value()) {
+             if (auto res = small_ma(small_m_, *sx, small_n_); res.has_value()) {
+@@ -579,6 +580,8 @@ auto TermLinear::do_eval(EvalContext const &ctx) const -> std::optional<Symbol>
+         return eval_ma(ctx.store(), m_, *var, n_);
+     }
+     return std::nullopt;
++} catch (...) {
++    rethrow_located(loc());
+ }
+ 
+ auto TermLinear::do_rename([[maybe_unused]] SymbolStore &store, RenameMode mode, [[maybe_unused]] String const *name,
+@@ -669,7 +672,7 @@ auto TermUnary::do_match(EvalContext const &ctx, Symbol sym) const -> bool {
+     return eval(ctx) == sym;
+ }
+ 
+-auto TermUnary::do_eval(EvalContext const &ctx) const -> std::optional<Symbol> {
++auto TermUnary::do_eval(EvalContext const &ctx) const -> std::optional<Symbol> try {
+     if (auto rhs = rhs_->eval(ctx); rhs) {
+         if (auto a = rhs->small_num(); a.has_value()) {
+             if (auto res = small_unop(op_, *a); res.has_value()) {
+@@ -688,8 +691,8 @@ auto TermUnary::do_eval(EvalContext const &ctx) const -> std::optional<Symbol> {
+                 break;
+             }
+             case UnaryOperator::negate: {
+-                if (rhs->type() == SymbolType::number ||
+-                    expect(ctx, rhs_->loc(), logged_, "number expected (got ", *rhs, ")")) {
++                if ((rhs->type() == SymbolType::number && !rhs->num().is_decimal()) ||
++                    expect(ctx, rhs_->loc(), logged_, rhs->type() == SymbolType::number ? "integer expected (got " : "number expected (got ", *rhs, ")")) {
+                     return ctx.store().num_ref(~rhs->num());
+                 }
+                 break;
+@@ -704,6 +707,8 @@ auto TermUnary::do_eval(EvalContext const &ctx) const -> std::optional<Symbol> {
+         }
+     }
+     return std::nullopt;
++} catch (...) {
++    rethrow_located(loc());
+ }
+ 
+ auto TermUnary::do_rename(SymbolStore &store, RenameMode mode, String const *name, size_t *vars) const -> UTerm {
+@@ -839,7 +844,7 @@ void report_huge_pow(Logger &log, Location const &loc, Symbol lhs, Symbol rhs, b
+ 
+ } // namespace
+ 
+-auto TermBinary::do_eval(EvalContext const &ctx) const -> std::optional<Symbol> {
++auto TermBinary::do_eval(EvalContext const &ctx) const -> std::optional<Symbol> try {
+     if (auto lhs = lhs_->eval(ctx);
+         lhs && (is_number(*lhs) || expect(ctx, lhs_->loc(), logged_, "number expected (got ", *lhs, ")"))) {
+         if (auto rhs = rhs_->eval(ctx);
+@@ -850,12 +855,21 @@ auto TermBinary::do_eval(EvalContext const &ctx) const -> std::optional<Symbol>
+                 }
+             }
+             auto &store = ctx.store();
++            if (op_ != BinaryOperator::plus && op_ != BinaryOperator::minus && op_ != BinaryOperator::times &&
++                op_ != BinaryOperator::div) {
++                if ((lhs->num().is_decimal() &&
++                     !expect(ctx, lhs_->loc(), logged_, lhs->type() == SymbolType::number ? "integer expected (got " : "number expected (got ", *lhs, ")")) ||
++                    (rhs->num().is_decimal() &&
++                     !expect(ctx, rhs_->loc(), logged_, rhs->type() == SymbolType::number ? "integer expected (got " : "number expected (got ", *rhs, ")"))) {
++                    return std::nullopt;
++                }
++            }
+             switch (op_) {
+                 case BinaryOperator::and_: {
+                     return store.num_ref(lhs->num() & rhs->num());
+                 }
+                 case BinaryOperator::div: {
+-                    if (rhs->num() != 0 ||
++                    if (get_sign(rhs->num()) != 0 ||
+                         expect(ctx, rhs_->loc(), logged_, "non-zero number expected (got ", *rhs, ")")) {
+                         return store.num_ref(lhs->num() / rhs->num());
+                     }
+@@ -865,7 +879,7 @@ auto TermBinary::do_eval(EvalContext const &ctx) const -> std::optional<Symbol>
+                     return store.num_ref(lhs->num() - rhs->num());
+                 }
+                 case BinaryOperator::mod: {
+-                    if (rhs->num() != 0 ||
++                    if (get_sign(rhs->num()) != 0 ||
+                         expect(ctx, rhs_->loc(), logged_, "non-zero number expected (got ", *rhs, ")")) {
+                         return store.num_ref(lhs->num() % rhs->num());
+                     }
+@@ -897,6 +911,8 @@ auto TermBinary::do_eval(EvalContext const &ctx) const -> std::optional<Symbol>
+         }
+     }
+     return std::nullopt;
++} catch (...) {
++    rethrow_located(loc());
+ }
+ 
+ auto TermBinary::do_rename(SymbolStore &store, RenameMode mode, String const *name, size_t *vars) const -> UTerm {
+diff --git a/lib/input/src/parse/lexer_impl.xch b/lib/input/src/parse/lexer_impl.xch
+index 5309fed..c743ca2 100644
+--- a/lib/input/src/parse/lexer_impl.xch
++++ b/lib/input/src/parse/lexer_impl.xch
+@@ -24,6 +24,7 @@ namespace CppClingo::Input::Parse {
+     OCT        = "0o"([0-7]+);
+     BIN        = "0b"([0-1]+);
+     NUMBER     = DEC | HEX | OCT | BIN;
++    DECIMAL    = DEC [.] [0-9]+;
+     WS         = [\t\r\n ]*;
+     IDENTIFIER = [_']*[a-z]['A-Za-z0-9_]*;
+     VARIABLE   = [_']*[A-Z]['A-Za-z0-9_]*;
+@@ -129,6 +130,7 @@ auto ParserState::lex_() -> TokenType {
+             <normal,theory> IDENTIFIER     { return TokenType::id; }
+             <normal,theory> INF            { return TokenType::inf; }
+             <normal,theory> NUMBER         { return TokenType::num; }
++            <normal> DECIMAL               { return TokenType::num; }
+             <normal,theory,include> STRING { return check_escapes_(TokenType::str); }
+             <normal,theory> SUP            { return TokenType::sup; }
+             <normal,theory> VARIABLE       { return TokenType::var; }
+diff --git a/lib/input/src/parse/parser_state.hh b/lib/input/src/parse/parser_state.hh
+index 18aee47..f3cb032 100644
+--- a/lib/input/src/parse/parser_state.hh
++++ b/lib/input/src/parse/parser_state.hh
+@@ -1,5 +1,6 @@
+ #pragma once
+ 
++#include <map>
+ #include <algorithm>
+ #include <clingo/input/statement.hh>
+ 
+@@ -572,9 +573,12 @@ class ParserState {
+         }
+         auto &buf = this->buf(view.size());
+         std::ranges::copy_if(view, std::back_inserter(buf), [](char c) { return c != '\''; });
+-        return Number{buf.c_str(), base};
++        return Number{std::string_view{buf}, base};
+     }
+ 
++    //! The number of digits after the point as written (1.00 has two) by position of the number.
++    auto digits() -> std::map<std::pair<size_t, size_t>, uint32_t> & { return digits_; }
++
+     //! Get a temporary buffer.
+     auto buf(size_t n) -> std::string & {
+         buf_.reserve(n);
+@@ -1021,6 +1025,7 @@ class ParserState {
+     ScratchPool<TupleElement> scratch_elems_;
+     std::deque<Stm> stms_;
+     std::string buf_;
++    std::map<std::pair<size_t, size_t>, uint32_t> digits_;
+     size_t mark_ = 0;
+     int cond_ = yycnormal;
+     //! The lexer condition the current token was lexed in.
+diff --git a/lib/input/src/parse/term.cc b/lib/input/src/parse/term.cc
+index 4a8327a..c63ada4 100644
+--- a/lib/input/src/parse/term.cc
++++ b/lib/input/src/parse/term.cc
+@@ -1,3 +1,5 @@
++#include <clingo/core/location.hh>
++#include <stdexcept>
+ #include <clingo/input/print.hh>
+ #include <clingo/input/rewrite/check_syntax.hh>
+ #include <clingo/input/rewrite/evaluate.hh>
+@@ -341,6 +343,59 @@ auto fold_tup(ParserState &state, Tup const &tup) -> std::optional<Symbol> {
+     return fold_args(state, tup.tup, [&](SymbolSpan syms) { return state.store().tup_ref(syms); });
+ }
+ 
++//! Get a number written in the program with an optional sign and its digits after the point.
++auto written_number(ParserState &state, Term const &term) -> std::optional<std::pair<Number, uint32_t>> {
++    if (auto const *un = std::get_if<TermUnary>(&term); un != nullptr && un->op() == UnaryOperator::minus) {
++        auto res = written_number(state, *un->rhs());
++        if (res) {
++            res->first = -std::move(res->first);
++        }
++        return res;
++    }
++    auto const *sym = std::get_if<TermSymbol>(&term);
++    if (sym == nullptr || sym->value().type() != SymbolType::number) {
++        return std::nullopt;
++    }
++    auto const &num = sym->value().num();
++    if (!num.is_decimal()) {
++        return std::pair{num, uint32_t{0}};
++    }
++    auto it = state.digits().find({sym->loc().begin().line(), sym->loc().begin().column()});
++    return std::pair{num, it != state.digits().end() ? it->second : num.scale()};
++}
++
++//! Translate a range like 0.0..X, whose step is given by the digits written, into (0..@__grid(X,10))*0.1.
++auto decimal_range(ParserState &state, Location const &loc, Term const &lhs, Term const &rhs) -> std::optional<Term> {
++    auto a = written_number(state, lhs);
++    auto b = written_number(state, rhs);
++    auto digits = std::max(a ? a->second : 0, b ? b->second : 0);
++    if (digits == 0) {
++        return std::nullopt;
++    }
++    if (digits > 30) { // NOLINT
++        auto out = std::ostringstream{};
++        out << loc << ": error: decimal with more than 30 digits after the point";
++        throw LocatedError(out.str());
++    }
++    auto &store = state.store();
++    auto step = std::string{"0."} + std::string(digits - 1, '0') + "1";
++    auto bound = [&](Term const &term, std::optional<std::pair<Number, uint32_t>> const &num) -> Term {
++        if (num) {
++            return TermSymbol{location(term), store.num_ref(num->first.scaled(digits))};
++        }
++        auto args = std::vector<Argument>{};
++        args.emplace_back(term);
++        args.emplace_back(Term{TermSymbol{location(term), store.num_ref(Number{1}.scaled(digits))}});
++        return TermFunction{location(term), store.string_ref("__grid"),
++                            Util::make_immutable_array<ArgumentTuple>(ArgumentTuple{
++                                ArgumentArray{std::make_move_iterator(args.begin()), std::make_move_iterator(args.end())}}),
++                            true};
++    };
++    auto range = TermBinary{loc, bound(lhs, a), BinaryOperator::dots, bound(rhs, b)};
++    return TermBinary{loc, std::move(range), BinaryOperator::times,
++                      TermSymbol{loc, store.num_ref(Number{std::string_view{step}})}};
++}
++
+ //! Finish a tuple after reading a ')' token.
+ void finish_tup(ParserState &state) {
+     assert(state.token() == TokenType::rpar);
+@@ -625,6 +680,13 @@ auto parse_term(ParserState &state) -> std::optional<Term> {
+                 auto rhs = state.pop_value<Term>();
+                 auto lhs = state.pop_value<Term>();
+                 auto loc = location(lhs) + location(rhs);
++                if (state.top() == Prod::interval) {
++                    if (auto range = decimal_range(state, loc, lhs, rhs)) {
++                        state.push_value<Term>(*std::move(range));
++                        state.pop();
++                        continue;
++                    }
++                }
+                 state.push_value<Term>(std::in_place_type<TermBinary>, loc, std::move(lhs), map_binop(state.top()),
+                                        std::move(rhs));
+                 cont_expr(state);
+@@ -675,8 +737,16 @@ auto parse_term(ParserState &state) -> std::optional<Term> {
+                         continue;
+                     }
+                     case TokenType::num: {
+-                        state.push_value<Term>(std::in_place_type<TermSymbol>, state.loc(),
+-                                               state.store().num_ref(state.num()));
++                        if (auto view = state.view(); view.find('.') != std::string_view::npos) {
++                            state.digits()[{state.token_line(), state.token_column()}] =
++                                static_cast<uint32_t>(view.size() - view.find('.') - 1);
++                        }
++                        try {
++                            state.push_value<Term>(std::in_place_type<TermSymbol>, state.loc(),
++                                                   state.store().num_ref(state.num()));
++                        } catch (...) {
++                            rethrow_located(state.loc());
++                        }
+                         state.consume();
+                         cont_expr(state);
+                         continue;
+diff --git a/lib/input/src/rewrite/analyze.cc b/lib/input/src/rewrite/analyze.cc
+index 7603fa2..119a50e 100644
+--- a/lib/input/src/rewrite/analyze.cc
++++ b/lib/input/src/rewrite/analyze.cc
+@@ -1,3 +1,4 @@
++#include <clingo/core/location.hh>
+ #include <clingo/input/print.hh>
+ 
+ #include <clingo/input/rewrite/analyze.hh>
+@@ -265,7 +266,11 @@ class IsFact {
+         // NOTE: huge powers are left to the rewriting, which informs about them
+         if (auto lhs = (*this)(*term.lhs()), rhs = (*this)(*term.rhs());
+             lhs && rhs && !is_huge_pow(*lhs, term.op(), *rhs)) {
+-            return evaluate(*store_, *lhs, term.op(), *rhs);
++            try {
++                return evaluate(*store_, *lhs, term.op(), *rhs);
++            } catch (...) {
++                rethrow_located(location(term));
++            }
+         }
+         return std::nullopt;
+     }
+@@ -443,11 +448,11 @@ auto is_signature(Term const &term) -> bool {
+         return false;
+     }
+     auto const *n = std::get_if<TermSymbol>(&term.rhs().get());
+-    if (n == nullptr || n->value().type() != SymbolType::number) {
++    if (n == nullptr || n->value().type() != SymbolType::number || n->value().num().is_decimal()) {
+         return false;
+     }
+     auto const *m = std::get_if<TermSymbol>(&mul->lhs().get());
+-    if (m == nullptr || m->value().type() != SymbolType::number || m->value().num() == 0) {
++    if (m == nullptr || m->value().type() != SymbolType::number || m->value().num().is_decimal() || m->value().num() == 0) {
+         return false;
+     }
+     return std::get_if<TermVariable>(&mul->rhs().get()) != nullptr;
+diff --git a/lib/input/src/rewrite/compute_bounds.cc b/lib/input/src/rewrite/compute_bounds.cc
+index 87c78b7..c66fad3 100644
+--- a/lib/input/src/rewrite/compute_bounds.cc
++++ b/lib/input/src/rewrite/compute_bounds.cc
+@@ -2,6 +2,7 @@
+ 
+ #include <clingo/input/rewrite/analyze.hh>
+ #include <clingo/input/rewrite/iesolver.hh>
++#include <clingo/input/rewrite/visit_variables.hh>
+ 
+ #include <clingo/util/result.hh>
+ #include <clingo/util/type_traits.hh>
+@@ -243,6 +244,8 @@ auto is_simple(LitComparison const &lit) -> bool {
+ //! Inequalities are collected first and only added to the solver by finish().
+ class ExtractInequalities {
+   public:
++    explicit ExtractInequalities(NameSet const &excluded) : excluded_{&excluded} {}
++
+     void operator()(Lit const &lit) { std::visit(*this, lit); }
+ 
+     void operator()([[maybe_unused]] auto const &lit) {}
+@@ -251,6 +254,13 @@ class ExtractInequalities {
+         if (!is_simple(lit)) {
+             return;
+         }
++        if (!excluded_->empty()) {
++            auto skip = false;
++            visit_variables(Lit{lit}, [&](auto const &, String var) { skip = skip || excluded_->contains(var); });
++            if (skip) {
++                return;
++            }
++        }
+         auto const &rhs = lit.rhs().front();
+         int bound = 0;
+         // handle intervals
+@@ -346,6 +356,7 @@ class ExtractInequalities {
+     }
+ 
+   private:
++    NameSet const *excluded_;
+     //! An inequality greater - smaller >= bound.
+     struct Pending {
+         IE ie;
+@@ -580,7 +591,26 @@ class ComputeBounds {
+         auto view = std::span{lits};
+ 
+         // add inequalities to solver
+-        auto extract = ExtractInequalities{};
++        if (Number::decimals_used()) {
++            // NOTE: Bounds are computed for integers. If there are decimals,
++            // this is limited to variables that only occur in inequalities.
++            auto exclude = [this](auto const &, String var) { excluded_.emplace(var); };
++            auto inequality = [](Lit const &lit) {
++                auto const *cmp = std::get_if<LitComparison>(&lit);
++                return cmp != nullptr && is_simple(*cmp) && cmp->rhs().front().first != Relation::equal;
++            };
++            for (auto const &lit : view) {
++                if constexpr (std::is_same_v<typename Span::value_type, BdLit>) {
++                    auto const *slit = std::get_if<BdLitSimple>(&lit);
++                    if (slit == nullptr || !inequality(slit->lit())) {
++                        visit_variables(lit, exclude, VariableContext::global);
++                    }
++                } else if (!inequality(lit)) {
++                    visit_variables(lit, exclude);
++                }
++            }
++        }
++        auto extract = ExtractInequalities{excluded_};
+         for (auto const &lit : view) {
+             extract(lit);
+         }
+@@ -792,6 +822,7 @@ class ComputeBounds {
+   private:
+     RewriteContext *ctx_;
+     IESolver slv_;
++    NameSet excluded_;
+     bool unsatisfiable_ = false;
+ };
+ 
+diff --git a/lib/input/src/rewrite/dependency.cc b/lib/input/src/rewrite/dependency.cc
+index ee79599..f049e8f 100644
+--- a/lib/input/src/rewrite/dependency.cc
++++ b/lib/input/src/rewrite/dependency.cc
+@@ -375,10 +375,10 @@ class Unifier {
+                     return a.type() == SymbolType::function && a.name() == v_b.name() && !v_b.external() &&
+                            !a.has_classical_sign() && match_(a.args(), v_b.pool().at(0));
+                 } else if constexpr (Util::matches<T, TermAbs>) {
+-                    return a.type() == SymbolType::number && a.num() >= 0;
++                    return a.type() == SymbolType::number && get_sign(a.num()) >= 0;
+                 } else if constexpr (Util::matches<T, TermUnary>) {
+                     if (v_b.op() == UnaryOperator::negate) {
+-                        return a.type() == SymbolType::number;
++                        return a.type() == SymbolType::number && !a.num().is_decimal();
+                     }
+                     if (a.type() == SymbolType::number) {
+                         return match_(store_->num_ref(-a.num()), v_b.rhs());
+@@ -393,6 +393,9 @@ class Unifier {
+                         return false;
+                     }
+                     if (auto l_b = check_linear(v_b); l_b) {
++                        if (a.num().is_decimal()) {
++                            return true;
++                        }
+                         auto c = a.num() - l_b->n();
+                         return c % l_b->m() == 0 && match_(store_->num_ref(c / l_b->m()), l_b->term_x());
+                     }
+diff --git a/lib/input/src/rewrite/evaluate.cc b/lib/input/src/rewrite/evaluate.cc
+index 5e12ed6..b82db82 100644
+--- a/lib/input/src/rewrite/evaluate.cc
++++ b/lib/input/src/rewrite/evaluate.cc
+@@ -1,3 +1,4 @@
++#include <clingo/core/location.hh>
+ #include <clingo/input/print.hh>
+ 
+ #include <clingo/input/rewrite/analyze.hh>
+@@ -280,6 +281,25 @@ class Evaluate {
+ 
+ } // namespace
+ 
++namespace {
++
++//! Check whether the operator is defined: some only apply to integers.
++auto defined_for(BinaryOperator op, Number const &a, Number const &b) -> bool {
++    switch (op) {
++        case BinaryOperator::plus:
++        case BinaryOperator::minus:
++        case BinaryOperator::times:
++        case BinaryOperator::div: {
++            return true;
++        }
++        default: {
++            return !a.is_decimal() && !b.is_decimal();
++        }
++    }
++}
++
++} // namespace
++
+ auto evaluate(SymbolStore &store, UnaryOperator op, Symbol rhs) -> std::optional<Symbol> {
+     if (op == UnaryOperator::minus) {
+         if (rhs.type() == SymbolType::number) {
+@@ -287,7 +307,7 @@ auto evaluate(SymbolStore &store, UnaryOperator op, Symbol rhs) -> std::optional
+         }
+         return rhs.flip_classical_sign();
+     }
+-    if (rhs.type() == SymbolType::number) {
++    if (rhs.type() == SymbolType::number && !rhs.num().is_decimal()) {
+         return store.num_ref(~rhs.num());
+     }
+     return std::nullopt;
+@@ -297,6 +317,9 @@ auto evaluate(SymbolStore &store, Symbol lhs, BinaryOperator op, Symbol rhs) ->
+     if (lhs.type() != SymbolType::number || rhs.type() != SymbolType::number) {
+         return std::nullopt;
+     }
++    if (!defined_for(op, lhs.num(), rhs.num())) {
++        return std::nullopt;
++    }
+     switch (op) {
+         case BinaryOperator::dots: {
+             break;
+@@ -320,13 +343,13 @@ auto evaluate(SymbolStore &store, Symbol lhs, BinaryOperator op, Symbol rhs) ->
+             return store.num_ref(lhs.num() * rhs.num());
+         }
+         case BinaryOperator::div: {
+-            if (rhs.num() == 0) {
++            if (get_sign(rhs.num()) == 0) {
+                 return std::nullopt;
+             }
+             return store.num_ref(lhs.num() / rhs.num());
+         }
+         case BinaryOperator::mod: {
+-            if (rhs.num() == 0) {
++            if (get_sign(rhs.num()) == 0) {
+                 return std::nullopt;
+             }
+             return store.num_ref(lhs.num() % rhs.num());
+@@ -343,17 +366,20 @@ auto evaluate(SymbolStore &store, Symbol lhs, BinaryOperator op, Symbol rhs) ->
+ 
+ auto is_huge_pow(Symbol lhs, BinaryOperator op, Symbol rhs) -> bool {
+     return op == BinaryOperator::pow && lhs.type() == SymbolType::number && rhs.type() == SymbolType::number &&
++           defined_for(op, lhs.num(), rhs.num()) &&
+            huge_pow(lhs.num(), rhs.num());
+ }
+ 
+ auto evaluate(Logger &log, Location const &loc, SymbolStore &store, Symbol lhs, BinaryOperator op, Symbol rhs)
+-    -> std::optional<Symbol> {
++    -> std::optional<Symbol> try {
+     if (is_huge_pow(lhs, op, rhs) && log.check(MessageCode::info)) {
+         auto const *lp = lhs.num() < 0 ? "(" : "";
+         auto const *rp = lhs.num() < 0 ? ")" : "";
+         Report{log, MessageCode::info, loc}.out() << "computing huge power:\n  " << lp << lhs << rp << "**" << rhs;
+     }
+     return evaluate(store, lhs, op, rhs);
++} catch (...) {
++    rethrow_located(loc);
+ }
+ 
+ void evaluate_const(Logger &log, SymbolStore &store, std::vector<StmConst> const &stms, ConstMap &res) {
+diff --git a/lib/input/src/rewrite/simplify.cc b/lib/input/src/rewrite/simplify.cc
+index 0d911be..434b689 100644
+--- a/lib/input/src/rewrite/simplify.cc
++++ b/lib/input/src/rewrite/simplify.cc
+@@ -1,3 +1,4 @@
++#include <clingo/core/location.hh>
+ #include <clingo/input/print.hh>
+ 
+ #include <clingo/input/rewrite/analyze.hh>
+@@ -817,7 +818,11 @@ class SimplifyTerm {
+             }
+             // NOTE: in keep mode, intervals that are empty or have
+             // non-numeric bounds are kept like other intervals
+-            auto numeric = is_numeric(res_lhs) && is_numeric(res_rhs);
++            auto decimal = [](TermResult const &res) {
++                auto const *sym = std::get_if<TermResultSymbol>(&res);
++                return sym != nullptr && sym->type() == SymbolType::number && sym->num().is_decimal();
++            };
++            auto numeric = is_numeric(res_lhs) && is_numeric(res_rhs) && !decimal(res_lhs) && !decimal(res_rhs);
+             if (!numeric && !ctx_->keep_parts()) {
+                 report_undefined(*ctx_, term.loc(), term);
+                 return TermResultFail{};
+@@ -877,11 +882,11 @@ class SimplifyTerm {
+         }
+         // fold numbers into linear terms
+         if (sym_lhs != nullptr && lin_rhs != nullptr) {
+-            if (fold_linear(sym_lhs->num(), term.op(), *lin_rhs)) {
++            if (!sym_lhs->num().is_decimal() && fold_linear(sym_lhs->num(), term.op(), *lin_rhs)) {
+                 return std::move(*lin_rhs);
+             }
+         } else if (lin_lhs != nullptr && sym_rhs != nullptr) {
+-            if (fold_linear(*lin_lhs, term.op(), sym_rhs->num())) {
++            if (!sym_rhs->num().is_decimal() && fold_linear(*lin_lhs, term.op(), sym_rhs->num())) {
+                 return std::move(*lin_lhs);
+             }
+         } else if (lin_lhs != nullptr && lin_rhs != nullptr) {
+@@ -1863,6 +1868,7 @@ template <bool head>
+         } else {
+             sign = lit.sign();
+         }
++        auto sum = std::holds_alternative<Number>(value) ? std::optional{std::get<Number>(value)} : std::nullopt;
+         auto lhs = Term{TermSymbol{
+             lit.loc(),
+             std::visit(
+@@ -1888,6 +1894,20 @@ template <bool head>
+                                                     return std::move(guard).second;
+                                                 }).value_or(lit_rhs->second));
+         }
++        if (sum && lit.fun() != AggregateFunction::count) {
++            auto const *num = &*sum;
++            auto check = [&](Relation rel, Term const &term) {
++                if (auto const *sym = std::get_if<TermSymbol>(&term); sym != nullptr) {
++                    try { check_mixed(rel, sym->value(), num->is_decimal(), *num == 0); } catch (...) { rethrow_located(location(term)); }
++                }
++            };
++            if (lit_lhs) {
++                check(guards.front().first, lhs);
++            }
++            if (lit_rhs) {
++                check(guards.back().first, guards.back().second);
++            }
++        }
+         auto rel_lit = SimpleHBLiteral<head>{LitComparison{lit.loc(), sign, std::move(lhs), std::move(guards)}};
+         auto [state_lit, res_lit] = simplify(ctx, rel_lit);
+         // NOTE: only a remaining comparison is new information for bounds
+diff --git a/lib/input/tests/aspif.cc b/lib/input/tests/aspif.cc
+index 21cc361..104ab91 100644
+--- a/lib/input/tests/aspif.cc
++++ b/lib/input/tests/aspif.cc
+@@ -68,7 +68,7 @@ class TestBackend : public ProgramBackend, private LogCall {
+                   "], choice:", (choice ? "true" : "false"));
+     }
+ 
+-    void do_bd_aggr(PrgLitSpan head, WeightedPrgLitSpan body, int32_t bound, bool choice) override {
++    void do_bd_aggr(PrgLitSpan head, WeightedPrgLitSpan body, prg_weight_t bound, bool choice) override {
+         log_call_("bd_aggr", "head:[", Util::p_range(head), "], body:[", Util::p_range(body, p_weighted),
+                   "], bound:", bound, ", choice:", (choice ? "true" : "false"));
+     }
+@@ -89,7 +89,7 @@ class TestBackend : public ProgramBackend, private LogCall {
+         log_call_("edge", "u:", u, ", v:", v, ", body:[", Util::p_range(body), "]");
+     }
+ 
+-    void do_heuristic(prg_lit_t atom, prg_weight_t weight, prg_weight_t prio, HeuristicType type,
++    void do_heuristic(prg_lit_t atom, int32_t weight, int32_t prio, HeuristicType type,
+                       PrgLitSpan body) override {
+         log_call_("heuristic", "atom:", atom, ", weight:", weight, ", prio:", prio, ", type:", static_cast<int>(type),
+                   ", body:[", Util::p_range(body), "]");
+@@ -117,7 +117,7 @@ class TestTheoryBackend : public TheoryBackend, private LogCall {
+     explicit TestTheoryBackend(std::vector<std::string> &calls) : LogCall{calls} {}
+ 
+   private:
+-    void do_num(prg_id_t id, prg_weight_t num) override { log_call_("num", id, ",", num); }
++    void do_num(prg_id_t id, int32_t num) override { log_call_("num", id, ",", num); }
+ 
+     void do_str(prg_id_t id, std::string_view str) override { log_call_("str", id, ",", str); }
+ 
+diff --git a/lib/output/src/backend.cc b/lib/output/src/backend.cc
+index 76c6478..946351d 100644
+--- a/lib/output/src/backend.cc
++++ b/lib/output/src/backend.cc
+@@ -1,3 +1,8 @@
++#include <clingo/core/location.hh>
++#include <functional>
++#include <map>
++#include <sstream>
++#include <stdexcept>
+ #include <clingo/output/backend.hh>
+ 
+ #include <clingo/util/algorithm.hh>
+@@ -90,6 +95,33 @@ auto num_to_int(Number const &num) -> int32_t {
+     throw std::range_error("number out of range");
+ };
+ 
++//! Explain that the total of some weights is too large.
++auto total_too_large(uint32_t scale) -> std::string {
++    auto res = std::string{" are too large: their sum has to be below 4.6e18"};
++    if (scale > 0) {
++        res += " / 10^" + std::to_string(scale) + " because there are up to " + std::to_string(scale) +
++               " digits after the point (use @round(X,N) to have less)";
++    }
++    return res;
++}
++
++//! Convert a number into a weight.
++auto num_to_weight(Number const &num) -> prg_weight_t {
++    if (auto val = num.as_int()) {
++        return *val;
++    }
++    if constexpr (sizeof(prg_weight_t) > sizeof(int32_t)) {
++        // NOTE: leaves room for sums in clasp
++        auto base = Number{1 << 30};
++        auto hi = num / base;
++        if (auto h = hi.as_int(); h && *h >= -(1 << 30) && *h < (1 << 30)) {
++            return static_cast<prg_weight_t>((int64_t{*h} * (1 << 30)) + *(num - hi * base).as_int());
++        }
++    }
++    throw std::range_error("weight out of range (after dropping the point): " + num.as_string() +
++                           " (use @round(X,N) to have less digits)");
++}
++
+ //! Helper to compare symbols in forward order.
+ //!
+ //! Extends the symbol with a neutral value.
+@@ -594,8 +626,13 @@ template <class Sym> class BuilderMinMax {
+         auto bounds = Util::interval_set<Sym>{};
+         auto range = typename Util::interval_set<Sym>::interval{{lower, true}, {upper, true}};
+         bounds.add(range);
+-        for (auto const &[guard_rel, guard] : guards) {
++        for (auto const &[guard_rel, guard_sym] : guards) {
+             auto rel = Sym::rel(guard_rel);
++            // NOTE: inequalities compare values but the elements are ordered such that 1 comes before 1.0
++            auto guard = Sym{guard_rel == Relation::equal || guard_rel == Relation::not_equal
++                                 ? guard_sym
++                                 : same_value(guard_sym, guard_rel == Relation::less_equal ||
++                                                             guard_rel == Relation::greater)};
+             switch (rel) {
+                 case Relation::greater_equal: {
+                     bounds.remove({{lower, true}, {guard, false}});
+@@ -840,21 +877,21 @@ class BuilderSum {
+                 for (auto const &[weight, clit] : elems) {
+                     auto &nlit = *it++;
+                     if (weight > 0) {
+-                        wlits.emplace_back(clit, num_to_int(weight));
++                        wlits.emplace_back(clit, num_to_weight(weight));
+                     } else {
+                         if (!is_recursive(clit)) {
+-                            wlits.emplace_back(bld.negate(clit), num_to_int(-weight));
++                            wlits.emplace_back(bld.negate(clit), num_to_weight(-weight));
+                         } else {
+                             if (nlit == 0) {
+                                 nlit = bld.next_lit();
+                                 bld.backend().rule(std::array{nlit}, std::array{bld.negate(clit)}, false);
+                             }
+-                            wlits.emplace_back(nlit, num_to_int(-weight));
++                            wlits.emplace_back(nlit, num_to_weight(-weight));
+                         }
+                         bound -= weight;
+                     }
+                 }
+-                bld.backend().bd_aggr(std::array{lit}, wlits, bound.as_int().value(), false);
++                bld.backend().bd_aggr(std::array{lit}, wlits, num_to_weight(bound), false);
+             };
+ 
+             // translate all bounds of an aggregate
+@@ -943,6 +980,28 @@ class BuilderSum {
+     //! @return the range, bounds, and cycles to consider for depencies
+     auto analyze_(BuilderBase &bld, OutputStm::BdElemSpan elems, OutputStm::GuardSpan guards)
+         -> std::tuple<NumberSet::interval, NumberSet, CycleType> {
++        // decimals become integers by multiplying with a power of ten
++        auto scale = uint32_t{0};
++        auto scale0 = uint32_t{0};
++        if (Number::decimals_used()) {
++            for (auto const &[tup, conds] : elems) {
++                if (!tup.empty() && tup.front().type() == SymbolType::number) {
++                    scale = std::max(scale, tup.front().num().scale());
++                }
++            }
++            for (auto const &[rel, guard] : guards) {
++                check_mixed(rel, guard, scale > 0, elems.empty());
++                if (guard.type() == SymbolType::number) {
++                    scale0 = std::max(scale0, guard.num().scale());
++                }
++            }
++            scale = std::max(scale, scale0);
++            for (auto const &[rel, guard] : guards) {
++                if (guard.type() == SymbolType::number) {
++                    scale = std::max(scale, guard.num().scale());
++                }
++            }
++        }
+         // simplify the aggregate
+         auto fixed = Number(0);
+         elems_.clear();
+@@ -951,7 +1010,7 @@ class BuilderSum {
+         cond_map_.reserve(elems.size());
+         for (auto const &[tup, conds] : elems) {
+             if (!tup.empty() && tup.front().type() == SymbolType::number && tup.front().num() != 0) {
+-                auto num = tup.front().num();
++                auto num = tup.front().num().scaled(scale);
+                 if (conds.empty()) {
+                     fixed += num;
+                 } else {
+@@ -978,6 +1037,10 @@ class BuilderSum {
+                 lower += num;
+             }
+         }
++        static auto const limit = Number{std::string_view{"4611686018427387904"}};
++        if (upper - lower > limit) {
++            throw std::range_error("the weights of #sum" + total_too_large(scale));
++        }
+         // compute the bounds of the aggregate
+         auto bounds = Util::interval_set<Number>{};
+         auto range = Util::interval_set<Number>::interval{{lower, true}, {upper, true}};
+@@ -986,7 +1049,7 @@ class BuilderSum {
+             // Note: workaround for buggy clang-tidy diagnostic
+             auto adjust = [&, &g = guard] {
+                 if (g.type() == SymbolType::number) {
+-                    return g.num() - fixed;
++                    return g.num().scaled(scale) - fixed;
+                 }
+                 if (g > upper) {
+                     return upper + 1;
+@@ -1391,7 +1454,7 @@ class BuilderMinimize {
+     //! @param weight the weight
+     //! @param prio the priority
+     //! @param terms the tuple (without weight and priority)
+-    void add(BuilderBase &bld, PrgLitSpan lits, prg_weight_t weight, prg_weight_t prio, SymbolSpan terms) {
++    void add(BuilderBase &bld, PrgLitSpan lits, Number const &weight, prg_weight_t prio, SymbolSpan terms) {
+         auto [it, ins] = tuples_.try_emplace(std::tuple(weight, prio, SharedSymbolVec{terms.begin(), terms.end()}));
+         if (!it.value()) {
+             if (!ins) {
+@@ -1404,11 +1467,11 @@ class BuilderMinimize {
+         if (lits.empty()) {
+             if (old != 0) {
+                 auto lit = bld.negate(old);
+-                bld.backend().minimize(prio, std::array{std::pair{lit, weight}});
++                todo_[prio].emplace_back(lit, weight);
+             } else {
+                 auto lit = bld.clause({}, ClauseType::conjunctive);
+                 bld.mark(lit, EQType::implication);
+-                bld.backend().minimize(prio, std::array{std::pair{lit, weight}});
++                todo_[prio].emplace_back(lit, weight);
+             }
+             // mark tuple as fact (ignored if enqueued)
+             it.value().reset();
+@@ -1441,7 +1504,7 @@ class BuilderMinimize {
+                 auto inc = bld.clause(conds, ClauseType::disjunctive);
+                 conds.clear();
+                 bld.mark(inc, EQType::implication);
+-                bld.backend().minimize(prio, std::array{std::pair{inc, weight}});
++                todo_[prio].emplace_back(inc, weight);
+                 // the literal capturing whether the tuple holds in any step so far
+                 if (old != 0) {
+                     inc = bld.clause(std::array{old, inc}, ClauseType::disjunctive);
+@@ -1451,6 +1514,52 @@ class BuilderMinimize {
+             }
+         }
+         delayed_.clear();
++        // decimals become integers by multiplying with a power of ten per priority
++        for (auto const &[prio, elems] : todo_) try {
++            auto scale = uint32_t{0};
++            for (auto const &[lit, weight] : elems) {
++                scale = std::max(scale, weight.scale());
++            }
++            if (auto [it, ins] = cost_scales().try_emplace(prio, scale); !ins) {
++                if (scale > it->second) {
++                    throw std::range_error("weights need more digits after the point than in previous steps");
++                }
++                scale = it->second;
++            }
++            // NOTE: twice the total fits into 64 bits, which leaves room for the bounds of the solver
++            static auto const limit = Number{std::string_view{"4611686018427387904"}};
++            auto &total = totals_.try_emplace(prio, 0).first->second;
++            for (auto const &[lit, weight] : elems) {
++                total += abs(weight.scaled(scale));
++            }
++            if (total > limit) {
++                auto out = std::ostringstream{};
++                out << "the weights of #minimize and #maximize with priority " << prio << total_too_large(scale);
++                throw std::range_error(out.str());
++            }
++            for (auto const &[lit, weight] : elems) {
++                bld.backend().minimize(prio, std::array{std::pair{lit, num_to_weight(weight.scaled(scale))}});
++            }
++        } catch (...) {
++            if (auto it = largest_.find(prio); it != largest_.end()) {
++                rethrow_located(it->second.second);
++            }
++            throw;
++        }
++        todo_.clear();
++    }
++
++    //! Remember where the largest weight is, for errors.
++    void locate(Number const &weight, prg_weight_t prio) {
++        // NOTE: small integers are never too large
++        if (auto const &loc = weight_location(); loc && (Number::decimals_used() || !weight.as_int())) {
++            auto value = abs(weight);
++            if (auto it = largest_.find(prio); it == largest_.end()) {
++                largest_.emplace(prio, std::pair{std::move(value), *loc});
++            } else if (compare_value(value, it->second.first) > 0) {
++                it->second = std::pair{std::move(value), *loc};
++            }
++        }
+     }
+ 
+     //! Simplify (disjunctive) clauses of stored tuples.
+@@ -1472,7 +1581,10 @@ class BuilderMinimize {
+ 
+   private:
+     IndexVec delayed_;
+-    Util::ordered_map<std::tuple<prg_weight_t, prg_weight_t, SharedSymbolVec>,
++    std::map<prg_weight_t, std::vector<std::pair<prg_lit_t, Number>>, std::greater<>> todo_;
++    std::map<prg_weight_t, Number> totals_;
++    std::map<prg_weight_t, std::pair<Number, Location>> largest_;
++    Util::ordered_map<std::tuple<Number, prg_weight_t, SharedSymbolVec>,
+                       std::optional<std::pair<prg_lit_t, PrgLitVec>>>
+         tuples_;
+     PrgLitVec lits_;
+@@ -1676,7 +1788,8 @@ class OutputBackend : public OutputStm, OutputTheory {
+     }
+ 
+     void do_weak_constraint(Number const &weight, Number const *prio, SymbolSpan terms) override {
+-        minimize_.add(bld_, body_.literals(), num_to_int(weight), prio != nullptr ? num_to_int(*prio) : 0, terms);
++        minimize_.locate(weight, prio != nullptr ? num_to_int(*prio) : 0);
++        minimize_.add(bld_, body_.literals(), weight, prio != nullptr ? num_to_int(*prio) : 0, terms);
+     }
+ 
+     void do_heuristic([[maybe_unused]] Symbol atom, size_t uid, Number const &weight, Number const *prio,
+diff --git b/third_party/clasp/clasp/cost_scale.h b/third_party/clasp/clasp/cost_scale.h
+new file mode 100644
+index 0000000..ad274ef
+--- /dev/null
++++ b/third_party/clasp/clasp/cost_scale.h
+@@ -0,0 +1,34 @@
++#pragma once
++#include <string>
++#include <vector>
++
++#include <cstdint>
++#include <map>
++#include <string>
++
++namespace Clasp {
++//! Number of digits after the point of the costs by priority (missing: integers).
++inline auto cost_scales() -> std::map<int64_t, uint32_t>& {
++    static std::map<int64_t, uint32_t> scales;
++    return scales;
++}
++//! Print a cost with its point, e.g., 1250 as 1.25 (without trailing zeros but at least one digit).
++inline auto cost_string(int64_t cost, int64_t prio) -> std::string {
++    auto it  = cost_scales().find(prio);
++    auto res = std::to_string(cost);
++    if (it == cost_scales().end()) {
++        return res;
++    }
++    auto neg = cost < 0;
++    if (neg) {
++        res.erase(0, 1);
++    }
++    if (res.size() <= it->second) {
++        res.insert(0, it->second + 1 - res.size(), '0');
++    }
++    auto pos = res.size() - it->second;
++    res.insert(pos, 1, '.');
++    while (res.size() > pos + 2 && res.back() == '0') { res.pop_back(); }
++    return neg ? "-" + res : res;
++}
++} // namespace Clasp
+diff --git a/third_party/clasp/clasp/literal.h b/third_party/clasp/clasp/literal.h
+index 4eade75..7d5c9e4 100644
+--- a/third_party/clasp/clasp/literal.h
++++ b/third_party/clasp/clasp/literal.h
+@@ -182,12 +182,12 @@ constexpr auto hashLit(Literal p) -> uint32_t { return Potassco::hashId(p.id());
+ static_assert(hashLit(lit_true) != hashLit(lit_false));
+ 
+ //! A signed integer type used to represent literal weights.
+-using Weight_t = int32_t;
++using Weight_t = int64_t;
+ //! A signed integer type used to represent sums of literal weights.
+ using Wsum_t = int64_t;
+ 
+-constexpr Weight_t weight_min     = INT32_MIN;
+-constexpr Weight_t weight_max     = INT32_MAX;
++constexpr Weight_t weight_min     = INT64_MIN;
++constexpr Weight_t weight_max     = INT64_MAX;
+ constexpr Wsum_t   weight_sum_min = INT64_MIN;
+ constexpr Wsum_t   weight_sum_max = INT64_MAX;
+ 
+diff --git a/third_party/clasp/clasp/weight_constraint.h b/third_party/clasp/clasp/weight_constraint.h
+index bb6e681..3fd5952 100644
+--- a/third_party/clasp/clasp/weight_constraint.h
++++ b/third_party/clasp/clasp/weight_constraint.h
+@@ -169,10 +169,19 @@ private:
+         [[nodiscard]] bool unique() const { return rc == 0 || refCount() == 1; }
+         [[nodiscard]] bool weights() const { return w != 0; }
+         [[nodiscard]] auto size() const -> uint32_t { return sz; }
+-        [[nodiscard]] auto lit(uint32_t i) const -> Literal { return lits[(i << w)]; }
+-        [[nodiscard]] auto var(uint32_t i) const -> Var_t { return lits[(i << w)].var(); }
++        [[nodiscard]] auto lit(uint32_t i) const -> Literal { return lits[i * inc()]; }
++        [[nodiscard]] auto var(uint32_t i) const -> Var_t { return lits[i * inc()].var(); }
+         [[nodiscard]] auto weight(uint32_t i) const -> Weight_t {
+-            return not weights() ? 1 : static_cast<Weight_t>(lits[(i << 1) + 1].rep());
++            return not weights() ? 1 : getWeight(&lits[(i * inc()) + 1]);
++        }
++        // number of slots per literal: a weight occupies two of them
++        [[nodiscard]] auto inc() const -> uint32_t { return 1u + (2u * w); }
++        static auto getWeight(const Literal* p) -> Weight_t {
++            return static_cast<Weight_t>((static_cast<uint64_t>(p[1].rep()) << 32) | p[0].rep());
++        }
++        static void setWeight(Literal* p, Weight_t x) {
++            p[0] = Literal::fromRep(static_cast<uint32_t>(static_cast<uint64_t>(x)));
++            p[1] = Literal::fromRep(static_cast<uint32_t>(static_cast<uint64_t>(x) >> 32));
+         }
+         [[nodiscard]] auto refCount() const -> uint32_t;
+         [[nodiscard]] auto maxVar() const -> Var_t;
+diff --git a/third_party/clasp/libpotassco/potassco/basic_types.h b/third_party/clasp/libpotassco/potassco/basic_types.h
+index d286fe3..fea69fe 100644
+--- a/third_party/clasp/libpotassco/potassco/basic_types.h
++++ b/third_party/clasp/libpotassco/potassco/basic_types.h
+@@ -82,7 +82,7 @@ constexpr auto atom_max = static_cast<Atom_t>(((1u) << 31) - 1);
+ //! Literals are signed atoms.
+ using Lit_t = int32_t;
+ //! (Literal) weights are integers.
+-using Weight_t = int32_t;
++using Weight_t = int64_t;
+ //! A literal with an associated weight.
+ struct WeightLit {
+     Lit_t    lit;    //!< Literal.
+diff --git a/third_party/clasp/libpotassco/src/reify.cpp b/third_party/clasp/libpotassco/src/reify.cpp
+index f2ef422..743440a 100644
+--- a/third_party/clasp/libpotassco/src/reify.cpp
++++ b/third_party/clasp/libpotassco/src/reify.cpp
+@@ -130,7 +130,7 @@ struct Reifier::StepData {
+ 
+     template <typename C, typename T>
+     auto addTuple(Reifier& self, C& ts, std::span<const T> arg, bool canonical = true) -> uint32_t {
+-        static_assert(alignof(T) <= alignof(uint32_t));
++        // (64-bit weights)
+         POTASSCO_CHECK_PRE(arg.size() < UINT32_MAX, "%s tuple too large", ts.name);
+         auto start = tupleData.size();
+         auto dirty = not canonical;
+diff --git a/third_party/clasp/libpotassco/src/rule_utils.cpp b/third_party/clasp/libpotassco/src/rule_utils.cpp
+index 2f5661b..2d0bf74 100644
+--- a/third_party/clasp/libpotassco/src/rule_utils.cpp
++++ b/third_party/clasp/libpotassco/src/rule_utils.cpp
+@@ -167,15 +167,14 @@ auto RuleBuilder::weaken(BodyType to, bool resetWeights) -> RuleBuilder& {
+         auto sLits  = sumLits();
+         auto sBound = bound();
+         if (to == BodyType::normal) { // drop bound and weights of literals
+-            asObject<uint32_t>(mem(), boundPos(body_.start)) = static_cast<uint32_t>(to);
++            asObject<uint32_t>(mem(), typePos(typePos(body_.start))) = static_cast<uint32_t>(to);
+             body_.start = body_.end = typePos(body_.start);
+             for (auto m = mem(); auto& [lit, _] : sLits) {
+                 asObject<Lit_t>(m, body_.end)  = lit;
+                 body_.end                     += static_cast<uint32_t>(sizeof(Lit_t));
+             }
+             if (body_.start > head_.start) {
+-                auto drop = static_cast<uint32_t>((sLits.size() * sizeof(Weight_t)) + sizeof(Weight_t));
+-                mem_.pop(drop);
++                mem_.pop(mem_.size() - body_.end);
+             }
+         }
+         else {
+diff --git a/third_party/clasp/libpotassco/src/smodels.cpp b/third_party/clasp/libpotassco/src/smodels.cpp
+index 1b2d858..9ef5718 100644
+--- a/third_party/clasp/libpotassco/src/smodels.cpp
++++ b/third_party/clasp/libpotassco/src/smodels.cpp
+@@ -416,7 +416,7 @@ void SmodelsOutput::rule(HeadType ht, AtomSpan head, Weight_t bound, WeightLitSp
+     }
+     POTASSCO_CHECK_PRE(ht == HeadType::disjunctive && head.size() < 2, "normal head expected");
+     POTASSCO_CHECK_PRE(false_ != 0 || not head.empty(), "empty head requires false atom");
+-    bound   = std::max(bound, 0);
++    bound   = std::max(bound, Weight_t{0});
+     auto rt = SmodelsType::cardinality;
+     for (const auto& wl : body) {
+         POTASSCO_CHECK_PRE(weight(wl) >= 0, "negative weights not supported");
+diff --git a/third_party/clasp/src/clasp_output.cpp b/third_party/clasp/src/clasp_output.cpp
+index 9e9a4fc..c922131 100644
+--- a/third_party/clasp/src/clasp_output.cpp
++++ b/third_party/clasp/src/clasp_output.cpp
+@@ -25,6 +25,7 @@
+ 
+ #include <potassco/format.h>
+ 
++#include <clasp/cost_scale.h>
+ #include <clasp/solver.h>
+ #include <clasp/util/timer.h>
+ 
+@@ -539,7 +540,15 @@ auto JsonOutput::appendLevels(Buffer& buffer, WeightView levels) -> Buffer& {
+ void JsonOutput::printCosts(WeightView levels, SumView costs, std::string_view name) {
+     Buffer b;
+     appendLevels(b, levels);
+-    appendArray(b, name, costs);
++    if (cost_scales().empty() || levels.size() < costs.size()) {
++        appendArray(b, name, costs);
++    }
++    else {
++        std::vector<std::string> strs;
++        for (auto i = 0u; i != costs.size(); ++i) { strs.push_back(cost_string(costs[i], levels[i])); }
++        std::vector<std::string_view> views(strs.begin(), strs.end());
++        appendArray(b, name, views);
++    }
+     write(b.view());
+ }
+ void JsonOutput::printCons(const SharedContext& ctx, const Model& m) {
+@@ -966,7 +975,7 @@ struct Bounds {
+         }
+     }
+     void appendBound(Potassco::BasicCharBuffer& buffer, Wsum_t bound, uint32_t level) const {
+-        appendLevel(buffer.append(bound), level);
++        appendLevel(buffer.append(std::string_view{cost_string(bound, level < size32(levels) ? levels[level] : 0)}), level);
+     }
+     void appendBound(Potassco::BasicCharBuffer& buffer, Wsum_t l, Wsum_t u, bool width, uint32_t level) const {
+         if (l >= u) {
+diff --git a/third_party/clasp/src/clingo.cpp b/third_party/clasp/src/clingo.cpp
+index f182c7c..c09852c 100644
+--- a/third_party/clasp/src/clingo.cpp
++++ b/third_party/clasp/src/clingo.cpp
+@@ -317,8 +317,10 @@ void ClingoPropagator::toWeightCon(Solver& s, Potassco::Lit_t con, const Potassc
+     auto imp    = std::min(WeightConstraint::implicationLevel(s, conLit, rep, flags), s.decisionLevel());
+     todo_.flags = Potassco::set_bit(todo_.flags, weight_con_bit) | static_cast<uint32_t>(flags);
+     todo_.wLits.resize(rep.size);
+-    Literal data[4] = {Literal::fromRep(imp), conLit, Literal::fromRep(static_cast<uint32_t>(rep.bound)),
+-                       Literal::fromRep(static_cast<uint32_t>(rep.reach))};
++    auto low  = [](Weight_t w) { return Literal::fromRep(static_cast<uint32_t>(static_cast<uint64_t>(w))); };
++    auto high = [](Weight_t w) { return Literal::fromRep(static_cast<uint32_t>(static_cast<uint64_t>(w) >> 32)); };
++    Literal data[6] = {Literal::fromRep(imp), conLit,         low(rep.bound),
++                       low(rep.reach),        high(rep.bound), high(rep.reach)};
+     todo_.lits.assign(std::begin(data), std::end(data));
+ }
+ 
+@@ -363,16 +365,19 @@ bool ClingoPropagator::addTodo(Solver& s, State st) {
+         }
+     }
+     else {
+-        POTASSCO_ASSERT(todo_.lits.size() == 4, "expected [imp, con, bound, reach]");
++        POTASSCO_ASSERT(todo_.lits.size() == 6, "expected [imp, con, bound, reach]");
+         if (auto imp = todo_.lits[0].rep(); not prepareAdd(s, imp, st)) {
+             return false;
+         }
+         auto lit   = todo_.lits[1];
+         auto flags = static_cast<WeightConstraint::CreateFlag>(Potassco::clear_bit(todo_.flags, weight_con_bit));
++        auto join  = [this](uint32_t i) {
++            return static_cast<Weight_t>((static_cast<uint64_t>(todo_.lits[i + 2].rep()) << 32) | todo_.lits[i].rep());
++        };
+         auto rep   = WeightLitsRep{.lits  = todo_.wLits.data(),
+                                    .size  = size32(todo_.wLits),
+-                                   .bound = static_cast<Weight_t>(todo_.lits[2].rep()),
+-                                   .reach = static_cast<Weight_t>(todo_.lits[3].rep())};
++                                   .bound = join(2),
++                                   .reach = join(3)};
+         if (auto res = WeightConstraint::create(s, lit, rep, flags); res.local) {
+             db_.push_back(res.local);
+         }
+diff --git a/third_party/clasp/src/logic_program.cpp b/third_party/clasp/src/logic_program.cpp
+index 979acd0..6a84f80 100644
+--- a/third_party/clasp/src/logic_program.cpp
++++ b/third_party/clasp/src/logic_program.cpp
+@@ -1414,7 +1414,7 @@ bool LogicProgram::handleNatively(const Rule& r) const {
+ bool LogicProgram::transformNoAux(const Rule& r) {
+     return r.ht == HeadType::disjunctive && r.sum() &&
+            (r.agg.bound == 1 ||
+-            (r.agg.lits.size() <= 6 && choose(size32(r.agg.lits), static_cast<unsigned>(r.agg.bound)) <= 15));
++            (r.agg.lits.size() <= 6 && choose(size32(r.agg.lits), static_cast<unsigned>(std::min(r.agg.bound, Weight_t{INT32_MAX}))) <= 15));
+ }
+ 
+ void LogicProgram::transformExtended() {
+diff --git a/third_party/clasp/src/logic_program_types.cpp b/third_party/clasp/src/logic_program_types.cpp
+index ff5dafe..68fdf06 100644
+--- a/third_party/clasp/src/logic_program_types.cpp
++++ b/third_party/clasp/src/logic_program_types.cpp
+@@ -34,7 +34,7 @@ static_assert(std::is_same_v<Potassco::Weight_t, Weight_t>, "unexpected weight t
+ static_assert(std::is_same_v<Potassco::Atom_t, Var_t>, "unexpected atom type");
+ static_assert(std::is_same_v<Potassco::Id_t, uint32_t>, "unexpected id type");
+ static_assert(std::is_same_v<Potassco::Lit_t, int32_t>, "unexpected literal type");
+-static_assert(std::is_same_v<Potassco::Weight_t, int32_t>, "unexpected weight type");
++static_assert(std::is_same_v<Potassco::Weight_t, int64_t>, "unexpected weight type");
+ template <typename T>
+ static constexpr auto removeFirst(std::span<T>&& span, const T& value) -> bool {
+     if (auto it = std::ranges::find(span, value); it != span.end()) {
+@@ -259,6 +259,7 @@ auto RuleTransform::Impl::transformSplit(Atom_t h) -> uint32_t {
+     const Weight_t bound = bound_;
+     uint32_t       nRule = 0;
+     uint32_t       level = 0;
++    POTASSCO_CHECK(bound <= INT32_MAX, EOVERFLOW, "bound too large for transforming weight rules");
+     aux_.resize(static_cast<uint32_t>(bound), 0);
+     todo_.clear();
+     todo_.push(TodoItem(0, bound, h));
+@@ -849,7 +850,7 @@ PrgBody::PrgBody(uint32_t id, const LogicProgram& prg, const Potassco::Sum& sum,
+     }
+ }
+ auto PrgBody::create(const LogicProgram& prg, const Rule& r, uint32_t pos) -> PrgBody* {
+-    static_assert(sizeof(PrgBody) == 24 && sizeof(Agg) == sizeof(void*), "unexpected alignment");
++    static_assert(sizeof(PrgBody) == 32 && sizeof(Agg) >= sizeof(void*), "unexpected alignment");
+     PrgBody* ret;
+     auto     id = prg.numBodies();
+     if (r.normal()) {
+diff --git a/third_party/clasp/src/program_builder.cpp b/third_party/clasp/src/program_builder.cpp
+index a3d55cc..15c1823 100644
+--- a/third_party/clasp/src/program_builder.cpp
++++ b/third_party/clasp/src/program_builder.cpp
+@@ -155,7 +155,7 @@ bool SatBuilder::addClause(LitVec& clause, Wsum_t cw) {
+     if (cw <= hard_weight) {
+         return ClauseCreator::create(*ctx()->master(), clause, {}, ConstraintType::static_).ok() && markUnits();
+     }
+-    POTASSCO_CHECK_PRE(std::cmp_less_equal(cw, weight_max), "Clause weight out of bounds");
++    POTASSCO_CHECK_PRE(std::cmp_less_equal(cw, INT32_MAX), "Clause weight out of bounds");
+     if (auto sz = size32(clause); sz > 1) {
+         ++soft_;
+         softClauses_.push_back(Literal::fromRep(static_cast<uint32_t>(cw))); // clause weight
+diff --git a/third_party/clasp/src/shared_context.cpp b/third_party/clasp/src/shared_context.cpp
+index 5ef9e93..ab09f46 100644
+--- a/third_party/clasp/src/shared_context.cpp
++++ b/third_party/clasp/src/shared_context.cpp
+@@ -1154,7 +1154,7 @@ bool SharedContext::endInit(bool attachAll) {
+             ++stats.n;
+             stats.c      += cc;
+             stats.lits   += wc->size();
+-            stats.bounds += static_cast<uint64_t>(std::max(wc->bound(), 0));
++            stats.bounds += static_cast<uint64_t>(std::max(wc->bound(), Weight_t{0}));
+             complexity   += cc;
+         }
+         else {
+diff --git a/third_party/clasp/src/weight_constraint.cpp b/third_party/clasp/src/weight_constraint.cpp
+index bde0e88..447536a 100644
+--- a/third_party/clasp/src/weight_constraint.cpp
++++ b/third_party/clasp/src/weight_constraint.cpp
+@@ -89,7 +89,7 @@ auto WeightLitsRep::create(Solver& s, WeightLitVec& lits, Weight_t bound) -> Wei
+     // Step 2: compute min,max, achievable weight and clear flags set in step 1
+     Weight_t sumW = 0;
+     Weight_t minW = weight_max, maxW = 1;
+-    Weight_t bnd = std::max(bound, 1);
++    Weight_t bnd = std::max(bound, Weight_t{1});
+     for (auto& [lit, weight] : lits) {
+         assert(weight > 0);
+         s.clearSeen(lit.var());
+@@ -104,8 +104,13 @@ auto WeightLitsRep::create(Solver& s, WeightLitVec& lits, Weight_t bound) -> Wei
+     }
+     // Step 3: sort by decreasing weight
+     if (maxW != minW) {
+-        Potassco::radixSort(lits,
+-                            [maxW](const WeightLiteral& lit) { return static_cast<uint32_t>(maxW - lit.weight); });
++        if (maxW - minW <= UINT32_MAX) {
++            Potassco::radixSort(lits,
++                                [maxW](const WeightLiteral& lit) { return static_cast<uint32_t>(maxW - lit.weight); });
++        }
++        else {
++            std::ranges::stable_sort(lits, [](const auto& a, const auto& b) { return a.weight > b.weight; });
++        }
+     }
+     else if (minW != 1) {
+         // disguised cardinality constraint
+@@ -127,7 +132,7 @@ auto WeightConstraint::WL::clone() -> WL* {
+         reinterpret_cast<RefCount*>(address())->add();
+         return this;
+     }
+-    uint32_t litSize = (size() << static_cast<uint32_t>(weights())) * sizeof(Literal);
++    uint32_t litSize = size() * inc() * sizeof(Literal);
+     WL*      x       = new (::operator new(sizeof(WL) + litSize)) WL(size(), false, weights());
+     std::memcpy(x->lits, this->lits, litSize);
+     return x;
+@@ -258,7 +263,7 @@ auto WeightConstraint::doCreate(Solver& s, Literal w, WeightLitsRep& rep, Create
+     bool     hasW = rep.hasWeights();
+     uint32_t size = 1 + rep.size;
+     uint32_t nb   = sizeof(WeightConstraint) + (size + static_cast<uint32_t>(hasW)) * sizeof(UndoInfo);
+-    uint32_t wls  = sizeof(WL) + (size << static_cast<uint32_t>(hasW)) * sizeof(Literal);
++    uint32_t wls  = sizeof(WL) + size * (hasW ? 3u : 1u) * sizeof(Literal);
+     void*    m;
+     WL*      sL;
+     if (Potassco::test(flags, create_no_share)) {
+@@ -299,7 +304,8 @@ WeightConstraint::WeightConstraint(Solver& s, SharedContext* ctx, Literal con, c
+     bound_[ftb_bfb] = rep.bound;                   // ftb-bfb
+     *p++            = ~con;                        // store constraint literal
+     if (hasW) {
+-        *p++ = Literal::fromRep(1u); // and weight if necessary
++        WL::setWeight(p, 1); // and weight if necessary
++        p += 2;
+     }
+     if (ctx) {
+         ctx->setFrozen(con.var(), true); // exempt from variable elimination
+@@ -312,7 +318,8 @@ WeightConstraint::WeightConstraint(Solver& s, SharedContext* ctx, Literal con, c
+         h    = new (h + 1) Literal(lit);
+         *p++ = lit; // store constraint literal
+         if (hasW) { // followed by weight if necessary
+-            *p++ = Literal::fromRep(static_cast<uint32_t>(weight));
++            WL::setWeight(p, weight);
++            p += 2;
+         }
+         if (lit.var() == con.var() && watched_ == both_active) {
+             // Disable watch optimization for cyclic constraints. Otherwise, we could remove a watch for `lit`
+@@ -624,7 +631,7 @@ bool WeightConstraint::simplify(Solver& s, bool) {
+     }
+     if (lits_->unique() && size() > 4 && (up_ - undoStart()) > size() / 2) {
+         Literal*       lits = lits_->lits;
+-        const uint32_t inc  = 1 + lits_->weights();
++        const uint32_t inc  = lits_->inc();
+         uint32_t       end  = lits_->size() * inc;
+         uint32_t       i, j, idx = 1;
+         // find the first assigned literal - must be there otherwise undo stack would be empty
+@@ -639,6 +646,7 @@ bool WeightConstraint::simplify(Solver& s, bool) {
+                 lits[j] = lits[i];
+                 if (lits_->weights()) {
+                     lits[j + 1] = lits[i + 1];
++                    lits[j + 2] = lits[i + 2];
+                 }
+                 undo_[idx].data = 0;
+                 assert(not litSeen(idx));

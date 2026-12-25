@@ -361,6 +361,8 @@ median of 5. Earlier measures used `vite preview`, which serves other HTML (see 
   are only bounds.
 - `clingo.wasm` is an asset of the worker, with a hash in its name: it always matches the code that loads it, also in pages
   opened before a deploy, and browsers keep it.
+- Decimals (`1.5`) and weights of 64 bits are ours: `clingo6/decimals.patch`, described in `clingo6/README.md`. It has to be
+  adapted when clingo is updated.
 - To update clingo: change the commit in `clingo6/build.sh`, run it, then the unit tests and the full suite, and compare the
   short links. Another version can find another model first, when a recipe asks for one of many.
 

@@ -205,8 +205,8 @@ function closes(code: string): boolean {
 
 /** The hint for a mistake in the syntax; `before` is the code of the program up to the error, `next` the rest of the line. */
 function syntax_hint(problem: string, before: string, next: string): string | undefined {
-    // the statement with the error: not after the `.` of `1..3`
-    const statement = before.split(/(?<!\.)\.(?!\.)/).at(-1)!;
+    // the statement with the error: not after the `.` of `1..3` or `1.5`
+    const statement = before.split(/(?<!\.)\.(?![.\d])/).at(-1)!;
     const in_body = /:[-~]/.test(statement);
 
     if (/\]\s*$/.test(before) && next.startsWith('.')) {

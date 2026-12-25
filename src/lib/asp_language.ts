@@ -61,7 +61,7 @@ export const asp_parser = {
         if (stream.match(/^#[a-z]+/) || stream.match(/^not\b/)) {
             return 'directive';
         }
-        if (stream.match(/^\d+/)) {
+        if (stream.match(/^\d+(?:\.\d+)?/)) {
             return 'number';
         }
         if (stream.match(/^(?:_*[A-Z][\w']*|_(?![\w']))/)) {

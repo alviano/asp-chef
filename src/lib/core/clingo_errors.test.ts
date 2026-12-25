@@ -128,6 +128,10 @@ describe('hints', () => {
         expect(hint_of(line, column, problem)).toBe(expected);
     });
 
+    it('the point of a decimal does not end a rule', () => {
+        expect(hint_of('e(X) :- d(X), X > 1.5, (X = 2.5 ; X = 3).', '27-28', "')' ';' ',' but got '='")).toBe(CONDITIONS);
+    });
+
     it('syntax that is right has no hint, if the error is after it', () => {
         const problem = "',' ';' '.' but got <identifier>";
         expect(hint_of('e(X,Y) :- d(X), d(Y), (X,Y) = (1,2) f.', '37-38', problem)).toBeUndefined();

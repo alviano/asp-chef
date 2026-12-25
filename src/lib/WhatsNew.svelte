@@ -31,6 +31,7 @@
             <li><strong>Store and Restore are connected.</strong> Restore has a list of the stored models: no IDs to copy.</li>
             <li><strong>Dark colors, and phones.</strong> The colors are those of your system, or choose them in the menu ···. On a phone, the editor shows one part at a time.</li>
             <li><strong>Clingo 6.</strong> A development version, as it is not released yet: more memory (4 GB, or 16 from the menu ···), and clearer errors. Among many models, it can find another one first. Programs with <code>not p(_)</code> still work, although it is now <code>not p(*)</code>. Integer divisions round down: <code>-7/2</code> is -4, it was -3.</li>
+            <li><strong>Decimals.</strong> Programs can have <code>1.5</code>, with exact sums, also in <code>#sum</code> and <code>#minimize</code>. <code>X = 0.0..1.0</code> goes by 0.1, the last digit written. <code>7/2</code> is 3, <code>7.0/2</code> is 3.5; <code>1</code> and <code>1.0</code> are different terms. Only the clingo of this page has them, not a remote one.</li>
             <li><strong>Errors show where they are.</strong> They name the ingredient and the line, also if the program is in an ingredient above, and a button goes there. The recipe stops at an error, or goes on without the models that failed: it is in the menu ··· of the ingredient.</li>
         </ul>
         <h6>Where did it go?</h6>

@@ -24,6 +24,15 @@ export function to_clingo_6(program: string): string {
 export const supports_64_bits = () => typeof WebAssembly === 'object' &&
     WebAssembly.validate(new Uint8Array([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0, 5, 3, 1, 4, 1]));
 
+/**
+ * The costs in the JSON of clingo that numbers of JavaScript would change, as strings: 5.0 (it would be 5) and what has
+ * too many digits. The strings of the program are not changed: there, quotes are escaped.
+ */
+export function costs_as_text(json: string): string {
+    return json.replace(/("Costs"\s*:\s*)\[([^\]"]*)\]/g, (_, name, costs) => `${name}[${costs.replace(/-?\d+(?:\.\d+)?/g,
+        (cost: string) => cost.includes('.') || !Number.isSafeInteger(Number(cost)) ? `"${cost}"` : cost)}]`);
+}
+
 /** The options of clingo 5 whose name is another in clingo 6. */
 export function options_of_clingo_6(options: string[]): string[] {
     return options.map(option => option.replace(/^--output=(?=(text|reify|smodels)$)/, '--convert='));
