@@ -36,7 +36,7 @@ describe('json', () => {
 
     it('gives valid facts', async () => {
         const facts = await json(['Upper', 'lower', 'two words', 'f(1)', 5, 1.5, 'a "b" \\'], '$', ', p');
-        expect(facts.split('\n')).toEqual(['p("Upper").', 'p(lower).', 'p("two words").', 'p(f(1)).', 'p(5).', 'p("1.5").', 'p("a \\"b\\" \\\\").']);
+        expect(facts.split('\n')).toEqual(['p("Upper").', 'p(lower).', 'p("two words").', 'p(f(1)).', 'p(5).', 'p(1.5).', 'p("a \\"b\\" \\\\").']);
         expect((await clingo.search_models(facts, 1, true))[0]).toHaveLength(7);
     });
 });
