@@ -40,7 +40,7 @@ b(2,c,"ddd").
 
     // f(a b) looks like an atom, but it can't be parsed
     const WITH_ERROR = `See f(a b) and g(1).`;
-    const PARSE_ERROR = 'SyntaxError: Expected "(", ")", ",", or [ \\t\\n] but "b" found.';
+    const PARSE_ERROR = 'Error: This is not an atom: f(a b) (Expected "(", ")", ",", or [ \\t\\n] but "b" found.)';
 
     test("errors are skipped by default", async () => {
         await recipe.input(``);

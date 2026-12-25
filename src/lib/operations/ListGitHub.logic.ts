@@ -1,5 +1,5 @@
 import {Option, type OperationContext, type Options} from "$lib/core/operation";
-import {type Model, parse_atoms} from "$lib/core/atoms";
+import {decode_content, type Model, parse_atoms} from "$lib/core/atoms";
 import {public_url_github, public_url_github_from_jsDelivr} from "$lib/core/helpers";
 import {Base64} from "js-base64";
 import {consts} from "$lib/consts";
@@ -73,7 +73,7 @@ export async function apply(input: Model[], options: Options<typeof default_extr
                 res.push(new_part);
                 for (const atom of part) {
                     if (atom.predicate === options.predicate) {
-                        let url = Base64.decode(atom.terms[0].string);
+                        let url = decode_content(atom);
                         if (url.startsWith(consts.CDN_JSDELIVER_DOMAIN)) {
                             url = public_url_github_from_jsDelivr(url);
                         }

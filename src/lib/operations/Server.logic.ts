@@ -1,7 +1,6 @@
 import {Option, type OperationContext, type Options} from "$lib/core/operation";
-import {type Model, parse_atoms} from "$lib/core/atoms";
+import {decode_content, type Model, parse_atoms} from "$lib/core/atoms";
 import {ask_server} from "$lib/core/ask_server";
-import {Base64} from "js-base64";
 
 export const operation = "Server";
 export const default_extra_options = {
@@ -28,7 +27,7 @@ export async function apply(input: Model[], options: Options<typeof default_extr
         try {
             part.forEach(atom => {
                 if (atom.predicate === options.decode_predicate) {
-                    decoded_input.push(Base64.decode(atom.terms[0].string))
+                    decoded_input.push(decode_content(atom))
                     if (!options.echo_encoded_content) {
                         return;
                     }

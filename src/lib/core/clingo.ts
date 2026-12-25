@@ -1,5 +1,6 @@
 // Calls to clingo used by the operations, on top of a function that runs clingo (in a web worker, on a remote
 // server, or in Node). Moved from utils.ts: the code is unchanged.
+import { ClingoFailure } from '$lib/core/clingo_errors';
 import { lua_lib } from '$lib/core/helpers';
 import type { Clingo } from '$lib/core/operation';
 
@@ -27,9 +28,9 @@ export class ClingoCalls implements Clingo {
     async search_model(program: string) {
         const result = await this.run(program);
         if (result.Result === 'ERROR') {
-            throw new Error(result.Error);
+            throw new ClingoFailure(result.Error, program);
         } else if (result.Models.Number === 0) {
-            throw new Error('NO MODEL');
+            throw new Error('NO MODEL: the constraints cannot be all satisfied');
         } else {
             return result.Call[0].Witnesses[0].Value;
         }
@@ -41,12 +42,12 @@ export class ClingoCalls implements Clingo {
         raises: boolean,
         include_lua_chef_lib = false
     ) {
-        const result = await this.run(
-            include_lua_chef_lib ? `${lua_lib()}\n${program}` : program,
-            number
-        );
+        if (include_lua_chef_lib) {
+            program = `${lua_lib()}\n${program}`;
+        }
+        const result = await this.run(program, number);
         if (result.Result === 'ERROR') {
-            throw new Error(result.Error);
+            throw new ClingoFailure(result.Error, program);
         } else if (raises && result.Models.Number !== number) {
             throw new Error(`Expecting ${number} models, found ${result.Models.Number}`);
         } else if (result.Call[0].Witnesses) {
@@ -64,7 +65,7 @@ export class ClingoCalls implements Clingo {
     ) {
         const result = await this.run(program, number, ['--opt-mode=optN']);
         if (result.Result === 'ERROR') {
-            throw new Error(result.Error);
+            throw new ClingoFailure(result.Error, program);
         }
         const actual_number =
             result.Models.Optimal !== undefined ? result.Models.Optimal : result.Models.Number;
@@ -92,9 +93,9 @@ export class ClingoCalls implements Clingo {
     async cautious_consequences(program: string) {
         const result = await this.run(program, 0, ['--enum-mode=cautious']);
         if (result.Result === 'ERROR') {
-            throw new Error(result.Error);
+            throw new ClingoFailure(result.Error, program);
         } else if (result.Result === 'UNSATISFIABLE') {
-            throw new Error('NO MODEL');
+            throw new Error('NO MODEL: the constraints cannot be all satisfied');
         } else {
             return result.Call[0].Witnesses[result.Call[0].Witnesses.length - 1].Value;
         }
@@ -103,9 +104,9 @@ export class ClingoCalls implements Clingo {
     async brave_consequences(program: string) {
         const result = await this.run(program, 0, ['--enum-mode=brave']);
         if (result.Result === 'ERROR') {
-            throw new Error(result.Error);
+            throw new ClingoFailure(result.Error, program);
         } else if (result.Result === 'UNSATISFIABLE') {
-            throw new Error('NO MODEL');
+            throw new Error('NO MODEL: the constraints cannot be all satisfied');
         } else {
             return result.Call[0].Witnesses[result.Call[0].Witnesses.length - 1].Value;
         }
@@ -114,7 +115,7 @@ export class ClingoCalls implements Clingo {
     async reify_program(program: string) {
         const result = await this.run(program, 1, ['--output=reify']);
         if (result.Result === 'ERROR') {
-            throw new Error(result.Error);
+            throw new ClingoFailure(result.Error, program);
         } else {
             return result.atoms.map((atom) => atom.slice(0, -1));
         }

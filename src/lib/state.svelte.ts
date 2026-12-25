@@ -31,6 +31,8 @@ export const ui = $state({
     processing_index: 1,
     // error messages of the ingredients, by index
     errors_at_index: [] as string[],
+    // of the input, that stopped the recipe
+    input_error: undefined as unknown,
     // number of models in the output of the ingredients, by index; a new object for each new output
     outputs: [] as ({models: number} | undefined)[],
     // the search of operations and commands is open; `index`: where the operation goes (default: where new ingredients go);

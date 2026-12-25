@@ -47,6 +47,46 @@ describe('Node runner', () => {
         expect(format_models(report.output).split('\n§\n').sort()).toEqual(['a.\nb.', 'a.\nb.\nc.', 'a.\nc.']);
     });
 
+    describe('errors tell where they are', () => {
+        const encode = (content: string) => ingredient('Encode', {predicate: '__base64__', content});
+        const search = (rules: string) => ingredient('Search Models', {rules, number: 1, raises: true});
+        const first_error = async (recipe: Parameters<typeof run>[0], input = 'n(1).') => (await run(recipe, input)).errors[0];
+
+        it('in a program encoded above', async () => {
+            expect(await first_error([encode('a(1).\nb(X) :- a(X)\nc(1).'), search('d.')]))
+                .toContain('#2. Search Models: #1. Encode, line 3, column 1:\n    c(1).\n');
+        });
+
+        it('in Lua', async () => {
+            expect(await first_error([search('q.\n#script (lua)\nfunction f(x)\n  return nil + 1\nend\n#end.\np(@f(1)).')]))
+                .toContain('Line 4, column 3:\n    return nil + 1\n');
+        });
+
+        it('in a query without the end', async () => {
+            const error = await first_error([encode('# Title\n\nHello {{ #show X : n(X).'), ingredient('Expand Mustache Queries')]);
+            expect(error).toContain('#1. Encode, line 3, column 7:');
+            expect(error).toContain('this query is not closed');
+        });
+
+        it('in a query without models', async () => {
+            expect(await first_error([encode('Hello {{ :- n(1). }}'), ingredient('Expand Mustache Queries')]))
+                .toContain('Expecting 1 models, found 0, for the query {{ :- n(1). }}');
+        });
+
+        it('the last rule of Union and Intersection is not lost after a comment', async () => {
+            for (const operation of ['Union', 'Intersection']) {
+                const report = await run([encode('a. % comment'), ingredient(operation, {rules: 'b.'})], 'n(1).');
+                expect(report.errors).toEqual([]);
+                expect(report.output[0].map(atom => atom.str)).toContain('b');
+            }
+        });
+
+        it('an atom without a text, and a wrong predicate', async () => {
+            expect(await first_error([search('a.')], '__base64__(1).')).toContain('__base64__(1) has no encoded text');
+            expect(await first_error([ingredient('Encode', {predicate: 'Foo', content: 'x'})])).toContain('"Foo" cannot be the name of a predicate');
+        });
+    });
+
     it('MiniZinc has the same version in Node and in the browser (CDN)', async () => {
         const { readFileSync } = await import('node:fs');
         const { version } = JSON.parse(readFileSync('node_modules/minizinc/package.json', 'utf8'));

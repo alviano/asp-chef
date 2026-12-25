@@ -69,7 +69,7 @@
 {#snippet atoms_of(model: Model, position: number)}
     {const shown = $derived(numbers_of_atoms[position] ?? ATOMS)}
     {#if error_of(model)}
-        <div class="error">{error_of(model)[0].str}</div>
+        <div class="error">{model.filter(atom => error_of([atom])).map(atom => atom.str).join('\n')}</div>
     {:else if model.length === 0}
         <div class="empty">EMPTY MODEL</div>
     {:else}

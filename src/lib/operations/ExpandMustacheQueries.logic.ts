@@ -1,5 +1,5 @@
 import {Option, type OperationContext, type Options} from "$lib/core/operation";
-import {type Model, parse_atom} from "$lib/core/atoms";
+import {decode_content, type Model, parse_atom} from "$lib/core/atoms";
 import {Base64} from "js-base64";
 
 export const operation = "Expand Mustache Queries";
@@ -17,7 +17,7 @@ export async function apply(input: Model[], options: Options<typeof default_extr
                 if (atom.predicate !== options.predicate) {
                     res_part.push(atom);
                 } else {
-                    const content = Base64.decode(atom.terms[0].string);
+                    const content = decode_content(atom);
                     const expanded = await context.expand_mustache_queries(part, content, options.recursively);
                     res_part.push(parse_atom(`${options.predicate}("${Base64.encode(expanded)}")`));
                 }

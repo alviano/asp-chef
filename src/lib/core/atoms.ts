@@ -23,7 +23,22 @@ export interface Atom {
 export type Model = Atom[];
 
 export function parse_atom(atom: string): Atom {
-    return PARSER.parse(atom);
+    try {
+        return PARSER.parse(atom);
+    } catch (error) {
+        const name = /^-?(_*[A-Z][\w']*)/.exec(atom)?.[1];
+        throw new Error(name !== undefined ? `"${name}" cannot be the name of a predicate: names start with a lowercase letter` :
+            `This is not an atom: ${atom.length > 100 ? `${atom.slice(0, 100)}...` : atom} (${error.message})`, { cause: error });
+    }
+}
+
+/** The text in an atom like `__base64__("...")`, written by Encode and other ingredients. */
+export function decode_content(atom: Atom): string {
+    const content = atom.terms?.[0]?.string;
+    if (content === undefined) {
+        throw new Error(`${atom.str} has no encoded text: is it from an ingredient like Encode, or is its predicate used for something else?`);
+    }
+    return Base64.decode(content);
 }
 
 export function parse_atoms(atoms: string[]): Model {

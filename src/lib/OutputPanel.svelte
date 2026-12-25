@@ -1,6 +1,7 @@
 <script>
     import ModelsView from "$lib/ModelsView.svelte";
     import {Button, Card, CardBody, CardHeader, CardTitle} from "$lib/ui";
+    import ErrorPlaces from "$lib/ErrorPlaces.svelte";
     import Popover from "$lib/Popover.svelte";
     import {Utils} from "$lib/utils";
     import {consts} from "$lib/consts";
@@ -36,12 +37,14 @@
                         {#snippet value()}
                             <div>
                                 {#each errors as error, item_index (item_index)}
-                                    <p><code>{error}</code></p>
+                                    <p><code style="white-space: pre-wrap;">{error}</code></p>
                                 {/each}
                             </div>
                         {/snippet}
                         <span class="me-3 count count-error">{errors.length} {errors.length === 1 ? 'error' : 'errors'}</span>
                     </Popover>
+                {:else if ui.input_error}
+                    <span class="me-3 count count-error">1 error</span>
                 {:else}
                     <span class="me-3 count">{value.length} {value.length === 1 ? 'model' : 'models'}</span>
                 {/if}
@@ -62,5 +65,8 @@
             <ModelsView models={value} open_first={3} decode={ui.decode_output} text={text_value} />
             <pre class="d-test">{text_value}</pre>
         </div>
+        {#if ui.input_error}
+            <div class="px-3 pb-2"><ErrorPlaces error={ui.input_error} /></div>
+        {/if}
     </CardBody>
 </Card>

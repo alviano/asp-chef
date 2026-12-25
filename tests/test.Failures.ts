@@ -214,7 +214,7 @@ test.describe("Failures", () => {
         const recipe = await TestRecipe.create(page);
         await recipe.input('a.');
         await recipe.search_models('#script (lua)\nfunction f() error("boom") end\n#end.\nb(@f()).');
-        await expect_output(page, /error calling f: <lua>:2: boom/);
+        await expect_output(page, /Line 2, column 1:[\s\S]*error calling f: boom/);
         await page.getByTestId('SearchModels-rules').getByRole('textbox').fill('c.');
         await expect_output(page, 'a. c.');
     });

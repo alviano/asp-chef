@@ -1,6 +1,5 @@
 import {Option, type OperationContext, type Options} from "$lib/core/operation";
-import {type Model} from "$lib/core/atoms";
-import {Base64} from "js-base64";
+import {decode_content, type Model} from "$lib/core/atoms";
 
 export const operation = "@deprecated/Confetti";
 export const default_extra_options = {
@@ -34,7 +33,7 @@ export async function apply(input: Model[], options: Options<typeof default_extr
             const model = [];
             part.forEach(atom => {
                 if (options.config_predicate && atom.predicate === options.config_predicate) {
-                    confetti(JSON.parse(Base64.decode(atom.terms[0].string)));
+                    confetti(JSON.parse(decode_content(atom)));
                     if (!options.echo) {
                         return;
                     }

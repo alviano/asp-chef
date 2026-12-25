@@ -10,6 +10,7 @@ import {v4 as uuidv4} from 'uuid';
 import {Base64} from "js-base64";
 
 import {type Model, process_input} from "$lib/core/atoms";
+import {ClingoFailure, type ErrorPlace, explained, sources_of} from "$lib/core/clingo_errors";
 import {decode_recipe_json, encode_recipe_json, expand_short_link, type Ingredient, input_of} from "$lib/core/recipe_format";
 import {LLMs} from "$lib/operations/@LLMs/llms";
 import {type DefaultExtraOptions, get_defaults, Option, type OperationContext, type OperationLogic} from "$lib/core/operation";
@@ -700,8 +701,13 @@ export class Recipe {
         return this.recipe[index].id;
     }
 
+    /** Where the errors of the ingredient are, if they are in the text of ingredients or in the input. */
+    static places_of_error(error: unknown): ErrorPlace[] {
+        return error instanceof ClingoFailure ? error.places : [];
+    }
+
     static set_errors_at_index(index: number, errors: string, result: object[] = null) {
-        ui.errors_at_index[index] = errors;
+        ui.errors_at_index[index] = explained(errors, () => sources_of(this.recipe, index, ui.recipe_input));
         if (result !== null) {
             result.push([{str: String(errors)}]);   // text, as every atom (it can be an Error)
         }
@@ -749,6 +755,7 @@ export class Recipe {
     static async process(input: string, encode_input: boolean): Promise<Model[]> {
         this.aborted = false;
         this.stale_from = Infinity;
+        ui.input_error = undefined;
         Utils.reset_config();
         const ids = new Set(this.recipe.map(ingredient => ingredient.id));
         for (const id of [...this.pending_views.keys()].filter(id => !ids.has(id))) {
@@ -791,9 +798,14 @@ export class Recipe {
             });
         } catch (error) {
             const where = error instanceof RecipeError ? error.where : 'Input';
+            const cause = error instanceof RecipeError ? error.cause : error;
+            const shown = explained(cause, () => sources_of(this.recipe, where === 'Input' ? -1 : parseInt(where.slice(1)) - 1, input));
+            if (where === 'Input') {
+                ui.input_error = shown;
+            }
             return [[
                 { str: `Unrecoverable Error in ${where}` },
-                { str: error instanceof RecipeError ? error.cause : error },
+                { str: shown },
             ]];
         } finally {
             ui.processing_index = this.recipe.length;

@@ -4,8 +4,20 @@ import orderBy from 'lodash/orderBy';
 import { Base64 } from 'js-base64';
 import { JSONPath } from 'jsonpath-plus';
 import MUSTACHE_PARSER from './mustache.pegjs';  // the grammar, compiled at build time
+import { ClingoFailure } from '$lib/core/clingo_errors';
 import { error_of, type Model, parse_atoms } from '$lib/core/atoms';
 import type { Clingo } from '$lib/core/operation';
+
+/** The error of a text whose queries cannot be read, with its position as in the errors of clingo. */
+function query_error(text: string, error): Error {
+    const open = text.lastIndexOf('{{');
+    const unclosed = open !== -1 && text.indexOf('}}', open) === -1;
+    const start: number = unclosed ? open : error.location?.start.offset ?? 0;
+    const before = text.slice(0, start).split('\n');
+    const column = [...before[before.length - 1]].length + 1;
+    return new ClingoFailure(`<string>:${before.length}:${column}-${column + (unclosed ? 2 : 1)}: error: ` +
+        (unclosed ? 'this query is not closed: `}}` is missing' : `in a query, ${error.message}`), text);
+}
 
 export class MustacheEngine {
     constructor(
@@ -42,7 +54,7 @@ export class MustacheEngine {
         try {
             ast = MUSTACHE_PARSER.parse(message);
         } catch (e) {
-            throw new Error(`#${index}. Parse Error: ${e.message}`, { cause: e });
+            throw query_error(message, e);
         }
 
         const buffer = [];
@@ -65,10 +77,11 @@ export class MustacheEngine {
             }
             const code = this.__reconstruct_code(node.code || node.terms);
             const program = this.__build_asp_program(part, node, code);
-            const models = await this.clingo.search_models(program, 1, true, true);
+            const models = await this.clingo.search_models(program, 1, false, true);
 
-            if (models.length !== 1)
-                throw Error(`#${index}. Expected 1 model, found ${models.length}`);
+            if (models.length !== 1) {
+                throw new Error(`Expecting 1 models, found ${models.length}, for the query {{ ${code.trim()} }}`);
+            }
 
             if (node.type === 'Persistent') {
                 persistent_atoms.push(...models[0]);

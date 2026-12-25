@@ -1,6 +1,5 @@
 import {Option, type OperationContext, type Options} from "$lib/core/operation";
-import {type Model, parse_atom} from "$lib/core/atoms";
-import {Base64} from "js-base64";
+import {decode_content, type Model, parse_atom} from "$lib/core/atoms";
 
 export const operation = "@preview/SWI Prolog";
 export const default_extra_options = {
@@ -60,9 +59,9 @@ export async function apply(input: Model[], options: Options<typeof default_extr
 
         part.forEach(atom => {
             if (atom.predicate === options.program_predicate) {
-                program_atoms.push(Base64.decode(atom.terms[0].string));
+                program_atoms.push(decode_content(atom));
             } else if (atom.predicate === options.query_predicate) {
-                query_atoms.push(Base64.decode(atom.terms[0].string));
+                query_atoms.push(decode_content(atom));
             } else {
                 facts.push(`${atom.str}.`);
             }

@@ -2,18 +2,19 @@
     import CodeMirror from "svelte-codemirror-editor";
     import {asp as asp_language, code_colors} from "$lib/asp_language";
     import {consts} from "$lib/consts";
+    import {error_marks, errors_in, mark_errors} from "$lib/error_marks.svelte";
     import {tick} from "svelte";
 
     // no default value: binding a missing option (as in old links) would be an error
     let {value = $bindable(), onready = undefined, label = undefined, asp = false, extensions = undefined, ...props} = $props();
 
     // asp: with the colors of ASP programs and models
-    const all_extensions = $derived([asp ? asp_language : code_colors, ...extensions ?? []]);
+    const all_extensions = $derived([error_marks, asp ? asp_language : code_colors, ...extensions ?? []]);
 
     // name for screen readers
     const name = $derived(label ?? props.placeholder?.split('\n')[0] ?? 'Editor');
 
-    let view = null;
+    let view = $state.raw(null);
     let textarea = $state();
 
     function handle_ready(editor_view) {
@@ -22,6 +23,13 @@
         onready?.(editor_view);
         show_missed_change(editor_view, value);
     }
+
+    // the errors of clingo that are in this text; what is shown changes first, when the recipe is changed
+    $effect(() => {
+        if (view) {
+            mark_errors(view, errors_in(value));
+        }
+    });
 
     // svelte-codemirror-editor ignores the first change of the value, if it comes while the editor is being mounted
     // (e.g., the input written by the tour): the editor would show the old text, and typing would restore it

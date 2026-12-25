@@ -7,6 +7,7 @@ import { setFlagsFromString } from 'node:v8';
 import { Worker } from 'node:worker_threads';
 import { v4 as uuidv4 } from 'uuid';
 import { type Model, parse_atom } from '$lib/core/atoms';
+import { explained, sources_of } from '$lib/core/clingo_errors';
 import { ClingoCalls, type ClingoOutput, type ClingoRun } from '$lib/core/clingo';
 import { fetch_github_content } from '$lib/core/helpers';
 import { expand_mustache_queries } from '$lib/core/mustache';
@@ -215,6 +216,7 @@ export async function run_recipe_in_node(data: RecipeData, options: NodeRunnerOp
             show: async () => undefined,
             // as in the browser: the error is also added to `result`, as a model with one "atom" (the message)
             error: (error, result = null) => {
+                explained(error, () => sources_of(data.recipe.with(index, ingredient), index, data.input));
                 errors.push(`#${index + 1}. ${ingredient.operation}: ${error instanceof Error ? error.message : error}`);
                 result?.push([{ str: `${error}` } as Model[number]]);
             },

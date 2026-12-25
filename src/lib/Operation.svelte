@@ -3,6 +3,7 @@
     import {Button, Card, CardBody} from "$lib/ui";
     import IngredientHeader from "$lib/IngredientHeader.svelte";
     import {type DefaultExtraOptions, Recipe} from "$lib/recipe";
+    import ErrorPlaces from "$lib/ErrorPlaces.svelte";
     import Popover from "$lib/Popover.svelte";
     import {ui} from "$lib/state.svelte";
     import {recipe} from "$lib/stores";
@@ -71,6 +72,7 @@
                     <div class="alert-danger p-3">
                         <h5 class="alert-heading">Errors</h5>
                         <div class="font-monospace" style="white-space: pre; overflow: auto;">{ui.errors_at_index[index]}</div>
+                        <ErrorPlaces error={ui.errors_at_index[index]} {index} />
                     </div>
                 {/if}
             </CardBody>

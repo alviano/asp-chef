@@ -1,5 +1,5 @@
 import {Option, type OperationContext, type Options} from "$lib/core/operation";
-import {type Model, parse_atom} from "$lib/core/atoms";
+import {decode_content, type Model, parse_atom} from "$lib/core/atoms";
 import {Base64} from "js-base64";
 
 export const operation = "Pack Program";
@@ -14,7 +14,7 @@ export async function apply(input: Model[], options: Options<typeof default_extr
             const input_part = [];
             part.forEach(atom => {
                 if (atom.predicate === options.decode_predicate) {
-                    input_part.push(Base64.decode(atom.terms[0].string))
+                    input_part.push(decode_content(atom))
                 } else {
                     input_part.push(atom.str + '.');
                 }

@@ -1017,3 +1017,12 @@ body [data-sonner-toaster][data-sonner-theme] [data-sonner-toast][data-styled='t
   background-color: var(--color-warning-soft);
   color: var(--color-warning);
 }
+
+/* where clingo found an error, in the editors */
+.cm-editor .error-line {
+  background-color: var(--color-error-soft);
+}
+.cm-editor .error-mark {
+  text-decoration: underline wavy var(--color-error);
+  text-underline-offset: 3px;
+}

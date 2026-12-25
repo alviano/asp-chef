@@ -5,6 +5,7 @@
     import {resolve} from "$app/paths";
     import AboutModal from "$lib/AboutModal.svelte";
     import WhatsNew from "$lib/WhatsNew.svelte";
+    import {show_error} from "$lib/error_marks.svelte";
     import HiddenHeadersModal from "$lib/HiddenHeadersModal.svelte";
     import OptionsModal from "$lib/OptionsModal.svelte";
     import Palette from "$lib/Palette.svelte";
@@ -48,6 +49,11 @@
     // the ingredients with errors, by index
     const errors = $derived(ui.errors_at_index.flatMap((error, index) => error ? [index] : []));
     const number_of_hidden_headers = $derived($recipe.filter(ingredient => ingredient.options.hide_header).length);
+
+    function show_input_error() {
+        const place = Recipe.places_of_error(ui.input_error)[0];
+        return place ? show_error(place) : show_part('input');
+    }
 
     async function show_ingredient(index: number) {
         await show_part('recipe');
@@ -140,6 +146,7 @@
     function toggle_pause_baking() {
         ui.pause_baking = !ui.pause_baking;
         ui.errors_at_index.length = 0;
+        ui.input_error = undefined;
         Recipe.invalidate_cached_output(0);
         snackbar("Baking " + (ui.pause_baking ? "disabled" : "enabled"));
     }
@@ -305,6 +312,11 @@
                 {:else}
                     {errors.length === 1 ? '1 error' : `${errors.length} errors, the first`} in #{errors[0] + 1}. {$recipe[errors[0]]?.operation}
                 {/if}
+            </button>
+        {:else if ui.input_error}
+            <button type="button" class="recipe-status status-error" title="Go to the error" aria-label={is_phone() ? 'Go to the error in the input' : undefined} onclick={() => show_input_error()}>
+                <Icon name="exclamation-triangle" />
+                {is_phone() ? 'Input' : '1 error in the input'}
             </button>
         {:else}
             <span class="recipe-status status-ready"><Icon name="check-lg" /><span class="top-bar-text">Ready</span></span>

@@ -1,7 +1,6 @@
 import {Option, type OperationContext, type Options} from "$lib/core/operation";
-import {type Model} from "$lib/core/atoms";
+import {decode_content, type Model} from "$lib/core/atoms";
 import {Dumbo} from "$lib/operations/@dumbo/dumbo";
-import {Base64} from "js-base64";
 
 export const operation = "@dumbo/Explanation Graph";
 export const default_extra_options = {
@@ -26,11 +25,11 @@ export async function apply(input: Model[], options: Options<typeof default_extr
             const query = [];
             part.forEach(atom => {
                 if (atom.predicate === options.program_predicate) {
-                    program.push(Base64.decode(atom.terms[0].string));
+                    program.push(decode_content(atom));
                 } else if (atom.predicate === options.answer_set_predicate) {
                     answer_set.push(atom.terms[0].str);
                 } else if (atom.predicate === options.herbrand_base_predicate) {
-                    herbrand_base.push(Base64.decode(atom.terms[0].string));
+                    herbrand_base.push(decode_content(atom));
                 } else if (atom.predicate === options.query_predicate) {
                     query.push(atom.terms[0].str);
                 }
