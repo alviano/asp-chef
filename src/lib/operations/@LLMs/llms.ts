@@ -69,6 +69,15 @@ export class LLMs {
         });
     }
 
+    /**
+     * The base URL for the chat clients of LangChain, which add /chat/completions themselves. The endpoint is given by
+     * the recipe: it is always a path of the server, because the API key of the server is sent there.
+     */
+    public static chat_base_url(server: string, endpoint = ''): string {
+        const path = endpoint.replace(/^\/+|\/+$/g, '').replace(/(^|\/)chat\/completions$/, '');
+        return server.replace(/\/+$/, '') + (path ? `/${path}` : '');
+    }
+
     public static encode_string(str) {
         return `${str}`.replaceAll('"', '\\"');
     }

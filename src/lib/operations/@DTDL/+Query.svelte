@@ -16,7 +16,6 @@
 	import { ChatOpenAI } from '@langchain/openai';
 	import { HumanMessage, SystemMessage } from '@langchain/core/messages';
 	import queryProgram from '$lib/operations/@DTDL/res/query.lp?raw';
-	import { dump } from 'js-yaml';
 
 	let {
 		id: _id,
@@ -29,6 +28,7 @@
 	let generatedASP = $state.raw('');
 	let queryResults = $state.raw([]);
 	let naturalLanguageAnswer = $state.raw('');
+	let queryError = $state.raw('');
 
 	const default_config = {
 		model: 'qwen/qwen2.5-coder-7b-instruct',
@@ -67,43 +67,44 @@
 			return;
 		}
 
-		isProcessing = true;
-		queryResults = [];
-		generatedASP = '';
-		naturalLanguageAnswer = '';
-
-		// try {
-		// 	// Step 1: Generate ASP query from natural language
-		await generateASPQuery();
-
-		// Step 2: Execute the ASP query
-		await runASPQuery();
-
-		// Step 3: Generate natural language answer from results
-		await generateNaturalLanguageAnswer();
-		// } catch (error) {
-		// 	Utils.snackbar(`[DTDL/Query] Query error: ${error.message}`, {color: 'error'});
-		// 	console.error(error);
-		// } finally {
-		// 	isProcessing = false;
-		// }
-	}
-
-	async function generateASPQuery() {
-		if (!actual_config.api_key || !actual_config.api_key.startsWith('sk-')) {
+		if (!actual_config.api_key) {
 			Utils.snackbar(
-				'[DTDL/Query] Please enter your OpenRouter API key. Get it for free at https://openrouter.ai/'
+				`[DTDL/Query] No API key for ${actual_config.server || default_config.baseURL}. Register one with @LLMs/Register API Key.`,
+				{color: 'warning'}
 			);
 			return;
 		}
 
+		isProcessing = true;
+		queryResults = [];
+		generatedASP = '';
+		naturalLanguageAnswer = '';
+		queryError = '';
+
+		try {
+			// Step 1: Generate ASP query from natural language
+			await generateASPQuery();
+
+			// Step 2: Execute the ASP query
+			await runASPQuery();
+
+			// Step 3: Generate natural language answer from results
+			await generateNaturalLanguageAnswer();
+		} catch (error) {
+			queryError = error.message || String(error);
+		} finally {
+			isProcessing = false;
+		}
+	}
+
+	async function generateASPQuery() {
 		const chat = new ChatOpenAI({
 			model: actual_config.model || default_config.model,
 			temperature: LLMs.scale_temperature(actual_config.server_type, actual_config.temperature || default_config.temperature || 0),
 			streamUsage: actual_config.streamUsage || default_config.streamUsage || false,
 			apiKey: actual_config.api_key,
 			configuration: {
-				baseURL: (actual_config.server || default_config.baseURL) + (actual_config.endpoint || '')
+				baseURL: LLMs.chat_base_url(actual_config.server || default_config.baseURL, actual_config.endpoint)
 			}
 		});
 
@@ -138,7 +139,7 @@ Example:
 Query: "Find interfaces with temperature telemetry"
 ASP:
 has_temp(I, TelName) :- has_telemetry(I, TelName, TelId), schema(TelId, "double"),
-    (TelName = "temperature"; TelName = "temp"; TelName = "soilTemperature").
+    TelName = ("temperature"; "temp"; "soilTemperature").
 #show has_temp/2.
 
 Example:
@@ -163,10 +164,7 @@ Now translate this query:`;
 		generatedASP = typeof response.content === 'string' ? response.content : response.content.map(c => typeof c === 'string' ? c : c.text).join('');
 		// Clean up the response - remove markdown code blocks if present
 		generatedASP = generatedASP
-			.replace(/```asp\n/g, '')
-			.replace(/```prolog\n/g, '')
-			.replace(/```\n/g, '')
-			.replace(/```/g, '')
+			.replace(/```\w*/g, '')
 			.trim();
 	}
 
@@ -210,26 +208,13 @@ Now translate this query:`;
 	}
 
 	async function generateNaturalLanguageAnswer() {
-		if (
-			!actual_config ||
-			!actual_config.api_key ||
-			!actual_config.api_key ||
-			!actual_config.api_key.startsWith('sk-')
-		) {
-			Utils.snackbar(
-				'[DTDL/Query] Please enter your OpenRouter API key to generate natural language answers. Get it for free at https://openrouter.ai/'
-			);
-
-			return;
-		}
-
 		const chat = new ChatOpenAI({
 			model: actual_config.model || default_config.model,
 			temperature: 0.3, // Slightly higher for more natural responses
 			streamUsage: actual_config.streamUsage || default_config.streamUsage || false,
 			apiKey: actual_config.api_key,
 			configuration: {
-				baseURL: (actual_config.server || default_config.baseURL) + (actual_config.endpoint || '')
+				baseURL: LLMs.chat_base_url(actual_config.server || default_config.baseURL, actual_config.endpoint)
 			}
 		});
 
@@ -307,8 +292,7 @@ Now translate this query:`;
 			results: queryResults.map((a) => a.str),
 			answer: naturalLanguageAnswer
 		};
-		const yamlContent = dump(data);
-		Utils.download(yamlContent, 'dtdl-query-results.yaml');
+		Utils.download(data, 'dtdl-query-results.yaml');
 	}
 
 	onMount(async () => {
@@ -393,6 +377,10 @@ Now translate this query:`;
 				</div>
 			{/if}
 
+			{#if queryError}
+				<Alert color="danger">{queryError}</Alert>
+			{/if}
+
 			{#if naturalLanguageAnswer}
 				<Alert color="success">
 					<h6 class="fw-bold">Answer:</h6>
@@ -411,7 +399,7 @@ Now translate this query:`;
 						{/each}
 					</div>
 				</div>
-			{:else if generatedASP && !isProcessing}
+			{:else if generatedASP && !isProcessing && !queryError}
 				<Alert color="warning">No results found for this query.</Alert>
 			{/if}
 		</div>

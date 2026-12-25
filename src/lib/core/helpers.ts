@@ -248,7 +248,34 @@ export const BROWSER_CACHE_POLICY_VALUES: Record<string, string> = {
 /** What `fetch_github_content` needs. */
 export interface GitHubEnvironment {
     fetch: (url: string, init?: RequestInit) => Promise<Response>;
+    /** Sent with every request to the API of GitHub. */
     github_api_token?: string | null;
+    /** In the browser, instead: the token, if the user allows it for this address (asked only if GitHub refuses without it). */
+    ask_github_token?: (url: string) => Promise<string | null>;
+}
+
+/**
+ * A request to the API of GitHub. The token of the user reads also private files, and a recipe (which comes from anyone)
+ * could send them elsewhere: that is why the user is asked. The token is not sent to other sites.
+ */
+export async function fetch_github_api(env: GitHubEnvironment, url: string, init: RequestInit = {}): Promise<Response> {
+    const with_token = (token: string) => env.fetch(url, {
+        ...init, headers: { ...(init.headers as Record<string, string>), Authorization: `Bearer ${token}` },
+    });
+    if (new URL(url).origin !== consts.GITHUB_API_DOMAIN) {
+        return env.fetch(url, init);
+    }
+    if (env.github_api_token) {
+        return with_token(env.github_api_token);
+    }
+    const response = await env.fetch(url, init);
+    if (env.ask_github_token && [401, 403, 404, 429].includes(response.status)) {
+        const token = await env.ask_github_token(url);
+        if (token) {
+            return with_token(token);
+        }
+    }
+    return response;
 }
 
 /**
@@ -256,8 +283,8 @@ export interface GitHubEnvironment {
  * classroom): when it refuses, a file is taken from the addresses that serve public files. They can be a few minutes
  * (raw) or hours (jsDelivr) behind, so they are not the first choice; the headers, with the token, are not sent to them.
  */
-export async function fetch_github(env: Pick<GitHubEnvironment, 'fetch'>, url: string, init: RequestInit = {}): Promise<Response> {
-    const response = await env.fetch(url, init);
+export async function fetch_github(env: GitHubEnvironment, url: string, init: RequestInit = {}): Promise<Response> {
+    const response = await fetch_github_api(env, url, init);
     const { origin, pathname } = new URL(url);
     const [, user, repo, file] = pathname.match(/^\/repos\/([^/]+)\/([^/]+)\/contents\/(.+)$/) ?? [];
     if (![403, 429].includes(response.status) || origin !== consts.GITHUB_API_DOMAIN || !file) {
@@ -281,10 +308,7 @@ async function fetch_github_content_internal(env: GitHubEnvironment, url, predic
     const headers: Record<string, string> = {
         Accept: 'application/vnd.github.raw+json'
     };
-    // only to GitHub: public URLs can be on any site (e.g., the code given to @config/Register Javascript)
-    if (env.github_api_token && new URL(url).origin === consts.GITHUB_API_DOMAIN) {
-        headers['Authorization'] = `Bearer ${env.github_api_token}`;
-    }
+    // public URLs can be on any site (e.g., the code given to @config/Register Javascript)
     const response = await fetch_github(env, url, {headers});
     if (response.status !== 200) {
         const json = await response.json();

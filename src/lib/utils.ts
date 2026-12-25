@@ -1,5 +1,5 @@
 import { consts } from '$lib/consts';
-import { BROWSER_CACHE_POLICY_VALUES, fetch_github_content, lua_lib, lua_lib_expression, lua_lib_string, parse_relaxed_json, public_url_github, public_url_github_from_jsDelivr, public_url_hack_md, split_with_limit } from '$lib/core/helpers';
+import { BROWSER_CACHE_POLICY_VALUES, fetch_github_api, fetch_github_content, lua_lib, lua_lib_expression, lua_lib_string, parse_relaxed_json, public_url_github, public_url_github_from_jsDelivr, public_url_hack_md, split_with_limit } from '$lib/core/helpers';
 import { ClingoCalls } from '$lib/core/clingo';
 import { RecentDownloads } from '$lib/core/recent';
 import { MustacheEngine, expand_mustache_queries } from '$lib/core/mustache';
@@ -130,6 +130,21 @@ export class Utils {
         return options !== 'DESCRIBE'
             ? res.map((part) => part.map((atom) => Utils.parse_atom(atom.str)))
             : res;
+    }
+
+    /** The answers of SWI Prolog, computed in a web worker (see prolog.ts). */
+    static async run_prolog(program: string, query: string): Promise<(string | number)[][]> {
+        const { default: PrologWorker } = await import('$lib/operations/@preview/prolog.worker?worker');
+        const worker = new PrologWorker();
+        try {
+            return await new Promise((resolve, reject) => {
+                worker.onmessage = ({ data }) => data.error === undefined ? resolve(data.answers) : reject(new Error(data.error));
+                worker.onerror = (event) => reject(new Error(event.message || 'the web worker failed'));
+                worker.postMessage({ program, query });
+            });
+        } finally {
+            worker.terminate();
+        }
     }
 
     static get clingo_timeout() {
@@ -375,13 +390,46 @@ export class Utils {
 
     static forget_downloads() {
         this.recent_downloads.clear();
+        this.refused_repositories.forEach(repository => this.github_permissions.delete(repository));   // ask again
+        this.refused_repositories.clear();
+    }
+
+    private static readonly github_permissions = new Map<string, Promise<boolean>>();
+    private static readonly refused_repositories = new Set<string>();
+
+    /** The token for the API of GitHub, if the user allows recipes to read the repository of `url` (asked once). */
+    static async ask_github_token(url: string): Promise<string | null> {
+        const token = settings.github_api_token;
+        const repository = new URL(url).pathname.match(/^\/repos\/([^/]+\/[^/]+)\/contents\//)?.[1].toLowerCase();
+        const public_repository = `${consts.SHORT_LINKS_DEFAULT_USERNAME}/${consts.SHORT_LINKS_DEFAULT_REPOSITORY}`;   // no need to ask
+        if (!token || !repository || repository === public_repository) {
+            return null;
+        }
+        if (!this.github_permissions.has(repository)) {
+            this.github_permissions.set(repository, this.ask(`GitHub refuses to give a file of ${repository} without your token: ` +
+                'it may be private. Use your token to read this repository? The recipe can send its files elsewhere: ' +
+                'accept only if you trust the recipe.'));
+        }
+        if (await this.github_permissions.get(repository)) {
+            return token;
+        }
+        this.refused_repositories.add(repository);
+        return null;
+    }
+
+    private static get github() {
+        return {
+            fetch: (url: string, init?: RequestInit) => fetch(url, {cache: Utils.browser_cache_policy, ...init}),
+            ask_github_token: (url: string) => this.ask_github_token(url),
+        };
+    }
+
+    static fetch_github_api(url: string) {
+        return fetch_github_api(this.github, url);
     }
 
     static async fetch_github_content(url, predicate = null, url_is_public = false) {
-        const content = await this.remember(`file ${url}`, () => fetch_github_content({
-            fetch: (url, init) => fetch(url, {cache: Utils.browser_cache_policy, ...init}),
-            github_api_token: localStorage.getItem('github-api-token'),
-        }, url, null, url_is_public));
+        const content = await this.remember(`file ${url}`, () => fetch_github_content(this.github, url, null, url_is_public));
         return predicate ? parse_atom(`${predicate}("${content}")`) : content;
     }
 
@@ -576,18 +624,19 @@ export class Utils {
         };
     }
 
+    /** Download an object as JSON or YAML (according to the extension of the file), or a string as it is. */
     static async download(obj, filename) {
-        let dataStr: string;
-        const type = filename.endsWith('.json') ? 'json' : 'yaml';
-
-        if (type === 'json') {
-            dataStr =
-                'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(obj, null, 2));
+        const type = filename.split('.').pop();
+        let text: string;
+        if (typeof obj === 'string') {
+            text = obj;
+        } else if (type === 'json') {
+            text = JSON.stringify(obj, null, 2);
         } else {
             const { dump } = await import('js-yaml');  // loaded on use
-            const yamlData = dump(obj);
-            dataStr = 'data:text/yaml;charset=utf-8,' + encodeURIComponent(yamlData);
+            text = dump(obj);
         }
+        const dataStr = `data:text/${type};charset=utf-8,` + encodeURIComponent(text);
 
         const downloadAnchorNode = document.createElement('a');
         downloadAnchorNode.setAttribute('href', dataStr);

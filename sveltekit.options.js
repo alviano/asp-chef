@@ -30,7 +30,9 @@ const options = {
             'default-src': ['self'],
             'connect-src': ['*', 'data:'],
             'script-src': ['*', 'unsafe-eval'],
-            'script-src-attr': ['*', 'unsafe-inline'],
+            // no script in the attributes of HTML (onerror...): recipes, which come from anyone, can give HTML to libraries
+            // (e.g., Tabulator), and a script of the page can read the API keys and tokens
+            'script-src-attr': ['none'],
             'worker-src': ['self', 'blob:'],
             'style-src': ['*', 'unsafe-inline'],
             'style-src-elem': ['*', 'unsafe-inline'],
