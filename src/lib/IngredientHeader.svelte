@@ -1,152 +1,224 @@
-<script>
-    import {Badge, Button, ButtonGroup, CardHeader, CardTitle, Icon} from "$lib/ui";
+<script lang="ts">
+    // The title bar of an ingredient; if `floating`, a small bar for ingredients without title bar.
+    import {Button, Icon, Menu} from "$lib/ui";
     import {recipe} from "$lib/stores";
+    import {is_phone} from "$lib/phone.svelte";
     import {ui} from "$lib/state.svelte";
+    import IngredientHelp from "$lib/IngredientHelp.svelte";
     import Popover from "$lib/Popover.svelte";
     import {Recipe} from "$lib/recipe";
 
-    let {
-        id: _id,
-        operation,
-        index,
-        options
-    } = $props();
-
-    function mouse_in_draggable_area() {
-        ui.drag_disabled = false;
+    interface Props {
+        operation: string;
+        index: number;
+        options: Record<string, any>;
+        floating?: boolean;
     }
 
-    function mouse_out_of_draggable_area() {
-        ui.drag_disabled = true;
+    let {operation, index, options, floating = false}: Props = $props();
+
+    // the ingredients after the first that stops the recipe are not run
+    const not_run = $derived($recipe.slice(0, index).some(ingredient => ingredient.options.stop));
+
+    const add_interceptor = (where: number) => Recipe.add_operation('Interceptor', Recipe.common_default_options(), where);
+
+    // the title bar is dragged from everywhere, but its buttons; on touch screens only from the grip (the rest scrolls)
+    function over(event: PointerEvent) {
+        const target = event.target as Element;
+        ui.drag_disabled = event.pointerType === 'mouse' ? target.closest('.ingredient-actions, button, a') !== null
+            : target.closest('.drag') === null;
     }
+
+    let help = $state(false);
+    let header: HTMLElement | undefined = $state();
+
+    const menu = $derived([
+        {entries: [
+            {label: 'Move up', icon: 'arrow-up', testid: 'IngredientHeader-move-up', disabled: index <= 0,
+                onclick: () => Recipe.swap_operations(index - 1, index)},
+            {label: 'Move down', icon: 'arrow-down', testid: 'IngredientHeader-move-down', disabled: index + 1 >= $recipe.length,
+                onclick: () => Recipe.swap_operations(index, index + 1)},
+            {label: 'Duplicate', icon: 'copy', testid: 'IngredientHeader-duplicate', onclick: () => Recipe.duplicate_operation(index),
+                help: 'Add a copy of the ingredient below it.'},
+        ]},
+        {title: 'New ingredients go', entries: [
+            {label: 'Above this one', icon: 'box-arrow-in-up', testid: 'IngredientHeader-interceptor-above',
+                onclick: () => add_interceptor(index), help: 'Add an Interceptor above the ingredient: new ingredients are added there.'},
+            {label: 'Below this one', icon: 'box-arrow-in-down', testid: 'IngredientHeader-interceptor-below',
+                onclick: () => add_interceptor(index + 1), help: 'Add an Interceptor below the ingredient: new ingredients are added there.'},
+        ]},
+        {title: 'Show', entries: [
+            {label: 'Details', checked: options.show, testid: 'IngredientHeader-show',
+                onclick: () => Recipe.toggle_show_operation(index), help: 'Options and results of the ingredient.'},
+            {label: 'Title bar', checked: !options.hide_header, testid: 'IngredientHeader-hide-header',
+                onclick: () => Recipe.toggle_hide_header_operation(index),
+                help: 'Without it, point at the ingredient to have a small bar, or choose the title bars from the menu of the recipe.'},
+        ]},
+        {entries: [
+            {label: 'Allow editing', checked: !options.readonly, testid: 'IngredientHeader-readonly',
+                onclick: () => Recipe.toggle_readonly_operation(index), help: 'If not active, only the results are shown.'},
+            // in the title bar there are two buttons, if there is room
+            ...(floating || is_phone() ? [
+                {label: 'Skip this ingredient', checked: !options.apply, onclick: () => Recipe.toggle_apply_operation(index)},
+                {label: 'Stop the recipe here', checked: options.stop, onclick: () => Recipe.toggle_stop_at_operation(index)},
+            ] : []),
+        ]},
+        {entries: [
+            {label: `Help of ${operation}`, icon: 'question-circle', testid: 'IngredientHeader-help-entry', onclick: () => { help = true; }},
+        ]},
+        {entries: [
+            {label: 'Remove', icon: 'trash', danger: true, testid: 'IngredientHeader-remove', onclick: () => Recipe.remove_operation(index)},
+        ]},
+    ]);
 </script>
 
-<CardHeader>
-    <CardTitle class="h6">
-        <Popover title="Ingredient #{index + 1}" class="mw-70">
-            {#snippet value()}
-                <div>
-                    <p><em>(Drag&amp;drop the ingredient index  to move the ingredient in the recipe.)</em></p>
-                    {#await Recipe.operation_doc(operation, true)}
-                        <em>Loading documentation...</em>
-                    {:then doc}
-                        {@html doc}
-                    {/await}
-                </div>
-            {/snippet}
-            <span aria-hidden="true" onmouseenter={mouse_in_draggable_area} onmouseleave={mouse_out_of_draggable_area} class="drag">
-                #{index + 1}.
-            </span>
-            {operation}{options.name ? ": " + options.name : ""}
-            {#if operation.startsWith("@deprecated")}
-                <span title="Deprecated operation! Check the documentation for details.">
-                    <Icon name="exclamation-triangle" />
-                </span>
+{#snippet actions()}
+    <Menu label="More actions for #{index + 1}. {operation}" title="More actions" groups={menu} size="sm" data-testid="IngredientHeader-menu">
+        <Icon name="three-dots" />
+    </Menu>
+    <IngredientHelp {operation} anchor={() => header} bind:open={help} />
+{/snippet}
+
+<div class={['ingredient-header', floating && 'ingredient-header-floating']} role="presentation" bind:this={header}
+     onpointerover={over} onpointerleave={() => { ui.drag_disabled = true; }}>
+    <span aria-hidden="true" class="drag">
+        <Icon name="grip-vertical" />
+    </span>
+    <h5 class="ingredient-name">
+        <span class="ingredient-number">#{index + 1}.</span>
+        {operation}{options.name ? ": " + options.name : ""}
+        {#if operation.startsWith("@deprecated")}
+            <span title="Deprecated operation! Check the documentation for details."><Icon name="exclamation-triangle" /></span>
+        {/if}
+    </h5>
+    {#if floating}
+        <Button size="sm" onclick={() => Recipe.toggle_hide_header_operation(index)}>Show title bar</Button>
+        {@render actions()}
+    {:else}
+        {#if ui.processing_index === index}
+            <span class="ingredient-tag tag-busy">Running</span>
+        {:else if not_run}
+            <span class="ingredient-tag">Not run</span>
+        {:else if ui.processing_index < index}
+            <span class="ingredient-tag">Waiting</span>
+        {:else if !options.apply}
+            <span class="ingredient-tag">Skipped</span>
+        {/if}
+        {#if ui.errors_at_index[index] && !(options.show && ui.show_ingredient_details)}
+            <span class="ingredient-tag tag-error">Error</span>
+        {/if}
+        <span class="ingredient-actions">
+            {#if options.apply}{#if !is_phone()}
+                <span class="ingredient-hover-actions">
+                    <Button size="sm" title="Help" aria-label="Help of {operation}" aria-expanded={help} onclick={() => { help = !help; }} data-testid="IngredientHeader-help">
+                        <Icon name="question-lg" />
+                    </Button>
+                    <Popover title="Skip this ingredient" value="Its input goes to the next ingredient, unchanged.">
+                        <Button size="sm" onclick={() => Recipe.toggle_apply_operation(index)} data-testid="IngredientHeader-skip">
+                            <Icon name="skip-forward" />
+                        </Button>
+                    </Popover>
+                    {#if !options.stop}
+                        <Popover title="Stop the recipe here" value="The next ingredients are not run.">
+                            <Button size="sm" onclick={() => Recipe.toggle_stop_at_operation(index)} data-testid="IngredientHeader-stop">
+                                <Icon name="pause-fill" />
+                            </Button>
+                        </Popover>
+                    {/if}
+                </span>{/if}
+            {:else}
+                <Button size="sm" onclick={() => Recipe.toggle_apply_operation(index)} data-testid="IngredientHeader-skip">
+                    <Icon name="play" />Use again
+                </Button>
             {/if}
-        </Popover>
-        <span class="float-end">
-            {#if ui.processing_index === index}
-                <Badge color="warning me-2">Processing</Badge>
-            {:else if ui.processing_index < index}
-                <Badge color="info me-2">Waiting</Badge>
-            {/if}
-            {#if ui.errors_at_index[index]}
-                <Badge color="danger me-2">Errors!</Badge>
-            {/if}
-            <Popover title="Remove operation" value="Remove ingredient #{index + 1} from the recipe.">
-                <Button size="sm" color="danger" onclick={() => Recipe.remove_operation(index)} data-testid="IngredientHeader-remove"><Icon name="trash" /></Button>
-            </Popover>
-            <ButtonGroup>
-                <Popover title="Operations" value="Add Operations ingredient above ingredient #{index + 1}.">
-                    <Button size="sm" onclick={() => Recipe.add_operation('Operations', Recipe.common_default_options(), index)} data-testid="IngredientHeader-operations">
-                        <Icon name="box-arrow-up" />
-                    </Button>
-                </Popover>
-                <Popover title="Duplicate operation" value="Add a copy of ingredient #{index + 1} below it.">
-                    <Button size="sm" onclick={() => Recipe.duplicate_operation(index)} data-testid="IngredientHeader-duplicate"><Icon name="box-arrow-down" /></Button>
-                </Popover>
-            </ButtonGroup>
-            <ButtonGroup>
-                <Popover title="Interceptor above" value="Add Interceptor ingredient above ingredient #{index + 1}.">
-                    <Button size="sm" onclick={() => Recipe.add_operation('Interceptor', Recipe.common_default_options(), index)} data-testid="IngredientHeader-interceptor-above">
-                        <Icon name="box-arrow-in-up" />
-                    </Button>
-                </Popover>
-                <Popover title="Interceptor below" value="Add Interceptor ingredient below ingredient #{index + 1}.">
-                    <Button size="sm" onclick={() => Recipe.add_operation('Interceptor', Recipe.common_default_options(), index + 1)} data-testid="IngredientHeader-interceptor-below">
-                        <Icon name="box-arrow-in-down" />
-                    </Button>
-                </Popover>
-            </ButtonGroup>
-            <ButtonGroup>
-                <Popover title="Show ingredient details">
-                    {#snippet value()}
-                        <div>
-                            <p>Activate <Badge color="secondary"><Icon name="binoculars" /></Badge> to show the ingredient details.</p>
-                            <p><em>It also invalidates the cache and runs the ingredient.</em></p>
-                        </div>
-                    {/snippet}
-                    <Button size="sm" color="secondary" outline={!options.show} onclick={() => Recipe.toggle_show_operation(index)}>
-                        <Icon name="binoculars" />
-                    </Button>
-                </Popover>
-                <Popover title="Show edit controls">
-                    {#snippet value()}
-                        <div>
-                            <p>Activate <Badge color="secondary"><Icon name="pencil" /></Badge> to modify the ingredient.</p>
-                            <p><em>It also invalidates the cache and runs the ingredient.</em></p>
-                        </div>
-                    {/snippet}
-                    <Button size="sm" color="secondary" outline={options.readonly} onclick={() => Recipe.toggle_readonly_operation(index)}>
-                        <Icon name="pencil" />
-                    </Button>
-                </Popover>
-                <Popover title="Show ingredient header bar">
-                    {#snippet value()}
-                        <div>
-                            <p>Click on <Badge color="secondary"><Icon name="arrow-down-up" /></Badge> to hide the header bar.</p>
-                            <p>Header bars can be shown back by clicking on the number of hidden headers in the button <Badge color="secondary"><Icon name="arrow-down-up" /></Badge>.</p>
-                        </div>
-                    {/snippet}
-                    <Button size="sm"
-                            color="secondary"
-                            onclick={() => Recipe.toggle_hide_header_operation(index)}>
-                        <Icon name="arrow-down-up" />
-                    </Button>
-                </Popover>
-                <Popover title="Skip ingredient">
-                    {#snippet value()}
-                        <div>
-                            <p>Activate <Badge color="warning"><Icon name="skip-forward" /></Badge> to skip the ingredient.</p>
-                        </div>
-                    {/snippet}
-                    <Button size="sm" color={options.apply ? "secondary" : "warning"} outline={options.apply} onclick={() => Recipe.toggle_apply_operation(index)} data-testid="IngredientHeader-skip">
-                        <Icon name="skip-forward" />
-                    </Button>
-                </Popover>
-                <Popover title="Terminate recipe here">
-                    {#snippet value()}
-                        <div>
-                            <p>The recipe is terminated after applying an ingredient with the <strong>pause button</strong> <Badge color="danger"><Icon name="pause-fill" /></Badge> active.</p>
-                        </div>
-                    {/snippet}
-                    <Button size="sm" color={options.stop ? "danger" : "secondary"} outline={!options.stop} onclick={() => Recipe.toggle_stop_at_operation(index)} data-testid="IngredientHeader-stop"><Icon name="pause-fill" /></Button>
-                </Popover>
-            </ButtonGroup>
-            <ButtonGroup>
-                <Popover title="Move operation up" value="Move ingredient #{index + 1} up in the recipe.">
-                    <Button size="sm" disabled={index <= 0} onclick={() => Recipe.swap_operations(index - 1, index)} data-testid="IngredientHeader-move-up"><Icon name="arrow-up" /></Button>
-                </Popover>
-                <Popover title="Move operation down" value="Move ingredient #{index + 1} down in the recipe.">
-                    <Button size="sm" disabled={index + 1 >= $recipe.length} onclick={() => Recipe.swap_operations(index, index + 1)} data-testid="IngredientHeader-move-down"><Icon name="arrow-down" /></Button>
-                </Popover>
-            </ButtonGroup>
+            {@render actions()}
         </span>
-    </CardTitle>
-</CardHeader>
+    {/if}
+</div>
 
 <style>
-    span.drag {
+    .ingredient-header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.25rem 0.5rem;
+        min-height: 2.75rem;
+        padding: 0.25rem 0.5rem 0.25rem 0.625rem;
+    }
+
+    @media (hover: hover) {
+        .ingredient-header {
+            cursor: move;
+            user-select: none;
+        }
+
+        .ingredient-actions {
+            cursor: auto;
+        }
+    }
+
+    .ingredient-name {
+        margin: 0;
+        font-size: 0.875rem;
+        font-weight: 600;
+        line-height: 2rem;
+        overflow-wrap: anywhere;
+    }
+
+    .ingredient-number {
+        margin-right: 0.125rem;
+        font-weight: 400;
+        color: var(--color-secondary);
+    }
+
+    .drag {
+        touch-action: none;     /* a finger on it drags the ingredient, elsewhere it scrolls */
+        color: var(--color-secondary);
         cursor: move;
+    }
+
+    .ingredient-tag {
+        padding: 0.125rem 0.5rem;
+        border-radius: 99px;
+        font-size: 0.75rem;
+        color: var(--color-secondary);
+        background-color: var(--color-hover);
+    }
+
+    .tag-busy {
+        color: var(--color-warning);
+        background-color: var(--color-warning-soft);
+    }
+
+    .tag-error {
+        color: var(--color-error);
+        background-color: var(--color-error-soft);
+    }
+
+    .ingredient-actions {
+        display: flex;
+        align-items: center;
+        margin-left: auto;
+    }
+
+    /* seen when the pointer (or the focus) is in the ingredient; always on touch screens */
+    @media (hover: hover) {
+        .ingredient-hover-actions {
+            isolation: isolate;     /* showing them while the recipe scrolls costs less */
+            opacity: 0;
+        }
+
+        :global(.ingredient:hover) .ingredient-hover-actions, :global(.ingredient:focus-within) .ingredient-hover-actions {
+            opacity: 1;
+        }
+    }
+
+    .ingredient-header-floating {
+        display: inline-flex;
+        min-height: 0;
+        padding: 0.125rem 0.25rem 0.125rem 0.5rem;
+        background-color: var(--color-base-100);
+        border: 1px solid var(--color-base-300);
+        border-radius: var(--radius-field);
     }
 </style>

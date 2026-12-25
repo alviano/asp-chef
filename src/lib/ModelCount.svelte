@@ -1,0 +1,43 @@
+<script lang="ts">
+    // The number of models after an ingredient: a click shows them.
+    import {ui} from "$lib/state.svelte";
+    import {recipe} from "$lib/stores";
+
+    let {index, open = $bindable(false)}: {index: number, open?: boolean} = $props();
+
+    // a skipped ingredient has no output: that of the previous ones goes on
+    const source = $derived($recipe.slice(0, index + 1).findLastIndex(ingredient => ingredient.options.apply));
+    const number_of_models = $derived(ui.outputs[source]?.models);
+</script>
+
+{#if ui.errors_at_index[source]}
+    <span class="model-count model-count-error">1 error</span>
+{:else if number_of_models !== undefined}
+    <button type="button" class="model-count" title={open ? 'Hide the models' : 'Show the models here'} aria-expanded={open}
+            onclick={() => { open = !open; }} data-testid="ModelCount">
+        {number_of_models} {number_of_models === 1 ? 'model' : 'models'}
+    </button>
+{/if}
+
+<style>
+    .model-count {
+        padding: 0 0.625rem;
+        border-radius: 99px;
+        font-size: 0.75rem;
+        line-height: 1.375rem;
+        color: var(--color-secondary);
+    }
+
+    button.model-count {
+        cursor: pointer;
+    }
+
+    button.model-count:hover, button.model-count[aria-expanded='true'] {
+        color: var(--color-base-content);
+        background-color: var(--color-base-300);
+    }
+
+    .model-count-error {
+        color: var(--color-error);
+    }
+</style>

@@ -20,17 +20,46 @@ const recipe = [
     { id: '3', operation: '@preview/@LLMs/Local AI Assistant', options: common },
 ];
 
+for (const colorScheme of ['light', 'dark'] as const) {
 for (const [name, path] of Object.entries({
     'home page': `/#${compress({ version: 1, input: ['a.'], recipe })}%21`,
+    'phone': `/#${compress({ version: 2, input: ['a.'], recipe })}%21`,
     'tour': '/?tour',
+    'menu': '/',
+    'palette': '/',
+    'share': '/',
     'privacy policy': '/privacy-policy',
     'documentation': '/docs',
 })) {
-    test(`Accessibility of the ${name}`, async ({ page }) => {
+    test(`Accessibility of the ${name}${colorScheme === 'dark' ? ' (dark)' : ''}`, async ({ page }) => {
+        await page.emulateMedia({ colorScheme });
+        if (name === 'phone') {
+            await page.setViewportSize({ width: 390, height: 800 });
+        }
         await page.goto(path);
-        if (name === 'home page') {
-            await expect(page.getByTestId('SearchModels-models')).toBeVisible({ timeout: 15000 });
+        if (name === 'phone') {
+            await expect(page.getByTestId('PhoneBar')).toBeVisible({ timeout: 15000 });
+            await expect(page.getByTestId('Operation').first()).toBeVisible();
+        } else if (name === 'home page') {
+            await expect(page.getByTestId('SearchModels-rules')).toBeVisible({ timeout: 15000 });
+            await page.getByTestId('Options-toggle').first().click();     // also the list of options
             await expect(page.locator('.cm-content').first()).toBeVisible();
+        } else if (name === 'share') {
+            await page.getByRole('button', { name: 'Accept and close' }).click();
+            await page.keyboard.press('Escape');
+            await page.getByRole('button', { name: 'Share the recipe' }).click();
+            await page.getByText('A page', { exact: true }).click();
+        } else if (name === 'palette') {
+            await page.getByRole('button', { name: 'Accept and close' }).click();
+            await expect(page.getByTestId('TopBar')).toBeVisible({ timeout: 15000 });
+            await page.keyboard.press('Escape');
+            await page.keyboard.press('ControlOrMeta+k');
+            await expect(page.getByRole('option').first()).toBeVisible();
+            await page.waitForTimeout(500);
+        } else if (name === 'menu') {
+            await page.getByRole('button', { name: 'Accept and close' }).click();
+            await page.getByRole('button', { name: 'Recipe menu' }).click({ timeout: 15000 });
+            await page.waitForTimeout(500);
         } else if (name === 'tour') {
             await page.getByRole('button', { name: 'Accept and close' }).click();
             await expect(page.getByTestId('Tour')).toBeVisible({ timeout: 15000 });
@@ -47,4 +76,5 @@ for (const [name, path] of Object.entries({
         });
         expect(problems).toEqual([]);
     });
+}
 }

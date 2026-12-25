@@ -1,4 +1,5 @@
 <script>
+    import {resolve} from "$app/paths";
     import {Button, FormGroup, Input, Label, Modal, ModalBody, ModalFooter, ModalHeader} from "$lib/ui";
     import {Utils} from "$lib/utils";
     import {Recipe} from "$lib/recipe";
@@ -18,15 +19,16 @@
     }
 
     async function rewrite_url(url) {
-        let recipe_url = url;
+        let recipe_url;
         try {
             recipe_url = await Recipe.expand_if_short_link(url);
         } catch (error) {
             Utils.snackbar(error, {color: 'error'});
+            return undefined;       // stay here, with the message
         }
         try {
             const hash = new URL(recipe_url).hash;
-            return `/safe-open${hash}`;
+            return `${resolve('/safe-open')}${hash}`;
         } catch {
             Utils.snackbar("Invalid URL", {color: 'warning'});
         }

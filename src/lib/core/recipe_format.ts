@@ -53,7 +53,7 @@ export interface RecipeData {
  * Version of the format of recipes, saved in links (`version`). Links without a version are version 0 (before
  * versions were introduced): they keep working, through the migrations.
  */
-export const RECIPE_FORMAT_VERSION = 1;
+export const RECIPE_FORMAT_VERSION = 2;
 
 /**
  * `MIGRATIONS[n]` turns the JSON of a recipe of version n into version n + 1 (e.g., renaming an operation or an
@@ -62,6 +62,8 @@ export const RECIPE_FORMAT_VERSION = 1;
  */
 export const MIGRATIONS: ((json: JSONObject) => JSONObject)[] = [
     // 0 → 1: the version is recorded, nothing else changes
+    (json) => json,
+    // 1 → 2: in the site, recipes of version 1 open with the app as it was before 2.0 (see core/versions)
     (json) => json,
 ];
 
@@ -176,17 +178,37 @@ export interface ShortLinkEnvironment {
     github_api_token?: string | null;
 }
 
+/** The text of a file sent by GitHub (raw, or in JSON). */
+async function file_text(response: Response): Promise<string> {
+    const content_type = response.headers.get("content-type") || '';
+    return content_type.startsWith("application/json") ? Base64.decode((await response.json()).content) : response.text();
+}
+
+/** The version of the recipe in a link (0 before versions were introduced), undefined if the link is broken. */
+function version_of_link(link: string): number | undefined {
+    try {
+        const recipe = decodeURI(new URL(link).hash).replace(/^#/, '').split(';').pop()!.replace(/!$/, '');
+        const json = uncompress(recipe) as JSONObject | null;
+        const version = Number(json?.version ?? 0);
+        return json && Number.isInteger(version) ? version : undefined;
+    } catch {
+        return undefined;       // reported when it is opened
+    }
+}
+
 /**
  * The link stored for a short link (`/s/<path>`), as `<domain>/#<recipe>!` or `<domain>/open#<input>;<recipe>!`;
- * other links are returned unchanged.
+ * other links are returned unchanged. It is in the file `<path>.url` of the repository; if that is for a newer version of
+ * the app, `v1/<path>.url` (the version of this app) is used, when there is one. Not beside it: recipes list folders.
  */
 export async function expand_short_link(recipe_url: string, env: ShortLinkEnvironment, domain = consts.DOMAIN): Promise<string> {
     const the_recipe_url = new URL(recipe_url);
-    const parts = split_with_limit(the_recipe_url.pathname, "/", 3);
-    if (parts.length !== 3 || parts[1] !== "s") {
+    const [, version_asked, short_path] = /^(?:\/v([1-9]\d*))?\/s\/(.*)$/.exec(the_recipe_url.pathname) ?? [];
+    if (short_path === undefined) {
         return recipe_url;
     }
-    const path = decodeURIComponent(parts[2]).replace(/\+/g, ' ');
+    const version = Math.min(Number(version_asked ?? RECIPE_FORMAT_VERSION), RECIPE_FORMAT_VERSION);    // /v1/s/<path>: 1
+    const path = decodeURIComponent(short_path).replace(/\+/g, ' ');
 
     let input = null;
     let user_repo = `${consts.SHORT_LINKS_DEFAULT_USERNAME}/${consts.SHORT_LINKS_DEFAULT_REPOSITORY}`;
@@ -202,34 +224,91 @@ export async function expand_short_link(recipe_url: string, env: ShortLinkEnviro
         }
     }
 
-    const url = `${consts.GITHUB_API_DOMAIN}/repos/${user_repo}/contents/${path}.url`;
+    const folder = `${consts.GITHUB_API_DOMAIN}/repos/${user_repo}/contents`;
     const headers: Record<string, string> = {
         Accept: "application/vnd.github.raw+json",
     };
     if (env.github_api_token) {
         headers["Authorization"] = `Bearer ${env.github_api_token}`;
     }
-    const response = await fetch_github(env, url, {headers});
+    const response = await fetch_github(env, `${folder}/${path}.url`, {headers});
     if (response.status !== 200) {
         // the url embeds the user/repo from the link: it is not echoed, as the error may be shown in a page
         throw new Error(`Cannot load the short link (GitHub returned ${response.status})` +
             (env.github_api_token ? "\nIs the GitHub token valid?" :
                 [403, 429].includes(response.status) ? "\nToo many requests from your network: try again in one hour, or set a GitHub token" : ""));
     }
-    const contentType = response.headers.get("content-type") || '';
-    let content;
-    if (contentType.startsWith("application/json")) {
-        const json = await response.json();
-        content = Base64.decode(json.content);
-    } else {
-        content = await response.text();
+    let expanded_url = new URL(await file_text(response));
+    if ((version_of_link(expanded_url.href) ?? 0) > version) {
+        // the link was updated with a newer version of the app: its author may have kept the one for this version. It is
+        // asked only now: most links have no other file, and GitHub limits the requests
+        try {
+            const kept = await fetch_github(env, `${folder}/v${version}/${path}.url`, {headers});
+            if (kept.status === 200) {
+                expanded_url = new URL(await file_text(kept));
+            }
+        } catch {
+            // not reachable: the link as it is now, whose version is reported
+        }
     }
-    const expanded_url = new URL(content);
     if (input) {
         return `${domain}/open#${input};${expanded_url.hash.substring(1)}`;
     } else {
         return `${domain}/${expanded_url.hash}`;
     }
+}
+
+/**
+ * Write `link` in the file `<path>.url` of a repository, so that `/s/<path>` opens it. If it replaces the link of an older
+ * version, that one is kept for the app of its version (`v1/<path>.url`, see `expand_short_link`): written before, so that
+ * nothing is lost if GitHub refuses. A link does not replace the one of a newer version: it is saved for the app of its
+ * version. Returns the file where it is, and the one with the link kept, if any.
+ */
+export async function save_short_link(link: string, path: string, user_repo: string, env: ShortLinkEnvironment): Promise<{file: string, version?: number, kept?: string}> {
+    if (/^\/*v\d+\//.test(path)) {
+        throw new Error(`The folder ${path.replace(/^\/*/, '').split('/')[0]} is reserved to the links of that version, which ASP Chef writes by itself: use another path`);
+    }
+    const headers = { Authorization: `Bearer ${env.github_api_token}` };
+    const address = (file: string) => `${consts.GITHUB_API_DOMAIN}/repos/${user_repo}/contents/${file}`;
+    const read = async (file: string): Promise<{sha?: string, content?: string}> => {
+        const response = await env.fetch(address(file), {headers, cache: 'no-store'});
+        return response.status === 200 ? response.json() : {};      // a new file; other problems are found when writing
+    };
+    const write = async (file: string, text: string, message: string, sha?: string) => {
+        const response = await env.fetch(address(file), {
+            method: 'PUT',
+            headers,
+            body: JSON.stringify({
+                message,
+                committer: {name: 'ASP Chef', email: 'asp-chef@example.com'},
+                content: Base64.encode(text),
+                sha,
+            }),
+        });
+        if (response.status !== 200 && response.status !== 201) {
+            throw new Error('Failed to write on GitHub');
+        }
+    };
+
+    const file = `${path}.url`;
+    const {sha, content} = await read(file);
+    const old_link = content ? Base64.decode(content) : '';
+    const app_of = (version: number) => Math.max(version, 1);       // version 0 opens with the app of version 1
+    const old_version = version_of_link(old_link), new_version = version_of_link(link);
+    if (old_version === undefined || new_version === undefined || app_of(old_version) === app_of(new_version)) {
+        await write(file, link, 'short link', sha);
+        return {file};
+    }
+    const version = app_of(Math.min(old_version, new_version));
+    const file_of_version = `v${version}/${file}`;
+    const {sha: sha_of_version} = await read(file_of_version);
+    if (new_version < old_version) {
+        await write(file_of_version, link, `short link for version ${version}`, sha_of_version);
+        return {file: file_of_version, version};
+    }
+    await write(file_of_version, old_link, `short link: version ${version} kept`, sha_of_version);
+    await write(file, link, 'short link', sha);
+    return {file, kept: file_of_version};
 }
 
 /** The recipe of a link of ASP Chef (also a short link: fetched from GitHub). */

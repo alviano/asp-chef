@@ -108,8 +108,8 @@ test.describe("Failures", () => {
     }
 
     for (const [operation, content, message] of [
-        ['Markdown', 'Hello {{ #show X : say(X) }}', /syntax error/],      // no final dot
-        ['Chart.js', 'type: {{ #show X : say(X) }}', /syntax error/],
+        ['Markdown', 'Hello {{ #show X : say(X) }}', /error: expected one of/],      // no final dot
+        ['Chart.js', 'type: {{ #show X : say(X) }}', /error: expected one of/],
     ] as const) {
         test(`an error in the content of ${operation} is shown on the ingredient, until it is fixed`, async ({ page }) => {
             const recipe = await TestRecipe.create(page);
@@ -124,7 +124,7 @@ test.describe("Failures", () => {
             await expect(ingredient).toContainText(message);
             await page.waitForTimeout(1500);        // the recipe may run again: the error is still there
             await expect(ingredient).toContainText(message);
-            await expect(page.getByTestId('OutputPanel').getByText('Errors')).toBeVisible();
+            await expect(page.getByTestId('OutputPanel').getByText('1 error')).toBeVisible();
             if (operation === 'Markdown') {
                 await page.getByTestId('Encode-content').getByRole('textbox').fill('Hello {{ #show X : say(X). }}');
                 await expect(ingredient.getByTestId('Markdown-output')).toHaveText('Hello you', { timeout: 10000 });
@@ -214,7 +214,7 @@ test.describe("Failures", () => {
         const recipe = await TestRecipe.create(page);
         await recipe.input('a.');
         await recipe.search_models('#script (lua)\nfunction f() error("boom") end\n#end.\nb(@f()).');
-        await expect_output(page, /is there an error in the Lua code/);
+        await expect_output(page, /error calling f: <lua>:2: boom/);
         await page.getByTestId('SearchModels-rules').getByRole('textbox').fill('c.');
         await expect_output(page, 'a. c.');
     });

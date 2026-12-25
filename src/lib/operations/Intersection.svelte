@@ -43,7 +43,7 @@
         <Button outline={!options.echo_encoded_content} onclick={() => { options.echo_encoded_content = !options.echo_encoded_content; edit(); }}>Echo</Button>
     </InputGroup>
     <div style="height: {options.height}px; overflow-y: auto" data-testid="Intersection-rules">
-        <CodeMirror bind:value={options.rules}
+        <CodeMirror asp bind:value={options.rules}
                     placeholder="One or more ASP rules..."
                     lineWrapping={true}
                     onchange={edit}

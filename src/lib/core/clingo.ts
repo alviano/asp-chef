@@ -3,7 +3,7 @@
 import { lua_lib } from '$lib/core/helpers';
 import type { Clingo } from '$lib/core/operation';
 
-/** The JSON output of clingo (`--outf=2`), as given by clingo-wasm. */
+/** The JSON output of clingo (`--outf=2`), as given by clingo in the browser, or by a remote server. */
 export type ClingoOutput = any;
 
 /** Run clingo on `program`, computing `number` models (0 for all), with additional command-line options. */

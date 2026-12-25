@@ -1,25 +1,15 @@
 <script>
-    import {Card, CardBody, CardHeader, CardTitle} from "$lib/ui";
-    import Nav from '$lib/Nav.svelte';
+    import {Card, CardBody} from "$lib/ui";
     import OperationsList from "$lib/operations/+OperationsList.svelte";
     import {Recipe} from "$lib/recipe";
     import {consts} from "$lib/consts";
 </script>
 
-<Nav />
-
 <Card>
-    <CardHeader>
-        <CardTitle>
-            Operations
-            {#if consts.DEBUG}
-                <span class="float-end small">
-                    <code>({Recipe.number_of_operations})</code>
-                </span>
-            {/if}
-        </CardTitle>
-    </CardHeader>
     <CardBody class="p-0" data-testid="OperationsPanel-list">
         <OperationsList index={undefined} />
+        {#if consts.DEBUG}
+            <code class="p-3">({Recipe.number_of_operations})</code>
+        {/if}
     </CardBody>
 </Card>

@@ -1,16 +1,17 @@
 // @vitest-environment node
 import { beforeAll, describe, expect, it } from 'vitest';
-import clingo from '../../node_modules/clingo-wasm/dist/clingo.js';
+import clingo from './clingo6/clingo.js';
+import clingo64 from './clingo6/clingo64.js';
 import { init, type RunFunction } from '$lib/clingo.module';
 import { ClingoCalls } from '$lib/core/clingo';
 
-// what changed between versions of clingo-wasm (0.1.1, clingo 5.6.2 → 0.6.0, clingo 5.8.1): check it when updating
-describe('clingo', () => {
+// what changed between versions of clingo (5.6.2 → 5.8.1 → 6): check it when updating
+describe.each([['clingo', clingo], ['clingo with 64-bit addresses', clingo64]])('%s', (_name, factory) => {
     let run: RunFunction;
     let calls: ClingoCalls;
 
     beforeAll(async () => {
-        run = await init(clingo);
+        run = await init(factory);
         calls = new ClingoCalls(run);
     });
 
@@ -20,10 +21,16 @@ describe('clingo', () => {
         await expect(calls.search_model(':- not a.')).rejects.toThrow('NO MODEL');
     });
 
+    it('simplifies rules with the same head', async () => {
+        // it crashed with 64 bits, without clingo6/clasp-64.patch
+        expect((await calls.search_models('a :- not b. b :- not a. c :- a. c :- b. d :- a. d :- b. d :- c.', 0, false))
+            .map(model => [...model].sort())).toEqual([['b', 'c', 'd'], ['a', 'c', 'd']]);
+    });
+
     it('reifies programs, without the JSON of the output', async () => {
         expect(await calls.reify_program('foo.')).toEqual(
             ['atom_tuple(0)', 'atom_tuple(0,1)', 'literal_tuple(0)', 'rule(disjunction(0),normal(0))', 'output(foo,0)']);
-        await expect(calls.reify_program('syntax error')).rejects.toThrow('syntax error');
+        await expect(calls.reify_program('syntax error')).rejects.toThrow('expected one of');
     });
 
     it.each(['bb,lin', 'bb,dec', 'usc,oll', 'usc,k,0,5'])('computes optimal models with strategy %s (bounds are not models)', async (strategy) => {
@@ -42,10 +49,9 @@ describe('clingo', () => {
 
     it('reports errors with a readable message, and goes on', async () => {
         for (const [program, options, message] of [
-            ['syntax error', [], 'syntax error, unexpected <IDENTIFIER>'],
+            ['syntax error', [], 'expected one of'],
             ['a.', ['--no-such-option'], 'no-such-option'],
-            // the Lua error makes the instance of clingo unusable: a new one is loaded
-            ['#script (lua)\nfunction f() error("boom") end\n#end.\na(@f()).', [], 'is there an error in the Lua code?'],
+            ['#script (lua)\nfunction f() error("boom") end\n#end.\na(@f()).', [], 'error calling f: <lua>:2: boom'],
         ] as [string, string[], string][]) {
             const result = await run(program, 1, options) as { Result: string, Error: string };
             expect(result.Result).toBe('ERROR');

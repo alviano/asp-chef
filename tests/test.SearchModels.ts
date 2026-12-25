@@ -45,11 +45,11 @@ test.describe("Search Model operation", () => {
 b(X) :- a(X,Y).
         `, { number: 0, click_raise_error: true, click_use_constraints: true });
         await recipe.output(`
-b(1).
 a(1,3).
-§
 b(1).
+§
 a(1,2).
+b(1).
         `);
     });
 
@@ -62,7 +62,7 @@ a(1,2).
     test("each model in input is processed individually", async () => {
         await recipe.input("hello.§world.");
         await recipe.search_models('hello :- world. world :- hello.');
-        await recipe.output("world.\nhello.\n§\nworld.\nhello.");
+        await recipe.output("hello.\nworld.\n§\nworld.\nhello.");
     });
 
     test("search models after search models", async () => {

@@ -8,8 +8,9 @@
 
 <script>
     import {Recipe} from "$lib/recipe";
-    import {Button, Input, InputGroup, InputGroupText} from "$lib/ui";
     import Operation from "$lib/Operation.svelte";
+    import HeightGrip from "$lib/HeightGrip.svelte";
+    import Options from "$lib/Options.svelte";
     import CodeMirror from "$lib/CodeMirror.svelte";
 
     let {
@@ -23,49 +24,26 @@
     function edit() {
         Recipe.edit_operation(id, index, options);
     }
+
+    const fields = [
+        {key: 'number', label: 'Best models to find', help: "0 finds all of them (turn off the error below)", min: 0, testid: 'Optimize-models'},
+        {key: 'raises', label: 'Error if the number differs', help: "Otherwise the recipe goes on with the models found"},
+        {key: 'cost_predicate', label: 'Predicate for the cost', help: "Added to every model", testid: 'Optimize-cost-predicate'},
+        {key: 'decode_predicate', label: 'Decode predicate', help: "Its content is added to the program", placeholder: 'decode predicate', testid: 'Optimize-decode-predicate'},
+        {key: 'echo_encoded_content', label: 'Keep encoded content', help: "Leaves the encoded atom in the program"},
+        {key: 'input_as_constraints', label: 'Input as constraints', help: "Models must agree with the input"},
+    ];
 </script>
 
 <Operation {id} {operation} {options} {index} {default_extra_options} {add_to_recipe} {keybinding}>
-    <InputGroup>
-        <InputGroupText>Height</InputGroupText>
-        <Input type="number"
-               bind:value={options.height}
-               min="20"
-               step="20"
-               style="max-width: 5em;"
-               oninput={edit}
-        />
-        <InputGroupText>Decode</InputGroupText>
-        <Input type="text"
-               bind:value={options.decode_predicate}
-               oninput={edit}
-               data-testid="Optimize-decode-predicate"
-        />
-        <Button outline={!options.echo_encoded_content} onclick={() => { options.echo_encoded_content = !options.echo_encoded_content; edit(); }}>Echo</Button>
-        <Button outline={!options.input_as_constraints} onclick={() => { options.input_as_constraints = !options.input_as_constraints; edit(); }}>Use constraints</Button>
-    </InputGroup>
     <div style="height: {options.height}px; overflow-y: auto" data-testid="Optimize-rules">
-        <CodeMirror bind:value={options.rules}
+        <CodeMirror asp bind:value={options.rules}
                     placeholder="One or more ASP rules..."
                     lineWrapping={true}
                     onchange={edit}
         />
         <pre class="d-test">{options.rules}</pre>
     </div>
-    <InputGroup>
-        <InputGroupText>Costs</InputGroupText>
-        <Input type="text"
-               bind:value={options.cost_predicate}
-               oninput={edit}
-               data-testid="Optimize-cost-predicate"
-        />
-        <InputGroupText># of models</InputGroupText>
-        <Input type="number"
-               bind:value={options.number}
-               min="0"
-               oninput={edit}
-               data-testid="Optimize-models"
-        />
-        <Button outline={!options.raises} onclick={() => { options.raises = !options.raises; edit(); }}>Raise error</Button>
-    </InputGroup>
+    <HeightGrip bind:height={options.height} usual={default_extra_options.height.default} onedit={edit} />
+    <Options {id} bind:options defaults={default_extra_options} {fields} onedit={edit} />
 </Operation>

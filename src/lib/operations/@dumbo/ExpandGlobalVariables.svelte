@@ -97,7 +97,7 @@
                     </InputGroup>
                     <div style="height: {options.height}px; overflow-y: auto">
                         <AutoHideBadge color="warning">readonly</AutoHideBadge>
-                        <CodeMirror value={rule} readonly lineWrapping={true} />
+                        <CodeMirror asp value={rule} readonly lineWrapping={true} />
                     </div>
                 {/if}
             {/each}
