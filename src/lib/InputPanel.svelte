@@ -73,13 +73,13 @@
         <Popover block placement="left" title="Input panel">
             {#snippet value()}
                 <div>
-                    <p>Provide one or more models separated by {consts.SYMBOLS.MODELS_SEPARATOR}</p>
+                    <p>Provide one or more models separated by {consts.SYMBOLS.MODELS_SEPARATOR}, or a program to start with one of its models</p>
                     <p>Jump to this textarea with the keybinding <code>I</code></p>
                 </div>
             {/snippet}
             <div data-testid="InputPanel-textarea">
                 <CodeMirror asp={!ui.encode_input} label="Input" bind:this={editor} bind:value={input_value}
-                            placeholder={plain ? 'Input' : `One or more models separated by ${consts.SYMBOLS.MODELS_SEPARATOR}\n\nDON'T KNOW HOW TO USE ASP CHEF?!?\nHave a look at our tutorials and examples at\n    ${consts.DOMAIN}/s/`}
+                            placeholder={plain ? 'Input' : `One or more models separated by ${consts.SYMBOLS.MODELS_SEPARATOR}, or a program to start with one of its models`}
                             lineWrapping={true}
                 />
                 <pre class="d-test">{input_value}</pre>
