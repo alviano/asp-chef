@@ -16,6 +16,7 @@
     import {settings, ui} from "$lib/state.svelte";
     import {is_phone, show_part} from "$lib/phone.svelte";
     import {recipe} from "$lib/stores";
+    import {address_in_v1} from "$lib/core/versions";
     import {is_dark, toggle_dark} from "$lib/theme.svelte";
     import {Button, Icon, Menu} from "$lib/ui";
     import type {MenuEntry, MenuGroup} from "$lib/ui/Menu.svelte";
@@ -242,12 +243,19 @@
                 help: 'Cook a small recipe, step by step (in a new tab).'},
             {label: 'Examples and tutorials', icon: 'book', href: '/s'},
             {label: "What's new in version 2", icon: 'stars', onclick: () => { ui.whats_new = true; }},
+            // only in the site: elsewhere there is no other version
+            ...(import.meta.env.VITE_ALL_VERSIONS === 'true' ? [{label: 'Open in version 1', icon: 'clock-history', onclick: open_in_v1,
+                help: 'A copy of this recipe in the previous version, in a new tab. This one does not change.'}] : []),
             about_entry,
         ]},
         {entries: [
             {label: 'Remove all ingredients', icon: 'trash', danger: true, onclick: remove_all},
         ]},
     ]);
+
+    function open_in_v1() {
+        window.open(address_in_v1(new URL(Recipe.as_url()).hash.slice(1)), '_blank', 'noopener');
+    }
 
     const keydown_uuid = uuidv4();
     onMount(() => {
