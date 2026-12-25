@@ -9,6 +9,7 @@
     import {settings, ui} from "$lib/state.svelte";
     import RecipePanel from "$lib/RecipePanel.svelte";
     import Tour from "$lib/Tour.svelte";
+    import UpdatedNotice from "$lib/UpdatedNotice.svelte";
     import {replaceState} from "$app/navigation";
     import {page} from "$app/state";
     import {onDestroy, onMount, untrack} from "svelte";
@@ -33,6 +34,10 @@
         if (id !== update_url_counter) {
             return;     // the last change writes the link, with all of them
         }
+        write_url(recipe_input, encode_input, decode_output);
+    }
+
+    function write_url(recipe_input, encode_input, decode_output) {
         location.hash = Recipe.serialize(recipe_input, {
             encode_input,
             decode_output,
@@ -44,6 +49,13 @@
             show_ingredient_headers: ui.show_ingredient_headers,
             pause_baking: ui.pause_baking,
         });
+    }
+
+    /** For the new version of the app: the recipe is in the link, also with a change made just before. */
+    async function reload_app() {
+        await Utils.delay(consts.EDITOR_DELAY + 100);
+        write_url(ui.recipe_input, ui.encode_input, ui.decode_output);
+        location.reload();
     }
 
     let delayed_process_counter = 0;
@@ -295,5 +307,8 @@
     </Row>
     {#if ui.tour && settings.privacy_policy}
         <Tour onclose={() => { ui.tour = false; settings.tour = 'done'; }} />
+    {/if}
+    {#if settings.privacy_policy}
+        <UpdatedNotice reload={reload_app} />
     {/if}
 {/await}
