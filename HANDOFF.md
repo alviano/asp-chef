@@ -327,7 +327,11 @@ median of 5. Earlier measures used `vite preview`, which serves other HTML (see 
 - The stylesheets of TreeSpider and Tabulator come from the installed packages (they were on unpkg: `@latest`, and an
   older version than the bundled Tabulator). Still from a CDN, with a fixed version: MiniZinc (22 MB) and
   tsparticles-confetti. `src/lib/cdn.test.ts` refuses libraries of a CDN without a fixed version.
-- To update MiniZinc, change the version in `MiniZinc.logic.ts` and run `tests/test.MiniZinc.ts`.
+- To update MiniZinc, change the version in `MiniZinc.logic.ts` and in `EXTERNAL_SCRIPTS` (`sveltekit.options.js`), and run
+  `tests/test.MiniZinc.ts`.
+- The page can run only its own scripts and `EXTERNAL_SCRIPTS`, exact files (`script-src`): with `*`, the HTML of a recipe
+  could load a script in an `<iframe srcdoc>`, which has the origin of the app, and read the API keys and tokens. JavaScript
+  ingredients still import from any site: they run in workers of blobs or files, not in the page.
 
 ## CI (`ci/split-tests`)
 
