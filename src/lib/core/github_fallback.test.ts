@@ -81,7 +81,7 @@ describe('short links updated with a newer version of the app', () => {
         const net = network({ [FILE]: newer, [KEPT]: kept });
         expect(await expand(net)).toBe(kept);
         expect(net.urls()).toEqual([FILE, KEPT]);
-        expect(await expand(net, '#user/repo', '/v1')).toBe(kept);
+        expect(await expand(net, '#user/repo', `/v${RECIPE_FORMAT_VERSION}`)).toBe(kept);
         expect(await expand(net, '#abc;user/repo')).toBe(kept.replace('/#', '/open#abc;'));
     });
 
@@ -91,6 +91,13 @@ describe('short links updated with a newer version of the app', () => {
             expect(await expand(net)).toBe(url);
             expect(net.urls()).toEqual([FILE]);
         }
+    });
+
+    it('an address with a version (/v1/s/...) gives the recipe of that version', async () => {
+        const of_version_1 = 'https://api.github.com/repos/user/repo/contents/v1/a/x.url';
+        const old = link(1, 'old.');
+        expect(await expand(network({ [FILE]: link(2, 'new.'), [of_version_1]: old }), '#user/repo', '/v1')).toBe(old);
+        expect(await expand(network({ [FILE]: old }), '#user/repo', '/v1')).toBe(old);
     });
 
     it('without that file, or if it is not reachable, the link is the newer one', async () => {
@@ -127,7 +134,7 @@ describe('saving a short link', () => {
         for (const version of [undefined, 0, 1]) {
             const old = link(version, 'old.');
             const { files, writes, env } = repository({ 'a/x.url': old });
-            expect(await save_short_link(updated, 'a/x', 'user/repo', env)).toBe('v1/a/x.url');
+            expect(await save_short_link(updated, 'a/x', 'user/repo', env)).toEqual({ file: 'a/x.url', kept: 'v1/a/x.url' });
             expect(files).toEqual({ 'a/x.url': updated, 'v1/a/x.url': old });
             expect(writes).toEqual(['v1/a/x.url', 'a/x.url']);
         }
@@ -142,9 +149,36 @@ describe('saving a short link', () => {
     it('nothing to keep: a new link, the same version, a file that is not a link', async () => {
         for (const files of [{}, { 'x.url': link(2, 'old.') }, { 'x.url': 'not a link' }] as Record<string, string>[]) {
             const { writes, env } = repository(files);
-            expect(await save_short_link(updated, 'x', 'user/repo', env)).toBeUndefined();
+            expect(await save_short_link(updated, 'x', 'user/repo', env)).toEqual({ file: 'x.url' });
             expect(files).toEqual({ 'x.url': updated });
             expect(writes).toEqual(['x.url']);
+        }
+    });
+
+    it('a link of an older version does not replace a newer one: it is saved for its version', async () => {
+        for (const version of [0, 1]) {
+            const old = link(version, 'old.');
+            const { files, writes, env } = repository({ 'x.url': updated, 'v1/x.url': link(1, 'before.') });
+            expect(await save_short_link(old, 'x', 'user/repo', env)).toEqual({ file: 'v1/x.url', version: 1 });
+            expect(files).toEqual({ 'x.url': updated, 'v1/x.url': old });
+            expect(writes).toEqual(['v1/x.url']);
+        }
+    });
+
+    it('version 0 and 1 have the same app: nothing to keep', async () => {
+        const { files, env } = repository({ 'x.url': link(0, 'old.') });
+        await save_short_link(link(1, 'new.'), 'x', 'user/repo', env);
+        expect(files).toEqual({ 'x.url': link(1, 'new.') });
+    });
+
+    it('the folders of the versions are reserved', async () => {
+        const { writes, env } = repository({});
+        for (const path of ['v1/x', 'v2/a/x', '/v10/x']) {
+            await expect(save_short_link(updated, path, 'user/repo', env)).rejects.toThrow('reserved');
+        }
+        expect(writes).toEqual([]);
+        for (const path of ['v1', 'v1x/x', 'video/x', 'a/v1/x']) {
+            expect((await save_short_link(updated, path, 'user/repo', env)).file).toBe(`${path}.url`);
         }
     });
 

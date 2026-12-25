@@ -110,8 +110,12 @@
         Utils.confirm({
             message: "The recipe contains no sensitive information and I want to create a short URL for it?",
             onconfirm: async () => {
-                options.url = await Recipe.shorten_link(options.url);
-                edit();
+                try {
+                    options.url = await Recipe.shorten_link(options.url);
+                    edit();
+                } catch (error) {
+                    Utils.snackbar(String(error), {color: 'error'});
+                }
             },
         });
     }

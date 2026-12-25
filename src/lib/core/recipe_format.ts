@@ -203,10 +203,11 @@ function version_of_link(link: string): number | undefined {
  */
 export async function expand_short_link(recipe_url: string, env: ShortLinkEnvironment, domain = consts.DOMAIN): Promise<string> {
     const the_recipe_url = new URL(recipe_url);
-    const short_path = /^(?:\/v\d+)?\/s\/(.*)$/.exec(the_recipe_url.pathname)?.[1];     // also /v1/s/<path>
+    const [, version_asked, short_path] = /^(?:\/v([1-9]\d*))?\/s\/(.*)$/.exec(the_recipe_url.pathname) ?? [];
     if (short_path === undefined) {
         return recipe_url;
     }
+    const version = Math.min(Number(version_asked ?? RECIPE_FORMAT_VERSION), RECIPE_FORMAT_VERSION);    // /v1/s/<path>: 1
     const path = decodeURIComponent(short_path).replace(/\+/g, ' ');
 
     let input = null;
@@ -238,11 +239,11 @@ export async function expand_short_link(recipe_url: string, env: ShortLinkEnviro
                 [403, 429].includes(response.status) ? "\nToo many requests from your network: try again in one hour, or set a GitHub token" : ""));
     }
     let expanded_url = new URL(await file_text(response));
-    if ((version_of_link(expanded_url.href) ?? 0) > RECIPE_FORMAT_VERSION) {
+    if ((version_of_link(expanded_url.href) ?? 0) > version) {
         // the link was updated with a newer version of the app: its author may have kept the one for this version. It is
         // asked only now: most links have no other file, and GitHub limits the requests
         try {
-            const kept = await fetch_github(env, `${folder}/v${RECIPE_FORMAT_VERSION}/${path}.url`, {headers});
+            const kept = await fetch_github(env, `${folder}/v${version}/${path}.url`, {headers});
             if (kept.status === 200) {
                 expanded_url = new URL(await file_text(kept));
             }
@@ -260,9 +261,13 @@ export async function expand_short_link(recipe_url: string, env: ShortLinkEnviro
 /**
  * Write `link` in the file `<path>.url` of a repository, so that `/s/<path>` opens it. If it replaces the link of an older
  * version, that one is kept for the app of its version (`v1/<path>.url`, see `expand_short_link`): written before, so that
- * nothing is lost if GitHub refuses. Returns the file with the kept link, if any.
+ * nothing is lost if GitHub refuses. A link does not replace the one of a newer version: it is saved for the app of its
+ * version. Returns the file where it is, and the one with the link kept, if any.
  */
-export async function save_short_link(link: string, path: string, user_repo: string, env: ShortLinkEnvironment): Promise<string | undefined> {
+export async function save_short_link(link: string, path: string, user_repo: string, env: ShortLinkEnvironment): Promise<{file: string, version?: number, kept?: string}> {
+    if (/^\/*v\d+\//.test(path)) {
+        throw new Error(`The folder ${path.replace(/^\/*/, '').split('/')[0]} is reserved to the links of that version, which ASP Chef writes by itself: use another path`);
+    }
     const headers = { Authorization: `Bearer ${env.github_api_token}` };
     const address = (file: string) => `${consts.GITHUB_API_DOMAIN}/repos/${user_repo}/contents/${file}`;
     const read = async (file: string): Promise<{sha?: string, content?: string}> => {
@@ -288,14 +293,22 @@ export async function save_short_link(link: string, path: string, user_repo: str
     const file = `${path}.url`;
     const {sha, content} = await read(file);
     const old_link = content ? Base64.decode(content) : '';
-    const old_version = version_of_link(old_link);
-    let kept: string | undefined;
-    if (old_version !== undefined && old_version < (version_of_link(link) ?? 0)) {
-        kept = `v${Math.max(old_version, 1)}/${file}`;      // version 0 opens with the app of version 1
-        await write(kept, old_link, `short link: version ${Math.max(old_version, 1)} kept`, (await read(kept)).sha);
+    const app_of = (version: number) => Math.max(version, 1);       // version 0 opens with the app of version 1
+    const old_version = version_of_link(old_link), new_version = version_of_link(link);
+    if (old_version === undefined || new_version === undefined || app_of(old_version) === app_of(new_version)) {
+        await write(file, link, 'short link', sha);
+        return {file};
     }
+    const version = app_of(Math.min(old_version, new_version));
+    const file_of_version = `v${version}/${file}`;
+    const {sha: sha_of_version} = await read(file_of_version);
+    if (new_version < old_version) {
+        await write(file_of_version, link, `short link for version ${version}`, sha_of_version);
+        return {file: file_of_version, version};
+    }
+    await write(file_of_version, old_link, `short link: version ${version} kept`, sha_of_version);
     await write(file, link, 'short link', sha);
-    return kept;
+    return {file, kept: file_of_version};
 }
 
 /** The recipe of a link of ASP Chef (also a short link: fetched from GitHub). */

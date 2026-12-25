@@ -615,17 +615,19 @@ export class Recipe {
         const username = settings.github_username || consts.SHORT_LINKS_DEFAULT_USERNAME;
         const repository = settings.github_repository || consts.SHORT_LINKS_DEFAULT_REPOSITORY;
         const path = settings.github_path || uuidv4();
-        const kept = await save_short_link(recipe_url, path, `${username}/${repository}`, {
+        const {file, version, kept} = await save_short_link(recipe_url, path, `${username}/${repository}`, {
             fetch: (url, init) => fetch(url, init),
             github_api_token: settings.github_api_token,
         });
         if (kept) {
             Utils.snackbar(`The link had a recipe of an older version: it is kept in ${kept}`);
+        } else if (version) {
+            Utils.snackbar(`The link has a recipe of a newer version, which does not change: yours is in ${file}`);
         }
         Utils.forget_downloads();   // a Recipe ingredient may use the link
 
         const hash = username === consts.SHORT_LINKS_DEFAULT_USERNAME && repository === consts.SHORT_LINKS_DEFAULT_REPOSITORY ? "" : `#${username}/${repository}`;
-        return `${consts.DOMAIN}/s/${path}${hash}`;
+        return `${consts.DOMAIN}${version ? `/v${version}` : ''}/s/${path}${hash}`;
     }
 
         static ingredients_to_json_string(start: number, how_many = 0) {
