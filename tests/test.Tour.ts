@@ -127,4 +127,41 @@ test.describe("Tour", () => {
         await expect(page.getByTestId('OperationsPanel-list')).toBeVisible({ timeout: 15000 });
         await expect(page.getByTestId('NewVersion')).toHaveCount(0);
     });
+
+    test("an empty recipe tells how to start, after the first visit", async ({ page }) => {
+        await page.addInitScript(() => {
+            localStorage.setItem('privacy-policy', 'accepted');
+            localStorage.setItem('tour', 'done');
+            localStorage.setItem('news', '2');
+        });
+        await page.goto('/');
+        const empty = page.getByTestId('EmptyRecipe');
+        await expect(empty).toBeVisible({ timeout: 15000 });
+        await expect(empty.getByRole('link', { name: 'Tutorials and examples' })).toHaveAttribute('href', '/s');
+        await expect(page.getByTestId('InputPanel')).toContainText('or a program to start with one of its models');
+
+        await page.getByTestId('InputPanel').locator('.cm-content').fill('{a}. :- not a.');
+        await expect(page.getByTestId('OutputPanel').locator('.atoms')).toHaveText(/^a\.\s*$/, { timeout: 15000 });
+        await expect(empty.getByRole('link', { name: 'Take the tour' })).toHaveAttribute('href', /\?tour$/);     // not here: it changes the input
+
+        const without = page.url();
+        await page.getByTestId('OperationsPanel-list').getByRole('button', { name: 'Nop', exact: true }).click();
+        await expect(empty).toHaveCount(0);
+        await expect.poll(() => page.url()).not.toBe(without);      // the recipe is in the address
+        await page.reload();
+        await expect(page.getByTestId('Operation')).toHaveCount(1, { timeout: 15000 });
+        await expect(empty).toHaveCount(0);
+    });
+
+    test("the tour starts from the empty recipe", async ({ page }) => {
+        await page.addInitScript(() => {
+            localStorage.setItem('privacy-policy', 'accepted');
+            localStorage.setItem('tour', 'done');
+            localStorage.setItem('news', '2');
+        });
+        await page.goto('/');
+        await page.getByTestId('EmptyRecipe').getByRole('button', { name: 'Take the tour' }).click();
+        await expect(page.getByTestId('EmptyRecipe')).toHaveCount(0);
+        await expect(page.getByTestId('Tour')).toBeVisible();
+    });
 });

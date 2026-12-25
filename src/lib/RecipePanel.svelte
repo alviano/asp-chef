@@ -15,6 +15,7 @@
     import Nop from "$lib/operations/Nop.svelte";
     import LazyOperation from "$lib/LazyOperation.svelte";
     import {onDestroy, onMount} from "svelte";
+    import EmptyRecipe from "$lib/EmptyRecipe.svelte";
     import NewVersion from "$lib/NewVersion.svelte";
     import Welcome from "$lib/Welcome.svelte";
     import Javascript from "$lib/operations/Javascript.svelte";
@@ -108,6 +109,8 @@
             <Welcome />
         {:else if items.length === 0 && ui.recipe_input === '' && !settings.news && settings.privacy_policy && !ui.tour}
             <NewVersion />
+        {:else if items.length === 0 && settled && !ui.readonly_ingredients && settings.privacy_policy && !ui.tour}
+            <EmptyRecipe />
         {/if}
         {#if input && ui.input_after === undefined}<div class="recipe-io">{@render input()}</div>{/if}
         {#if drop_line(0)}<div class="drop-line"></div>{/if}
