@@ -83,4 +83,27 @@ test.describe('Places of errors', () => {
         await expect(ingredient).toContainText('attempt to perform arithmetic on a nil value');
         await expect(ingredient.locator('.error-mark')).toHaveText('return nil + 1');
     });
+
+    test('a warning is one line, that opens, until the rules change', async ({ page }) => {
+        await open(page, 'n(1).', [['Search Models', { ...SEARCH, rules: 'a.\nb(@f(1)).' }]]);
+        const ingredient = page.getByTestId('Operation').first();
+        const warning = ingredient.getByTestId('ClingoWarnings');
+        await expect(warning.locator('summary')).toHaveText('Warning: function not found `@f/1`', { timeout: 15000 });
+        await expect(ingredient.getByRole('heading', { name: 'Errors' })).toHaveCount(0);
+        await expect(ingredient.locator('.error-line')).toHaveCount(0);
+        await warning.locator('summary').click();
+        await warning.getByRole('button', { name: 'Go to line 2' }).click();
+        await expect.poll(() => selected(page)).toBe('@f(1)');
+        await page.keyboard.type('1');
+        await expect(warning).toHaveCount(0, { timeout: 15000 });
+        await expect(page.getByTestId('OutputPanel')).toContainText('b(1)');
+    });
+
+    test('a warning of a query that is expanded in what is shown', async ({ page }) => {
+        await open(page, 'n(1).', [
+            ['Encode', { ...OPTIONS, predicate: '__base64__', language: '', content: 'Hello {{ #show X + c : n(X). }}' }],
+            ['Markdown', { ...OPTIONS, predicate: '__base64__' }],
+        ]);
+        await expect(page.getByTestId('Operation').nth(1).getByTestId('ClingoWarnings')).toContainText('operation undefined: X+c', { timeout: 15000 });
+    });
 });

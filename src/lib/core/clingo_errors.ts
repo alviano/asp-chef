@@ -35,6 +35,23 @@ export class ClingoFailure extends Error {
     }
 }
 
+/**
+ * What clingo says of a program that it could run, e.g. `b(@f(1)).` without a function `f`. Not the predicates that are
+ * in no rule head: they are common in recipes, where atoms may come from above or not.
+ */
+export function warnings_of(messages: string[], program: string): ClingoFailure[] {
+    const res: string[] = [];
+    for (const text of messages.join('\n').split('\n')) {
+        if (POSITION.test(text)) {
+            res.push(text);
+        } else if (res.length > 0 && text.trim() !== '') {
+            res[res.length - 1] += ` ${text.trim()}`;      // e.g., the term, after "operation undefined:"
+        }
+    }
+    return [...new Set(res)].filter(text => /: info: /.test(text) && !/: info: undefined predicate /.test(text))
+        .map(text => new ClingoFailure(text, program));
+}
+
 /** The options of the ingredients with some text (from the closest to `index`, going up), and the input. */
 export function sources_of(recipe: {operation: string, options: Record<string, unknown>}[], index: number, input = ''): Source[] {
     const res: Source[] = [];
@@ -116,6 +133,9 @@ function hint(problem: string, lines: string[], line: number, column: number, wh
     const text = lines[line - 1] ?? '';
     const before = text.slice(0, offset(text, column));
     const next = text.slice(offset(text, column));
+    if (/function not found/.test(problem)) {
+        return 'functions are defined in `#script (lua)`, here or in an ingredient above, such as Lua @-terms.';
+    }
     if (!/expected one of|syntax error, unexpected/.test(problem)) {
         return /unsafe variables/.test(problem) ? 'each variable of a rule has to be in an atom of its body that is not negated.' :
             /file not found/.test(problem) ? 'there are no files here: write the rules in an ingredient, or in an Encode.' : undefined;
@@ -168,6 +188,7 @@ export function explain(message: string, program: string, sources: Source[] = []
     const lines = lines_of(program);
     const places: ErrorPlace[] = [];
     let positions = 0;
+    const only_info = !lines_of(message).some(text => !/^(info|note)/.test(POSITION.exec(text)?.[5] ?? 'info'));
 
     function locate(line: number, column: number, end_column: number, important: boolean) {
         positions++;
@@ -206,7 +227,7 @@ export function explain(message: string, program: string, sources: Source[] = []
         // more than one line: the first one
         const end = end_line > line ? [...content].length + 1 : Math.max(end_column, column + 1);
         const found = content.slice(offset(content, column), offset(content, end));
-        const where = locate(line, column, end, !/^(info|note)/.test(problem));
+        const where = locate(line, column, end, only_info || !/^(info|note)/.test(problem));
         const advice = hint(problem, lines, line, column, (above) => {
             const place = find_place(program, above, 1, 2, sources);
             if (place) {

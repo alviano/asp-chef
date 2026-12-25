@@ -163,6 +163,8 @@ export interface RunReport {
     output: Model[];
     /** Errors reported by ingredients (they do not stop the recipe, as in the browser). */
     errors: string[];
+    /** Warnings of clingo (e.g., a function that is not defined). */
+    warnings: string[];
     /** Notifications of ingredients (snackbar messages in the browser). */
     notifications: string[];
 }
@@ -194,6 +196,7 @@ export async function run_recipe_in_node(data: RecipeData, options: NodeRunnerOp
         options.clingo_run(program, number, [...extra, ...Array.from(clingo_options, ([key, value]) => `${key}${value}`)],
             config.clingo_timeout);
     const clingo = new ClingoCalls(run);
+    const warnings = new Set<string>();
     const remote_uuid = uuidv4();
     const config = {
         clingo_timeout: options.clingo_timeout ?? 5,
@@ -210,7 +213,10 @@ export async function run_recipe_in_node(data: RecipeData, options: NodeRunnerOp
     };
     const notify = (message: string) => { notifications.push(message); };
 
-    const context = (index: number, ingredient: Ingredient): OperationContext => ({
+    const context = (index: number, ingredient: Ingredient): OperationContext => {
+        const clingo = new ClingoCalls(run, found => found.forEach(warning => warnings.add(`#${index + 1}. ${ingredient.operation}: ` +
+            explained(warning, () => sources_of(data.recipe.with(index, ingredient), index, data.input)).message)));
+        return {
             index,
             id: ingredient.id,
             show: async () => undefined,
@@ -256,9 +262,10 @@ export async function run_recipe_in_node(data: RecipeData, options: NodeRunnerOp
                 apply: (_index, nested, models) => apply(index, nested, models),
                 hooks: { computed: (_index, _ingredient, output) => progress?.(output) },
             }, () => index),
-        });
+        };
+    };
     const apply = logic_apply(options.operations, context);
     const output = await run_recipe(data.recipe, data.input, data.encode_input, { clingo, apply });
-    return { output, errors, notifications };
+    return { output, errors, warnings: [...warnings], notifications };
 }
 

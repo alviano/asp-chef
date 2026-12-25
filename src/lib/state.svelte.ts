@@ -1,6 +1,7 @@
 // Application state shared by components and modules, as runes.
 // The recipe itself is in the `recipe` store of `$lib/stores`: it is replaced as a whole, and must not be proxied
 // (its options are sent to web workers).
+import type {ClingoFailure} from "$lib/core/clingo_errors";
 import type {PageColors, Place} from "$lib/view";
 import {browser} from '$app/env';
 import {consts} from '$lib/consts';
@@ -31,6 +32,8 @@ export const ui = $state({
     processing_index: 1,
     // error messages of the ingredients, by index
     errors_at_index: [] as string[],
+    // of clingo, for each ingredient: the recipe goes on
+    warnings_at_index: [] as ClingoFailure[][],
     // of the input, that stopped the recipe
     input_error: undefined as unknown,
     // number of models in the output of the ingredients, by index; a new object for each new output

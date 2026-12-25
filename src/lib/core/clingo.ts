@@ -1,6 +1,6 @@
 // Calls to clingo used by the operations, on top of a function that runs clingo (in a web worker, on a remote
 // server, or in Node). Moved from utils.ts: the code is unchanged.
-import { ClingoFailure } from '$lib/core/clingo_errors';
+import { ClingoFailure, warnings_of } from '$lib/core/clingo_errors';
 import { lua_lib } from '$lib/core/helpers';
 import type { Clingo } from '$lib/core/operation';
 
@@ -21,8 +21,16 @@ function only_models(result: ClingoOutput): ClingoOutput {
 export class ClingoCalls implements Clingo {
     private run: ClingoRun;
 
-    constructor(run: ClingoRun) {
-        this.run = async (...args) => only_models(await run(...args));
+    /** `warn` is given the warnings of each run, if there are any. */
+    constructor(run: ClingoRun, warn?: (warnings: ClingoFailure[]) => void) {
+        this.run = async (program, ...args) => {
+            const result = only_models(await run(program, ...args));
+            const warnings = warn && result.Result !== 'ERROR' ? warnings_of(result.Warnings ?? [], program) : [];
+            if (warnings.length > 0) {
+                warn(warnings);
+            }
+            return result;
+        };
     }
 
     async search_model(program: string) {

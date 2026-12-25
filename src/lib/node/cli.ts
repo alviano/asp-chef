@@ -25,7 +25,7 @@ Options:
   -m, --more-memory      let clingo use up to 16 GB of memory instead of 4 (a bit slower; it needs Node 24 or later)
   --allow-javascript     run the code of JavaScript operations: it runs with your rights (files, network...),
                          not confined as in the browser; allow it only for recipes you trust
-  -v, --verbose          report the operations that cannot run in Node
+  -v, --verbose          report the operations that cannot run in Node, and the warnings of clingo
   -h, --help             print this help
   --version              print the version
 
@@ -114,6 +114,9 @@ async function main(): Promise<number> {
     });
     for (const notification of report.notifications) {
         console.error(notification);
+    }
+    for (const warning of values.verbose ? report.warnings : []) {
+        console.error(warning);
     }
     for (const error of report.errors) {
         console.error(error);
