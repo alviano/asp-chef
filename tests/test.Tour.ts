@@ -100,17 +100,25 @@ test.describe("Tour", () => {
         await expect(page.getByTestId('Tour')).toBeHidden();
     });
 
-    test("version 2 is offered to who comes back, until they answer", async ({ page }) => {
+    test("version 2 is offered while the recipe is empty", async ({ page, context }) => {
+        await context.route('**/v2/**', route => route.fulfill({ contentType: 'text/html', body: 'version 2' }));
         await open(page);
+        const offer = page.getByTestId('TryNewVersion');
+        await expect(offer).toHaveCount(0);     // after the privacy policy
         await accept_privacy_policy(page);
+        await expect(page.getByTestId('Welcome')).toBeVisible();
+        await expect(offer).toBeVisible();
         await page.getByRole('button', { name: 'No, thanks' }).click();
-        await expect(page.getByTestId('TryNewVersion')).toHaveCount(0);     // one offer is enough for the first visit
         await page.reload();
-        await page.getByTestId('TryNewVersion').getByRole('button', { name: 'Not now' }).click();
-        await expect(page.getByTestId('TryNewVersion')).toHaveCount(0);
-        await page.reload();
-        await expect(page.getByTestId('OperationsPanel-list')).toBeVisible({ timeout: 15000 });
-        await expect(page.getByTestId('TryNewVersion')).toHaveCount(0);
+        await expect(offer).toBeVisible({ timeout: 15000 });
+
+        const opened = context.waitForEvent('page');
+        await offer.getByRole('button', { name: 'Try version 2' }).click();
+        expect(new URL((await opened).url()).pathname).toBe('/v2/');
+
+        await page.getByTestId('OperationsPanel-list').getByRole('button', { name: 'Nop', exact: true }).click();
+        await expect(offer).toHaveCount(0);
+        await expect(page.getByTestId('RecipePanel-new-version')).toBeVisible();
     });
 
     test("a copy of the recipe opens in version 2", async ({ page, context }) => {

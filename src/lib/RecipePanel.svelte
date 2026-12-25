@@ -41,8 +41,6 @@
         Utils.snackbar("Recipe reloaded!", { position: "top-left", color: "success" });
     }
 
-    const first_visit = !settings.tour;
-
     function open_in_new_version() {
         window.open(link_in_new_version(consts.NEW_VERSION, new URL(Recipe.as_url()).hash.slice(1)), '_blank', 'noopener');
     }
@@ -380,7 +378,7 @@
                                 <p>This recipe and its link do not change.</p>
                             </div>
                         {/snippet}
-                        <Button size="sm" onclick={open_in_new_version} data-testid="RecipePanel-new-version"><Icon name="stars" /> Try v2</Button>
+                        <Button size="sm" color="primary" onclick={open_in_new_version} data-testid="RecipePanel-new-version"><Icon name="stars" /> Try v2</Button>
                     </Popover>
                 </ButtonGroup>
             </span>
@@ -389,8 +387,9 @@
     <CardBody class="p-0" style="background-color: lightgray;">
         {#if items.length === 0 && ui.recipe_input === '' && !settings.tour && settings.privacy_policy && !ui.tour}
             <Welcome />
-        {:else if items.length === 0 && ui.recipe_input === '' && !first_visit && !settings.new_version && settings.privacy_policy && !ui.tour}
-            <TryNewVersion />
+        {/if}
+        {#if items.length === 0 && settings.privacy_policy && !ui.tour}
+            <TryNewVersion onopen={open_in_new_version} />
         {/if}
         <section style="padding-bottom: 20em;" {@attach fromAction(dndzone, () => ({items, dragDisabled, flipDurationMs}))} onconsider={handleDndConsider} onfinalize={handleDndFinalize}>
             {#each items as item, index (item.id)}
