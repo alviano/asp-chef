@@ -1,10 +1,12 @@
 import {expect, test} from '@playwright/test';
-import {choose_in_menu, TestRecipe} from "./utils.js";
+import {choose_in_menu, TestRecipe, with_d_test_elements} from "./utils.js";
 
 // Settings are in $lib/state.svelte.ts, saved in the local storage by an effect.
 test.describe("Settings", () => {
+    let recipe: TestRecipe;
+
     test.beforeEach(async ({ page }) => {
-        await TestRecipe.create(page);
+        recipe = await TestRecipe.create(page);
     });
 
     const stored = (page, key) => page.evaluate(key => localStorage.getItem(key), key);
@@ -32,6 +34,24 @@ test.describe("Settings", () => {
         expect(await stored(page, 'clingo-remote-on')).toBe('false');
         await choose_in_menu(page, 'Remote clingo');
         await expect.poll(() => stored(page, 'clingo-remote-on')).toBe('true');
+    });
+
+    test("clingo can have more than 4 GB of memory (64-bit addresses), and back", async ({ page }) => {
+        const expect_output = (text: string) => with_d_test_elements(page.getByTestId('OutputPanel-textarea'),
+            location => expect(location.locator('.d-test')).toHaveText(text, { timeout: 15000 }));
+        const workers: string[] = [];
+        page.on('worker', worker => workers.push(worker.url()));
+        await recipe.input('a.');
+        await recipe.search_models('b :- a.');
+        await expect_output('a. b.');
+        for (const [on, program, output] of [['true', 'e :- a.', 'a. e.'], ['false', 'f :- a.', 'a. f.']]) {
+            workers.length = 0;
+            await choose_in_menu(page, 'More memory for clingo');
+            await expect.poll(() => stored(page, 'clingo-64')).toBe(on);
+            await page.getByTestId('SearchModels-rules').getByRole('textbox').fill(program);
+            await expect_output(output);
+            expect(workers.some(url => /clingo64/.test(url))).toBe(on === 'true');
+        }
     });
 
     test("the baking delay is a slider, and its value is saved", async ({ page }) => {
