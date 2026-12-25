@@ -86,6 +86,8 @@
             <p>
                 For a short link, the recipe is saved on GitHub (according to the options): a GitHub API token with write
                 permission is required (use an ad-hoc repository). <strong>Don't include sensitive data.</strong>
+                If the path has a recipe of version 1, that one is kept in the folder <code>v1</code>, where recipes of
+                version 1 find it.
             </p>
         </details>
     </ModalBody>

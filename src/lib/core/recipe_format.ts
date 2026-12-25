@@ -184,13 +184,15 @@ async function file_text(response: Response): Promise<string> {
     return content_type.startsWith("application/json") ? Base64.decode((await response.json()).content) : response.text();
 }
 
-/** Whether the recipe in a link (what follows `#`) was made with a newer version of the format. */
-function is_too_new(hash: string): boolean {
+/** The version of the recipe in a link (0 before versions were introduced), undefined if the link is broken. */
+function version_of_link(link: string): number | undefined {
     try {
-        const recipe = decodeURI(hash).replace(/^#/, '').split(';').pop()!.replace(/!$/, '');
-        return Number((uncompress(recipe) as JSONObject | null)?.version ?? 0) > RECIPE_FORMAT_VERSION;
+        const recipe = decodeURI(new URL(link).hash).replace(/^#/, '').split(';').pop()!.replace(/!$/, '');
+        const json = uncompress(recipe) as JSONObject | null;
+        const version = Number(json?.version ?? 0);
+        return json && Number.isInteger(version) ? version : undefined;
     } catch {
-        return false;       // a broken link: reported when it is opened
+        return undefined;       // reported when it is opened
     }
 }
 
@@ -236,7 +238,7 @@ export async function expand_short_link(recipe_url: string, env: ShortLinkEnviro
                 [403, 429].includes(response.status) ? "\nToo many requests from your network: try again in one hour, or set a GitHub token" : ""));
     }
     let expanded_url = new URL(await file_text(response));
-    if (is_too_new(expanded_url.hash)) {
+    if ((version_of_link(expanded_url.href) ?? 0) > RECIPE_FORMAT_VERSION) {
         // the link was updated with a newer version of the app: its author may have kept the one for this version. It is
         // asked only now: most links have no other file, and GitHub limits the requests
         try {
@@ -253,6 +255,47 @@ export async function expand_short_link(recipe_url: string, env: ShortLinkEnviro
     } else {
         return `${domain}/${expanded_url.hash}`;
     }
+}
+
+/**
+ * Write `link` in the file `<path>.url` of a repository, so that `/s/<path>` opens it. If it replaces the link of an older
+ * version, that one is kept for the app of its version (`v1/<path>.url`, see `expand_short_link`): written before, so that
+ * nothing is lost if GitHub refuses. Returns the file with the kept link, if any.
+ */
+export async function save_short_link(link: string, path: string, user_repo: string, env: ShortLinkEnvironment): Promise<string | undefined> {
+    const headers = { Authorization: `Bearer ${env.github_api_token}` };
+    const address = (file: string) => `${consts.GITHUB_API_DOMAIN}/repos/${user_repo}/contents/${file}`;
+    const read = async (file: string): Promise<{sha?: string, content?: string}> => {
+        const response = await env.fetch(address(file), {headers, cache: 'no-store'});
+        return response.status === 200 ? response.json() : {};      // a new file; other problems are found when writing
+    };
+    const write = async (file: string, text: string, message: string, sha?: string) => {
+        const response = await env.fetch(address(file), {
+            method: 'PUT',
+            headers,
+            body: JSON.stringify({
+                message,
+                committer: {name: 'ASP Chef', email: 'asp-chef@example.com'},
+                content: Base64.encode(text),
+                sha,
+            }),
+        });
+        if (response.status !== 200 && response.status !== 201) {
+            throw new Error('Failed to write on GitHub');
+        }
+    };
+
+    const file = `${path}.url`;
+    const {sha, content} = await read(file);
+    const old_link = content ? Base64.decode(content) : '';
+    const old_version = version_of_link(old_link);
+    let kept: string | undefined;
+    if (old_version !== undefined && old_version < (version_of_link(link) ?? 0)) {
+        kept = `v${Math.max(old_version, 1)}/${file}`;      // version 0 opens with the app of version 1
+        await write(kept, old_link, `short link: version ${Math.max(old_version, 1)} kept`, (await read(kept)).sha);
+    }
+    await write(file, link, 'short link', sha);
+    return kept;
 }
 
 /** The recipe of a link of ASP Chef (also a short link: fetched from GitHub). */

@@ -57,3 +57,34 @@ test("A short link updated with a newer version opens the one kept for this vers
     await expect(page.getByTestId('InputPanel-textarea')).toContainText('kept.', { timeout: 15000 });
     expect(files).toEqual(['x.url', 'v2/x.url']);
 });
+
+test("Saving a short link over one of version 1 keeps the old one", async ({ page }) => {
+    const text = (link: string) => Buffer.from(link).toString('base64');
+    const old = `https://asp-chef.alviano.net/#${compress({ version: 1, input: ['old.'], recipe: [] })}%21`;
+    const written: Record<string, string> = {};
+    await page.route('https://api.github.com/**', async route => {
+        const request = route.request();
+        const file = new URL(request.url()).pathname.split('/contents/')[1];
+        const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
+        if (request.method() === 'PUT') {
+            written[file] = Buffer.from(request.postDataJSON().content, 'base64').toString();
+            await route.fulfill({ status: 201, json: {}, headers });
+        } else if (request.method() === 'GET' && file === 'lesson.url') {
+            await route.fulfill({ json: { sha: '1', content: text(old) }, headers });
+        } else {
+            await route.fulfill({ status: request.method() === 'GET' ? 404 : 204, body: '', headers });
+        }
+    });
+    await page.addInitScript(() => {
+        localStorage.setItem('github-api-token', 'secret');
+        localStorage.setItem('github-slug', 'lesson');
+    });
+    await page.goto(`/#${compress({ version: 2, input: ['new.'], recipe: [] })}%21`);
+    await page.getByRole('button', { name: 'Share the recipe' }).click();
+    await page.getByTestId('Share-short').click();
+    await page.locator('dialog[open]').getByRole('button', { name: /confirm|ok|yes/i }).click();
+    await expect(page.getByText('it is kept in v1/lesson.url')).toBeVisible();
+    expect(Object.keys(written)).toEqual(['v1/lesson.url', 'lesson.url']);
+    expect(written['v1/lesson.url']).toBe(old);
+    expect(written['lesson.url']).not.toBe(old);
+});

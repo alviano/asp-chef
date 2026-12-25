@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Base64 } from 'js-base64';
 import { fetch_github, fetch_github_content } from './helpers';
-import { compress, expand_short_link, RECIPE_FORMAT_VERSION } from './recipe_format';
+import { compress, expand_short_link, RECIPE_FORMAT_VERSION, save_short_link } from './recipe_format';
 
 const API = 'https://api.github.com/repos/user/repo/contents/a/file.txt';
 const RAW = 'https://raw.githubusercontent.com/user/repo/HEAD/a/file.txt';
@@ -96,5 +96,62 @@ describe('short links updated with a newer version of the app', () => {
     it('without that file, or if it is not reachable, the link is the newer one', async () => {
         expect(await expand(network({ [FILE]: newer, [KEPT]: 404 }))).toBe(newer);
         expect(await expand(network({ [FILE]: newer }))).toBe(newer);
+    });
+});
+
+describe('saving a short link', () => {
+    const link = (version: number | undefined, input: string) => `https://asp-chef.alviano.net/#${compress({ version, input, recipe: [] })}%21`;
+    const updated = link(2, 'updated.');
+
+    /** A repository with these files: it refuses to write a file without its current sha, as GitHub does. */
+    function repository(files: Record<string, string>, read_only: string[] = []) {
+        const writes: string[] = [];
+        const fetch = async (url: string, init?: RequestInit) => {
+            const file = url.replace('https://api.github.com/repos/user/repo/contents/', '');
+            const sha = file in files ? `sha of ${files[file]}` : undefined;
+            if (init?.method !== 'PUT') {
+                return sha ? Response.json({ sha, content: Base64.encode(files[file]).replace(/(.{60})/g, '$1\n') }) : new Response('{}', { status: 404 });
+            }
+            const body = JSON.parse(String(init.body));
+            if (read_only.includes(file) || body.sha !== sha) {
+                return new Response('{}', { status: 409 });
+            }
+            files[file] = Base64.decode(body.content);
+            writes.push(file);
+            return new Response('{}', { status: sha ? 200 : 201 });
+        };
+        return { files, writes, env: { fetch: fetch as typeof globalThis.fetch, github_api_token: 'secret' } };
+    }
+
+    it('the link of an older version is kept, before it is replaced', async () => {
+        for (const version of [undefined, 0, 1]) {
+            const old = link(version, 'old.');
+            const { files, writes, env } = repository({ 'a/x.url': old });
+            expect(await save_short_link(updated, 'a/x', 'user/repo', env)).toBe('v1/a/x.url');
+            expect(files).toEqual({ 'a/x.url': updated, 'v1/a/x.url': old });
+            expect(writes).toEqual(['v1/a/x.url', 'a/x.url']);
+        }
+    });
+
+    it('it takes the place of one kept before', async () => {
+        const { files, env } = repository({ 'x.url': link(1, 'second.'), 'v1/x.url': link(1, 'first.') });
+        await save_short_link(updated, 'x', 'user/repo', env);
+        expect(files).toEqual({ 'x.url': updated, 'v1/x.url': link(1, 'second.') });
+    });
+
+    it('nothing to keep: a new link, the same version, a file that is not a link', async () => {
+        for (const files of [{}, { 'x.url': link(2, 'old.') }, { 'x.url': 'not a link' }] as Record<string, string>[]) {
+            const { writes, env } = repository(files);
+            expect(await save_short_link(updated, 'x', 'user/repo', env)).toBeUndefined();
+            expect(files).toEqual({ 'x.url': updated });
+            expect(writes).toEqual(['x.url']);
+        }
+    });
+
+    it('if the old link cannot be kept, it is not replaced', async () => {
+        const old = link(1, 'old.');
+        const { files, env } = repository({ 'x.url': old }, ['v1/x.url']);
+        await expect(save_short_link(updated, 'x', 'user/repo', env)).rejects.toThrow('Failed to write on GitHub');
+        expect(files).toEqual({ 'x.url': old });
     });
 });
