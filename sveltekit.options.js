@@ -19,6 +19,14 @@ function version_name() {
     }
 }
 
+// The only scripts of other sites that the page can run: exact files, as whoever publishes a script in an allowed folder or
+// site could read the API keys and tokens with a recipe. src/lib/cdn.test.ts compares them with the addresses in the code
+export const EXTERNAL_SCRIPTS = [
+    'https://cdn.jsdelivr.net/npm/minizinc@4.6.1/dist/minizinc.mjs',
+    'https://cdn.jsdelivr.net/npm/minizinc@4.6.1/dist/minizinc-worker.js',     // loaded by minizinc.mjs
+    'https://cdn.jsdelivr.net/npm/tsparticles-confetti@2.12.0/tsparticles.confetti.bundle.min.js/+esm'
+];
+
 /** @type {Parameters<typeof import('@sveltejs/kit/vite').sveltekit>[0]} */
 const options = {
     // Consult https://kit.svelte.dev/docs/integrations#preprocessors
@@ -43,7 +51,9 @@ const options = {
         directives: /** @type {any} */ ({     // '*' is valid, but not in the types of SvelteKit
             'default-src': ['self'],
             'connect-src': ['*', 'data:'],
-            'script-src': ['*', 'unsafe-eval'],
+            // not '*': recipes can give HTML with a frame (<iframe srcdoc>, not covered by frame-src) whose scripts run
+            // with the origin of the app
+            'script-src': ['self', 'unsafe-eval', ...EXTERNAL_SCRIPTS],
             // no script in the attributes of HTML (onerror...): recipes, which come from anyone, can give HTML to libraries
             // (e.g., Tabulator), and a script of the page can read the API keys and tokens
             'script-src-attr': ['none'],
