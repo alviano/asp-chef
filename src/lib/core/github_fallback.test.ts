@@ -100,6 +100,22 @@ describe('short links updated with a newer version of the app', () => {
         expect(await expand(network({ [FILE]: old }), '#user/repo', '/v1')).toBe(old);
     });
 
+    it('the token is not asked for that file, and used if it was needed for the link', async () => {
+        const asked: string[] = [];
+        const ask_github_token = async (url: string) => { asked.push(url); return 'secret'; };
+        const net = network({ [FILE]: newer, [KEPT]: 404 });
+        const url = 'https://asp-chef.alviano.net/s/a/x#user/repo';
+        expect(await expand_short_link(url, { ...net, ask_github_token }, 'https://asp-chef.alviano.net')).toBe(newer);
+        expect(asked).toEqual([]);
+
+        const authorized = async (address: string, init?: RequestInit) => {
+            const answer = { [FILE]: newer, [KEPT]: kept }[address];
+            return new Headers(init?.headers).get('authorization') === 'Bearer secret' ? new Response(answer) : new Response('{}', { status: 404 });
+        };
+        expect(await expand_short_link(url, { fetch: authorized as typeof fetch, ask_github_token }, 'https://asp-chef.alviano.net')).toBe(kept);
+        expect(asked).toEqual([FILE]);
+    });
+
     it('without that file, or if it is not reachable, the link is the newer one', async () => {
         expect(await expand(network({ [FILE]: newer, [KEPT]: 404 }))).toBe(newer);
         expect(await expand(network({ [FILE]: newer }))).toBe(newer);

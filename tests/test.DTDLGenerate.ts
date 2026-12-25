@@ -24,6 +24,7 @@ test.describe("@DTDL/Generate", () => {
         await ingredient.getByText('Template', { exact: true }).click();
         await ingredient.getByPlaceholder('e.g., TemperatureSensor').fill('Thermometer');
         await ingredient.getByRole('button', { name: 'Generate from Template' }).click();
+        await expect(ingredient.getByText('Quality Score: 100%')).toBeVisible({ timeout: 15000 });
         await ingredient.getByRole('button', { name: 'Send to Pipeline' }).click();
 
         const dtdl = await output_dtdl(page);

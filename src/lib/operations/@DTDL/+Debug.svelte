@@ -64,9 +64,9 @@
             return;
         }
 
-        if (!actual_config.api_key || !actual_config.api_key.startsWith('sk-')) {
+        if (!actual_config.api_key) {
             Utils.snackbar(
-                '[DTDL/Debug] Please enter your OpenRouter API key to get suggestions for fixing the error.\nGet it for free at https://openrouter.ai/'
+                `[DTDL/Debug] No API key for ${actual_config.server || default_config.baseURL}. Register one with @LLMs/Register API Key.`
             );
             return;
         }

@@ -8,7 +8,7 @@
 import { deflate, inflate } from 'pako';
 import { Base64 } from 'js-base64';
 import { consts } from '$lib/consts';
-import { fetch_github, split_with_limit } from '$lib/core/helpers';
+import { fetch_github, type GitHubEnvironment, split_with_limit } from '$lib/core/helpers';
 
 /** JSON to a compact Base64 string. */
 export function compress(object: unknown): string {
@@ -171,9 +171,8 @@ export function decode_recipe_hash(hash: string): RecipeData {
     return data;
 }
 
-export interface ShortLinkEnvironment {
+export interface ShortLinkEnvironment extends GitHubEnvironment {
     fetch: typeof fetch;
-    github_api_token?: string | null;
 }
 
 /** The text of a file sent by GitHub (raw, or in JSON). */
@@ -226,10 +225,11 @@ export async function expand_short_link(recipe_url: string, env: ShortLinkEnviro
     const headers: Record<string, string> = {
         Accept: "application/vnd.github.raw+json",
     };
-    if (env.github_api_token) {
-        headers["Authorization"] = `Bearer ${env.github_api_token}`;
-    }
-    const response = await fetch_github(env, `${folder}/${path}.url`, {headers});
+    let token = env.github_api_token;
+    const response = await fetch_github({...env, ask_github_token: env.ask_github_token && (async (url) => {
+        token = await env.ask_github_token(url);
+        return token;
+    })}, `${folder}/${path}.url`, {headers});
     if (response.status !== 200) {
         // the url embeds the user/repo from the link: it is not echoed, as the error may be shown in a page
         throw new Error(`Cannot load the short link (GitHub returned ${response.status})` +
@@ -241,7 +241,8 @@ export async function expand_short_link(recipe_url: string, env: ShortLinkEnviro
         // the link was updated with a newer version of the app: its author may have kept the one for this version. It is
         // asked only now: most links have no other file, and GitHub limits the requests
         try {
-            const kept = await fetch_github(env, `${folder}/v${version}/${path}.url`, {headers});
+            // often missing: not a reason to ask for the token
+            const kept = await fetch_github({fetch: env.fetch, github_api_token: token}, `${folder}/v${version}/${path}.url`, {headers});
             if (kept.status === 200) {
                 expanded_url = new URL(await file_text(kept));
             }
