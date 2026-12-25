@@ -106,4 +106,34 @@ test.describe('Places of errors', () => {
         ]);
         await expect(page.getByTestId('Operation').nth(1).getByTestId('ClingoWarnings')).toContainText('operation undefined: X+c', { timeout: 15000 });
     });
+
+    test('an error stops the recipe, or not: buttons on the ingredient, and in the output', async ({ page }) => {
+        await open(page, 'a. § b.', [['Search Models', { ...SEARCH, rules: ':- a.' }], ['Search Models', { ...SEARCH, rules: 'c.' }]]);
+        const [first, second] = [page.getByTestId('Operation').nth(0), page.getByTestId('Operation').nth(1)];
+        const output = page.getByTestId('OutputPanel');
+        await expect(output.locator('.models .error')).toContainText('Stopped at #1. Search Models', { timeout: 15000 });
+        await expect(second).toContainText('Not run');
+        await expect(output.getByRole('button', { name: 'Go to #1. Search Models' })).toBeVisible();
+
+        await first.getByRole('button', { name: 'Go on without the models that failed' }).click();
+        await expect(output.locator('.atoms')).toHaveText(/^b\.\s*c\.\s*$/, { timeout: 15000 });
+        await expect(second).not.toContainText('Not run');
+        await expect(first).toContainText('Expecting 1 models, found 0');
+        await expect(first).toContainText('Goes on if it fails');
+
+        await first.getByTestId('IngredientHeader-menu').click();
+        await page.getByRole('menuitemcheckbox', { name: 'Go on if it fails' }).click();
+        await expect(output.locator('.models .error')).toContainText('Stopped at #1. Search Models', { timeout: 15000 });
+    });
+
+    test('an error of what is shown does not stop the recipe', async ({ page }) => {
+        await open(page, '', [
+            ['Encode', { ...OPTIONS, predicate: '__chart__', language: '', content: '{ wrong' }],
+            ['Chart.js', { ...OPTIONS, predicate: '__chart__', multistage: false, echo: false }],
+            ['Search Models', { ...SEARCH, rules: 'c.' }],
+        ]);
+        await expect(page.getByTestId('Operation').nth(1).getByRole('heading', { name: 'Errors' })).toBeVisible({ timeout: 15000 });
+        await expect(page.getByTestId('OutputPanel').locator('.atoms')).toHaveText(/^c\.\s*$/);
+        await expect(page.getByTestId('Operation').nth(2)).not.toContainText('Not run');
+    });
 });

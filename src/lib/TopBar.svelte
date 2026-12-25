@@ -5,7 +5,7 @@
     import {resolve} from "$app/paths";
     import AboutModal from "$lib/AboutModal.svelte";
     import WhatsNew from "$lib/WhatsNew.svelte";
-    import {show_error} from "$lib/error_marks.svelte";
+    import {show_error, show_ingredient} from "$lib/error_marks.svelte";
     import HiddenHeadersModal from "$lib/HiddenHeadersModal.svelte";
     import OptionsModal from "$lib/OptionsModal.svelte";
     import Palette from "$lib/Palette.svelte";
@@ -53,11 +53,6 @@
     function show_input_error() {
         const place = Recipe.places_of_error(ui.input_error)[0];
         return place ? show_error(place) : show_part('input');
-    }
-
-    async function show_ingredient(index: number) {
-        await show_part('recipe');
-        document.getElementById('recipe_ingredients')?.children[index]?.scrollIntoView({behavior: 'smooth', block: 'start'});
     }
 
     function snackbar(message: string, options = {}) {
@@ -148,6 +143,7 @@
         ui.errors_at_index.length = 0;
         ui.warnings_at_index.length = 0;
         ui.input_error = undefined;
+        ui.stopped_at = undefined;
         Recipe.invalidate_cached_output(0);
         snackbar("Baking " + (ui.pause_baking ? "disabled" : "enabled"));
     }

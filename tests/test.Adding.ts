@@ -94,7 +94,7 @@ test.describe("Adding ingredients", () => {
     test("an error is counted as such, and ingredients that are not run have no number", async ({ page }) => {
         await open(page, { recipe: [search('1', 'b(X).'), search('2', '', { stop: true }), search('3', '')] });
         const gaps = page.getByTestId('IngredientGap');
-        await expect(gaps.first()).toHaveText('1 error', { timeout: 15000 });
+        await expect(gaps.first()).toHaveText('1 error: the recipe stops here', { timeout: 15000 });
         await expect(gaps.last()).toHaveText('');
         await expect(gaps.last().getByRole('button')).toHaveCount(3);
     });

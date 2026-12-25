@@ -1,6 +1,7 @@
 <script>
     import ModelsView from "$lib/ModelsView.svelte";
     import {Button, Card, CardBody, CardHeader, CardTitle} from "$lib/ui";
+    import {show_ingredient} from "$lib/error_marks.svelte";
     import ErrorPlaces from "$lib/ErrorPlaces.svelte";
     import Popover from "$lib/Popover.svelte";
     import {Utils} from "$lib/utils";
@@ -65,6 +66,13 @@
             <ModelsView models={value} open_first={3} decode={ui.decode_output} text={text_value} />
             <pre class="d-test">{text_value}</pre>
         </div>
+        {#if ui.stopped_at !== undefined && !ui.readonly_ingredients}
+            <div class="px-3 pb-2">
+                <Button size="sm" outline onclick={() => show_ingredient(ui.stopped_at)} data-testid="OutputPanel-go-to-error">
+                    Go to #{ui.stopped_at + 1}. {$recipe[ui.stopped_at]?.operation}
+                </Button>
+            </div>
+        {/if}
         {#if ui.input_error}
             <div class="px-3 pb-2"><ErrorPlaces error={ui.input_error} /></div>
         {/if}

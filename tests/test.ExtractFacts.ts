@@ -54,9 +54,8 @@ b(2,c,"ddd").
         await recipe.encode(WITH_ERROR);
         await recipe.extract_facts({ raise_error: true });
         await recipe.output(`
+Stopped at #2. Extract Facts.
 ${PARSE_ERROR}.
-§
-g(1).
         `);
     });
 
@@ -71,6 +70,6 @@ g(1).
         await recipe.input(``);
         await recipe.encode(WITH_ERROR);
         await recipe.extract_facts({ block_process: true, raise_error: true });
-        await recipe.output(`${PARSE_ERROR}.`);
+        await recipe.output(`Stopped at #2. Extract Facts. ${PARSE_ERROR}.`);
     });
 });

@@ -1,7 +1,7 @@
 import {Option, type OperationContext, type Options} from "$lib/core/operation";
 import {type Model, error_of} from "$lib/core/atoms";
 
-export const operation = "Remove Errors";
+export const operation = "@deprecated/Remove Errors";
 export const default_extra_options = {
     filter: Option("", "Regex pattern (case-insensitive) of the errors to remove (empty: all errors)", "string"),
 };

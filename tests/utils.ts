@@ -199,7 +199,7 @@ export class TestRecipe {
     }
 
     async remove_errors(filter = '') {
-        return this.ingredient('Remove Errors', async ingredient => {
+        return this.ingredient('@deprecated/Remove Errors', async ingredient => {
             await ingredient.getByRole('searchbox').fill(filter);
         });
     }

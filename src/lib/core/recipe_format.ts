@@ -27,7 +27,8 @@ export function uncompress(base64data: string): unknown {
 export interface Ingredient {
     id: string;
     operation: string;
-    /** The common options (apply, stop, show...) and those of the operation (see `Options` in core/operation). */
+    /** The common options (apply, stop, show...) and those of the operation (see `Options` in core/operation).
+     * `on_error: 'continue'`: errors do not stop the recipe, which goes on without the models that failed. */
     options: Record<string, unknown>;
 }
 

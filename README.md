@@ -135,7 +135,7 @@ $ node build-cli/asp-chef.js '<recipe link>' -i input.lp
 The recipe is given as a link copied from the app (also a short link).
 Main options: `-i, --input <file>` (`-` for the standard input; it replaces the input in the link), `-e, --encode-input` (the input is text, Base64-encoded), `-j, --json` (output as JSON), `-s, --server-url <url>` (the server for @dumbo and @opa operations), `-t, --timeout <secs>` (timeout of each run of clingo; default 5, as in the app), `--allow-javascript` (run the code of Javascript operations; it is not confined as in the browser, so allow it only for recipes you trust), `-v, --verbose`.
 The environment variables `GITHUB_API_TOKEN` and `ASP_CHEF_API_KEYS` (JSON: `{"<server URL>": "<key>"}`) provide credentials.
-The exit status is 0 if the recipe ran without errors, 2 if some ingredient reported errors, 1 if the recipe could not run.
+The exit status is 0 if the recipe ran without errors, 2 if some ingredient reported errors (the first error stops the recipe, unless its ingredient has the option `"on_error": "continue"`), 1 if the recipe could not run.
 `build-cli/` is also what is published on npm (its `package.json` is made by `vite.cli.config.ts`): pushing a tag as `v1.25.0`, equal to the version in `package.json`, publishes it and creates a GitHub Release. `npm run check:cli` checks the package as users install it.
 Operations that only show data do nothing in Node, and those that need a user or a page (e.g., Image Capture) have no answer; Documentation is not available. MiniZinc runs in WebAssembly, as in the browser.
 
@@ -156,7 +156,7 @@ Operations are registered automatically: every `*.logic.ts` module in `src/lib/o
 The logic module exports:
 - `operation`, the name of the operation;
 - `default_extra_options`, the options of the operation, each built with `Option(default, description, type)` (from `$lib/core/operation`);
-- `apply(input, options, context)`, which receives an array of models (`Model[]`, see `$lib/core/atoms`) and returns an array of models. The `context` (an `OperationContext`) gives access to clingo (`context.clingo.search_model(...)`), `context.fetch`, `context.error(error, result)` to report errors, `context.show(...)` to send data to the UI of the ingredient (e.g., the input, to show it), and more;
+- `apply(input, options, context)`, which receives an array of models (`Model[]`, see `$lib/core/atoms`) and returns an array of models. The `context` (an `OperationContext`) gives access to clingo (`context.clingo.search_model(...)`), `context.fetch`, `context.error(error, result)` to report errors (they stop the recipe, unless the user chose to go on without the models that failed), `context.show(...)` to send data to the UI of the ingredient (e.g., the input, to show it), and more;
 - optionally, `uncachable = true` if the output must not be cached.
 
 The module script of `Name.svelte` imports the logic (`import * as logic from "./Name.logic"`) and exports `default_extra_options = logic.default_extra_options`.

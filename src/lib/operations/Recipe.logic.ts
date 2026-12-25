@@ -38,14 +38,14 @@ export async function apply(input: Model[], options: Options<typeof default_extr
         return input;
     }
 
-    let res = input;
     try {
         const ingredients = decode_recipe_json(recipe_url.split('#')[1]).recipe;
         await context.show(recipe_url, ingredients);
-        res = await context.run_ingredients(ingredients, input, (output) => { res = output; });
+        return await context.run_ingredients(ingredients, input);
     } catch (error) {
-        // the output so far, and the error of the operation that failed
+        // not the output so far: it is not of the recipe
+        const res = [];
         context.error(error instanceof RecipeError ? error.cause : error, res);
+        return res;
     }
-    return res;
 }
