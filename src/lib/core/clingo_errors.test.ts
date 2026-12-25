@@ -92,6 +92,66 @@ describe('hints', () => {
         expect(unsafe).toContain('not p(_).\nnote');
         expect(unsafe).not.toContain('failed');
     });
+
+    /** The hint for a line, where clingo stops at `column` (from-to) with this problem: line 3 of the program. */
+    function hint_of(line: string, column: string, problem: string, above = '') {
+        const text = message(above + line, `<string>:${3 + above.split('\n').length - 1}:${column}: error: expected one of ${problem}`).message;
+        return /\nHint: (.*)$/.exec(text)?.[1];
+    }
+
+    // what clingo 6 says, and the beginning of the hint
+    const BODY_OR_WEIGHT = "'&' '{' #true #false <aggregate-function> <term> but got '.'";
+    const CONDITIONS = 'conditions are not written in parentheses: separate them with commas, and for "or" write one rule per case.';
+    const AGGREGATE = 'an aggregate is not a term: give its value to a variable, `M = #count { ... }, N = M+1`.';
+    const REMAINDER = 'the remainder is `X \\ 2`, with one backslash; the integer division is `X / 2`.';
+    const RULE = 'a rule is `head :- a, b.`: the commas mean "and"; for "or" write one rule per case.';
+    it.each([
+        [':~ d(X). [X@1,X].', '17-18', BODY_OR_WEIGHT, 'nothing follows the `]` of a weak constraint: remove the final `.`.'],
+        ['#heuristic d(X). [X@1,level].', '29-30', BODY_OR_WEIGHT, 'nothing follows the `]` of `#heuristic`: remove the final `.`.'],
+        [':~ d(X) [X@1,X].', '9-10', "',' ';' '.' but got '['", 'the body ends with a period, before the brackets: `:~ d(X). [X@1,X]`.'],
+        ['e(X) :- d(X), (X = 1 ; X = 3).', '18-19', "')' ';' ',' but got '='", CONDITIONS],
+        ['e(X) :- d(X), (d(X) ; d(X+1)).', '30-31', "<relation> but got '.'", CONDITIONS],
+        ['e(X) :- d(X), not (d(X+1), d(X+2)).', '35-36', "<relation> but got '.'", CONDITIONS],
+        ['a(X) :- b(Y = X+1), d(X).', '13-14', "')' ',' ';' but got '='", 'a comparison cannot be an argument: write it on its own in the body.'],
+        ['e(N) :- N = 1 + #count { X : d(X) }.', '17-23', '<term> but got #count', AGGREGATE],
+        [':- #count { X : d(X) } != #count { X : e(X) }.', '27-33', '<term> but got #count', AGGREGATE],
+        ['e(X) :- d(X), X \\\\ 2 = 0.', '18-19', "<term> but got '\\'", REMAINDER],
+        ['e(X) :- d(X), X mod 2 = 0.', '17-20', '<relation> but got <identifier>', REMAINDER],
+        ['e(X) :- d(X), X // 2 = 0.', '18-19', "<term> but got '/'", REMAINDER],
+        ['e(X) :- d(X) and X > 1.', '14-17', "',' ';' '.' but got <identifier>", RULE],
+        ['e(X) :- d(X) or e(X).', '14-16', "',' ';' '.' but got <identifier>", RULE],
+        ['d(X) -> e(X).', '7-8', "<term> but got '>'", RULE],
+        ['e(X,Y) :- d(X), d(Y), X =< Y.', '26-27', "<term> but got '<'", 'it is written `<=` (and `>=`).'],
+        ['e(X,Y) :- d(X), d(Y), X => Y.', '26-27', "<term> but got '>'", 'it is written `<=` (and `>=`).'],
+        ['d(X) => e(X).', '7-8', "<term> but got '>'", RULE],
+    ])('%s', (line, column, problem, expected) => {
+        expect(hint_of(line, column, problem)).toBe(expected);
+    });
+
+    it('syntax that is right has no hint, if the error is after it', () => {
+        const problem = "',' ';' '.' but got <identifier>";
+        expect(hint_of('e(X,Y) :- d(X), d(Y), (X,Y) = (1,2) f.', '37-38', problem)).toBeUndefined();
+        expect(hint_of('e(X) :- d(X), not order(X) f.', '28-29', problem)).toBeUndefined();
+        expect(hint_of(':- #count { X : d(X) } > 4 f.', '28-29', problem)).toBeUndefined();
+    });
+
+    it('syntax is not looked for in strings and comments, or in other rules', () => {
+        expect(hint_of('a :- b("x // y and [1].") f.', '27-28', "',' ';' '.' but got <identifier>")).toBeUndefined();
+        expect(hint_of('a :- b("(", 1) = f g.', '20-21', "',' ';' '.' but got <identifier>")).toBeUndefined();
+        expect(hint_of('a :- %* ( *% b, X = 1 f.', '23-24', "',' ';' '.' but got <identifier>")).toBeUndefined();
+        expect(hint_of('a :- X = 1..3, b. :- c f.', '24-25', "',' ';' '.' but got <identifier>")).toBeUndefined();
+        expect(hint_of('a ; b or c.', '7-9', "':-' '.' ';' but got <identifier>")).toBeUndefined();      // maybe a disjunction
+        expect(hint_of('e :- d(X), (X,1).', '17-18', "<relation> but got '.'")).toBeUndefined();        // a tuple
+        expect(hint_of('a(X) :- b(X, X > c(1).', '16-17', "')' ',' ';' but got '>'")).toBeUndefined();   // a `)` is missing
+    });
+
+    it('the rule can start in a line above', () => {
+        const above = 'e(X) :- d(X), % (\n';
+        expect(hint_of('  (X = 1 ; X = 3).', '6-7', "')' ';' ',' but got '='", above)).toBe(CONDITIONS);
+        // the hint for a `.` that is missing comes first
+        expect(hint_of('and X > 1.', '1-4', "',' ';' '.' but got <identifier>", 'e(X) :- d(X)\n')).toBe('is the final `.` missing in line 1?');
+    });
+
     it('messages without a position are kept', () => {
         expect(explain('*** ERROR: (clingo): parsing failed', 'a').message).toBe('parsing failed');
         expect(explain('Terminated', 'a').message).toBe('Terminated');

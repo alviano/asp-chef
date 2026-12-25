@@ -128,6 +128,97 @@ function describe(place: ErrorPlace | undefined, line: number, sources: Source[]
     return sources.length === 0 ? `Line ${line}` : 'In the program, with the atoms from above';
 }
 
+/** The text with strings and comments blanked, so that only code is matched; every character keeps its position. */
+function only_code(text: string): string {
+    return text.replace(/"(?:\\.|[^"\\\n])*"|%\*[\s\S]*?\*%|%.*/g, (part) => part.startsWith('"') ?
+        `"${'_'.repeat(part.length - 2)}"` : part.replace(/[^\n]/g, ' '));
+}
+
+/**
+ * What a `(` is, given the code before it and what the bracket around it is: `args` of an atom or a function (also
+ * deeper in them), a `group` of conditions (or a tuple: they start in the same way), or a `term`, e.g. after `=`.
+ */
+function kind_of_bracket(bracket: string, before: string, around: string | undefined): string {
+    if (bracket !== '(') {
+        return bracket;
+    }
+    if (around === 'args' || around === 'term') {
+        return around;
+    }
+    if (/(^|[^\w'@#])not\s*$/.test(before)) {
+        return 'group';
+    }
+    return /(^|[^\w'#])[\w'][\w']*\s*$/.test(before) ? 'args' : /(^|:-|[,;:~({])\s*$/.test(before) ? 'group' : 'term';
+}
+
+/** The kind of the innermost bracket that is open at the end of the code, and that of the last one, if the code ends with `)`. */
+function brackets_of(code: string): {open?: string, closed?: {kind: string, content: string}} {
+    const stack: {kind: string, start: number}[] = [];
+    let closed: {kind: string, content: string} | undefined;
+    for (const {0: bracket, index} of code.matchAll(/[()[\]{}]/g)) {
+        if ('([{'.includes(bracket)) {
+            stack.push({kind: kind_of_bracket(bracket, code.slice(0, index), stack.at(-1)?.kind), start: index + 1});
+        } else {
+            const last = stack.pop();
+            closed = last && {kind: last.kind, content: code.slice(last.start, index)};
+        }
+    }
+    return {open: stack.at(-1)?.kind, closed: code.trimEnd().endsWith(')') ? closed : undefined};
+}
+
+/** Whether the code closes a bracket that was open before it. */
+function closes(code: string): boolean {
+    let depth = 0;
+    return [...code].some(char => (depth += Number(char === '(') - Number(char === ')')) < 0);
+}
+
+/** The hint for a mistake in the syntax; `before` is the code of the program up to the error, `next` the rest of the line. */
+function syntax_hint(problem: string, before: string, next: string): string | undefined {
+    // the statement with the error: not after the `.` of `1..3`
+    const statement = before.split(/(?<!\.)\.(?!\.)/).at(-1)!;
+    const in_body = /:[-~]/.test(statement);
+
+    if (/\]\s*$/.test(before) && next.startsWith('.')) {
+        const name = [...before.matchAll(/:~|#heuristic\b|#external\b/g)].at(-1)?.[0] ?? ':~';
+        return `nothing follows the \`]\` of ${name === ':~' ? 'a weak constraint' : `\`${name}\``}: remove the final \`.\`.`;
+    }
+    if (next.startsWith('[') && /^\s*:~/.test(statement)) {
+        return 'the body ends with a period, before the brackets: `:~ d(X). [X@1,X]`.';
+    }
+    if ((before.endsWith('\\') && next.startsWith('\\')) || (before.endsWith('/') && next.startsWith('/')) ||
+        (/[\w')"]\s*$/.test(before) && /^mod\s+[\w@-]/.test(next))) {
+        return 'the remainder is `X \\ 2`, with one backslash; the integer division is `X / 2`.';
+    }
+
+    const {open, closed} = brackets_of(statement);
+    // `d(X) => e(X)` is meant as a rule, `X => Y` in a body as a comparison
+    const reversed = /(^|[^<>=!:])=$/.test(before);
+    if (reversed && (next.startsWith('<') || (next.startsWith('>') && (in_body || open !== undefined)))) {
+        return 'it is written `<=` (and `>=`).';
+    }
+    if ((next.startsWith('>') && (reversed || /(^|[^:])-$/.test(before))) ||
+        // in a head, "or" can be a disjunction: no hint, unless the rule is written with an arrow
+        (/[\w')}"]\s*$/.test(before) && /^(and|or)\b(?!\()/i.test(next) && (in_body || /^and\b/i.test(next) || /[-=]>/.test(next)))) {
+        return 'a rule is `head :- a, b.`: the commas mean "and"; for "or" write one rule per case.';
+    }
+
+    const comparison = /^(!?=|[<>])/.test(next), aggregate = /^#(count|sum\+?|min|max)(?!\w)/.test(next);
+    const after_operator = /([+*/\\=<>^&?]|(^|[^:])-)\s*$/.test(before);
+    if (aggregate && /<term>/.test(problem) && (after_operator || open === 'args' || open === 'term')) {
+        return 'an aggregate is not a term: give its value to a variable, `M = #count { ... }, N = M+1`.';
+    }
+    // if the bracket is not closed, it is what is wrong: `b(X, X > 1.`
+    if (comparison && open === 'args' && /'\)'/.test(problem) && closes(next)) {
+        return 'a comparison cannot be an argument: write it on its own in the body.';
+    }
+    if (in_body && ((open === 'group' && (comparison || aggregate || /^not\b/.test(next))) ||
+        // not of a tuple of variables or numbers
+        (closed?.kind === 'group' && /<relation>/.test(problem) && /^[.,;:)}]/.test(next) && /(^|[^\w'@#])_*[a-z]/.test(closed.content)))) {
+        return 'conditions are not written in parentheses: separate them with commas, and for "or" write one rule per case.';
+    }
+    return undefined;
+}
+
 /** What is probably wrong, if it is a common mistake. */
 function hint(problem: string, lines: string[], line: number, column: number, where: (line: number) => string): string | undefined {
     const text = lines[line - 1] ?? '';
@@ -146,7 +237,16 @@ function hint(problem: string, lines: string[], line: number, column: number, wh
     if (next.startsWith('(') && /(^|[^\w'@#])_*[A-Z][\w']*$/.test(before)) {
         return `\`${/_*[A-Z][\w']*$/.exec(before)![0]}\` is a variable: names of predicates and functions start with a lowercase letter.`;
     }
-    if (/syntax error/.test(problem) || /expected one of (?:.* )?'\.'(?: |$)/.test(problem)) {
+    const dot_expected = /syntax error/.test(problem) || /expected one of (?:.* )?'\.'(?: |$)/.test(problem);
+    // at the beginning of a line, the mistake is probably a `.` that is missing above
+    if (next.trim() !== '' && !(dot_expected && before.trim() === '')) {
+        const code = only_code(lines.slice(0, line).join('\n'));
+        const mistake = syntax_hint(problem, code.slice(0, code.length - next.length), code.slice(code.length - next.length));
+        if (mistake !== undefined) {
+            return mistake;
+        }
+    }
+    if (dot_expected) {
         if (before.trim() !== '') {
             return next.trim() === '' ? `is the final \`.\` missing?` : undefined;
         }
