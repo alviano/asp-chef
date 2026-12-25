@@ -1,4 +1,4 @@
-import {expect, test} from '@playwright/test';
+import {expect, type Page, test} from '@playwright/test';
 import {compress} from 'dumbo-svelte/compress';
 
 /*
@@ -56,4 +56,61 @@ test("A short link updated with a newer version opens the one kept for this vers
     await page.goto('/s/x');
     await expect(page.getByTestId('InputPanel-textarea')).toContainText('kept.', { timeout: 15000 });
     expect(files).toEqual(['x.url', 'v1/x.url']);
+});
+
+/** A repository on GitHub with these files, that the app can write; it collects what is written. */
+async function repository(page: Page, files: Record<string, string>, path: string) {
+    const written: Record<string, string> = {};
+    await page.route('https://api.github.com/**', async route => {
+        const request = route.request();
+        const file = new URL(request.url()).pathname.split('/contents/')[1];
+        const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
+        if (request.method() === 'PUT') {
+            written[file] = Buffer.from(request.postDataJSON().content, 'base64').toString();
+            await route.fulfill({ status: 201, json: {}, headers });
+        } else if (request.method() === 'GET' && file in files) {
+            await route.fulfill({ json: { sha: '1', content: Buffer.from(files[file]).toString('base64') }, headers });
+        } else {
+            await route.fulfill({ status: request.method() === 'GET' ? 404 : 204, body: '', headers });
+        }
+    });
+    await page.addInitScript((path) => {
+        localStorage.setItem('github-api-token', 'secret');
+        localStorage.setItem('github-slug', path);
+    }, path);
+    return written;
+}
+
+const link = (version: number, input: string) => `https://asp-chef.alviano.net/#${compress({ version, input: [input], recipe: [] })}%21`;
+
+async function copy_short_link(page: Page) {
+    await page.goto(new URL(link(1, 'mine.')).hash.replace(/^/, '/'));
+    await page.getByRole('button', { name: 'Copy short recipe URL' }).click();
+    await page.locator('dialog[open]').getByRole('button', { name: /confirm|ok|yes/i }).click();
+}
+
+test("Saving a short link over one of version 2 does not replace it", async ({ page }) => {
+    const written = await repository(page, { 'lesson.url': link(2, 'newer.') }, 'lesson');
+    await copy_short_link(page);
+    await expect(page.getByText('yours is in v1/lesson.url')).toBeVisible();
+    expect(Object.keys(written)).toEqual(['v1/lesson.url']);
+});
+
+test("The folders of the versions are reserved: no short link is saved there", async ({ page }) => {
+    const written = await repository(page, {}, 'v1/lesson');
+    await copy_short_link(page);
+    await expect(page.getByText('The folder v1 is reserved')).toBeVisible();
+    expect(written).toEqual({});
+});
+
+test("Open a link safely: a short link that cannot be loaded is reported", async ({ page }) => {
+    await repository(page, {}, '');
+    await page.goto('/');
+    await expect(page.getByTestId('InputPanel-textarea')).toBeVisible({ timeout: 15000 });
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('s');
+    const dialog = page.locator('dialog[open]');
+    await dialog.getByPlaceholder('URL recipe').fill('https://asp-chef.alviano.net/s/missing');
+    await dialog.getByRole('button', { name: /^Load/ }).click();
+    await expect(page.getByText('Cannot load the short link (GitHub returned 404)')).toBeVisible();
 });

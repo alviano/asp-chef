@@ -24,7 +24,8 @@ const originalConsole = {
 };
 
 export class Utils {
-    static snackbar = snackbar;
+    /** A notification. An error is shown as text: as it is, the page would loop, trying to show it as a component. */
+    static snackbar = (message: unknown, options?: Parameters<typeof snackbar>[1]) => snackbar(String(message), options);
     static confirm = show_confirm;
     static alert = show_alert;
     static delay = delay;

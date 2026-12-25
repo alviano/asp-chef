@@ -182,13 +182,15 @@ async function file_text(response: Response): Promise<string> {
     return content_type.startsWith("application/json") ? Base64.decode((await response.json()).content) : response.text();
 }
 
-/** Whether the recipe in a link (what follows `#`) was made with a newer version of the format. */
-function is_too_new(hash: string): boolean {
+/** The version of the recipe in a link (0 before versions were introduced), undefined if the link is broken. */
+function version_of_link(link: string): number | undefined {
     try {
-        const recipe = decodeURI(hash).replace(/^#/, '').split(';').pop()!.replace(/!$/, '');
-        return Number((uncompress(recipe) as JSONObject | null)?.version ?? 0) > RECIPE_FORMAT_VERSION;
+        const recipe = decodeURI(new URL(link).hash).replace(/^#/, '').split(';').pop()!.replace(/!$/, '');
+        const json = uncompress(recipe) as JSONObject | null;
+        const version = Number(json?.version ?? 0);
+        return json && Number.isInteger(version) ? version : undefined;
     } catch {
-        return false;       // a broken link: reported when it is opened
+        return undefined;       // reported when it is opened
     }
 }
 
@@ -199,10 +201,11 @@ function is_too_new(hash: string): boolean {
  */
 export async function expand_short_link(recipe_url: string, env: ShortLinkEnvironment, domain = consts.DOMAIN): Promise<string> {
     const the_recipe_url = new URL(recipe_url);
-    const short_path = /^(?:\/v\d+)?\/s\/(.*)$/.exec(the_recipe_url.pathname)?.[1];     // also /v1/s/<path>
+    const [, version_asked, short_path] = /^(?:\/v([1-9]\d*))?\/s\/(.*)$/.exec(the_recipe_url.pathname) ?? [];
     if (short_path === undefined) {
         return recipe_url;
     }
+    const version = Math.min(Number(version_asked ?? RECIPE_FORMAT_VERSION), RECIPE_FORMAT_VERSION);    // /v1/s/<path>: 1
     const path = decodeURIComponent(short_path).replace(/\+/g, ' ');
 
     let input = null;
@@ -234,11 +237,11 @@ export async function expand_short_link(recipe_url: string, env: ShortLinkEnviro
                 [403, 429].includes(response.status) ? "\nToo many requests from your network: try again in one hour, or set a GitHub token" : ""));
     }
     let expanded_url = new URL(await file_text(response));
-    if (is_too_new(expanded_url.hash)) {
+    if ((version_of_link(expanded_url.href) ?? 0) > version) {
         // the link was updated with a newer version of the app: its author may have kept the one for this version. It is
         // asked only now: most links have no other file, and GitHub limits the requests
         try {
-            const kept = await fetch_github(env, `${folder}/v${RECIPE_FORMAT_VERSION}/${path}.url`, {headers});
+            const kept = await fetch_github(env, `${folder}/v${version}/${path}.url`, {headers});
             if (kept.status === 200) {
                 expanded_url = new URL(await file_text(kept));
             }
@@ -251,6 +254,59 @@ export async function expand_short_link(recipe_url: string, env: ShortLinkEnviro
     } else {
         return `${domain}/${expanded_url.hash}`;
     }
+}
+
+/**
+ * Write `link` in the file `<path>.url` of a repository, so that `/s/<path>` opens it. If it replaces the link of an older
+ * version, that one is kept for the app of its version (`v1/<path>.url`, see `expand_short_link`): written before, so that
+ * nothing is lost if GitHub refuses. A link does not replace the one of a newer version: it is saved for the app of its
+ * version. Returns the file where it is, and the one with the link kept, if any.
+ */
+export async function save_short_link(link: string, path: string, user_repo: string, env: ShortLinkEnvironment): Promise<{file: string, version?: number, kept?: string}> {
+    if (/^\/*v\d+\//.test(path)) {
+        throw new Error(`The folder ${path.replace(/^\/*/, '').split('/')[0]} is reserved to the links of that version, which ASP Chef writes by itself: use another path`);
+    }
+    const headers = { Authorization: `Bearer ${env.github_api_token}` };
+    const address = (file: string) => `${consts.GITHUB_API_DOMAIN}/repos/${user_repo}/contents/${file}`;
+    const read = async (file: string): Promise<{sha?: string, content?: string}> => {
+        const response = await env.fetch(address(file), {headers, cache: 'no-store'});
+        return response.status === 200 ? response.json() : {};      // a new file; other problems are found when writing
+    };
+    const write = async (file: string, text: string, message: string, sha?: string) => {
+        const response = await env.fetch(address(file), {
+            method: 'PUT',
+            headers,
+            body: JSON.stringify({
+                message,
+                committer: {name: 'ASP Chef', email: 'asp-chef@example.com'},
+                content: Base64.encode(text),
+                sha,
+            }),
+        });
+        if (response.status !== 200 && response.status !== 201) {
+            throw new Error('Failed to write on GitHub');
+        }
+    };
+
+    const file = `${path}.url`;
+    const {sha, content} = await read(file);
+    const old_link = content ? Base64.decode(content) : '';
+    const app_of = (version: number) => Math.max(version, 1);       // version 0 opens with the app of version 1
+    const old_version = version_of_link(old_link), new_version = version_of_link(link);
+    if (old_version === undefined || new_version === undefined || app_of(old_version) === app_of(new_version)) {
+        await write(file, link, 'short link', sha);
+        return {file};
+    }
+    const version = app_of(Math.min(old_version, new_version));
+    const file_of_version = `v${version}/${file}`;
+    const {sha: sha_of_version} = await read(file_of_version);
+    if (new_version < old_version) {
+        await write(file_of_version, link, `short link for version ${version}`, sha_of_version);
+        return {file: file_of_version, version};
+    }
+    await write(file_of_version, old_link, `short link: version ${version} kept`, sha_of_version);
+    await write(file, link, 'short link', sha);
+    return {file, kept: file_of_version};
 }
 
 /** The recipe of a link of ASP Chef (also a short link: fetched from GitHub). */
