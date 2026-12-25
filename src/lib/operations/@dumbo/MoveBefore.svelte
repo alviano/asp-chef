@@ -37,7 +37,7 @@
     <InputGroup>
         <InputGroupText class="w-100"><strong>Patterns</strong></InputGroupText>
     </InputGroup>
-    <CodeMirror asp bind:value={options.atoms}
+    <CodeMirror bind:value={options.atoms}
                 lineWrapping={true}
                 placeholder="predicate(const,Var,...). ..."
                 onchange={edit}

@@ -2,7 +2,7 @@ The **Search Models** operation replaces each model in input with a sequence of 
 
 Each model in input is used as the input of a program given in the recipe, either as facts (the defaults) or as constraints. _Weak constraints should not be included in the program; use the **Optimize** operation._
 
-A unary predicate is decoded as part of the program (default `__base64__/1`); the encoded atom is not part of the program, unless **Keep encoded content** is enabled.
+A unary predicate is decoded as part of the program (default `__base64__/1`); the encoded atom is not part of the program, unless **Echo** is enabled.
 
 In addition to the rules of the program, the number of models can be specified (0 for unbounded). An error can be raised if the specified number of models is not produced (if 0, the program is expected to be incoherent).
 
@@ -23,16 +23,16 @@ For each model in the input stream, **Search Models** performs the following:
 
 In the ingredient UI, you can toggle how the input model is treated:
 - **As Facts (Default)**: Atoms in the input model are treated as a set of facts. Your rules can reason about them directly.
-- **As Constraints** (option **Input as constraints**): each atom `p` in the input model is mapped to the integrity constraint `:- not p.`, so it must be derived by the rules. This is useful for "filtering" or checking consistency.
+- **As Constraints** (**Use constraints** button): each atom `p` in the input model is mapped to the integrity constraint `:- not p.`, so it must be derived by the rules. This is useful for "filtering" or checking consistency.
 
 #### Controlling the Number of Models
 
-Use the **Models to find** option (default `1`) to specify how many stable models you want to find:
+Use the **# of models** option (default `1`) to specify how many stable models you want to find:
 - `1`: Find only the first stable model.
 - `0`: Find **all** stable models.
 - `n`: Find up to `n` stable models.
 
-If **Error if the number differs** is enabled (the default), an error is reported when the number of models found differs from the specified one.
+If **Raise error** is enabled (the default), an error is reported when the number of models found differs from the specified one.
 
 #### Integration with Encoded Content
 

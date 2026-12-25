@@ -59,7 +59,7 @@
     });
 </script>
 
-<div class="chart paper" data-theme="chef" id={container_id}>
+<div class="chart" id={container_id}>
 </div>
 
 <style>

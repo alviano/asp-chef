@@ -10,7 +10,6 @@
     import {Recipe} from "$lib/recipe";
     import {Button, Icon, Input, InputGroup, InputGroupText} from "$lib/ui";
     import Operation from "$lib/Operation.svelte";
-    import Options from "$lib/Options.svelte";
     import {onDestroy, onMount} from "svelte";
     import {Tooltip} from "dumbo-svelte";
     import {ui} from "$lib/state.svelte";
@@ -77,17 +76,48 @@
     onDestroy(() => {
         Recipe.hide_view(id);
     });
-
-    const fields = $derived([
-        {key: 'label', label: 'Label', help: "Shown beside the slider on a page", placeholder: 'Your custom label here', testid: 'Slider-label'},
-        {key: 'min', label: 'Minimum', help: `A number, or the predicate that contains it (now ${min})`, placeholder: 'min', testid: 'Slider-min'},
-        {key: 'max', label: 'Maximum', help: `A number, or the predicate that contains it (now ${max})`, placeholder: 'max', testid: 'Slider-max'},
-        {key: 'output_predicate', label: 'Predicate for the value', help: "Wraps the chosen value in the output", placeholder: 'output predicate', testid: 'Slider-output-predicate'},
-    ]);
 </script>
 
 <Operation {id} {operation} {options} {index} {default_extra_options} {add_to_recipe} {keybinding}>
-    <Options {id} bind:options defaults={default_extra_options} {fields} onedit={edit} />
+    <InputGroup>
+        <InputGroupText style="width: 10em;">Label</InputGroupText>
+        <Input type="text"
+               bind:value={options.label}
+               placeholder="Your custom label here"
+               oninput={edit}
+               data-testid="Slider-label"
+        />
+    </InputGroup>
+    <InputGroup>
+        <InputGroupText style="width: 10em;">Minimum value</InputGroupText>
+        <Input type="text"
+               bind:value={options.min}
+               placeholder="min"
+               oninput={edit}
+               data-testid="Slider-min"
+        />
+        <InputGroupText style="width: 5em;"><code class="text-end w-100">{min}</code></InputGroupText>
+    </InputGroup>
+    <InputGroup>
+        <InputGroupText style="width: 10em;">Maximum value</InputGroupText>
+        <Input type="text"
+               bind:value={options.max}
+               placeholder="max"
+               oninput={edit}
+               data-testid="Slider-max"
+        />
+        <InputGroupText style="width: 5em;"><code class="text-end w-100">{max}</code></InputGroupText>
+    </InputGroup>
+    <InputGroup>
+        <InputGroupText style="width: 10em;">Output predicate</InputGroupText>
+        <Input type="text"
+               bind:value={options.output_predicate}
+               placeholder="output predicate"
+               oninput={edit}
+               data-testid="Slider-output-predicate"
+        />
+        <InputGroupText style="width: 5em;"><code class="text-end w-100">{options.value}</code></InputGroupText>
+    </InputGroup>
     {#snippet output()}
         <div >
             {#if readonly && options.label}

@@ -95,13 +95,11 @@ test.describe("Libraries", () => {
         await expect_drawing(page, '.vis-network canvas');
 
         await recipe.input(`__vis__("${btoa('{items: [{id: 1, content: "Item one", start: "2024-01-01"}, {id: 2, content: "Item two", start: "2024-01-05"}]}')}").`);
-        await page.getByTestId('IngredientHeader-menu').click();
         await page.getByTestId('IngredientHeader-remove').click();
         await recipe.ingredient('@vis.js/Timeline');
         await expect(page.locator('.vis-item', { hasText: 'Item two' }).first()).toBeVisible({ timeout: 15000 });
 
         await recipe.input(`__vis__("${btoa('{items: [{x: "2024-01-01", y: 10}, {x: "2024-01-02", y: 25}, {x: "2024-01-03", y: 5}]}')}").`);
-        await page.getByTestId('IngredientHeader-menu').click();
         await page.getByTestId('IngredientHeader-remove').click();
         await recipe.ingredient('@vis.js/Graph2d');
         await expect(page.locator('svg path.vis-graph-group0').first()).toBeAttached({ timeout: 15000 });

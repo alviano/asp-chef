@@ -84,20 +84,24 @@ async function wait_for_text(locator, accept, what) {
     throw new Error(`${what}, found: ${JSON.stringify(text.slice(0, 200))}`);
 }
 
-/** A recipe opens with the app of its version (`expected`), from any address (/v2/ was the one of the preview). */
+const check_recipe = browser => visit(browser, 'recipe', `/${recipe_link(RECIPE)}`, page =>
+    wait_for_text(page.getByTestId('OutputPanel-textarea').locator('.d-test'), text => sorted_lines(text) === EXPECTED,
+        `the output is not ${EXPECTED}`));
+
+/** A recipe opens with the app of its version (`expected`), from the address of any of the two apps. */
 const check_version = (browser, address, version, expected) => visit(browser, `${address} version ${version}`,
     `${address}${recipe_link({ ...RECIPE, version })}`, async page => {
         await page.waitForURL(({ pathname }) => pathname === expected, { waitUntil: 'commit' });
         await wait_for_text(page.getByTestId('OutputPanel-textarea').locator('.d-test'), text => sorted_lines(text) === EXPECTED,
             `the output is not ${EXPECTED}`);
         expect(new URL(page.url()).pathname === expected, `it does not stay at ${expected}`);
-        if (expected === '/v1/') {      // a copy in the current version
+        if (expected === '/v1/') {      // a copy in v2, which stays there
             const popup = page.context().waitForEvent('page');
             await page.getByTestId('RecipePanel-open-in-v2').click();
             const copy = await popup;
             await wait_for_text(copy.getByTestId('OutputPanel-textarea').locator('.d-test'),
-                text => sorted_lines(text) === EXPECTED, `the output of the copy is not ${EXPECTED}`);
-            expect(new URL(copy.url()).pathname === '/', `the copy opened at ${new URL(copy.url()).pathname}`);
+                text => sorted_lines(text) === EXPECTED, `the output of the copy in v2 is not ${EXPECTED}`);
+            expect(new URL(copy.url()).pathname === '/v2/', `the copy opened at ${new URL(copy.url()).pathname}`);
         }
     });
 
@@ -176,7 +180,8 @@ try {
     };
     const links_to_check = () => [...all_links].map(link => [link, () => check_short_link(browser, link)]);
     const failed = await run([
-        ...[['/', 1, '/v1/'], ['/', 2, '/'], ['/v1/', 1, '/v1/'], ['/v1/', 2, '/'], ['/v2/', 1, '/v1/'], ['/v2/', 2, '/']].map(([address, version, expected]) =>
+        ['a recipe', () => check_recipe(browser)],
+        ...[['/v1/', 1, '/v1/'], ['/v1/', 2, '/v2/'], ['/v2/', 1, '/v1/'], ['/v2/', 2, '/v2/']].map(([address, version, expected]) =>
             [`version ${version} at ${address}`, () => check_version(browser, address, version, expected)]),
         ['the examples', add_links],
         ['npx asp-chef', check_command],

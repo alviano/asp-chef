@@ -5,7 +5,6 @@
     import {type DefaultExtraOptions, Recipe} from "$lib/recipe";
     import Popover from "$lib/Popover.svelte";
     import {ui} from "$lib/state.svelte";
-    import {recipe} from "$lib/stores";
 
     interface Props {
         default_extra_options: DefaultExtraOptions | Record<never, never>;
@@ -41,34 +40,22 @@
     if (add_to_recipe) {
         Recipe.add_operation(operation, options, index);
     }
-
-    // in the list of operations: the interceptor of the recipe tells where the operation goes
-    function hover(name: string | undefined) {
-        if (index === undefined) {
-            ui.hovered_operation = name;
-        }
-    }
-
-    // after an ingredient that stops the recipe
-    const not_run = $derived(id !== undefined && $recipe.slice(0, index).some(ingredient => ingredient.options.stop));
 </script>
 
 {#if id !== undefined}
-    <Card class={['ingredient', ui.show_ingredient_headers && !options.hide_header && 'ingredient-with-header',
-                  (!options.apply || not_run) && 'ingredient-skipped',
-                  ui.errors_at_index[index] && 'ingredient-error']}
+    <Card style="{ui.show_ingredient_headers && !options.hide_header ? 'border-top: 3px solid black;' : 'border: 0px;'} {options.stop ? 'border-bottom: 3px solid red;' : ''} {options.apply ? '' : 'border-left: 3px dashed #bb480b; border-right: 3px dashed #bb480b;'}"
           data-testid="Operation">
         {#if ui.show_ingredient_headers && !options.hide_header}
-            <IngredientHeader {operation} {index} {options} />
+            <IngredientHeader {id} {operation} {index} {options} />
         {/if}
         {#if ui.show_ingredient_details && options.show}
-            <CardBody class="ingredient-body" style="cursor: auto;">
+            <CardBody class="p-0" style="cursor: auto;">
                 {#if !ui.readonly_ingredients && !options.readonly}
                     {@render children?.()}
                 {/if}
                 {@render output?.()}
                 {#if ui.errors_at_index[index]}
-                    <div class="alert-danger p-3">
+                    <div class="alert-danger p-3" style="color: white">
                         <h5 class="alert-heading">Errors</h5>
                         <div class="font-monospace" style="white-space: pre; overflow: auto;">{ui.errors_at_index[index]}</div>
                     </div>
@@ -91,9 +78,7 @@
                 {/if}
             </div>
         {/snippet}
-        <Button block outline class="operation-button" data-operation={operation}
-                onmouseenter={() => hover(operation)} onmouseleave={() => hover(undefined)}
-                onfocus={() => hover(operation)} onblur={() => hover(undefined)}
+        <Button block outline class="justify-start" style="border-radius: 0; text-align: left; text-transform: revert;"
                 onclick={() => Recipe.add_operation(operation, {...options}, index)}>
             {operation}
             {#if keybinding !== undefined}

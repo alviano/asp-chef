@@ -20,7 +20,7 @@ Predicate `qrcode/1` (and links `[...](qrcode)`) are shown as QR-codes.
 
 Predicate `json/2` extracts content from Base64-encoded JSON via a JSONPath expression, and `json/3` maps it to facts of the given predicate. Predicate `tree/2` builds a tree from `node/2` and `link/2` terms (see below).
 
-The input is echoed in output, except for the atoms with the Markdown content (they are echoed too if **Keep encoded content** is enabled).
+The input is echoed in output, except for the atoms with the Markdown content (they are echoed too if **Echo** is enabled).
 
 §§§§
 
@@ -65,9 +65,9 @@ The **Markdown** ingredient will render the output of the query as a formatted t
 #### Options
 
 - **Predicate** (default `__base64__`): the predicate with the Base64-encoded Markdown content.
-- **Expand queries again** (default off): expand mustache queries repeatedly, as long as the content contains mustache queries (so, queries can produce other queries).
-- **Keep encoded content** (default off): keep the atoms with the Markdown content in the output.
-- **Model numbers** (default off): show the index of each model above its content.
+- **Multi-Stage** (default off): expand mustache queries repeatedly, as long as the content contains mustache queries (so, queries can produce other queries).
+- **Echo** (default off): keep the atoms with the Markdown content in the output.
+- **Model Index** (default off): show the index of each model above its content.
 
 #### Math and Formatting
 

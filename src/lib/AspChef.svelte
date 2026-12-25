@@ -1,5 +1,4 @@
 <script>
-    import {leave_for_other_version} from "$lib/other_version";
     import {track} from "$lib/track";
     import Operations from "$lib/OperationsPanel.svelte";
     import {Alert, Col, Progress, Row} from "$lib/ui";
@@ -8,15 +7,6 @@
     import OutputPanel from "$lib/OutputPanel.svelte";
     import {recipe} from "$lib/stores";
     import {settings, ui} from "$lib/state.svelte";
-    import InterceptorWire from "$lib/InterceptorWire.svelte";
-    import {interceptor_index} from "$lib/insertion";
-    import {after, follow_recipe, PANELS, place_of} from "$lib/places.svelte";
-    import PlaceWire from "$lib/PlaceWire.svelte";
-    import {is_page} from "$lib/view";
-    import {is_phone, phone} from "$lib/phone.svelte";
-    import PhoneBar from "$lib/PhoneBar.svelte";
-    import StopPill from "$lib/StopPill.svelte";
-    import TopBar from "$lib/TopBar.svelte";
     import RecipePanel from "$lib/RecipePanel.svelte";
     import Tour from "$lib/Tour.svelte";
     import {replaceState} from "$app/navigation";
@@ -29,8 +19,6 @@
     import {consts} from "$lib/consts";
 
     let output_value = $state.raw([]);  // models: replaced as a whole, no need to proxy every atom
-
-    const stop_index = $derived($recipe.findIndex(ingredient => ingredient.options.stop));
 
     let process_timeout = $state(null);
     let processing = $state(false);
@@ -46,20 +34,15 @@
             return;     // the last change writes the link, with all of them
         }
         location.hash = Recipe.serialize(recipe_input, {
-            name: ui.recipe_name,
             encode_input,
             decode_output,
             show_help: ui.show_help,
             show_operations: show_operations,
-            input_place: ui.input_place,
-            output_place: ui.output_place,
-            input_after: ui.input_after,
-            output_after: ui.output_after,
+            show_io_panel: show_io_panel,
             show_ingredient_details: ui.show_ingredient_details,
             readonly_ingredients: ui.readonly_ingredients,
             show_ingredient_headers: ui.show_ingredient_headers,
             pause_baking: ui.pause_baking,
-            page_colors: ui.page_colors,
         });
     }
 
@@ -116,21 +99,12 @@
         }, first_run ? 0 : Recipe.is_quick() ? Math.min(settings.baking_delay, consts.QUICK_BAKING_DELAY) : settings.baking_delay);
     }
 
-    ui.opening = location.hash.length > 1;
     let recipe_unsubscribe = null;
+    let input_panel_div = $state();
+    let output_panel_div = $state();
+    let progress_panel_div = $state();
     let show_operations = $state(true);
-    const show_io_panel = $derived(ui.input_place === 'side' || ui.output_place === 'side');
-    const page_view = $derived(is_page(ui));    // what readers see: no bars, no list of operations
-    const on_phone = $derived(is_phone() && !page_view);    // one part at a time
-
-    /** Moves what is at the side out of it or, if nothing is there, what is hidden back to it. */
-    function toggle_io_panel() {
-        /** @type {import('$lib/view').Place[]} */
-        const [from, to] = show_io_panel ? ['side', 'hidden'] : ['hidden', 'side'];
-        ui.input_place = ui.input_place === from ? to : ui.input_place;
-        ui.output_place = ui.output_place === from ? to : ui.output_place;
-    }
-
+    let show_io_panel = $state(true);
 
     const keydown_uuid = uuidv4();
 
@@ -148,16 +122,13 @@
         untrack(() => delayed_process(...args));
     });
     $effect.pre(() => {
-        track(ui.recipe_name, ui.show_help, show_operations, ui.input_place, ui.output_place, ui.input_after, ui.output_after, ui.page_colors);
+        track(ui.show_help, show_operations, show_io_panel);
         track(ui.show_ingredient_details, ui.readonly_ingredients, ui.show_ingredient_headers, ui.pause_baking);
         const args = [ui.recipe_input, ui.encode_input, ui.decode_output];
         untrack(() => update_url(...args));
     });
 
     function reload_recipe() {
-        if (leave_for_other_version('/')) {     // a link pasted in the address bar, then R
-            return;
-        }
         if (location.hash.length > 1) {
             let data = null;
             try {
@@ -171,24 +142,18 @@
                 });
             }
             if (data !== null) {
-                ui.recipe_name = data.name;
                 ui.recipe_input = data.input;
                 Recipe.set_encode_input(data.encode_input);
                 Recipe.set_decode_output(data.decode_output);
                 ui.show_help = data.show_help;
                 show_operations = data.show_operations;
-                ui.input_place = data.input_place;
-                ui.output_place = data.output_place;
-                ui.input_after = data.input_after;
-                ui.output_after = data.output_after;
+                show_io_panel = data.show_io_panel;
                 ui.show_ingredient_details = data.show_ingredient_details;
                 ui.readonly_ingredients = data.readonly_ingredients;
                 ui.show_ingredient_headers = data.show_ingredient_headers;
                 ui.pause_baking = data.pause_baking;
-                ui.page_colors = data.page_colors;
             }
         }
-        ui.opening = false;
         rerun_recipe();
     }
 
@@ -196,7 +161,7 @@
     $effect.pre(() => {
         if (ui.tour) {
             show_operations = true;
-            ui.input_place = ui.output_place = 'side';
+            show_io_panel = true;
         }
     });
 
@@ -213,7 +178,7 @@
                 Utils.snackbar(show_operations ? "Operations panel shown..." : "Operations panel hidden...");
                 return true;
             } else if (event.key === 'ArrowRight') {
-                toggle_io_panel();
+                show_io_panel = !show_io_panel;
                 Utils.snackbar(show_io_panel ? "I/O panel shown..." : "I/O panel hidden...");
                 return true;
             } else if (event.key === 'PageDown') {
@@ -268,8 +233,7 @@
         }
         // Markdown is not needed to start: load it now, before the user hovers on help or adds a Markdown ingredient
         setTimeout(() => load_markdown(), 0);
-        recipe_unsubscribe = recipe.subscribe(async (the_recipe) => {
-            follow_recipe(the_recipe);
+        recipe_unsubscribe = recipe.subscribe(async () => {
             void update_url(ui.recipe_input, ui.encode_input, ui.decode_output);
             await null;     // the first call comes before `recipe_unsubscribe` is set
             await delayed_process(ui.recipe_input, ui.encode_input, ui.decode_output, ui.pause_baking);
@@ -283,13 +247,6 @@
 
 </script>
 
-{#snippet input_panel()}
-    <InputPanel bind:value={ui.recipe_input} plain={page_view && ui.input_place === 'recipe'} />
-{/snippet}
-{#snippet output_panel()}
-    <OutputPanel value={output_value} change_input={(value) => ui.recipe_input = value} plain={page_view && ui.output_place === 'recipe'} />
-{/snippet}
-
 {#await loading}
     <Alert color="info">
         <h5 class="alert-heading">ASP Chef is loading!</h5>
@@ -300,47 +257,42 @@
         <code>Operation {file} ready!</code><br />
     {/each}
 {:then _}
-    <div class={['app-page', page_view && 'app-page-view', on_phone && `app-phone app-phone-${phone.part}`]}>
-    <TopBar activity={processing ? 'baking' : process_timeout !== null ? 'waiting' : 'ready'} {reload_recipe} {rerun_recipe}
-            {page_view} {show_io_panel} {toggle_io_panel} bind:show_operations />
-    <Row class="app-columns m-0">
-        {#if show_operations && !page_view && !on_phone}
-            <Col class="p-0 app-column operations-column" style="min-width: {settings.operations_panel_width}%; max-width: {settings.operations_panel_width}%; overflow: hidden;">
+    <Row class="vw-100 vh-100 m-0" style="overflow: hidden;">
+        {#if show_operations}
+            <Col class="p-0 vh-100" style="min-width: {settings.operations_panel_width}%; max-width: {settings.operations_panel_width}%; overflow-x: hidden; overflow-y: scroll;">
                 <Operations />
             </Col>
         {/if}
-        <Col id="recipe_panel_column" class={['p-0 app-column', !ui.show_ingredient_headers && 'recipe-page']} style="overflow-x: hidden; overflow-y: scroll;">
-            <RecipePanel input={ui.input_place === 'recipe' ? input_panel : undefined} output={ui.output_place === 'recipe' ? output_panel : undefined} />
+        <Col id="recipe_panel_column" class="p-0 vh-100" style="background-color: lightgray; overflow-x: hidden; overflow-y: scroll;">
+            <RecipePanel
+                    reload_recipe={reload_recipe}
+                    rerun_recipe={rerun_recipe}
+                    bind:show_operations
+                    bind:show_io_panel
+            />
         </Col>
         {#if show_io_panel}
-            {const both = $derived(ui.input_place === ui.output_place)}
-            <Col class="p-0 app-column io-column" style="min-width: {settings.io_panel_width}%; max-width: {settings.io_panel_width}%; overflow: hidden;">
-                {#if ui.input_place === 'side'}
-                    <div class="input-place" style="height: {both ? settings.input_height : 100}%; overflow-x: hidden; overflow-y: scroll;">
-                        {@render input_panel()}
-                    </div>
-                {/if}
-                {#if ui.output_place === 'side'}
-                    <div class={['output-place', both && 'output-place-below']} style="height: {both ? 100 - settings.input_height : 100}%; padding-bottom: 1em; overflow-x: hidden; overflow-y: scroll;">
-                        {@render output_panel()}
-                    </div>
-                {/if}
+            <Col class="p-0 vh-100" style="min-width: {settings.io_panel_width}%; max-width: {settings.io_panel_width}%; overflow: hidden;">
+                <div bind:this={input_panel_div} style="height: {settings.input_height}vh; overflow-x: hidden; overflow-y: scroll;">
+                    <InputPanel bind:value={ui.recipe_input} />
+                </div>
+                <div bind:this={progress_panel_div} data-testid="AspChef-baking-bar">
+                    <span class="d-test">{processing ? "Baking..." : "Ready!"}</span>
+                    <Progress class="mb-0" multi style="font-family: monospace; font-weight: bold;">
+                        <Progress label="Baking" bar animated color={processing ? "danger" : "warning"} value={process_timeout !== null ? 100 : 0}>
+                            <span style="color: white;">{processing ? "Baking..." : "Heating the oven..."}</span>
+                        </Progress>
+                        <Progress label="Ready" bar color="success" value={process_timeout !== null ? 0 : 100}>
+                            <span style="color: white;">Ready!</span>
+                        </Progress>
+                    </Progress>
+                </div>
+                <div bind:this={output_panel_div} style="height: {100 - settings.input_height}vh; padding-bottom: 1em; overflow-x: hidden; overflow-y: scroll;">
+                    <OutputPanel value={output_value} change_input={(value) => ui.recipe_input = value} />
+                </div>
             </Col>
         {/if}
     </Row>
-    {#if on_phone}<PhoneBar />{/if}
-    </div>
-    {#if show_operations && !on_phone && ui.show_ingredient_headers && !ui.readonly_ingredients && interceptor_index($recipe) !== -1}
-        <InterceptorWire index={interceptor_index($recipe)} />
-    {/if}
-    {#if !on_phone && ui.show_ingredient_headers && !ui.readonly_ingredients}
-        {#each PANELS as panel (panel)}
-            {#if place_of(panel) === 'side' && after(panel) !== undefined}<PlaceWire {panel} />{/if}
-        {/each}
-    {/if}
-    {#if (!on_phone || phone.part === 'recipe') && ui.show_ingredient_headers && stop_index !== -1}
-        <StopPill index={stop_index} />
-    {/if}
     {#if ui.tour && settings.privacy_policy}
         <Tour onclose={() => { ui.tour = false; settings.tour = 'done'; }} />
     {/if}

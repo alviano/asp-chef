@@ -35,15 +35,15 @@ A simple survey configuration (before Base64 encoding) might look like this:
 
 #### Collecting Responses
 
-When a user completes the survey, the results are Base64-encoded and added to the output model using the **Predicate for the answers** (default: `__output__`).
+When a user completes the survey, the results are Base64-encoded and added to the output model using the **Output Predicate** (default: `__output__`).
 - **Format**: `__output__("BASE64_JSON_ANSWERS")`.
 
 You can then use a **JSON Path Plus** or **Search Models** ingredient to reason about the user's input.
 
 #### Features
 
-*   **Mustache Queries**: Mustache queries within the survey configuration are expanded using facts from the input model. This allows for dynamic surveys that adapt to previous results. If **Expand queries again** is enabled (off by default), the expansion is repeated as long as queries are produced.
-*   **Keep encoded content**: The `__survey__` atoms are removed from the output, unless it is enabled (off by default).
-*   **Model numbers**: Option to show which model the survey instance belongs to when multiple configurations are present.
+*   **Mustache Queries**: Mustache queries within the survey configuration are expanded using facts from the input model. This allows for dynamic surveys that adapt to previous results. If **Multi-Stage** is enabled (off by default), the expansion is repeated as long as queries are produced.
+*   **Echo**: The `__survey__` atoms are removed from the output, unless **Echo** is enabled (off by default).
+*   **Model Index**: Option to show which model the survey instance belongs to when multiple configurations are present.
 *   **Persistent Data**: The survey answers are stored within the recipe state, allowing them to participate in the data flow of subsequent ingredients.
 

@@ -8,9 +8,8 @@
 
 <script>
     import {Recipe} from "$lib/recipe";
+    import {Button, Input, InputGroup, InputGroupText} from "$lib/ui";
     import Operation from "$lib/Operation.svelte";
-    import HeightGrip from "$lib/HeightGrip.svelte";
-    import Options from "$lib/Options.svelte";
     import {onDestroy, onMount} from "svelte";
     import Network from "./+Network.svelte";
 
@@ -37,17 +36,18 @@
     onDestroy(() => {
         Recipe.hide_view(id);
     });
-
-    const fields = [
-        {key: 'predicate', label: 'Predicate', help: "Its atoms contain the network to show", placeholder: 'predicate', testid: 'Vis.js-predicate'},
-        {key: 'multistage', label: 'Expand queries again', help: "Also the {{ }} queries that come from other queries"},
-        {key: 'echo', label: 'Keep encoded content', help: "Leaves the network in the output"},
-        {key: 'show_model_index', label: 'Model numbers', help: "A title above the network of each model"},
-    ];
 </script>
 
 <Operation {id} {operation} {options} {index} {default_extra_options} {add_to_recipe} {keybinding}>
-    <Options {id} bind:options defaults={default_extra_options} {fields} onedit={edit} />
+    <InputGroup>
+        <InputGroupText>Height</InputGroupText>
+        <Input type="number" min="50" step="50" bind:value={options.height} oninput={edit} style="max-width: 5em;" />
+        <InputGroupText>Predicate</InputGroupText>
+        <Input type="text" placeholder="predicate" bind:value={options.predicate} oninput={edit} data-testid="Vis.js-predicate" />
+        <Button outline={!options.multistage} onclick={() => { options.multistage = !options.multistage; edit(); }}>Multi-Stage</Button>
+        <Button outline={!options.echo} onclick={() => { options.echo = !options.echo; edit(); }}>Echo</Button>
+        <Button outline={!options.show_model_index} onclick={() => { options.show_model_index = !options.show_model_index; edit(); }}>Model Index</Button>
+    </InputGroup>
     {#snippet output()}
         <div >
             <div class="m-1" style="overflow-y: auto;">
@@ -62,7 +62,6 @@
                     {/key}
                 {/each}
             </div>
-            <HeightGrip bind:height={options.height} usual={default_extra_options.height.default} onedit={edit} readonly={options.readonly} />
         </div>
     {/snippet}
 </Operation>

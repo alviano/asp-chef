@@ -8,9 +8,8 @@
 
 <script>
     import {Recipe} from "$lib/recipe";
+    import {Button, Input, InputGroup, InputGroupText} from "$lib/ui";
     import Operation from "$lib/Operation.svelte";
-    import HeightGrip from "$lib/HeightGrip.svelte";
-    import Options from "$lib/Options.svelte";
     import {onDestroy, onMount} from "svelte";
     import CodeMirror from "$lib/CodeMirror.svelte";
     import {AutoHideBadge} from "dumbo-svelte";
@@ -57,7 +56,14 @@
         viewKey += 1;
     }
 
-    function edit_and_refresh() {
+    function toggleReadable() {
+        options.readable_names = !readableOn();
+        edit();
+        refreshDisplay();
+    }
+
+    function toggleMiniZinc() {
+        options.minizinc = !options.minizinc;
         edit();
         refreshDisplay();
     }
@@ -74,17 +80,23 @@
     onDestroy(() => {
         Recipe.hide_view(id);
     });
-
-    const fields = $derived([
-        {key: 'predicate', label: 'Predicate', help: "Its atoms contain the text to show", placeholder: 'predicate', testid: 'OutputEncodedContent-predicate'},
-        {key: 'echo', label: 'Keep encoded content', help: "Leaves the encoded atom in the output"},
-        {key: 'readable_names', label: 'Readable names', help: "Short names for the variables of compiled programs", testid: 'OutputEncodedContent-readable'},
-        {key: 'minizinc', label: 'MiniZinc names', help: "Short names that are valid in MiniZinc", disabled: !readableOn()},
-    ]);
 </script>
 
 <Operation {id} {operation} {options} {index} {default_extra_options} {add_to_recipe} {keybinding}>
-    <Options {id} bind:options defaults={default_extra_options} {fields} onedit={edit_and_refresh} />
+    <InputGroup>
+        <InputGroupText>Height</InputGroupText>
+        <Input type="number"
+               bind:value={options.height}
+               min="20"
+               step="20"
+               oninput={edit}
+        />
+        <InputGroupText>Predicate</InputGroupText>
+        <Input type="text" placeholder="predicate" bind:value={options.predicate} oninput={edit} data-testid="OutputEncodedContent-predicate" />
+        <Button outline={!options.echo} onclick={() => { options.echo = !options.echo; edit(); }}>Echo</Button>
+        <Button outline={!readableOn()} onclick={toggleReadable} data-testid="OutputEncodedContent-readable">Readable</Button>
+        <Button outline={!options.minizinc} disabled={!readableOn()} onclick={toggleMiniZinc}>MiniZinc</Button>
+    </InputGroup>
     {#snippet output()}
         <div  style="height: {options.height}px; overflow-y: auto" data-testid="OutputEncodedContent-textarea">
             <AutoHideBadge color="warning">readonly</AutoHideBadge>
@@ -93,6 +105,5 @@
             {/key}
             <pre class="d-test">{displayOutput}</pre>
         </div>
-        <HeightGrip bind:height={options.height} usual={default_extra_options.height.default} onedit={edit} readonly={options.readonly} />
     {/snippet}
 </Operation>

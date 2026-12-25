@@ -2,6 +2,7 @@ export const consts = {
   DEBUG: import.meta.env.VITE_DEBUG === 'true',
   TESTING: false,
   DOMAIN: import.meta.env.VITE_DOMAIN,
+  NEW_VERSION: "https://asp-chef.alviano.net/v2/",    // the preview of 2.0
   PURIFY_LOG_ERRORS: import.meta.env.VITE_PURIFY_LOG_ERRORS === 'true',
   PURIFY_EXTERNAL_LINK_PREFIXES: [
     'http',  // allow any HTTP link

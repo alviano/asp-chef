@@ -14,8 +14,8 @@ function npm_package(): Plugin {
         name: 'npm-package',
         generateBundle(_options, bundle) {
             const app = JSON.parse(read('./package.json'));
-            // vite is imported only when running from the sources (tests); minizinc is found by path, not imported
-            const names = new Set(['minizinc']);
+            // vite is imported only when running from the sources (tests); clingo-wasm and minizinc are found by path, not imported
+            const names = new Set(['clingo-wasm', 'minizinc']);
             for (const chunk of Object.values(bundle)) {
                 if (chunk.type !== 'chunk') continue;
                 for (const name of [...chunk.imports, ...chunk.dynamicImports]) {
@@ -31,9 +31,7 @@ function npm_package(): Plugin {
                 }
                 dependencies[name] = range;
             }
-            const files: Record<string, string | Uint8Array> = {
-                ...Object.fromEntries(['clingo.js', 'clingo.wasm', 'clingo64.js', 'clingo64.wasm', 'LICENSES.txt'].map(name =>
-                    [`clingo/${name}`, readFileSync(new URL(`./src/lib/clingo6/${name}`, import.meta.url))])),
+            const files: Record<string, string> = {
                 'package.json': JSON.stringify({
                     name: 'asp-chef',
                     version: app.version,

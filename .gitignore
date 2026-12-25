@@ -13,5 +13,3 @@ vite.config.ts.timestamp-*
 test-results
 .netlify
 bun.lock
-# built by clingo6/build.sh
-/clingo6/build/

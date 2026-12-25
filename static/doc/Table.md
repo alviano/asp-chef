@@ -10,11 +10,11 @@ This operation provides a quick and clean tabular view of your ASP models.
 
 #### UI Controls
 
-*   **Search bar**: Filter the table rows by a search string.
-*   **Model numbers**: Toggle the display of the model number above each table.
-*   **Sort buttons**: When enabled, provides buttons to add a **Sort** operation to your recipe based on the selected column.
+*   **Search**: Filter the table rows by a search string.
+*   **Model Index**: Toggle the display of the model number above each table.
+*   **Sort Buttons**: When enabled, provides buttons to add a **Sort** operation to your recipe based on the selected column.
 
-The three elements are shown by default, and can be hidden from **Options**. The search string is stored in the recipe.
+The three elements are shown by default, and can be hidden with the buttons of **UI Elements**. The search string is stored in the recipe.
 
 #### Predicates and Arguments
 

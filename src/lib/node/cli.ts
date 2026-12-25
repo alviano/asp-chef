@@ -7,8 +7,7 @@ import { readFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import { decode_recipe_url } from '$lib/core/recipe_format';
 import { format_decoded_models, format_models } from '$lib/core/pipeline';
-import { supports_64_bits } from '$lib/core/clingo6';
-import { default_wasm_path, load_operations, node_clingo_run, run_recipe_in_node } from '$lib/node/runner';
+import { load_operations, node_clingo_run, run_recipe_in_node } from '$lib/node/runner';
 
 declare const __CLI_VERSION__: string;     // vite.cli.config.ts
 
@@ -22,7 +21,6 @@ Options:
   -j, --json             print the output as JSON: an array of models, each an array of atoms
   -s, --server-url <url> the server of ASP Chef, for @dumbo and @opa operations (default: http://localhost:8000)
   -t, --timeout <secs>   timeout of each run of clingo (default: 5, as in the app; Set Timeout ingredients change it)
-  -m, --more-memory      let clingo use up to 16 GB of memory instead of 4 (a bit slower; it needs Node 24 or later)
   --allow-javascript     run the code of JavaScript operations: it runs with your rights (files, network...),
                          not confined as in the browser; allow it only for recipes you trust
   -v, --verbose          report the operations that cannot run in Node
@@ -60,7 +58,6 @@ async function main(): Promise<number> {
             json: { type: 'boolean', short: 'j' },
             'server-url': { type: 'string', short: 's' },
             timeout: { type: 'string', short: 't' },
-            'more-memory': { type: 'boolean', short: 'm' },
             'allow-javascript': { type: 'boolean' },
             verbose: { type: 'boolean', short: 'v' },
             help: { type: 'boolean', short: 'h' },
@@ -82,16 +79,11 @@ async function main(): Promise<number> {
         return 1;
     }
 
-    if (values['more-memory'] && !supports_64_bits()) {
-        console.error('--more-memory needs Node 24 or later');
-        return 1;
-    }
-
     const github_api_token = process.env.GITHUB_API_TOKEN || null;
     const [data, loaded, clingo_run] = await Promise.all([
         decode_recipe_url(positionals[0], { fetch, github_api_token }),
         load_operations(),
-        node_clingo_run(default_wasm_path(values['more-memory'] ? 'clingo64' : 'clingo')),
+        node_clingo_run(),
     ]);
     if (values.verbose) {
         for (const [operation, reason] of loaded.unavailable) {

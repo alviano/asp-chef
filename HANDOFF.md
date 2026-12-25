@@ -345,20 +345,16 @@ median of 5. Earlier measures used `vite preview`, which serves other HTML (see 
 - `scripts/install-browser.sh`: an attempt stopped by `timeout` left `apt-get` (root) running with the lock of dpkg, so the
   next attempts failed at once; now it is stopped before trying again.
 
-## clingo 6 (`release-2.0`)
+## clingo 5.8.1 (`feature/clingo-wasm-0.6`)
 
-- Version 2 runs clingo 6, built here with Lua by `clingo6/build.sh` (see `clingo6/README.md`): `src/lib/clingo6/` has the
-  result, in the repository, as Netlify and CI do not build it. `/v1` keeps clingo-wasm 0.6.0 (clingo 5.8.1).
-- Two versions: `clingo` (up to 4 GB of memory) and `clingo64` (up to 16 GB, a bit slower, not in all browsers), chosen with
-  `settings.clingo_64` or `--more-memory`.
-- The app speaks the language of clingo 5, as a remote server may have it: `src/lib/clingo.module.ts` changes programs,
-  options and reified programs for clingo 6 (`src/lib/core/clingo6.ts`).
-- `--convert=...` needs `--outf=3`; a wrong option gives an exit status and no JSON. `ClingoCalls` skips the witnesses that
-  are only bounds.
-- `clingo.wasm` is an asset of the worker, with a hash in its name: it always matches the code that loads it, also in pages
-  opened before a deploy, and browsers keep it.
-- To update clingo: change the commit in `clingo6/build.sh`, run it, then the unit tests and the full suite, and compare the
-  short links. Another version can find another model first, when a recipe asks for one of many.
+- clingo-wasm 0.6.0 (it was 0.1.1, clingo 5.6.2). `src/lib/clingo.module.ts` no longer contains a copy of the Emscripten
+  module: it only runs the one of the package, imported by path (the package does not export it).
+- What the wrapper takes care of: `--output=...` needs `--outf=3`; a wrong option gives an exit status and no JSON; an
+  error in Lua code crashes the instance, which is loaded again. `ClingoCalls` skips the witnesses that are only bounds.
+  To update clingo-wasm, change its version and run `src/lib/clingo.module.test.ts` and the full suite.
+- `clingo.wasm` is an asset of the worker, with a hash in its name (`static/dist/clingo.wasm`, a link, is gone): it always
+  matches the code that loads it, also in pages opened before a deploy, and browsers keep it.
+- The search can find another model first, when a recipe asks for one of many.
 
 ## Known gaps
 
@@ -397,33 +393,27 @@ median of 5. Earlier measures used `vite preview`, which serves other HTML (see 
 
 ## Versions of the app in the site
 
-The site has two versions of the app, so that 2.0 changes the interface without touching published recipes:
+The site has more versions of the app, so that 2.0 can change the interface without touching published recipes:
 
 | Address | From | Recipes |
 |---|---|---|
-| `/` | `master` | from version 2 |
+| `/` | `master` | 1.x until 2.0 is released, then 2.x |
 | `/v1/` | branch `v1` | version 0 and 1 (links without a version are version 0) |
+| `/v2/` | branch `v2` | from version 2; the preview of 2.0, later a redirect to `/` |
 
-`/v2/` was the preview of 2.0: it redirects to `/` (`netlify.toml`), and its links keep working.
-
-- `scripts/build-site.mjs` (`npm run build:site`, run by Netlify) builds this folder with `VITE_ALL_VERSIONS=true`, then
-  clones the branch `v1` and builds it, also with `BASE_PATH=/v1`. It takes its latest commit: **a fix in `v1` is on the
-  live site at the next deploy of `master`**, or with "Trigger deploy" in Netlify.
-- `src/lib/core/versions.ts` (here and in `v1`) says which app opens a link. Without `VITE_ALL_VERSIONS` (development,
+- `scripts/build-site.mjs` (`npm run build:site`, run by Netlify) builds this folder, then clones and builds the two
+  branches with `BASE_PATH=/v1` or `/v2` and `VITE_ALL_VERSIONS=true`. It takes their latest commit: **the preview on the
+  live site changes at the next deploy of `master`**, or with "Trigger deploy" in Netlify.
+- In `v1` and `v2`, `src/lib/core/versions.ts` says which app opens a link. Without `VITE_ALL_VERSIONS` (development,
   tests) an app opens old recipes by migrating them.
-- Short links (`expand_short_link`): `<path>.url` is for the current version. If its recipe is too new for the app that
-  reads it (`/v1`), the app asks for `v1/<path>.url`, so an updated link can keep the recipe it had: recipes of version 1
-  that load it still work. The second file is asked only then, as GitHub limits the requests. It is in a folder
-  because recipes list the files of a folder (the steps of a tutorial). `/v1/s/<path>` opens it, too.
-  Saving a short link from the app over one of an older version keeps the old one there, and one of an older
-  version is saved there if the link is newer (`save_short_link`); a path cannot begin with `v1/`, `v2/`, ...
-- `v1` is frozen: only fixes. Its button "Open in the new version" opens a copy, saved with version 2.
+- `v1` is frozen at 1.28.4: only fixes. Its button "Open in the new version" (in `master`: "Try version 2", with an offer
+  in the empty recipe, once) opens a copy, saved with version 2.
 - Settings and API keys are shared by the versions (same origin): do not rename or change the format of the keys in
   `localStorage`.
 - Try the site: `VERSIONS_FROM=$PWD npm run build:site && node scripts/serve-build.mjs`, then
   `node scripts/check-live.mjs http://localhost:5199`.
 
-New in version 2, to know before changing it:
+Version 2 in the preview (branch `v2`) also has, since 2026-12-24:
 
 - Dark colors (`src/lib/theme.svelte.ts`): the editor follows the system or the user, a page its author (`page_colors` in
   the link). What libraries and authors draw with their own colors is on a light sheet (`class="paper" data-theme="chef"`).

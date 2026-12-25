@@ -9,7 +9,7 @@
 <script>
     import {Recipe} from "$lib/recipe";
     import Operation from "$lib/Operation.svelte";
-    import Options from "$lib/Options.svelte";
+    import {Button, Input, InputGroup, InputGroupText} from "$lib/ui";
 
     let {
         id,
@@ -28,12 +28,17 @@
         edit();
     }
 
-    const fields = [
-        {key: 'sort_index', label: 'Sort by argument', help: "0 sorts by predicate", main: true, min: 0, testid: 'SortByPredicateOrArgument-sort-index'},
-        {key: 'descending', label: 'Descending', help: "From the last to the first", main: true},
-    ];
 </script>
 
 <Operation {id} {operation} {options} {index} {default_extra_options} {add_to_recipe} {keybinding}>
-    <Options {id} bind:options defaults={default_extra_options} {fields} onedit={edit} />
+    <InputGroup>
+        <InputGroupText>Index</InputGroupText>
+        <Input type="number"
+               min="0"
+               bind:value={options.sort_index}
+               oninput={edit}
+               data-testid="SortByPredicateOrArgument-sort-index"
+        />
+        <Button outline={!options.descending} onclick={toggle_descending}>Descending</Button>
+    </InputGroup>
 </Operation>

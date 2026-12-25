@@ -4,14 +4,15 @@
  */
 import { parentPort, workerData } from 'node:worker_threads';
 import { readFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { init } from '../clingo.module';
 
 const { wasm_path } = workerData as { wasm_path: string };
 
-// the Emscripten module is next to clingo.wasm: loaded by path, not bundled
+// the Emscripten module is next to clingo.wasm in the package, which does not export it: loaded by path, not bundled
 const run = Promise.all([
-    import(/* @vite-ignore */ pathToFileURL(wasm_path.replace(/wasm$/, 'js')).href),
+    import(/* @vite-ignore */ pathToFileURL(join(dirname(wasm_path), 'clingo.js')).href),
     readFile(wasm_path),
 ]).then(([{ default: clingo }, wasmBinary]) => init(clingo, { wasmBinary }));
 

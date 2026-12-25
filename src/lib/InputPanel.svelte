@@ -1,5 +1,5 @@
 <script>
-    import {Button, Card, CardBody, CardHeader, CardTitle} from "$lib/ui";
+    import {Button, Card, CardBody, CardHeader, CardTitle, Icon} from "$lib/ui";
     import {consts} from "$lib/consts";
     import {keydown} from "dumbo-svelte";
     import Popover from "$lib/Popover.svelte";
@@ -9,14 +9,9 @@
     import {v4 as uuidv4} from "uuid";
     import {ui} from "$lib/state.svelte";
     import {Recipe} from "$lib/recipe";
-    import {show_part} from "$lib/phone.svelte";
-    import {recipe} from "$lib/stores";
-    import {position_of, show_line} from "$lib/places.svelte";
-    import PlaceGrip from "$lib/PlaceGrip.svelte";
-    import PlaceMenu from "$lib/PlaceMenu.svelte";
 
     // named input_value here: Popover content below is a snippet named `value`
-    let { value: input_value = $bindable(), plain = false } = $props();  // plain: in a page, only the editor
+    let { value: input_value = $bindable() } = $props();
 
     let editor = $state();
 
@@ -31,12 +26,10 @@
         })
     }
 
-    const number_of_models = $derived(input_value.split(consts.SYMBOLS.MODELS_SEPARATOR).length);
-
     onMount(() => {
         $keydown.push([keydown_uuid, (event) => {
             if (event.uKey === 'I') {
-                void show_part('input').then(() => editor.focus());
+                editor.focus();
                 Utils.snackbar("Focus on Input...");
                 return true;
             }
@@ -46,29 +39,23 @@
     onDestroy(() => {
         $keydown = $keydown.filter(key_value => key_value[0] !== keydown_uuid);
     });
-
-    // where it is on the page, if it is not there in the editor
-    const note = $derived(ui.input_place !== 'recipe' && !ui.readonly_ingredients ? position_of('input', $recipe) : undefined);
 </script>
 
-<Card data-panel="input" class={['p-0', plain && 'plain-io']} data-testid="InputPanel">
-    {#if !plain}
+<Card class="p-0" data-testid="InputPanel">
     <CardHeader>
         <CardTitle>
-            {#if ui.input_place === 'recipe'}<PlaceGrip panel="input" named />{:else}Input{/if}
+            Input
             <span class="float-end">
-                <span class="me-3 count">{number_of_models} {number_of_models === 1 ? 'model' : 'models'}</span>
+                <code class="me-3" style="font-size: 70%;">models: {input_value.split(consts.SYMBOLS.MODELS_SEPARATOR).length}</code>
+                <Popover title="Clear input" value="Remove input content.">
+                    <Button size="sm" color="danger" onclick={clear_input}><Icon name="trash" /></Button>
+                </Popover>
                 <Popover title="Encode input" value="If active, the input is Base64 encoded as a single fact.">
                     <Button size="sm" outline={!ui.encode_input} onclick={() => Recipe.toggle_encode_input()}>Encode</Button>
                 </Popover>
-                <PlaceMenu panel="input" commands={[{label: 'Clear input', icon: 'trash', danger: true, onclick: clear_input}]} />
             </span>
         </CardTitle>
     </CardHeader>
-    {#if note}
-        <button type="button" class="place-note" title="Go there" onclick={() => show_line('input')}>On the page: after #{note}. {$recipe[note - 1].operation}</button>
-    {/if}
-    {/if}
     <CardBody class="p-0">
         <Popover block placement="left" title="Input panel">
             {#snippet value()}
@@ -78,8 +65,8 @@
                 </div>
             {/snippet}
             <div data-testid="InputPanel-textarea">
-                <CodeMirror asp={!ui.encode_input} label="Input" bind:this={editor} bind:value={input_value}
-                            placeholder={plain ? 'Input' : `One or more models separated by ${consts.SYMBOLS.MODELS_SEPARATOR}\n\nDON'T KNOW HOW TO USE ASP CHEF?!?\nHave a look at our tutorials and examples at\n    ${consts.DOMAIN}/s/`}
+                <CodeMirror label="Input" bind:this={editor} bind:value={input_value}
+                            placeholder={`One or more models separated by ${consts.SYMBOLS.MODELS_SEPARATOR}\n\nDON'T KNOW HOW TO USE ASP CHEF?!?\nHave a look at our tutorials and examples at\n    ${consts.DOMAIN}/s/`}
                             lineWrapping={true}
                 />
                 <pre class="d-test">{input_value}</pre>

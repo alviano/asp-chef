@@ -4,9 +4,9 @@ Tables are obtained from instances of `__tab__/1` (which can be echoed in the ou
 
 The term of each `__tab__/1` instance is a Base64-encoded string, possibly including mustache queries.
 It will be interpreted as a (relaxed) JSON object, and used to configure the Tabulator object.
-Mustache queries can be expanded repeatedly (**Expand queries again** option, off by default).
+Mustache queries can be expanded repeatedly (**Multi-Stage** option, off by default).
 
-The input is echoed in output (`__tab__` atoms only if **Keep encoded content** is enabled).
+The input is echoed in output (`__tab__` atoms only if **Echo** is enabled).
 It's possible to show/hide the index of the model above each table.
 
 Check https://tabulator.info/ for possible values and for taking inspiration!

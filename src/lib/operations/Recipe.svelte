@@ -11,7 +11,6 @@
 </script>
 
 <script>
-    import {resolve} from "$app/paths";
     import {Button, Icon, Input, InputGroup, InputGroupText} from "$lib/ui";
     import Operation from "$lib/Operation.svelte";
     import {onMount} from "svelte";
@@ -84,14 +83,14 @@
                 stores.set(ingredient.id, Recipe.id_of_ingredient(index + ingredient_index + 1));
             } else if (ingredient.operation === 'Restore') {
                 const the_options = JSON.parse(JSON.stringify(ingredient.options));
-                the_options.store = stores.get(ingredient.options.store) ?? ingredient.options.store;
+                the_options.store = stores.get(ingredient.options.store);
                 Recipe.edit_operation(id, index + ingredient_index + 1, the_options);
             }
         }
     }
 
     function implode(number) {
-        options.url = `${consts.DOMAIN}${resolve('/')}#${Recipe.serialize_ingredients(index + 1, number)}`;
+        options.url = `${consts.DOMAIN}/#${Recipe.serialize_ingredients(index + 1, number)}`;
         edit();
         Recipe.remove_operations(index + 1, number);
     }
@@ -110,12 +109,8 @@
         Utils.confirm({
             message: "The recipe contains no sensitive information and I want to create a short URL for it?",
             onconfirm: async () => {
-                try {
-                    options.url = await Recipe.shorten_link(options.url);
-                    edit();
-                } catch (error) {
-                    Utils.snackbar(String(error), {color: 'error'});
-                }
+                options.url = await Recipe.shorten_link(options.url);
+                edit();
             },
         });
     }
@@ -290,7 +285,7 @@
                     <LazyOperation operation={`@deprecated/${item.operation}`} id={item.id} options={leave_only_side_output(item.options)} {index} add_to_recipe={undefined} keybinding={undefined} />
                     {:else}
                         <Nop id={item.id} options={item.options} index={index} add_to_recipe={undefined} keybinding={undefined} />
-                        <div class="alert-warning p-3" data-fix-ingredient-index={index}>
+                        <div class="alert-warning" style="color: white" data-fix-ingredient-index={index}>
                             <h5 class="alert-heading">Oops!</h5>
                             Unknown operation replaced by Nop: {item.operation}.
                             Explode the recipe, fix it, and implode it back.

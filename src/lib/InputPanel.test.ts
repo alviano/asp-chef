@@ -7,7 +7,7 @@ describe('<InputPanel />', () => {
     const value = `hello.\n${consts.SYMBOLS.MODELS_SEPARATOR}\nworld.`;
     render(InputPanel, {value: value});
     expect(screen.getByText('Input')).toBeInTheDocument();
-    expect(screen.getByText('2 models')).toBeInTheDocument();
+    expect(screen.getByText('models: 2')).toBeInTheDocument();
     const mirror = screen.getByTestId('InputPanel-textarea').querySelector('.d-test');
     expect(mirror?.textContent).toBe(value);
   })

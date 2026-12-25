@@ -10,7 +10,6 @@
     import {Recipe} from "$lib/recipe";
     import {Button, Input, InputGroup, InputGroupText} from "$lib/ui";
     import Operation from "$lib/Operation.svelte";
-    import Options from "$lib/Options.svelte";
     import {onDestroy, onMount} from "svelte";
     import SurveyJS from "./+SurveyJS.svelte";
 
@@ -66,18 +65,18 @@
     onDestroy(() => {
         Recipe.hide_view(id);
     });
-
-    const fields = [
-        {key: 'predicate', label: 'Predicate', help: "Its atoms contain the survey to show", placeholder: 'predicate', testid: 'SurveyJS-predicate'},
-        {key: 'output_predicate', label: 'Predicate for the answers', help: "Wraps the answers in the output", placeholder: 'predicate', testid: 'SurveyJS-Outputpredicate'},
-        {key: 'multistage', label: 'Expand queries again', help: "Also the {{ }} queries that come from other queries"},
-        {key: 'echo', label: 'Keep encoded content', help: "Leaves the survey in the output"},
-        {key: 'show_model_index', label: 'Model numbers', help: "A title above the survey of each model"},
-    ];
 </script>
 
 <Operation {id} {operation} {options} {index} {default_extra_options} {add_to_recipe} {keybinding}>
-    <Options {id} bind:options defaults={default_extra_options} {fields} onedit={edit} />
+    <InputGroup>
+        <InputGroupText>Predicate</InputGroupText>
+        <Input type="text" placeholder="predicate" bind:value={options.predicate} oninput={edit} data-testid="SurveyJS-predicate" />
+        <Button outline={!options.multistage} onclick={() => { options.multistage = !options.multistage; edit(); }}>Multi-Stage</Button>
+        <Button outline={!options.echo} onclick={() => { options.echo = !options.echo; edit(); }}>Echo</Button>
+        <Button outline={!options.show_model_index} onclick={() => { options.show_model_index = !options.show_model_index; edit(); }}>Model Index</Button>
+        <InputGroupText>Output Predicate</InputGroupText>
+        <Input type="text" placeholder="predicate" bind:value={options.output_predicate} oninput={edit} data-testid="SurveyJS-Outputpredicate" />
+    </InputGroup>
     {#snippet output()}
         <div >
     <!--        <InputGroup>-->

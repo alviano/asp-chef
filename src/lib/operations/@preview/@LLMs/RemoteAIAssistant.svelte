@@ -225,7 +225,7 @@
 </style>
 
 <Operation {id} {operation} {options} {index} {default_extra_options} {add_to_recipe} {keybinding}>
-    <div data-theme="chef" class="paper p-3 border-0 rounded-3 bg-white shadow-sm overflow-hidden" style="border: 1px solid #e2e8f0 !important;">
+    <div class="p-3 border-0 rounded-3 bg-white shadow-sm overflow-hidden" style="border: 1px solid #e2e8f0 !important;">
 
         <div class="mb-3 p-2 bg-light border rounded-pill d-flex justify-content-between align-items-center px-3">
             <div class="d-flex align-items-center gap-2">

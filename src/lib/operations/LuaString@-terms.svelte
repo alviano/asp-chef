@@ -8,8 +8,8 @@
 
 <script>
     import {Recipe} from "$lib/recipe";
+    import {Input, InputGroup, InputGroupText} from "$lib/ui";
     import Operation from "$lib/Operation.svelte";
-    import Options from "$lib/Options.svelte";
 
     let {
         id,
@@ -22,13 +22,25 @@
     function edit() {
         Recipe.edit_operation(id, index, options);
     }
-
-    const fields = [
-        {key: 'encode_predicate', label: 'Predicate', help: "Wraps the encoded definitions", placeholder: 'encode predicate', testid: 'LuaString@-terms-encode-predicate'},
-        {key: 'prefix', label: 'Prefix', help: "The names of the @-terms start with it", placeholder: 'string_', testid: 'LuaString@-terms-prefix'},
-    ];
 </script>
 
 <Operation {id} {operation} {options} {index} {default_extra_options} {add_to_recipe} {keybinding}>
-    <Options {id} bind:options defaults={default_extra_options} {fields} onedit={edit} />
+    <InputGroup>
+        <InputGroupText style="width: 10em;">Encode predicate</InputGroupText>
+        <Input type="text"
+               bind:value={options.encode_predicate}
+               placeholder="encode predicate"
+               oninput={edit}
+               data-testid="LuaString@-terms-encode-predicate"
+        />
+    </InputGroup>
+    <InputGroup>
+        <InputGroupText style="width: 10em;">Prefix</InputGroupText>
+        <Input type="text"
+               bind:value={options.prefix}
+               placeholder="string_"
+               oninput={edit}
+               data-testid="LuaString@-terms-prefix}"
+        />
+    </InputGroup>
 </Operation>

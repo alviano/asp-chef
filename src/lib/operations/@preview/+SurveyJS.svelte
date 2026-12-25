@@ -67,6 +67,6 @@
     });
 </script>
 
-<div class="survey-container paper" data-theme="chef" bind:this={survey_container}></div>
+<div class="survey-container" bind:this={survey_container}></div>
 <Button class="inputButton" onclick={() => { if (survey.validate()) on_ok(survey.data) } }>OK</Button>
 <Button class="inputButton" onclick={() => { on_clear(); }}>Clear</Button>

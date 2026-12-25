@@ -35,7 +35,7 @@
 
 <Operation {id} {operation} {options} {index} {default_extra_options} {add_to_recipe} {keybinding}>
     {#snippet output()}
-        <div class="paper" data-theme="chef">
+        <div >
             <!-- not keyed on inputData: the view is an editor, recreating it at each run would discard the user's work -->
             <GenerateView {id} {inputData} bind:options {index} />
         </div>
