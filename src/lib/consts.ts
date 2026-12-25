@@ -21,6 +21,7 @@ export const consts = {
   BAKING_DELAY_MAX_VALUE: 10_000,
   BAKING_DELAY_DEFAULT_VALUE: 1_000,
   UPDATE_URL_DELAY: 50,
+  EDITOR_DELAY: 300,     // of svelte-codemirror-editor, before it gives what is typed
   QUICK_BAKING_TIME: 300,      // ms: the recipes that take less run almost at once after a change
   QUICK_BAKING_DELAY: 200,
   HACK_MD_DOMAIN: "https://hackmd.io",
