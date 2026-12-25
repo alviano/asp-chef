@@ -231,10 +231,17 @@ export class DTDL {
         this.mapMetadata(iface, id, res);
 
         if (iface.contents?.length) {
+            const names = new Set<string>();
             iface.contents.forEach((content) => {
                 const contentType = Array.isArray(content['@type'])
                     ? content['@type'][0]
                     : content['@type'];
+                // the id of a content is its name: the facts of contents with the same name are not distinguishable
+                const kind_and_name = `"${contentType}", "${content.name}"`;
+                if (names.has(kind_and_name)) {
+                    res.push(`duplicate_name(${id}, ${kind_and_name}).`);
+                }
+                names.add(kind_and_name);
                 switch (contentType) {
                     case 'Property':
                         DTDL.processProperty(id, content, res);

@@ -70,7 +70,6 @@
         "@fontsource/rock-salt": "^5.3.1",
         "@langchain/core": "^1.1.22",
         "@langchain/openai": "^1.2.7",
-        "@langchain/openrouter": "^0.4.31",
         "@lezer/highlight": "^1.2.5",
         "@mlc-ai/web-llm": "^0.2.81",
         "ajv": "^8.18.0",

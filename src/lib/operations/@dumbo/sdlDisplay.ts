@@ -42,7 +42,7 @@ const substitute = (text: string, mapping: Record<string, string>): string => {
 		.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
 		.join('|');
 	return text.replace(
-		new RegExp(`"(?:[^"\\\\]|\\\\.)*"|(?:${names})(?![\\w'])`, 'g'),
+		new RegExp(`"(?:[^"\\\\]|\\\\.)*"|(?<![\\w'])(?:${names})(?![\\w'])`, 'g'),
 		(m) => mapping[m] ?? m
 	);
 };
@@ -114,7 +114,8 @@ export function readable(code: string, target: SdlDisplayTarget): string {
 			Object.fromEntries(Object.entries(globals(text)).filter(([k]) => !generators.has(k)))
 		);
 	}
-	return text.split(/(?<=\n)/).map((line) =>
+	// by statement, which can have several lines: a name must not stand for two variables of a rule
+	return text.split(target === 'asp' ? /(?<=\.[ \t]*\n)/ : /(?<=;[ \t]*\n)/).map((line) =>
 		target === 'asp'
 			? rename(line, uniq(findAll(ASP, line)), 'X')
 			: rename(line, uniq(findAll(GENERATOR, line)), 'x')

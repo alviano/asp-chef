@@ -8,7 +8,7 @@
 import { deflate, inflate } from 'pako';
 import { Base64 } from 'js-base64';
 import { consts } from '$lib/consts';
-import { fetch_github, split_with_limit } from '$lib/core/helpers';
+import { fetch_github, type GitHubEnvironment, split_with_limit } from '$lib/core/helpers';
 
 /** JSON to a compact Base64 string. */
 export function compress(object: unknown): string {
@@ -174,9 +174,8 @@ export function decode_recipe_hash(hash: string): RecipeData {
     return data;
 }
 
-export interface ShortLinkEnvironment {
+export interface ShortLinkEnvironment extends GitHubEnvironment {
     fetch: typeof fetch;
-    github_api_token?: string | null;
 }
 
 /**
@@ -209,9 +208,6 @@ export async function expand_short_link(recipe_url: string, env: ShortLinkEnviro
     const headers: Record<string, string> = {
         Accept: "application/vnd.github.raw+json",
     };
-    if (env.github_api_token) {
-        headers["Authorization"] = `Bearer ${env.github_api_token}`;
-    }
     const response = await fetch_github(env, url, {headers});
     if (response.status !== 200) {
         // the url embeds the user/repo from the link: it is not echoed, as the error may be shown in a page
