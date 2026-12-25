@@ -1,7 +1,6 @@
 import {Option, type OperationContext, type Options} from "$lib/core/operation";
-import {type Model} from "$lib/core/atoms";
+import {decode_content, type Model} from "$lib/core/atoms";
 import {Dumbo} from "$lib/operations/@dumbo/dumbo";
-import {Base64} from "js-base64";
 
 export const operation = "@dumbo/Expand Global Variables";
 export const default_extra_options = {
@@ -19,11 +18,11 @@ export async function apply(input: Model[], options: Options<typeof default_extr
         const herbrand_base_parts = [];
         input[0].forEach(atom => {
             if (atom.predicate === options.program_predicate) {
-                program_parts.push(Base64.decode(atom.terms[0].string));
+                program_parts.push(decode_content(atom));
                 return;
             }
             if (atom.predicate === options.herbrand_base_predicate) {
-                herbrand_base_parts.push(Base64.decode(atom.terms[0].string));
+                herbrand_base_parts.push(decode_content(atom));
             }
             input_part.push(atom);
         });

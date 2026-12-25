@@ -1,6 +1,5 @@
 import {Option, type OperationContext, type Options} from "$lib/core/operation";
-import {type Model, process_input} from "$lib/core/atoms";
-import {Base64} from "js-base64";
+import {decode_content, type Model, process_input} from "$lib/core/atoms";
 import {consts} from "$lib/consts";
 
 export const operation = "Decode Input";
@@ -15,7 +14,7 @@ export async function apply(input: Model[], options: Options<typeof default_extr
 
     const expanded = input.map(part => part.map(atom => {
         if (atom.predicate === options.predicate) {
-            return Base64.decode(atom.terms[0].string) + (options.echo ? '\n' + mapper(atom) : '');
+            return decode_content(atom) + (options.echo ? '\n' + mapper(atom) : '');
         } else if (options.include_others) {
             return mapper(atom);
         }

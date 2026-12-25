@@ -1,7 +1,6 @@
 import {Option, type OperationContext, type Options} from "$lib/core/operation";
 // the Model of minizinc is a MiniZinc model: models of atoms are AtomModel here
-import {type Model as AtomModel, parse_atom, error_of} from "$lib/core/atoms";
-import {Base64} from "js-base64";
+import {decode_content, type Model as AtomModel, parse_atom, error_of} from "$lib/core/atoms";
 // a fixed version: a new release must not change (or break) the recipes, nor run in the app, before it is tested here
 const MINIZINC_URL = 'https://cdn.jsdelivr.net/npm/minizinc@4.6.1/dist/minizinc.mjs';
 
@@ -95,7 +94,7 @@ export async function apply(input: AtomModel[], options: Options<typeof default_
                     if (options.echo) {
                         ignored_atoms.push(atom);
                     }
-                    return Base64.decode(atom.terms[0].string);
+                    return decode_content(atom);
                 }
                 if (options.input_predicate && atom.predicate === options.input_predicate) {
                     input_atoms.push(atom);

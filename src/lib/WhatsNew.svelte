@@ -30,7 +30,8 @@
             <li><strong>Share a page.</strong> Share gives a link to the recipe, or to a page with only what readers need.</li>
             <li><strong>Store and Restore are connected.</strong> Restore has a list of the stored models: no IDs to copy.</li>
             <li><strong>Dark colors, and phones.</strong> The colors are those of your system, or choose them in the menu ···. On a phone, the editor shows one part at a time.</li>
-            <li><strong>Clingo 6.</strong> A development version, as it is not released yet: more memory (4 GB, or 16 from the menu ···), and clearer errors. Among many models, it can find another one first. Programs with <code>not p(_)</code> still work, although it is now <code>not p(*)</code>.</li>
+            <li><strong>Clingo 6.</strong> A development version, as it is not released yet: more memory (4 GB, or 16 from the menu ···), and clearer errors. Among many models, it can find another one first. Programs with <code>not p(_)</code> still work, although it is now <code>not p(*)</code>. Integer divisions round down: <code>-7/2</code> is -4, it was -3.</li>
+            <li><strong>Errors show where they are.</strong> They name the ingredient and the line, also if the program is in an ingredient above, and a button goes there.</li>
         </ul>
         <h6>Where did it go?</h6>
         <dl class="moved" data-testid="WhatsNew-moved">

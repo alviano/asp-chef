@@ -30,4 +30,5 @@ of 16. `malloc` of Emscripten guarantees 8: bit 3 was lost, and clasp crashed, e
 - Atoms are sorted by default: `--sort-atoms=no` keeps the order of the program, which can still differ from clingo 5.
 - `#show b : c1. #show b : c2.`: with cautious consequences, `b` is not a consequence of `c1 | c2`.
 - `--output=reify` is `--convert=reify`, with `outputAtom(symbol, atom)` instead of `output(symbol, tuple)`: converted.
+- Integer divisions round down: `-7/2` is -4, it was -3 (as in C++ and Java).
 - Errors have other texts; those of Lua name the function and the line, and do not crash clingo.

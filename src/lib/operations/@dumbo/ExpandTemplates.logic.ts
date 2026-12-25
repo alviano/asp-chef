@@ -1,7 +1,6 @@
 import {Option, type OperationContext, type Options} from "$lib/core/operation";
-import {type Model} from "$lib/core/atoms";
+import {decode_content, type Model} from "$lib/core/atoms";
 import {Dumbo} from "$lib/operations/@dumbo/dumbo";
-import {Base64} from "js-base64";
 
 export const operation = "@dumbo/Expand Templates";
 export const default_extra_options = {
@@ -18,10 +17,10 @@ export async function apply(input: Model[], options: Options<typeof default_extr
             const templates = [];
             part.forEach(atom => {
                 if (atom.predicate === options.program_predicate) {
-                    program.push(Base64.decode(atom.terms[0].string));
+                    program.push(decode_content(atom));
                     return;
                 } else if (atom.predicate === options.custom_template_input_predicate) {
-                    templates.push(Base64.decode(atom.terms[0].string));
+                    templates.push(decode_content(atom));
                 }
                 input_part.push(atom);
             });

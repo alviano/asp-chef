@@ -1,5 +1,5 @@
 import {Option, type OperationContext, type Options} from "$lib/core/operation";
-import {type Model, parse_atom} from "$lib/core/atoms";
+import {decode_content, type Model, parse_atom} from "$lib/core/atoms";
 import { Base64 } from 'js-base64';
 import { Opa } from '$lib/operations/@opa/opa';
 
@@ -24,7 +24,7 @@ export async function apply(input: Model[], options: Options<typeof default_extr
 
             part.forEach((atom) => {
                 if (atom.predicate === options.policy) {
-                    policy = Base64.decode(atom.terms[0].string);
+                    policy = decode_content(atom);
                 } else if (atom.predicate === options.json) {
                     if (isNaN(idx) || idx < 1) {
                         throw new Error('Index variable must be a number greater or equal to 0');

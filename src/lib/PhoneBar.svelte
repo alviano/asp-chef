@@ -8,7 +8,7 @@
     const ICONS: Record<Part, string> = {input: 'box-arrow-in-right', recipe: 'list-ol', output: 'box-arrow-right'};
     // Input and Output in the recipe are seen there
     const parts = $derived((['input', 'recipe', 'output'] as Part[]).filter(part => part === 'recipe' || place_of(part) === 'side'));
-    const errors = $derived(ui.errors_at_index.some(error => error));
+    const errors = $derived(ui.input_error || ui.errors_at_index.some(error => error));
 
     // the shown part is no longer at the side
     $effect(() => {

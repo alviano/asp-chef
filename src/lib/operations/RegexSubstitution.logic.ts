@@ -1,5 +1,5 @@
 import {Option, type OperationContext, type Options} from "$lib/core/operation";
-import {type Model, parse_atom} from "$lib/core/atoms";
+import {decode_content, type Model, parse_atom} from "$lib/core/atoms";
 import {Base64} from "js-base64";
 
 export const operation = "Regex Substitution";
@@ -31,7 +31,7 @@ export async function apply(input: Model[], options: Options<typeof default_extr
                 if (atom.predicate !== options.decode_predicate) {
                     return atom;
                 }
-                const content = Base64.decode(atom.terms[0].string);
+                const content = decode_content(atom);
                 const encoded_content = Base64.encode(content.replace(pattern, replacement));
                 return parse_atom(`${options.decode_predicate}("${encoded_content}")`);
             }));

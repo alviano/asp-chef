@@ -1,5 +1,5 @@
 import {Option, type OperationContext, type Options} from "$lib/core/operation";
-import {type Model, parse_atom} from "$lib/core/atoms";
+import {decode_content, type Model, parse_atom} from "$lib/core/atoms";
 import {Base64} from "js-base64";
 import {DTDL} from "$lib/operations/@DTDL/dtdl.js";
 
@@ -16,7 +16,7 @@ export async function apply(input: Model[], options: Options<typeof default_extr
             const input_part = [];
             for (const atom of part) {
                 if (atom.predicate === options.predicate) {
-                    const content = Base64.decode(atom.terms[0].string);
+                    const content = decode_content(atom);
                     const program = await DTDL.parser(content, options.prefix);
                     const encoded_term = Base64.encode(program);
                     input_part.push(parse_atom(`${options.predicate}("${encoded_term}")`));
