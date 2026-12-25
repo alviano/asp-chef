@@ -10,7 +10,7 @@
         ['plus-circle', 'Add an ingredient where you want', 'Between two others, or by typing its name.'],
         ['share', 'Share a page', 'A link to a page with only what your readers need.'],
         ['moon-stars', 'Dark colors, and phones', 'A new look with fewer buttons, also on small screens.'],
-        ['cpu', 'Clingo 6', 'A development version, with more memory for large programs.'],
+        ['cpu', 'Clingo 6, with decimals', '1.5 is a number, sums are exact, and large programs have more memory.'],
     ];
 </script>
 
@@ -22,7 +22,7 @@
         {/each}
     </ul>
     <Button color="primary" onclick={onopen}>Try version 2</Button>
-    <p>It is a preview, and opens in a new tab. Your recipes stay here, and their links do not change.</p>
+    <p>It is a preview with a development version of clingo, and opens in a new tab. Your recipes stay here, and their links do not change.</p>
 </section>
 
 <style>
