@@ -146,6 +146,7 @@
     function toggle_pause_baking() {
         ui.pause_baking = !ui.pause_baking;
         ui.errors_at_index.length = 0;
+        ui.warnings_at_index.length = 0;
         ui.input_error = undefined;
         Recipe.invalidate_cached_output(0);
         snackbar("Baking " + (ui.pause_baking ? "disabled" : "enabled"));

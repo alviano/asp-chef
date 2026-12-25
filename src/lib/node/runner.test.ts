@@ -87,6 +87,33 @@ describe('Node runner', () => {
         });
     });
 
+    describe('warnings of clingo', () => {
+        const warnings = async (rules: string, input = 'n(1). n(2).') => {
+            const report = await run([ingredient('Search Models', {rules, number: 1, raises: true})], input);
+            expect(report.errors).toEqual([]);
+            return report.warnings;
+        };
+
+        it('are told once, with their place', async () => {
+            expect(await warnings('a.\nb(X, @f(X)) :- n(X).', 'n(1).\n§\nn(2).')).toEqual([
+                '#1. Search Models: Line 2, column 6:\n    b(X, @f(X)) :- n(X).\n         ^^^^^\ninfo: function not found `@f/1`\n' +
+                'Hint: functions are defined in `#script (lua)`, here or in an ingredient above, such as Lua @-terms.']);
+            const [warning] = await warnings('b(X + c) :- n(X).');
+            expect(warning).toContain('info: operation undefined: X+c');
+        });
+
+        it('are not for predicates that are missing', async () => {
+            expect(await warnings('a :- missing(X), not other.')).toEqual([]);
+        });
+
+        it('are also those of queries', async () => {
+            const report = await run([ingredient('Encode', {predicate: '__base64__', content: 'Hello {{ #show X + c : n(X). }}'}),
+                ingredient('Expand Mustache Queries')], 'n(1).');
+            expect(report.warnings).toHaveLength(1);
+            expect(report.warnings[0]).toContain('operation undefined');
+        });
+    });
+
     it('MiniZinc has the same version in Node and in the browser (CDN)', async () => {
         const { readFileSync } = await import('node:fs');
         const { version } = JSON.parse(readFileSync('node_modules/minizinc/package.json', 'utf8'));

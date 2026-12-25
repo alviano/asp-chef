@@ -1,6 +1,7 @@
 import { consts } from '$lib/consts';
 import { BROWSER_CACHE_POLICY_VALUES, fetch_github_content, lua_lib, lua_lib_expression, lua_lib_string, parse_relaxed_json, public_url_github, public_url_github_from_jsDelivr, public_url_hack_md, split_with_limit } from '$lib/core/helpers';
 import { ClingoCalls } from '$lib/core/clingo';
+import type { ClingoFailure } from '$lib/core/clingo_errors';
 import { RecentDownloads } from '$lib/core/recent';
 import { MustacheEngine, expand_mustache_queries } from '$lib/core/mustache';
 import { type Atom, type Model, is_valid_predicate, parse_atom, parse_atoms, predicates, rename_predicate } from '$lib/core/atoms';
@@ -445,9 +446,13 @@ export class Utils {
         return keysA.every((key) => this.compare_jsons(a[key], b[key]));
     }
 
+    /** Shows the warnings of clingo on the ingredient at `index` (set by Recipe, which knows the ingredients). */
+    static clingo_warn: (index: number, warnings: ClingoFailure[]) => void = () => { /* no recipe */ };
+
     // the Mustache engine lives in $lib/core/mustache (no UI)
     static async expand_mustache_queries(part, message, index, multistage = false) {
-        return expand_mustache_queries(Utils, (message) => Utils.snackbar(message, {color: 'warning'}), part, message, index, multistage);
+        const clingo = new ClingoCalls((...args) => Utils.clingo_run(...args), warnings => Utils.clingo_warn(index, warnings));
+        return expand_mustache_queries(clingo, (message) => Utils.snackbar(message, {color: 'warning'}), part, message, index, multistage);
     }
 
     static markdown_process_match(part, query_answer, index) {

@@ -10,6 +10,7 @@ import {v4 as uuidv4} from 'uuid';
 import {Base64} from "js-base64";
 
 import {type Model, process_input} from "$lib/core/atoms";
+import {ClingoCalls} from "$lib/core/clingo";
 import {ClingoFailure, type ErrorPlace, explained, sources_of} from "$lib/core/clingo_errors";
 import {decode_recipe_json, encode_recipe_json, expand_short_link, type Ingredient, input_of} from "$lib/core/recipe_format";
 import {LLMs} from "$lib/operations/@LLMs/llms";
@@ -267,7 +268,7 @@ export class Recipe {
             },
             error: (error, result = null) => this.set_errors_at_index(index, error as string, result),
             notify: (message, options) => Utils.snackbar(message, {color: 'warning', ...options}),
-            clingo: Utils,
+            clingo: new ClingoCalls((...args) => Utils.clingo_run(...args), warnings => this.add_warnings(index, warnings)),
             config: {
                 get clingo_timeout() { return Utils.clingo_timeout; },
                 set clingo_timeout(value) { Utils.clingo_timeout = value; },
@@ -706,6 +707,17 @@ export class Recipe {
         return error instanceof ClingoFailure ? error.places : [];
     }
 
+    /** The warnings of clingo on the ingredient at `index`, until it runs again: each one once, also if there are many models. */
+    static add_warnings(index: number, warnings: ClingoFailure[]) {
+        const shown = ui.warnings_at_index[index] ?? [];
+        const messages = new Set(shown.map(warning => warning.message));
+        const added = warnings.map(warning => explained(warning, () => sources_of(this.recipe, index, ui.recipe_input)))
+            .filter(({message}) => !messages.has(message) && messages.add(message));
+        if (added.length > 0) {
+            ui.warnings_at_index[index] = [...shown, ...added];
+        }
+    }
+
     static set_errors_at_index(index: number, errors: string, result: object[] = null) {
         ui.errors_at_index[index] = explained(errors, () => sources_of(this.recipe, index, ui.recipe_input));
         if (result !== null) {
@@ -742,6 +754,7 @@ export class Recipe {
     private static clear_cached_output(index: number) {
         while (index < this.cached_output.length) {
             this.set_errors_at_index(index, undefined);
+            ui.warnings_at_index[index] = undefined;
             ui.outputs[index] = undefined;
             this.cached_output[index++] = undefined;
         }
@@ -779,6 +792,7 @@ export class Recipe {
                         start = performance.now();
                         this.durations.set(ingredient.id, Infinity);
                         this.set_errors_at_index(index, undefined);
+                        ui.warnings_at_index[index] = undefined;
                         if (ingredient.options.apply) {
                             this.cached_output[index + 1] = undefined;
                             ui.outputs[index + 1] = undefined;
@@ -1052,3 +1066,5 @@ export class Recipe {
 if (import.meta.hot) {
     import.meta.hot.accept();
 }
+
+Utils.clingo_warn = (index, warnings) => Recipe.add_warnings(index, warnings);

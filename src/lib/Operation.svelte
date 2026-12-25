@@ -3,6 +3,7 @@
     import {Button, Card, CardBody} from "$lib/ui";
     import IngredientHeader from "$lib/IngredientHeader.svelte";
     import {type DefaultExtraOptions, Recipe} from "$lib/recipe";
+    import ClingoWarnings from "$lib/ClingoWarnings.svelte";
     import ErrorPlaces from "$lib/ErrorPlaces.svelte";
     import Popover from "$lib/Popover.svelte";
     import {ui} from "$lib/state.svelte";
@@ -74,6 +75,9 @@
                         <div class="font-monospace" style="white-space: pre; overflow: auto;">{ui.errors_at_index[index]}</div>
                         <ErrorPlaces error={ui.errors_at_index[index]} {index} />
                     </div>
+                {/if}
+                {#if ui.warnings_at_index[index]?.length > 0 && !ui.readonly_ingredients}
+                    <ClingoWarnings warnings={ui.warnings_at_index[index]} {index} />
                 {/if}
             </CardBody>
         {/if}
