@@ -25,6 +25,10 @@ need a user or a page (e.g., Image Capture). `@dumbo` and `@opa` operations need
 
 JavaScript operations run only with `--allow-javascript`: their code is not confined as in the browser, and can access your
 files and the network. Allow it only for recipes you trust.
+The programs of a recipe (clingo with Lua, SWI Prolog) cannot run commands or read your files.
+
+The GitHub token and the API keys that you give in the environment are used by the recipe without asking: with a recipe you
+don't trust, don't give them.
 
 The Python package `asp-chef-cli` is another tool: it opens recipes in a browser, and has the server for `@dumbo`
 operations.

@@ -1,6 +1,9 @@
 // @vitest-environment node
 // Recipes run in Node: real logic modules, real clingo (no browser).
 import { beforeAll, describe, expect, it } from 'vitest';
+import { existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { Base64 } from 'js-base64';
 import { get_defaults } from '$lib/core/operation';
 import { compress, decode_recipe_hash, encode_recipe_json, type Ingredient, type RecipeData } from '$lib/core/recipe_format';
@@ -206,6 +209,26 @@ describe('Node runner', () => {
         const allowed = await run(recipe, 'a.', false, undefined, true);
         expect(allowed.errors).toEqual([]);
         expect(format_models(allowed.output)).toBe('a.\nb(1).');
+    });
+
+    it('does not run commands or JavaScript of the programs of a recipe', async () => {
+        const file = join(tmpdir(), `asp-chef-${process.pid}-commands`);
+        const lua = (code: string) => run([ingredient('Search Models',
+            { rules: `#script (lua)\nfunction f()\n${code}\nend\n#end.\nresult(@f()).`, number: 1, raises: true })]);
+        const commands = await lua(`return clingo.String(tostring(os.execute("echo x > ${file}")))`);
+        expect(commands.errors).toEqual([]);
+        expect(format_models(commands.output)).toBe('result("nil").');
+        const files = await lua(`return clingo.String(tostring(io.open("${process.cwd()}/package.json")))`);
+        expect(format_models(files.output)).toBe('result("nil").');
+
+        const prolog = (goal: string) => run([ingredient('@preview/SWI Prolog')], [['__program__', ':- use_module(library(wasm)).'],
+            ['__query__', `catch((${goal}, R = done), _, R = failed), X = R`]].map(([predicate, text]) => `${predicate}("${Base64.encode(text)}").`).join(' '));
+        for (const [goal, expected] of [['true', 'done'], [`shell('echo x > ${file}', 0)`, 'failed'], ['_ := eval("globalThis.reached = 1")', 'failed'],
+            ['js_script("globalThis.reached = 1", [])', 'failed']]) {
+            expect(format_models((await prolog(goal)).output), goal).toContain(expected);
+        }
+        expect((globalThis as any).reached).toBeUndefined();
+        expect(existsSync(file)).toBe(false);
     });
 
     it('stops JavaScript operations at the timeout', async () => {

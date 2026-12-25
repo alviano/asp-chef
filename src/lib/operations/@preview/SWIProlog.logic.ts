@@ -9,44 +9,6 @@ export const default_extra_options = {
     multistage: Option(false, "Reiterated expansion of Mustache queries in content", "boolean"),
 };
 
-async function answer(program, query) {
-    // swipl-wasm is large: loaded when the operation runs, not when the app starts
-    const { default: SWIPL } = await import("swipl-wasm");
-    const swipl = await SWIPL({ arguments: ["-q"] });
-    // any: the declarations of swipl-wasm lack load_string(), Query.close() and the iteration of queries
-    const prolog = swipl.prolog as any;
-
-    await prolog.load_string(program);
-
-    const q = prolog.query(query);
-    const sol = [];
-
-    for await (const res of q) {
-        // Create a clean copy of the bindings object
-        // removing internal properties like '$tag'
-        const keys = Object.keys(res)
-            .filter(variable => variable !== "$tag")
-            .sort();
-
-        sol.push(keys.map(key => {
-            const val = res[key];
-
-            if (typeof val === 'number') {
-                if (Number.isInteger(val)) {
-                    return val;
-                }
-                return `real("${val}")`;
-            }
-
-            return JSON.stringify(val);
-        }));
-    }
-
-    q.close();
-
-    return sol;
-}
-
 export async function apply(input: Model[], options: Options<typeof default_extra_options>, context: OperationContext): Promise<Model[]> {
     const res = [];
     for (const part of input) {
@@ -70,7 +32,7 @@ export async function apply(input: Model[], options: Options<typeof default_extr
         try {
             const program = await context.expand_mustache_queries(part, program_atoms.join("\n") + "\n" + facts.join('\n'), options.multistage);
             const query = await context.expand_mustache_queries(part, query_atoms.join("\n"), options.multistage);
-            const answers = await answer(program, query);
+            const answers = await context.run_prolog(program, query);
             answers.forEach(answer => {
                 new_part.push(parse_atom(`${options.output_predicate}(${answer.join(', ')})`));
             });

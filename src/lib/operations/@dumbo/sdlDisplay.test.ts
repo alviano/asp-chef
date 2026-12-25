@@ -26,6 +26,10 @@ describe('readable asp', () => {
 		expect(readable("p(V'A'id) :- q(V'A''id), X2 > 0.\n", 'asp')).toBe('p(X1) :- q(X3), X2 > 0.\n');
 	});
 
+	it('gives different names to the variables of a rule with several lines', () => {
+		expect(readable("p(V'x'id) :-\n  q(V'y'id),\n  r(V'x'id).\ns(V'z'id).\n", 'asp')).toBe('p(X1) :-\n  q(X2),\n  r(X1).\ns(X1).\n');
+	});
+
 	it('restarts numbering in every rule', () => {
 		expect(readable("p(V'x'id).\nq(V'y'id).\n", 'asp')).toBe('p(X1).\nq(X1).\n');
 	});
@@ -68,6 +72,13 @@ describe('readable minizinc', () => {
 		expect(readable(code, 'minizinc')).toBe(
 			'int: in_n = 1;\narray[1..in_n] of var bool: in2;\nconstraint in2[1];\n'
 		);
+	});
+
+	it('gives different names to the generators of a statement with several lines, and renames whole names only', () => {
+		const code = 'int: r_Foo_len = 1;\narray[1..r_Foo_len] of var bool: r_Foo;\nint: var_Foo_x = 1;\n' +
+			'constraint forall(x_a_1 in 1..1)(\n  exists(x_b_2 in 1..1)(x_a_1 == x_b_2));\n';
+		expect(readable(code, 'minizinc')).toBe('int: foo_n = 1;\narray[1..foo_n] of var bool: foo;\nint: var_Foo_x = 1;\n' +
+			'constraint forall(x1 in 1..1)(\n  exists(x2 in 1..1)(x1 == x2));\n');
 	});
 
 	it('drops other x_ prefixes', () => {

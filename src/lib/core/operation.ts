@@ -80,8 +80,6 @@ export interface Config {
     cache_policy: RequestCache;
     /** Identifier of this client for the remote servers (clingo, dumbo, opa). */
     readonly remote_uuid: string;
-    /** Token for the GitHub API, if the user gave one (raises the rate limit). */
-    readonly github_api_token: string | null;
     /** Base URL of the server of ASP Chef (for @dumbo and @opa operations). */
     readonly server_url: string;
 }
@@ -111,6 +109,8 @@ export interface OperationContext {
      * for downloads from sites that limit the requests. The value is shared: don't change it.
      */
     remember<T>(key: string, load: () => Promise<T>): Promise<T>;
+    /** A request to the API of GitHub, with the token of the user if it is needed (and, in the browser, allowed). */
+    fetch_github_api(url: string): Promise<Response>;
     /** The content of a GitHub file, Base64-encoded, wrapped in `predicate` if given (an atom), or as a string. */
     fetch_github_content(url: string, predicate?: string | null, url_is_public?: boolean): Promise<any>;
     /** Expand the Mustache queries in `message`, evaluated on the atoms of `part` (see the Markdown operation). */
@@ -129,6 +129,11 @@ export interface OperationContext {
      * recipe runs once (the command line).
      */
     rerun_every?(seconds: number | null): void;
+    /**
+     * The answers of SWI Prolog to a query, as the terms of an atom. Its programs can run JavaScript: isolated from the page
+     * (a web worker), as for `run_javascript`.
+     */
+    run_prolog(program: string, query: string): Promise<(string | number)[][]>;
     /** The module `minizinc`, ready to run; if missing, it is loaded from its CDN. */
     load_minizinc?(): Promise<any>;
     /** The API key for a server (e.g., of an LLM); in the browser, the user is asked before a stored key is used. */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Base64 } from 'js-base64';
-import { fetch_github_content } from '$lib/core/helpers';
+import { fetch_github_api, fetch_github_content } from '$lib/core/helpers';
 import { models, options_of, strings, test_context } from '$lib/core/testing';
 import * as github from '$lib/operations/GitHub.logic';
 import * as list_github from '$lib/operations/ListGitHub.logic';
@@ -34,6 +34,30 @@ describe('content from GitHub', () => {
         const { fetch, requests } = server(text('p.'));
         await fetch_github_content({ fetch, github_api_token: 'secret' }, url, null, true);
         expect(requests).toEqual([{ url, authorization: null }]);
+    });
+
+    it('asks before using the token, only if GitHub refuses without it', async () => {
+        const asked: string[] = [];
+        const env = (fetch, token: string | null) => ({ fetch, ask_github_token: async (url: string) => { asked.push(url); return token; } });
+        const open = server(text('p.'));
+        await fetch_github_content(env(open.fetch, 'secret'), FILE);
+        expect(asked).toEqual([]);
+        expect(open.requests).toEqual([{ url: API_FILE, authorization: null }]);
+
+        const allowed = server(json({ message: 'Not Found' }, 404), text('p.'));
+        expect(await fetch_github_content(env(allowed.fetch, 'secret'), FILE)).toBe(Base64.encode('p.'));
+        expect(asked).toEqual([API_FILE]);
+        expect(allowed.requests.map(request => request.authorization)).toEqual([null, 'Bearer secret']);
+
+        const refused = server(json({ message: 'Not Found' }, 404));
+        await expect(fetch_github_content(env(refused.fetch, null), FILE)).rejects.toThrow('Not Found');
+        expect(refused.requests.every(request => request.authorization === null)).toBe(true);
+
+        const other = server(json({ message: 'Not Found' }, 404));
+        asked.length = 0;
+        await expect(fetch_github_content(env(other.fetch, 'secret'), 'https://example.com/x', null, true)).rejects.toThrow();
+        expect(asked).toEqual([]);      // not for another site
+        expect(other.requests.every(request => request.authorization === null)).toBe(true);
     });
 
     it('decodes the JSON answers of the API, and tries twice', async () => {
@@ -89,9 +113,8 @@ describe('List GitHub', () => {
     it('lists the files of jsDelivr if the API fails, without sending the token there', async () => {
         const { fetch, requests } = server(json({ message: 'rate limit' }, 403),
             text('<html>\n<a rel="nofollow" href="/gh/user/repo@1/a.lp">a.lp</a>\n</html>'));
-        const context = test_context({ fetch });
-        const output = await run({ url: 'https://github.com/user/repo' },
-            { ...context, config: { ...context.config, github_api_token: 'secret' } });
+        const context = test_context({ fetch, fetch_github_api: (url) => fetch_github_api({ fetch, github_api_token: 'secret' }, url) });
+        const output = await run({ url: 'https://github.com/user/repo' }, context);
         expect(strings(output)).toEqual([['a', `__base64__("${Base64.encode('https://cdn.jsdelivr.net/gh/user/repo@1/a.lp')}")`]]);
         expect(requests.map(request => request.authorization)).toEqual(['Bearer secret', null]);
     });

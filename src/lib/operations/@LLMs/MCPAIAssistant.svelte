@@ -14,6 +14,8 @@
     import { onDestroy, untrack } from 'svelte';
     import { recipe as recipeStore } from '$lib/stores';
     import { ui } from '$lib/state.svelte';
+    import { Utils } from '$lib/utils';
+    import { in_context, insertion_index, is_local_server, removal_count } from './mcp_context';
 
     let {
         id,
@@ -29,6 +31,9 @@
     let log: { ts: string; msg: string; ok: boolean }[] = $state.raw([]);
     let syncTimer: ReturnType<typeof setTimeout> | null = $state.raw(null);
     let consecutiveErrors = 0;
+    let connected_url = '';      // the options can change while connected (e.g., another recipe is opened)
+    let allowed_url = '';        // the last server, not on this computer, the user agreed to use
+    let destroyed = false;
     let isTuningOpen = $state.raw(false);
 
     const syncChannel = new BroadcastChannel('asp-chef-mcp-exclusive-connection');
@@ -71,7 +76,7 @@
                 Recipe.ingredients_to_json_string(start_index, num_ingredients + 1)
             );
 
-            await fetch(`${base_url()}/sync`, {
+            await fetch(`${connected_url}/sync`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -101,7 +106,7 @@
             for (const op of ops) {
                 docs[op] = await Recipe.operation_doc(op, false, true, true);
             }
-            await fetch(`${base_url()}/docs`, {
+            await fetch(`${connected_url}/docs`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ docs })
@@ -165,10 +170,12 @@
         },
 
         add_operation: async (data) => {
-            const at =
-                data.at_index !== undefined
-                    ? Math.min(index, start_index + data.at_index)
-                    : index;
+            const position = insertion_index(data.at_index, num_ingredients);
+            if (position === null) {
+                addLog('add_operation failed: invalid at_index', false);
+                return;
+            }
+            const at = start_index + position;
             const mergedOptions = {
                 ...Recipe.operation_default_options(data.operation),
                 ...(data.options || {})
@@ -185,17 +192,14 @@
         },
 
         remove_operations: async (data) => {
-            const requested_start = data.at_index ?? 0;
-            const requested_count = data.how_many ?? 0;
-
-            if (requested_start < 0 || requested_start >= num_ingredients) {
-                addLog('remove_operations failed: invalid at_index', false);
+            const at_index = data.at_index ?? 0;
+            const count = removal_count(at_index, data.how_many, num_ingredients);
+            if (count === null) {
+                addLog('remove_operations failed: invalid at_index or how_many', false);
                 return;
             }
 
-            const start = start_index + requested_start;
-            const count = Math.min(requested_count, num_ingredients - requested_start);
-
+            const start = start_index + at_index;
             Recipe.remove_operations(start, count);
             addLog(`remove_operations at ${start} (count: ${count})`);
         },
@@ -204,7 +208,7 @@
             const recipe = (Recipe as any).recipe as any[];
             const ingredient =
                 recipe.find((ing) => ing.id === data.op_id) ||
-                (data.at_index !== undefined && data.at_index < num_ingredients
+                (in_context(data.at_index, num_ingredients)
                     ? recipe[start_index + data.at_index]
                     : null);
 
@@ -214,8 +218,8 @@
             }
 
             const target_index = recipe.indexOf(ingredient);
-            if (target_index >= index) {
-                addLog('edit_operation ignored: target is at or after connector', false);
+            if (!in_context(target_index - start_index, num_ingredients)) {
+                addLog('edit_operation ignored: ingredient out of context', false);
                 return;
             }
 
@@ -230,7 +234,7 @@
             const recipe = (Recipe as any).recipe as any[];
             const ingredient =
                 recipe.find((ing) => ing.id === data.op_id) ||
-                (data.at_index !== undefined && data.at_index < num_ingredients
+                (in_context(data.at_index, num_ingredients)
                     ? recipe[start_index + data.at_index]
                     : null);
 
@@ -240,8 +244,8 @@
             }
 
             const target_index = recipe.indexOf(ingredient);
-            if (target_index >= index) {
-                addLog('fix_operation ignored: target is at or after connector', false);
+            if (!in_context(target_index - start_index, num_ingredients)) {
+                addLog('fix_operation ignored: ingredient out of context', false);
                 return;
             }
 
@@ -250,7 +254,7 @@
         },
 
         swap_operations: async (data) => {
-            if (data.index_1 >= num_ingredients || data.index_2 >= num_ingredients) {
+            if (!in_context(data.index_1, num_ingredients) || !in_context(data.index_2, num_ingredients)) {
                 addLog('swap_operations ignored: index out of context', false);
                 return;
             }
@@ -259,11 +263,7 @@
         },
 
         duplicate_operation: async (data) => {
-            if (
-                data.at_index === undefined ||
-                data.at_index < 0 ||
-                data.at_index >= num_ingredients
-            ) {
+            if (!in_context(data.at_index, num_ingredients)) {
                 addLog('duplicate_operation failed: invalid at_index', false);
                 return;
             }
@@ -272,35 +272,35 @@
         },
 
         toggle_apply_operation: async (data) => {
-            if (data.at_index === undefined || data.at_index < 0 || data.at_index >= num_ingredients)
+            if (!in_context(data.at_index, num_ingredients))
                 return;
             Recipe.toggle_apply_operation(start_index + data.at_index);
             addLog(`toggle_apply at ${data.at_index}`);
         },
 
         toggle_stop_at_operation: async (data) => {
-            if (data.at_index === undefined || data.at_index < 0 || data.at_index >= num_ingredients)
+            if (!in_context(data.at_index, num_ingredients))
                 return;
             Recipe.toggle_stop_at_operation(start_index + data.at_index);
             addLog(`toggle_stop at ${data.at_index}`);
         },
 
         toggle_show_operation: async (data) => {
-            if (data.at_index === undefined || data.at_index < 0 || data.at_index >= num_ingredients)
+            if (!in_context(data.at_index, num_ingredients))
                 return;
             Recipe.toggle_show_operation(start_index + data.at_index);
             addLog(`toggle_show at ${data.at_index}`);
         },
 
         toggle_readonly_operation: async (data) => {
-            if (data.at_index === undefined || data.at_index < 0 || data.at_index >= num_ingredients)
+            if (!in_context(data.at_index, num_ingredients))
                 return;
             Recipe.toggle_readonly_operation(start_index + data.at_index);
             addLog(`toggle_readonly at ${data.at_index}`);
         },
 
         toggle_hide_header_operation: async (data) => {
-            if (data.at_index === undefined || data.at_index < 0 || data.at_index >= num_ingredients)
+            if (!in_context(data.at_index, num_ingredients))
                 return;
             Recipe.toggle_hide_header_operation(start_index + data.at_index);
             addLog(`toggle_hide_header at ${data.at_index}`);
@@ -328,8 +328,21 @@
         }
     }
 
-    function connect() {
+    async function connect() {
         if (eventSource) return;
+        const server = base_url();
+        // the URL comes with the recipe, maybe written by someone else, and the server reads and changes the recipe
+        if (!is_local_server(server) && server !== allowed_url) {
+            const allowed = await Utils.ask(`Connect to ${server}? It is not on this computer: it will read the recipe and its input, and can change them.`);
+            if (!allowed) {
+                disconnect();
+                return;
+            }
+            allowed_url = server;
+            // meanwhile, the ingredient can be removed, connected or changed
+            if (destroyed || eventSource || base_url() !== server) return;
+        }
+        connected_url = server;
         if (reconnectTimer) {
             clearTimeout(reconnectTimer);
             reconnectTimer = null;
@@ -337,7 +350,7 @@
 
         syncChannel.postMessage({ action: 'connect', id });
 
-        const url = `${base_url()}/events`;
+        const url = `${connected_url}/events`;
         addLog(`connecting to ${url}…`);
         status = 'Connecting...';
         Recipe.set_errors_at_index(index, undefined);
@@ -393,6 +406,7 @@
     }
 
     onDestroy(() => {
+        destroyed = true;
         disconnect();
         syncChannel.close();
     });

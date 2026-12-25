@@ -3,11 +3,11 @@ __debug__("undefined_target", Rel, Target) :- relationship(Rel), target(Rel, Tar
 %%% __debug__("max_multiplicity_exceeded", Rel, Count, Max) :- relationship(Rel), maxMultiplicity(Rel, Max), Count = #count{I : instance_of(I, Rel)}, Count > Max.
 __debug__("missing_required_property", Interface, PropName) :- property_value_defined(Interface, PropName), not has_property(Interface, PropName, _).
 __debug__("extends_undefined", Interface, Parent) :- extends(Interface, Parent), not interface(Parent).
-__debug__("duplicate_property_name", Interface, Name) :- has_property(Interface, Name, Id1), has_property(Interface, Name, Id2), Id1 != Id2.
-__debug__("duplicate_telemetry_name", Interface, Name) :- has_telemetry(Interface, Name, Id1), has_telemetry(Interface, Name, Id2), Id1 != Id2.
+__debug__("duplicate_property_name", Interface, Name) :- duplicate_name(Interface, "Property", Name).
+__debug__("duplicate_telemetry_name", Interface, Name) :- duplicate_name(Interface, "Telemetry", Name).
 __debug__("self_referencing_relationship", Interface, RelName) :- has_relationship(Interface, RelName, Rel), target(Rel, Interface).
 __debug__("component_schema_undefined", Interface, CompName) :- has_component(Interface, CompName, Comp), schema(Comp, S), not interface(S).
-__debug__("duplicate_relationship_name", Interface, Name) :- has_relationship(Interface, Name, Id1), has_relationship(Interface, Name, Id2), Id1 != Id2.
+__debug__("duplicate_relationship_name", Interface, Name) :- duplicate_name(Interface, "Relationship", Name).
 __debug__("ambiguous_name", Interface, Name) :- has_property(Interface, Name, _), has_telemetry(Interface, Name, _).
 extends_path(A, B) :- extends(A, B).
 extends_path(A, C) :- extends_path(A, B), extends(B, C).
@@ -15,7 +15,7 @@ __debug__("circular_extends", Interface, Interface) :- extends_path(Interface, I
 %%% New rules (11-25)
 __debug__("ambiguous_name_rel", Interface, Name) :- has_relationship(Interface, Name, _), has_property(Interface, Name, _).
 __debug__("ambiguous_name_rel", Interface, Name) :- has_relationship(Interface, Name, _), has_telemetry(Interface, Name, _).
-__debug__("duplicate_command_name", Interface, Name) :- has_command(Interface, Name, Id1), has_command(Interface, Name, Id2), Id1 != Id2.
+__debug__("duplicate_command_name", Interface, Name) :- duplicate_name(Interface, "Command", Name).
 __debug__("ambiguous_name_cmd", Interface, Name) :- has_command(Interface, Name, _), has_property(Interface, Name, _).
 __debug__("ambiguous_name_cmd", Interface, Name) :- has_command(Interface, Name, _), has_telemetry(Interface, Name, _).
 __debug__("component_self_reference", Interface, CompName) :- has_component(Interface, CompName, Comp), schema(Comp, Interface).

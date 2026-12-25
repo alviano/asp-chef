@@ -9,7 +9,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { type Model, parse_atom } from '$lib/core/atoms';
 import { explained, sources_of } from '$lib/core/clingo_errors';
 import { ClingoCalls, type ClingoOutput, type ClingoRun } from '$lib/core/clingo';
-import { fetch_github_content } from '$lib/core/helpers';
+import { fetch_github_api, fetch_github_content } from '$lib/core/helpers';
 import { expand_mustache_queries } from '$lib/core/mustache';
 import type { OperationContext, OperationLogic } from '$lib/core/operation';
 import { logic_apply, type Operations, RecipeError, run_ingredients, run_recipe, stopped_output } from '$lib/core/pipeline';
@@ -218,7 +218,6 @@ export async function run_recipe_in_node(data: RecipeData, options: NodeRunnerOp
         change_clingo_option: (key: string, value: string) => { clingo_options.set(key, value); },
         cache_policy: 'default' as RequestCache,
         remote_uuid,
-        github_api_token: options.github_api_token ?? null,
         server_url: options.server_url ?? 'http://localhost:8000',
     };
     // Node's fetch has no HTTP cache: the cache policy is ignored
@@ -226,6 +225,7 @@ export async function run_recipe_in_node(data: RecipeData, options: NodeRunnerOp
         const { cache: _cache, ...rest } = init;
         return fetch(url, rest);
     };
+    const github = { fetch: node_fetch, github_api_token: options.github_api_token };
     const notify = (message: string) => { notifications.push(message); };
 
     const context = (index: number, ingredient: Ingredient): OperationContext => {
@@ -246,8 +246,9 @@ export async function run_recipe_in_node(data: RecipeData, options: NodeRunnerOp
             config,
             fetch: node_fetch,
             remember: (_key, load) => load(),     // the recipe runs once
+            fetch_github_api: (url) => fetch_github_api(github, url),
             fetch_github_content: (url, predicate = null, url_is_public = false) =>
-                fetch_github_content({ fetch: node_fetch, github_api_token: config.github_api_token }, url, predicate,
+                fetch_github_content(github, url, predicate,
                     url_is_public),
             expand_mustache_queries: (part, message, multistage = false) =>
                 expand_mustache_queries(clingo, notify, part, message, index, multistage),
@@ -263,6 +264,7 @@ export async function run_recipe_in_node(data: RecipeData, options: NodeRunnerOp
                 }
                 return node_javascript_run(code, input, javascript_options, config.clingo_timeout);
             },
+            run_prolog: async (program, query) => (await import('$lib/operations/@preview/prolog')).answer(program, query),
             load_minizinc,
             api_key: async (server) => {
                 const key = options.api_keys?.[server];
@@ -271,7 +273,7 @@ export async function run_recipe_in_node(data: RecipeData, options: NodeRunnerOp
                 }
                 return key;
             },
-            expand_short_link: (url) => expand_short_link(url, { fetch: node_fetch, github_api_token: config.github_api_token }),
+            expand_short_link: (url) => expand_short_link(url, github),
             // the ingredients of a nested recipe report their errors at this index
             run_ingredients: (ingredients, input, progress) => run_ingredients(ingredients, input, {
                 apply: (_index, nested, models) => apply(index, nested, models),
