@@ -120,8 +120,23 @@ describe('Node runner', () => {
         expect(readFileSync('src/lib/operations/MiniZinc.logic.ts', 'utf8')).toContain(`npm/minizinc@${version}/dist/`);
     });
 
+    it('JSON Path tells where the JSON is wrong', async () => {
+        const report = await run([ingredient('Encode', {predicate: '__base64__', content: '{\n  "a": [1, 2}\n}'}), ingredient('JSON Path', {query: '$.a'})]);
+        expect(report.errors).toEqual(['#2. JSON Path: #1. Encode, line 2, column 13:\n    "a": [1, 2}\n              ^\nerror: expected `,` or `]` but got `}`']);
+    });
+
     describe('MiniZinc', () => {
         const minizinc = (model: string, options = {}) => ingredient('MiniZinc', {model, ...options});
+
+        it('tells where the error is, also in a model encoded above', async () => {
+            const model = 'var 1..3: x;\nconstraint y > 1;';
+            const encoded = await run([ingredient('Encode', {predicate: '__base64__', content: model}), minizinc('solve satisfy;')]);
+            expect(encoded.errors[0]).toMatch(/^#2\. MiniZinc: #1\. Encode, line 2, column 12:\n {4}constraint y > 1;\n {15}\^\n.*undefined identifier/);
+            // no position of its own, but that of the call
+            expect((await run([minizinc('var 1..3: x;\nconstraint assert(false, "bad data");')], 'a.')).errors[0]).toMatch(/Line 2, column 12:\n.*\n.*\nerror: bad data/);
+            // the data have no position
+            expect((await run([minizinc('int: n;')], '__input__(n, array). __input__(n, 1, 2).')).errors[0]).toMatch(/^#1\. MiniZinc: initialisation value for `n'/);
+        }, 30000);
 
         it('computes solutions from the input', async () => {
             const report = await run([minizinc('int: n; var 1..n: x; constraint x * 2 > n; solve satisfy;', {number: 0})],
@@ -131,7 +146,7 @@ describe('Node runner', () => {
         }, 30000);
 
         it('reports errors, and runs again', async () => {
-            expect((await run([minizinc('bad bad;')], 'a.')).errors[0]).toMatch(/^#1\. MiniZinc: syntax error/);
+            expect((await run([minizinc('bad bad;')], 'a.')).errors[0]).toBe("#1. MiniZinc: Line 1, column 5:\n    bad bad;\n        ^^^\nerror: syntax error, unexpected identifier, expecting ++ or ':'");
             expect(format_models((await run([minizinc('var {4}: x;')], 'a.')).output)).toContain('__output__("x",4)');
         }, 30000);
 

@@ -23,15 +23,17 @@ export interface ErrorPlace {
     end_column: number;
 }
 
-/** An error of clingo, with its program; `places` are known after `explain`. */
+/** An error of clingo (or, with `what`, of who reads some other text: "the JSON"), with its program; `places` are known after `explain`. */
 export class ClingoFailure extends Error {
     readonly program: string;
+    readonly what?: string;
     places: ErrorPlace[] = [];
     explained = false;
 
-    constructor(message: string, program: string) {
+    constructor(message: string, program: string, what?: string) {
         super(message);
         this.program = program;
+        this.what = what;
     }
 }
 
@@ -104,6 +106,31 @@ function find_place(program: string, line: number, column: number, end_column: n
     return undefined;
 }
 
+/**
+ * Where a line of a text is in the source with the queries that made it: the lines before the first query, and after the
+ * last one, are the same.
+ */
+function find_place_around_queries(program: string, line: number, column: number, end_column: number, sources: Source[]): ErrorPlace | undefined {
+    if (sources.some(({text}) => text.trim() !== '' && program.includes(text))) {
+        return undefined;       // no queries
+    }
+    const lines = lines_of(program);
+    let best = 1, res: ErrorPlace | undefined;
+    for (const source of sources.filter(({text}) => text.includes('{{'))) {
+        const its_lines = lines_of(source.text);
+        const same = (i: number, j: number) => i >= 0 && j >= 0 && i < lines.length && lines[i] === its_lines[j];
+        let first = 0, last = 0;
+        while (same(first, first)) { first++; }
+        while (first + last < Math.min(lines.length, its_lines.length) && same(lines.length - 1 - last, its_lines.length - 1 - last)) { last++; }
+        const its_line = line <= first ? line : line > lines.length - last ? line + its_lines.length - lines.length : undefined;
+        if (first + last > best && its_line !== undefined) {
+            best = first + last;
+            res = {...source, line: its_line, column, end_column};
+        }
+    }
+    return res;
+}
+
 const LINE_LENGTH = 120;
 
 /** The line with a mark under the columns; a long one is cut. */
@@ -121,9 +148,13 @@ function quote(line: string, column: number, end_column: number): string {
 }
 
 /** The lines of the program say nothing to the user, unless it is all there is. */
-function describe(place: ErrorPlace | undefined, line: number, sources: Source[]): string {
+function describe(place: ErrorPlace | undefined, line: number, column: number, sources: Source[], what?: string): string {
     if (place) {
         return `${place.name === '' ? 'Line' : `${place.name.replace(/^t/, 'T')}, line`} ${place.line}, column ${place.column}`;
+    }
+    if (what) {
+        // the queries of a text change its lines
+        return `In ${what}, ${sources.some(({text}) => text.includes('{{')) ? 'after its queries' : `line ${line}, column ${column}`}`;
     }
     return sources.length === 0 ? `Line ${line}` : 'In the program, with the atoms from above';
 }
@@ -284,7 +315,7 @@ function line_of_script(program: string, line: number, message: string): number 
 }
 
 /** The message for the user, and the places of the errors (those that are in some source). */
-export function explain(message: string, program: string, sources: Source[] = []): {message: string, places: ErrorPlace[]} {
+export function explain(message: string, program: string, sources: Source[] = [], what?: string): {message: string, places: ErrorPlace[]} {
     const lines = lines_of(program);
     const places: ErrorPlace[] = [];
     let positions = 0;
@@ -292,7 +323,9 @@ export function explain(message: string, program: string, sources: Source[] = []
 
     function locate(line: number, column: number, end_column: number, important: boolean) {
         positions++;
-        let place = find_place(program, line, column, end_column, sources);
+        const find = () => (what ? find_place_around_queries(program, line, column, end_column, sources) : undefined) ??
+            find_place(program, line, column, end_column, sources);
+        let place = find();
         if (!place && (lines[line - 1] ?? '').trim() === '') {
             // e.g., the program ends too early: at the end of what is written
             while (line > 1 && (lines[line - 1] ?? '').trim() === '') {
@@ -300,14 +333,14 @@ export function explain(message: string, program: string, sources: Source[] = []
             }
             column = [...lines[line - 1].trimEnd()].length + 1;
             end_column = column + 1;
-            place = find_place(program, line, column, end_column, sources);
+            place = find();
         }
         if (place && important) {
             places.push(place);
         }
         const text = place ? lines_of(place.text)[place.line - 1] : lines[line - 1] ?? '';
         const {column: from, end_column: to} = place ?? {column, end_column};
-        return `${describe(place, line, sources)}:${text.trim() === '' ? '' : `\n${quote(text, from, to)}`}`;
+        return `${describe(place, line, column, sources, what)}:${text.trim() === '' ? '' : `\n${quote(text, from, to)}`}`;
     }
 
     const res = lines_of(message).map((text) => {
@@ -351,7 +384,7 @@ export function explain(message: string, program: string, sources: Source[] = []
 /** An error of an ingredient: if it is of clingo, its message tells where it is (only once: errors go up in the recipe). */
 export function explained<T>(error: T, sources: () => Source[]): T {
     if (error instanceof ClingoFailure && !error.explained) {
-        const {message, places} = explain(error.message, error.program, sources());
+        const {message, places} = explain(error.message, error.program, sources(), error.what);
         error.message = message;
         error.places = places;
         error.explained = true;

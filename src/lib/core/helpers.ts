@@ -4,6 +4,7 @@
 import { consts } from '$lib/consts';
 import { Base64 } from 'js-base64';
 import { parse_atom } from '$lib/core/atoms';
+import { relaxed_json_failure } from '$lib/core/json_errors';
 
 export function split_with_limit(str: string, sep: string, limit: number) {
     const array = str.split(sep);
@@ -21,7 +22,12 @@ let relaxed_json: Promise<(str: string) => string> | null = null;
 /** Parse a relaxed JSON string (unquoted keys, single quotes, comments, trailing commas...). */
 export async function parse_relaxed_json(str: string): Promise<any> {
     relaxed_json ??= import('really-relaxed-json').then(module => (module.default ?? module).toJson);
-    return JSON.parse((await relaxed_json)(str));
+    const to_json = await relaxed_json;
+    try {
+        return JSON.parse(to_json(str));
+    } catch (error) {
+        throw relaxed_json_failure(error, str);
+    }
 }
 
 export function public_url_hack_md(url) {

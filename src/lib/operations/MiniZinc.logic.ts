@@ -1,3 +1,4 @@
+import {ClingoFailure} from "$lib/core/clingo_errors";
 import {Option, type OperationContext, type Options} from "$lib/core/operation";
 // the Model of minizinc is a MiniZinc model: models of atoms are AtomModel here
 import {decode_content, type Model as AtomModel, parse_atom, error_of} from "$lib/core/atoms";
@@ -15,6 +16,16 @@ export const default_extra_options = {
     output_predicate: Option('__output__', "Predicate to use for output values from MiniZinc", "predicate_name"),
     echo: Option(false, "Include the input data in the output", "boolean"),
 };
+
+/** An error of MiniZinc, with where it is in the model (columns start from 1, and the last one is included). */
+function minizinc_failure(error, program: string) {
+    // an error in the library, or without a position, is where the model called it
+    const {firstLine: line, firstColumn: column, lastLine, lastColumn} = [error.location, ...(error.stack ?? []).map(({location}) => location).reverse()]
+        .find(location => /^_mzn_\d+\.mzn$/.test(location?.filename ?? '')) ?? {};
+    const message = error.message.trim();
+    return line === undefined ? new Error(message) :
+        new ClingoFailure(`<string>:${line}:${column}-${lastLine > line ? `${lastLine}:` : ''}${lastColumn + 1}: error: ${message}`, program, 'the MiniZinc model');
+}
 
 function process_output_value(value) {
     if (typeof value === "number" && !Number.isInteger(value)) {
@@ -162,6 +173,8 @@ export async function apply(input: AtomModel[], options: Options<typeof default_
                     'no-optimize': true,
                 }
             });
+            let failure_of_model;
+            solve.on('error', error => { failure_of_model ??= error; });
             solve.on('solution', solution => {
                 res.push(ignored_atoms.concat(
                     Object.entries(solution.output.json)
@@ -177,12 +190,13 @@ export async function apply(input: AtomModel[], options: Options<typeof default_
             try {
                 await solve;
             } catch (error) {
-                throw timed_out ? new Error(`TIMEOUT ${timeout} seconds (it can be increased with a Set Timeout ingredient)`) : error;
+                throw timed_out ? new Error(`TIMEOUT ${timeout} seconds (it can be increased with a Set Timeout ingredient)`) :
+                    failure_of_model?.message ? minizinc_failure(failure_of_model, program) : error;
             } finally {
                 clearTimeout(timer);
             }
         } catch (error) {
-            context.error(error.message || error, res);
+            context.error(error instanceof ClingoFailure ? error : error.message || error, res);
         }
     }
     return res;

@@ -136,4 +136,29 @@ test.describe('Places of errors', () => {
         await expect(page.getByTestId('OutputPanel').locator('.atoms')).toHaveText(/^c\.\s*$/);
         await expect(page.getByTestId('Operation').nth(2)).not.toContainText('Not run');
     });
+
+    test('an error in the JSON of a chart is in the ingredient with the JSON, also with queries', async ({ page }) => {
+        const content = '{\n  type: "bar",\n  data: {\n    labels: [{{= X : n(X) }}],\n    datasets: [{data: [1, 2}]\n  }\n}';
+        await open(page, 'n(1). n(2).', [
+            ['Encode', { ...OPTIONS, predicate: '__chart__', language: '', content }],
+            ['Chart.js', { ...OPTIONS, predicate: '__chart__', multistage: false, echo: false }],
+        ]);
+        const [encode, chart] = [page.getByTestId('Operation').nth(0), page.getByTestId('Operation').nth(1)];
+        await expect(chart).toContainText('#1. Encode, line 5, column 28:', { timeout: 15000 });
+        await expect(chart).toContainText('expected `]` but got `}`');
+        await expect(encode.locator('.error-line')).toHaveText('    datasets: [{data: [1, 2}]');
+        await chart.getByRole('button', { name: 'Go to #1. Encode, line 5' }).click();
+        await expect.poll(() => selected(page)).toBe('}');
+        await page.keyboard.type(']}');
+        await expect(chart.getByRole('heading', { name: 'Errors' })).toHaveCount(0, { timeout: 15000 });
+    });
+
+    test('an error in a MiniZinc model', async ({ page }) => {
+        await open(page, '', [['MiniZinc', { ...OPTIONS, model: 'var 1..3: x;\nconstraint x > ;', number: 1, raises: true,
+            decode_predicate: '__base64__', input_predicate: '__input__', output_predicate: '__output__', echo: false }]]);
+        const ingredient = page.getByTestId('Operation').first();
+        await expect(ingredient).toContainText('Line 2, column 16:', { timeout: 30000 });
+        await expect(ingredient.locator('.error-line')).toHaveText('constraint x > ;');
+        await expect(ingredient.getByRole('button', { name: 'Go to line 2' })).toBeVisible();
+    });
 });
