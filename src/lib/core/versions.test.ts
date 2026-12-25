@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { compress } from '$lib/core/recipe_format';
-import { address_of_link } from '$lib/core/versions';
+import { compress, decode_recipe_hash } from '$lib/core/recipe_format';
+import { address_in_v1, address_of_link } from '$lib/core/versions';
 
 const link = (json: object) => `#${compress(json)}%21`;
 const V1 = 1, V2 = 2;
@@ -30,5 +30,20 @@ describe('address_of_link', () => {
             expect(address_of_link(hash, V1)).toBeUndefined();
             expect(address_of_link(hash, V2)).toBeUndefined();
         }
+    });
+});
+
+describe('address_in_v1', () => {
+    it('is a copy of the recipe, that opens with v1', () => {
+        const ingredient = {id: '1', operation: 'Nop', options: {apply: true}};
+        const address = address_in_v1(link({version: 2, input: ['a.', 'b.'], encode_input: false, recipe: [ingredient]}).slice(1));
+        const [page, hash] = address.split('#');
+        expect(page).toBe('/v1/');
+        expect(address_of_link(`#${hash}`, V2)).toBe('/v1');
+        expect(decode_recipe_hash(`#${hash}`)).toMatchObject({input: 'a.§b.', recipe: [ingredient]});
+    });
+
+    it('opens an empty recipe too', () => {
+        expect(address_of_link(address_in_v1('').slice('/v1/'.length), V2)).toBe('/v1');
     });
 });
