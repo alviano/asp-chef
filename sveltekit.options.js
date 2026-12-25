@@ -1,6 +1,23 @@
 // Options of SvelteKit and Svelte (vite.config.js), also used by ESLint
 import adapter from '@sveltejs/adapter-static';
 import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+
+/**
+ * The version in package.json and the commit. Not the time of the build, the default: the site is built again, with every
+ * version of the app, also when only one of them changes, and the others would announce a new version that is the same.
+ */
+function version_name() {
+    const cwd = import.meta.dirname;
+    const { version } = JSON.parse(readFileSync(`${cwd}/package.json`, 'utf8'));
+    try {
+        const commit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+        return `${version}+${commit.slice(0, 12)}`;
+    } catch {
+        return `${version}+${Date.now()}`;     // not a git repository
+    }
+}
 
 /** @type {Parameters<typeof import('@sveltejs/kit/vite').sveltekit>[0]} */
 const options = {
@@ -41,8 +58,8 @@ const options = {
             'base-uri': ['none']
         })
     },
-    // the app does not use `updated` of $app/state: no request every hour to look for new versions
-    version: { pollInterval: 0 },
+    // the pages already open look every hour for a new version of the app, and offer to reload (UpdatedNotice.svelte)
+    version: { name: version_name(), pollInterval: 60 * 60 * 1000 },
 
     compilerOptions: {
         // Runes mode for the project, so that legacy syntax is a compile error; libraries choose their own mode

@@ -410,6 +410,9 @@ The site has more versions of the app, so that 2.0 can change the interface with
   in the empty recipe, once) opens a copy, saved with version 2.
 - Settings and API keys are shared by the versions (same origin): do not rename or change the format of the keys in
   `localStorage`.
+- Pages already open look every hour, and when the user is back to them, for a new version, and offer to reload
+  (`UpdatedNotice.svelte`, not in development). A version is its number and commit (`version_name` in
+  `sveltekit.options.js`), so a rebuild of the site is announced only by the versions that changed. `/v1` has no notice.
 - Try the site: `VERSIONS_FROM=$PWD npm run build:site && node scripts/serve-build.mjs`, then
   `node scripts/check-live.mjs http://localhost:5199`.
 
