@@ -23,7 +23,6 @@
     }
 
     onMount(async () => {
-        filter = decodeURIComponent(location.hash.slice(1));     // the link in the help of an ingredient
         await load(filter);
     });
     $effect.pre(() => {

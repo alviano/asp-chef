@@ -30,7 +30,7 @@ try {
     const common = { stop: false, apply: true, show: true, readonly: false, hide_header: false };
 
     equal('--version', run('--version'), JSON.parse(readFileSync('package.json', 'utf8')).version);
-    for (const options of [[], ['--more-memory']]) equal(`clingo ${options}`, run(...options, link('a.', [
+    equal('clingo', run(link('a.', [
         { operation: 'Search Models', options: { ...common, rules: '{b} :- a.', number: 0, raises: false, input_as_constraints: false, decode_predicate: '__base64__', echo_encoded_content: false } },
     ])).split('\n').sort().join(' '), 'a. a. b. §');
     // a bundled library (xlsx), loaded on use

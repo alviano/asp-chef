@@ -8,8 +8,8 @@
 
 <script>
     import {Recipe} from "$lib/recipe";
+    import {Input} from "$lib/ui";
     import Operation from "$lib/Operation.svelte";
-    import Options from "$lib/Options.svelte";
 
     let {
         id,
@@ -22,12 +22,13 @@
     function edit() {
         Recipe.edit_operation(id, index, options);
     }
-
-    const fields = [
-        {key: 'predicate', label: 'Predicate', help: "Wraps each atom with its number", main: true, placeholder: 'predicate', testid: 'Index-predicate'},
-    ];
 </script>
 
 <Operation {id} {operation} {options} {index} {default_extra_options} {add_to_recipe} {keybinding}>
-    <Options {id} bind:options defaults={default_extra_options} {fields} onedit={edit} />
+    <Input type="text"
+           bind:value={options.predicate}
+           placeholder="predicate"
+           oninput={edit}
+           data-testid="Index-predicate"
+    />
 </Operation>

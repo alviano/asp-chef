@@ -8,9 +8,8 @@
 
 <script>
     import {Recipe} from "$lib/recipe";
+    import {Button, Input, InputGroup, InputGroupText} from "$lib/ui";
     import Operation from "$lib/Operation.svelte";
-    import HeightGrip from "$lib/HeightGrip.svelte";
-    import Options from "$lib/Options.svelte";
     import CodeMirror from "$lib/CodeMirror.svelte";
 
     let {
@@ -24,17 +23,34 @@
     function edit() {
         Recipe.edit_operation(id, index, options);
     }
-
-    const fields = [
-        {key: 'number', label: 'Solutions to find', help: "0 finds all of them", min: 0, testid: 'MiniZinc-number'},
-        {key: 'input_predicate', label: 'Input predicate', help: "Its atoms are the data of the model", placeholder: 'input predicate', testid: 'MiniZinc-input-predicate'},
-        {key: 'decode_predicate', label: 'Decode predicate', help: "Its content is added to the model", placeholder: 'decode predicate', testid: 'MiniZinc-decode-predicate'},
-        {key: 'output_predicate', label: 'Output predicate', help: "Wraps the values of the solutions", placeholder: 'output predicate', testid: 'MiniZinc-output-predicate'},
-        {key: 'echo', label: 'Keep the input', help: "Leaves the data in the output"},
-    ];
 </script>
 
 <Operation {id} {operation} {options} {index} {default_extra_options} {add_to_recipe} {keybinding}>
+    <InputGroup>
+        <InputGroupText>Height</InputGroupText>
+        <Input type="number"
+               bind:value={options.height}
+               min="20"
+               step="20"
+               style="max-width: 5em;"
+               oninput={edit}
+        />
+        <InputGroupText>Input</InputGroupText>
+        <Input type="text"
+               bind:value={options.input_predicate}
+               placeholder="input predicate"
+               oninput={edit}
+               data-testid="MiniZinc-input-predicate"
+        />
+        <InputGroupText>Decode</InputGroupText>
+        <Input type="text"
+               bind:value={options.decode_predicate}
+               placeholder="decode predicate"
+               oninput={edit}
+               data-testid="MiniZinc-decode-predicate"
+        />
+        <Button outline={!options.echo} onclick={() => { options.echo = !options.echo; edit(); }}>Echo</Button>
+    </InputGroup>
     <div style="height: {options.height}px; overflow-y: auto" data-testid="MiniZinc-model">
         <CodeMirror bind:value={options.model}
                     placeholder="MiniZinc model..."
@@ -43,6 +59,20 @@
         />
         <pre class="d-test">{options.model}</pre>
     </div>
-    <HeightGrip bind:height={options.height} usual={default_extra_options.height.default} onedit={edit} />
-    <Options {id} bind:options defaults={default_extra_options} {fields} onedit={edit} />
+    <InputGroup>
+        <InputGroupText># of solutions</InputGroupText>
+        <Input type="number"
+               bind:value={options.number}
+               min="0"
+               oninput={edit}
+               data-testid="MiniZinc-number"
+        />
+        <InputGroupText>Output predicate</InputGroupText>
+        <Input type="text"
+               bind:value={options.output_predicate}
+               placeholder="output predicate"
+               oninput={edit}
+               data-testid="MiniZinc-output-predicate"
+        />
+    </InputGroup>
 </Operation>

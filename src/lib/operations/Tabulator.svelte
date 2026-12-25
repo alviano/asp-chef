@@ -8,8 +8,8 @@
 
 <script>
     import {Recipe} from "$lib/recipe";
+    import {Button, Input, InputGroup, InputGroupText} from "$lib/ui";
     import Operation from "$lib/Operation.svelte";
-    import Options from "$lib/Options.svelte";
     import {onDestroy, onMount} from "svelte";
     import Tabulator from "./+Tabulator.svelte";
 
@@ -36,17 +36,16 @@
     onDestroy(() => {
         Recipe.hide_view(id);
     });
-
-    const fields = [
-        {key: 'predicate', label: 'Predicate', help: "Its atoms contain the table to show", placeholder: 'predicate', testid: 'Tabulator-predicate'},
-        {key: 'multistage', label: 'Expand queries again', help: "Also the {{ }} queries that come from other queries"},
-        {key: 'echo', label: 'Keep encoded content', help: "Leaves the table in the output"},
-        {key: 'show_model_index', label: 'Model numbers', help: "A title above the table of each model"},
-    ];
 </script>
 
 <Operation {id} {operation} {options} {index} {default_extra_options} {add_to_recipe} {keybinding}>
-    <Options {id} bind:options defaults={default_extra_options} {fields} onedit={edit} />
+    <InputGroup>
+        <InputGroupText>Predicate</InputGroupText>
+        <Input type="text" placeholder="predicate" bind:value={options.predicate} oninput={edit} data-testid="Tabulator-predicate" />
+        <Button outline={!options.multistage} onclick={() => { options.multistage = !options.multistage; edit(); }}>Multi-Stage</Button>
+        <Button outline={!options.echo} onclick={() => { options.echo = !options.echo; edit(); }}>Echo</Button>
+        <Button outline={!options.show_model_index} onclick={() => { options.show_model_index = !options.show_model_index; edit(); }}>Model Index</Button>
+    </InputGroup>
     {#snippet output()}
         <div >
             <div class="m-1" style="overflow-y: auto;">

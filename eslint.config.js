@@ -10,7 +10,7 @@ export default [
     {
         ignores: [
             'build/', 'build-cli/', '.svelte-kit/', '.netlify/', 'node_modules/', 'static/', 'test-results/', 'extras/',
-            'src/lib/clingo6/', 'src/lib/clingo.module.ts'  // adapted from clingo-wasm, keep it close to upstream
+            'src/lib/clingo.module.ts'  // adapted from clingo-wasm, keep it close to upstream
         ]
     },
     js.configs.recommended,

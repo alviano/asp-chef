@@ -83,14 +83,14 @@ __output__("node_color", 2, 2).
 ```
 Decimals are given as `float("...")` (a float with an integer value, like 3.0, is given as `3`). The `output` items of the model are not used: the values are taken from the solution.
 
-The atoms of the input model are kept in each solution, except the `__input__` atoms and the decoded MiniZinc code (both kept if **Keep the input** is on). You can then use subsequent **Search Models** or **Table** ingredients to process or visualize these results.
+The atoms of the input model are kept in each solution, except the `__input__` atoms and the decoded MiniZinc code (both kept if **Echo** is on). You can then use subsequent **Search Models** or **Table** ingredients to process or visualize these results.
 
 #### Options
 
-- **Input predicate** and **Output predicate**: the names of `__input__` and `__output__`.
-- **Decode predicate**: the predicate whose atoms (Base64-encoded) are added to the MiniZinc model (default `__base64__`).
-- **Solutions to find**: how many solutions to search for (default 1; 0 for all).
-- **Keep the input**: keep the input data in the output.
+- **Input** and **Output predicate**: the names of `__input__` and `__output__`.
+- **Decode**: the predicate whose atoms (Base64-encoded) are added to the MiniZinc model (default `__base64__`).
+- **# of solutions**: how many solutions to search for (default 1; 0 for all).
+- **Echo**: keep the input data in the output.
 
 The solver is Gecode, running in the browser (MiniZinc is loaded from a CDN the first time the operation runs). The time limit is the one of **Set Timeout** (5 seconds without it).
 

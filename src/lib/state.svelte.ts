@@ -1,7 +1,6 @@
 // Application state shared by components and modules, as runes.
 // The recipe itself is in the `recipe` store of `$lib/stores`: it is replaced as a whole, and must not be proxied
 // (its options are sent to web workers).
-import type {PageColors, Place} from "$lib/view";
 import {browser} from '$app/env';
 import {consts} from '$lib/consts';
 import {v4 as uuidv4} from 'uuid';
@@ -11,19 +10,10 @@ export const ui = $state({
     pause_baking: false,
     show_ingredient_details: true,
     show_ingredient_headers: true,
-    input_place: 'side' as Place,
-    output_place: 'side' as Place,
-    // the ingredient (id) after which they are, in the recipe or on its page (default: at the start and at the end)
-    input_after: undefined as string | undefined,
-    output_after: undefined as string | undefined,
     show_help: true,
     readonly_ingredients: false,
     drag_disabled: true,
     tour: false,    // the guided tour is running
-    whats_new: false,   // the window about version 2 is open
-    page_colors: 'light' as PageColors,     // of the recipe as a page, chosen by its author
-    opening: false,     // the recipe of the link is not read yet: whether it is a page is unknown
-    recipe_name: '',    // optional: shown in the top bar and as title of the page
     recipe_input: '',
     encode_input: false,
     decode_output: false,
@@ -31,14 +21,6 @@ export const ui = $state({
     processing_index: 1,
     // error messages of the ingredients, by index
     errors_at_index: [] as string[],
-    // number of models in the output of the ingredients, by index; a new object for each new output
-    outputs: [] as ({models: number} | undefined)[],
-    // the search of operations and commands is open; `index`: where the operation goes (default: where new ingredients go);
-    // `above`: above the ingredient before that place; `commands`: also them;
-    // `in_use`: from the ingredient that has the focus
-    palette: undefined as {index?: number, above?: boolean, commands?: boolean, in_use?: boolean} | undefined,
-    open_options: {} as Record<string, boolean>,    // ingredients (ids) whose list of options is open
-    hovered_operation: undefined as string | undefined,     // in the list of operations
 });
 
 function stored(key: string): string | null {
@@ -59,9 +41,7 @@ export const settings = $state({
     privacy_policy: stored('privacy-policy') ?? '',
     // 'done' when the welcome was answered; not a first visit for who accepted the privacy policy before the tour existed
     tour: stored('tour') ?? (stored('privacy-policy') ? 'done' : ''),
-    // '2' when the user knows what is new in version 2: from the start, if the first visit is in this version
-    news: stored('news') ?? (stored('tour') === 'done' || (stored('tour') === null && stored('privacy-policy')) ? '' : '2'),
-    theme: (stored('theme') ?? '') as '' | 'light' | 'dark',    // of the editor; '': as the system
+    new_version: stored('new-version') ?? '',     // 'done' when the offer to try version 2 was answered
     operations_panel_width: stored_int_in_range('operations-panel-width', consts.OPERATIONS_PANEL_MIN_VALUE, consts.OPERATIONS_PANEL_MAX_VALUE, consts.OPERATIONS_PANEL_DEFAULT_VALUE),
     io_panel_width: stored_int_in_range('io-panel-width', consts.IO_PANEL_MIN_VALUE, consts.IO_PANEL_MAX_VALUE, consts.IO_PANEL_DEFAULT_VALUE),
     input_height: stored_int_in_range('input-height', consts.INPUT_HEIGHT_MIN_VALUE, consts.INPUT_HEIGHT_MAX_VALUE, consts.INPUT_HEIGHT_DEFAULT_VALUE),
@@ -70,7 +50,6 @@ export const settings = $state({
     registered_recipes: stored_json('registered-recipes') as Record<string, unknown>,
     clingo_remote_uuid: stored('clingo-remote-uuid') || uuidv4(),
     clingo_remote_on: stored('clingo-remote-on') === 'true',
-    clingo_64: stored('clingo-64') === 'true',      // clingo with 64-bit addresses: up to 16 GB of memory, not 4
     server_url: stored('server-url') || 'http://localhost:8000',
     github_api_token: stored('github-api-token') || '',
     github_username: stored('github-username') || '',
@@ -84,8 +63,7 @@ type Setting = keyof typeof settings;
 const STORAGE: Record<Setting, [string, 'string' | 'json', boolean]> = {
     privacy_policy: ['privacy-policy', 'string', false],
     tour: ['tour', 'string', true],
-    news: ['news', 'string', false],
-    theme: ['theme', 'string', true],
+    new_version: ['new-version', 'string', false],
     operations_panel_width: ['operations-panel-width', 'string', false],
     io_panel_width: ['io-panel-width', 'string', false],
     input_height: ['input-height', 'string', false],
@@ -94,7 +72,6 @@ const STORAGE: Record<Setting, [string, 'string' | 'json', boolean]> = {
     registered_recipes: ['registered-recipes', 'json', true],
     clingo_remote_uuid: ['clingo-remote-uuid', 'string', true],
     clingo_remote_on: ['clingo-remote-on', 'string', true],
-    clingo_64: ['clingo-64', 'string', true],
     server_url: ['server-url', 'string', true],
     github_api_token: ['github-api-token', 'string', true],
     github_username: ['github-username', 'string', true],

@@ -1,11 +1,10 @@
 <script lang="ts">
     import type {Snippet} from "svelte";
-    import type {ClassValue} from "svelte/elements";
 
     interface Props {
         xs?: number | string;
         md?: number | string;
-        class?: ClassValue;
+        class?: string;
         children?: Snippet;
         [key: string]: unknown;
     }

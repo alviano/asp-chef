@@ -69,4 +69,4 @@
     </div>
 {/if}
 
-<div class="paper" data-theme="chef" bind:this={table}></div>
+<div bind:this={table}></div>

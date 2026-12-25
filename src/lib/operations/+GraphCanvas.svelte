@@ -362,6 +362,6 @@
     });
 </script>
 
-<Card class="paper" data-theme="chef" style="height: {max_height}px;">
+<Card style="height: {max_height}px;">
     <canvas bind:this={canvas} onpointermove={show_cursor}></canvas>
 </Card>

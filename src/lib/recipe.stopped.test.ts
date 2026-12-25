@@ -23,6 +23,5 @@ test("the output of an ingredient that was stopped is not used by the next run",
     await vi.waitFor(() => expect(finish).toBeDefined());       // it is applied again
     finish([[{str: 'a'}]]);
     expect(await second).toEqual([[{str: 'a'}]]);
-    expect(Recipe.models_after(0)).toEqual([[{str: 'a'}]]);
     expect(Recipe.is_quick()).toBe(true);
 });

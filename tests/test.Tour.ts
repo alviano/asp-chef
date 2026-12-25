@@ -1,5 +1,5 @@
 import {expect, test} from '@playwright/test';
-import {compress} from 'dumbo-svelte/compress';
+import {compress, uncompress} from 'dumbo-svelte/compress';
 
 /*
  * The welcome of the first visit, and the guided tour.
@@ -25,7 +25,7 @@ test.describe("Tour", () => {
         await expect(page.getByTestId('Welcome')).toBeHidden();
 
         const tour = page.getByTestId('Tour');
-        for (const title of ['The input', 'The operations', 'The recipe', 'The output', 'Between ingredients', 'More ingredients']) {
+        for (const title of ['The input', 'The operations', 'The recipe', 'The output', 'More ingredients']) {
             await expect(tour.getByRole('heading')).toHaveText(title);
             if (title === 'The output') {
                 await expect(page.getByTestId('OutputPanel-textarea')).toContainText(/color\(puglia,(tomato|gold|skyblue)\)/, { timeout: 15000 });
@@ -86,11 +86,10 @@ test.describe("Tour", () => {
         await expect(page.getByTestId('Tour')).toBeHidden();
     });
 
-    test("the tour starts again from the menu, in a new tab, and Escape closes it", async ({ page, context }) => {
+    test("the tour starts again from the navigation bar, in a new tab, and Escape closes it", async ({ page, context }) => {
         await page.addInitScript(() => localStorage.setItem('privacy-policy', 'accepted'));
         await open(page);
-        await page.getByRole('button', { name: 'Recipe menu' }).click();
-        const [tab] = await Promise.all([context.waitForEvent('page'), page.getByRole('menuitem', { name: 'Take the tour' }).click()]);
+        const [tab] = await Promise.all([context.waitForEvent('page'), page.getByRole('link', { name: 'Tour' }).click()]);
         await tab.addInitScript(() => localStorage.setItem('privacy-policy', 'accepted'));
         await expect(tab.getByTestId('Tour').getByRole('heading')).toHaveText('The input', { timeout: 15000 });
         // the facts are written while the editor starts
@@ -101,30 +100,29 @@ test.describe("Tour", () => {
         await expect(page.getByTestId('Tour')).toBeHidden();
     });
 
-    test("who used the app before version 2 is told what is new, once", async ({ page }) => {
-        await page.goto('/privacy-policy');
-        await page.evaluate(() => { localStorage.clear(); localStorage.setItem('privacy-policy', 'accepted'); localStorage.setItem('tour', 'done'); });
-        await open(page);
-        await page.getByTestId('NewVersion').getByRole('button', { name: "See what's new" }).click();
-        await expect(page.getByTestId('WhatsNew-moved')).toBeVisible();
-        await page.getByRole('dialog').getByText('Close', { exact: true }).click();
-        await expect(page.getByTestId('WhatsNew-moved')).toHaveCount(0);
-        await expect(page.getByTestId('NewVersion')).toHaveCount(0);
-        await page.reload();
-        await expect(page.getByTestId('OperationsPanel-list')).toBeVisible({ timeout: 15000 });
-        await expect(page.getByTestId('NewVersion')).toHaveCount(0);
-        await page.getByRole('button', { name: 'Recipe menu' }).click();      // it is still in the menu
-        await page.getByRole('menuitem', { name: "What's new in version 2" }).click();
-        await expect(page.getByTestId('WhatsNew-moved')).toBeVisible();
-    });
-
-    test("the news are not for a first visit", async ({ page }) => {
+    test("version 2 is offered to who comes back, until they answer", async ({ page }) => {
         await open(page);
         await accept_privacy_policy(page);
         await page.getByRole('button', { name: 'No, thanks' }).click();
-        await expect(page.getByTestId('NewVersion')).toHaveCount(0);
+        await expect(page.getByTestId('TryNewVersion')).toHaveCount(0);     // one offer is enough for the first visit
+        await page.reload();
+        await page.getByTestId('TryNewVersion').getByRole('button', { name: 'Not now' }).click();
+        await expect(page.getByTestId('TryNewVersion')).toHaveCount(0);
         await page.reload();
         await expect(page.getByTestId('OperationsPanel-list')).toBeVisible({ timeout: 15000 });
-        await expect(page.getByTestId('NewVersion')).toHaveCount(0);
+        await expect(page.getByTestId('TryNewVersion')).toHaveCount(0);
+    });
+
+    test("a copy of the recipe opens in version 2", async ({ page, context }) => {
+        await context.route('**/v2/**', route => route.fulfill({ contentType: 'text/html', body: 'version 2' }));
+        await open(page, `/#${compress({version: 1, input: ['a.'], recipe: [{id: '1', operation: 'Nop', options: {apply: true, show: true}}]})}%21`);
+        await accept_privacy_policy(page);
+        const opened = context.waitForEvent('page');
+        await page.getByTestId('RecipePanel-new-version').click();
+        const url = new URL((await opened).url());
+        expect(url.pathname).toBe('/v2/');
+        const recipe = uncompress(url.hash.slice(1).replace(/%21$/, '')) as {version: number, input: unknown, recipe: {operation: string}[]};
+        expect(recipe.version).toBe(2);
+        expect(recipe.recipe.map(({ operation }) => operation)).toEqual(['Nop']);
     });
 });

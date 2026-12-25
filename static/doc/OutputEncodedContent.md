@@ -1,6 +1,6 @@
 The **Output Encoded Content** operation shows the encoded content in each model in input.
 
-The input is echoed in output, except for the encoded atoms (they are echoed too if **Keep encoded content** is enabled).
+The input is echoed in output, except for the encoded atoms (they are echoed too if **Echo** is enabled).
 
 §§§§
 
@@ -13,10 +13,10 @@ It then decodes this string and displays it in a read-only code editor within th
 
 #### UI Controls
 
-- **Height**: drag the line below the content.
-- **Keep encoded content**: If set to true, the original encoded atoms are kept in the model. If false (default), they are filtered out from the output model to keep it clean.
-- **Readable names**: If set (default), opaque compiler variables in the decoded text (e.g. SDL UUID-style `X` + hex) are rewritten to short display names (`X1`, `X2`, …). Turn it off to see the original encoding. Does not change the atoms passed downstream.
-- **MiniZinc names**: When **Readable names** is on, use MiniZinc naming rules instead of ASP.
+- **Height**: Adjust the height of the display container to accommodate long content.
+- **Echo**: If set to true, the original encoded atoms are kept in the model. If false (default), they are filtered out from the output model to keep it clean.
+- **Readable**: If set (default), opaque compiler variables in the decoded text (e.g. SDL UUID-style `X` + hex) are rewritten to short display names (`X1`, `X2`, …). Turn it off to see the original encoding. Does not change the atoms passed downstream.
+- **MiniZinc**: When **Readable** is on, use MiniZinc naming rules instead of ASP.
 
 #### Common Use Cases
 

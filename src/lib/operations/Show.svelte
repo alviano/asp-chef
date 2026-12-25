@@ -8,8 +8,8 @@
 
 <script>
     import {Recipe} from "$lib/recipe";
+    import {Input, InputGroup, InputGroupText} from "$lib/ui";
     import Operation from "$lib/Operation.svelte";
-    import HeightGrip from "$lib/HeightGrip.svelte";
     import CodeMirror from "$lib/CodeMirror.svelte";
 
     let {
@@ -26,13 +26,21 @@
 </script>
 
 <Operation {id} {operation} {options} {index} {default_extra_options} {add_to_recipe} {keybinding}>
+    <InputGroup>
+        <InputGroupText>Height</InputGroupText>
+        <Input type="number"
+               bind:value={options.height}
+               min="20"
+               step="20"
+               oninput={edit}
+        />
+    </InputGroup>
     <div style="height: {options.height}px; overflow-y: auto" data-testid="Show-content">
-        <CodeMirror asp bind:value={options.rules}
+        <CodeMirror bind:value={options.rules}
                     placeholder="One or more #show directives..."
                     lineWrapping={true}
                     onchange={edit}
         />
         <pre class="d-test">{options.rules}</pre>
     </div>
-    <HeightGrip bind:height={options.height} usual={default_extra_options.height.default} onedit={edit} />
 </Operation>

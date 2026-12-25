@@ -89,8 +89,7 @@ a.
         await implode(recipe, recipe_ingredient, 0);
         await explode(recipe, recipe_ingredient);
         await recipe.delay(1000);
-        await recipe_ingredient.getByTestId('IngredientHeader-menu').click();
-        await recipe.page.getByTestId('IngredientHeader-remove').click();
+        await recipe_ingredient.getByTestId('IngredientHeader-remove').click();
         await recipe.delay(1000);
         await recipe.output(`
 EMPTY MODEL
