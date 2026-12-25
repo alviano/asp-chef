@@ -102,3 +102,15 @@ test("The folders of the versions are reserved: no short link is saved there", a
     await expect(page.getByText('The folder v1 is reserved')).toBeVisible();
     expect(written).toEqual({});
 });
+
+test("Open a link safely: a short link that cannot be loaded is reported", async ({ page }) => {
+    await repository(page, {}, '');
+    await page.goto('/');
+    await expect(page.getByTestId('InputPanel-textarea')).toBeVisible({ timeout: 15000 });
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('s');
+    const dialog = page.locator('dialog[open]');
+    await dialog.getByPlaceholder('URL recipe').fill('https://asp-chef.alviano.net/s/missing');
+    await dialog.getByRole('button', { name: /^Load/ }).click();
+    await expect(page.getByText('Cannot load the short link (GitHub returned 404)')).toBeVisible();
+});
