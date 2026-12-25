@@ -18,7 +18,7 @@
     let {operation, index, options, floating = false}: Props = $props();
 
     // the ingredients after the first that stops the recipe are not run
-    const not_run = $derived($recipe.slice(0, index).some(ingredient => ingredient.options.stop));
+    const not_run = $derived($recipe.slice(0, index).some(ingredient => ingredient.options.stop) || index > (ui.stopped_at ?? Infinity));
 
     const add_interceptor = (where: number) => Recipe.add_operation('Interceptor', Recipe.common_default_options(), where);
 
@@ -57,6 +57,8 @@
         {entries: [
             {label: 'Allow editing', checked: !options.readonly, testid: 'IngredientHeader-readonly',
                 onclick: () => Recipe.toggle_readonly_operation(index), help: 'If not active, only the results are shown.'},
+            {label: 'Go on if it fails', checked: options.on_error === 'continue', testid: 'IngredientHeader-on-error',
+                onclick: () => Recipe.toggle_continue_on_error(index), help: 'An error does not stop the recipe, which goes on without the models that failed.'},
             // in the title bar there are two buttons, if there is room
             ...(floating || is_phone() ? [
                 {label: 'Skip this ingredient', checked: !options.apply, onclick: () => Recipe.toggle_apply_operation(index)},
@@ -106,6 +108,9 @@
         {/if}
         {#if ui.errors_at_index[index] && !(options.show && ui.show_ingredient_details)}
             <span class="ingredient-tag tag-error">Error</span>
+        {/if}
+        {#if options.on_error === 'continue'}
+            <span class="ingredient-tag" title="An error does not stop the recipe">Goes on if it fails</span>
         {/if}
         <span class="ingredient-actions">
             {#if options.apply}{#if !is_phone()}

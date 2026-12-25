@@ -52,7 +52,7 @@
     }
 
     // after an ingredient that stops the recipe
-    const not_run = $derived(id !== undefined && $recipe.slice(0, index).some(ingredient => ingredient.options.stop));
+    const not_run = $derived(id !== undefined && ($recipe.slice(0, index).some(ingredient => ingredient.options.stop) || index > (ui.stopped_at ?? Infinity)));
 </script>
 
 {#if id !== undefined}
@@ -74,6 +74,16 @@
                         <h5 class="alert-heading">Errors</h5>
                         <div class="font-monospace" style="white-space: pre; overflow: auto;">{ui.errors_at_index[index]}</div>
                         <ErrorPlaces error={ui.errors_at_index[index]} {index} />
+                        {#if ui.stopped_at === index || options.on_error === 'continue'}
+                            <div class="mt-2 flex flex-wrap items-center gap-2" data-testid="Operation-on-error">
+                                {ui.stopped_at === index ? 'The recipe stops here.' : 'The recipe goes on, without the models that failed.'}
+                                {#if !ui.readonly_ingredients && !options.readonly}
+                                    <Button size="sm" outline onclick={() => Recipe.toggle_continue_on_error(index)}>
+                                        {ui.stopped_at === index ? 'Go on without the models that failed' : 'Stop here'}
+                                    </Button>
+                                {/if}
+                            </div>
+                        {/if}
                     </div>
                 {/if}
                 {#if ui.warnings_at_index[index]?.length > 0 && !ui.readonly_ingredients}

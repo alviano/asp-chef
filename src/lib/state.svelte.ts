@@ -34,6 +34,8 @@ export const ui = $state({
     errors_at_index: [] as string[],
     // of clingo, for each ingredient: the recipe goes on
     warnings_at_index: [] as ClingoFailure[][],
+    // the ingredient whose error stopped the recipe
+    stopped_at: undefined as number | undefined,
     // of the input, that stopped the recipe
     input_error: undefined as unknown,
     // number of models in the output of the ingredients, by index; a new object for each new output

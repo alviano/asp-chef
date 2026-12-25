@@ -16,7 +16,7 @@ import {decode_recipe_json, encode_recipe_json, expand_short_link, type Ingredie
 import {LLMs} from "$lib/operations/@LLMs/llms";
 import {type DefaultExtraOptions, get_defaults, Option, type OperationContext, type OperationLogic} from "$lib/core/operation";
 import {RESTORE, restore_problem, store_above} from "$lib/stored";
-import {RecipeError, run_ingredients, run_recipe} from "$lib/core/pipeline";
+import {RecipeError, run_ingredients, run_recipe, stopped_output} from "$lib/core/pipeline";
 
 // moved to $lib/core (no UI), re-exported for existing code
 export type {Atom, Model} from "$lib/core/atoms";
@@ -266,7 +266,10 @@ export class Recipe {
                     console.error(`#${index + 1}. view of the ingredient failed:`, error);
                 }
             },
-            error: (error, result = null) => this.set_errors_at_index(index, error as string, result),
+            error: (error, result = null) => {
+                this.reported.set(index, [...this.reported.get(index) ?? [], error]);
+                this.set_errors_at_index(index, error as string, result);
+            },
             notify: (message, options) => Utils.snackbar(message, {color: 'warning', ...options}),
             clingo: new ClingoCalls((...args) => Utils.clingo_run(...args), warnings => this.add_warnings(index, warnings)),
             config: {
@@ -297,9 +300,23 @@ export class Recipe {
             // the ingredients of a nested recipe report their errors at this index (no cache)
             run_ingredients: (ingredients, input, progress) => run_ingredients(ingredients, input, {
                 apply: (_index, ingredient, models) => this.apply_operation_type(index, ingredient, models),
-                hooks: {computed: (_index, _ingredient, output) => progress?.(output)},
+                take_errors: () => this.take_errors(index),
+                hooks: {
+                    threw: (_index, _ingredient, error) => this.set_errors_at_index(index, error as string),
+                    computed: (_index, _ingredient, output) => progress?.(output),
+                },
             }, () => index),
         };
+    }
+
+    // the errors of the logic of operations: not those of what is shown, which do not stop the recipe
+    private static readonly reported = new Map<number, unknown[]>();
+    private static failure: RecipeError | undefined;    // of the last run
+
+    private static take_errors(index: number): unknown[] {
+        const errors = this.reported.get(index) ?? [];
+        this.reported.delete(index);
+        return errors;
     }
 
     private static readonly timers = new Map<string, { interval: ReturnType<typeof setInterval>, seconds: number }>();
@@ -658,6 +675,7 @@ export class Recipe {
                 const map_fun = (ingredient: Ingredient) => {
                         const options = structuredClone(ingredient.options);
                         delete options['stop'];
+                        delete options['on_error'];
                         delete options['apply'];
                         delete options['show'];
                         delete options['readonly'];
@@ -752,6 +770,9 @@ export class Recipe {
     }
 
     private static clear_cached_output(index: number) {
+        if (this.failure !== undefined && index <= this.failure.index) {
+            this.failure = undefined;
+        }
         while (index < this.cached_output.length) {
             this.set_errors_at_index(index, undefined);
             ui.warnings_at_index[index] = undefined;
@@ -769,6 +790,7 @@ export class Recipe {
         this.aborted = false;
         this.stale_from = Infinity;
         ui.input_error = undefined;
+        ui.stopped_at = undefined;
         Utils.reset_config();
         const ids = new Set(this.recipe.map(ingredient => ingredient.id));
         for (const id of [...this.pending_views.keys()].filter(id => !ids.has(id))) {
@@ -783,11 +805,22 @@ export class Recipe {
             return await run_recipe(this.recipe, input, encode_input, {
                 clingo: Utils,
                 apply: (index, ingredient, models) => this.apply_operation_type(index, ingredient, models),
+                take_errors: (index) => this.take_errors(index),
                 hooks: {
                     aborted: () => this.aborted,
                     starting: (index) => { ui.processing_index = index; },
                     cached_output: (index, ingredient) => this.uncachable_operations_types.has(ingredient.operation) ?
                         undefined : this.cached_output[index],
+                    cached_failure: (index) => this.failure?.index === index &&
+                        !this.uncachable_operations_types.has(this.recipe[index].operation) ? this.failure : undefined,
+                    threw: (index, _ingredient, error) => this.set_errors_at_index(index, error as string),
+                    failed: (error) => {
+                        this.durations.set(this.recipe[error.index].id, performance.now() - start);
+                        this.clear_cached_output(error.index + 1);      // of ingredients that are not run now
+                        if (error.index < this.stale_from) {
+                            this.failure = error;
+                        }
+                    },
                     computing: (index, ingredient) => {
                         start = performance.now();
                         this.durations.set(ingredient.id, Infinity);
@@ -811,16 +844,14 @@ export class Recipe {
                 },
             });
         } catch (error) {
-            const where = error instanceof RecipeError ? error.where : 'Input';
-            const cause = error instanceof RecipeError ? error.cause : error;
-            const shown = explained(cause, () => sources_of(this.recipe, where === 'Input' ? -1 : parseInt(where.slice(1)) - 1, input));
-            if (where === 'Input') {
+            const failure = error instanceof RecipeError ? error : new RecipeError('Input', error);
+            const shown = explained(failure.cause, () => sources_of(this.recipe, failure.index ?? -1, input));
+            if (failure.index === undefined) {
                 ui.input_error = shown;
+            } else {
+                ui.stopped_at = failure.index;
             }
-            return [[
-                { str: `Unrecoverable Error in ${where}` },
-                { str: shown },
-            ]];
+            return stopped_output(failure, shown);
         } finally {
             ui.processing_index = this.recipe.length;
         }
@@ -1029,6 +1060,15 @@ export class Recipe {
         this.invalidate_cached_output(Math.min(index, other));
         the_recipe[index].options = {...the_recipe[index].options, stop: false};
         the_recipe[other].options = {...the_recipe[other].options, stop: true};
+        recipe.set(the_recipe);
+    }
+
+    /** Whether an error of the ingredient stops the recipe. The option is there only if it does not: links are shorter. */
+    static toggle_continue_on_error(index: number) {
+        this.invalidate_cached_output(index);
+        const the_recipe = this.recipe as Ingredient[];
+        const {on_error, ...options} = the_recipe[index].options;
+        the_recipe[index].options = on_error === 'continue' ? options : {...options, on_error: 'continue'};
         recipe.set(the_recipe);
     }
 

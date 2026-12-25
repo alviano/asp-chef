@@ -138,7 +138,8 @@ test.describe("Failures", () => {
         await recipe.input('a. § b.');
         await recipe.search_models(':- a.');
         await recipe.search_models('c.');
-        await expect_output(page, 'Error: Expecting 1 models, found 0. § b. c.');
+        await expect_output(page, 'Stopped at #1. Search Models. Error: Expecting 1 models, found 0.');
+        await expect(page.getByTestId('Operation').nth(1)).toContainText('Not run');
         await expect(page.getByTestId('Operation').nth(0).getByRole('heading', { name: 'Errors', exact: true })).toBeVisible();
         await expect(page.getByTestId('Operation').nth(1).getByRole('heading', { name: 'Errors', exact: true })).toHaveCount(0);
     });

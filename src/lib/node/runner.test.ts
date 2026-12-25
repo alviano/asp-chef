@@ -222,8 +222,9 @@ describe('Node runner', () => {
     });
 
     it('fails on unknown operations', async () => {
-        await expect(run([{id: 'x', operation: 'No Such Operation', options: {apply: true}}])).rejects
-            .toThrow('Unknown operation: No Such Operation');
+        const report = await run([{id: 'x', operation: 'No Such Operation', options: {apply: true}}]);
+        expect(report.errors).toEqual(['#1. No Such Operation: Unknown operation: No Such Operation']);
+        expect(format_models(report.output)).toBe('Stopped at #1. No Such Operation.\nError: Unknown operation: No Such Operation.');
     });
 
     it('runs nested recipes, with renamed predicates', async () => {
@@ -235,14 +236,57 @@ describe('Node runner', () => {
         expect(format_models(report.output)).toBe('out(1).\nout(2).');
     });
 
-    it('stops a nested recipe at its errors, keeping the output so far', async () => {
+    it('stops a nested recipe at its errors, and the recipe', async () => {
         const nested = 'https://asp-chef.alviano.net/#' + encode_recipe_json({
             recipe: [ingredient('Search Models', {rules: 'b :- a.'}), {id: 'x', operation: 'No Such Operation', options: {apply: true}}],
         });
         const report = await run([ingredient('Recipe', {url: nested})], 'a.');
-        expect(report.errors).toEqual(['#1. Recipe: Unknown operation: No Such Operation']);
-        // as in the browser: the output so far, and the error as a model
-        expect(format_models(report.output)).toBe('a.\nb.\n§\nError: Unknown operation: No Such Operation.');
+        expect(report.errors).toEqual(['#1. No Such Operation: Unknown operation: No Such Operation']);
+        expect(format_models(report.output)).toBe('Stopped at #1. Recipe.\nError: Unknown operation: No Such Operation.');
+    });
+
+    describe('an error of an ingredient', () => {
+        const search = (rules: string, options = {}) => ingredient('Search Models', {rules, number: 1, raises: true, ...options});
+        const go_on = {on_error: 'continue'};
+        const output = async (recipe: Ingredient[], input = 'a. § b.') => {
+            const report = await run(recipe, input);
+            return [format_models(report.output), report.errors.length];
+        };
+
+        it('stops the recipe', async () => {
+            expect(await output([search('c.'), search(':- a.'), search('d.')]))
+                .toEqual(['Stopped at #2. Search Models.\nError: Expecting 1 models, found 0.', 1]);
+        });
+
+        it('leaves the other models, if the ingredient goes on', async () => {
+            expect(await output([search(':- a.', go_on), search('d.')])).toEqual(['b.\nd.', 1]);
+            expect(await output([search(':- a. :- b.', go_on), search('d.')])).toEqual(['', 2]);
+        });
+
+        it('leaves no models if the operation throws, and the ingredient goes on', async () => {
+            const unknown = {id: 'x', operation: 'No Such Operation', options: {apply: true, ...go_on}};
+            expect(await output([unknown, search('d.')])).toEqual(['', 1]);
+        });
+
+        it('leaves the input, if the operation gives it back', async () => {
+            expect(await output([ingredient('GitHub', {url: 'https://example.com/x', ...go_on})], 'a.')).toEqual(['a.', 1]);
+            expect((await output([ingredient('GitHub', {url: 'https://example.com/x'})], 'a.'))[0]).toContain('Stopped at #1. GitHub');
+        });
+
+        it('is ignored in recipes with Remove Errors below, but not after a stop, or for other errors', async () => {
+            const remove = (filter = '', options = {}) => ({...ingredient('@deprecated/Remove Errors', {filter, ...options}), operation: 'Remove Errors'});
+            expect(await output([search(':- a.'), search('d.'), remove()])).toEqual(['b.\nd.', 1]);
+            expect(await output([search(':- a.'), remove('expecting')])).toEqual(['b.', 1]);
+            for (const recipe of [[search(':- a.'), remove('timeout')], [search(':- a.', {stop: true}), remove()],
+                [search(':- a.'), remove('', {apply: false})], [remove(), search(':- a.')]]) {
+                expect((await output(recipe))[0]).toMatch(/^Stopped at/);
+            }
+        });
+
+        it('in a nested recipe that goes on does not stop the recipe', async () => {
+            const nested = 'https://asp-chef.alviano.net/#' + encode_recipe_json({recipe: [search(':- a.', go_on), search('c.')]});
+            expect(await output([ingredient('Recipe', {url: nested}), search('d.')])).toEqual(['b.\nc.\nd.', 1]);
+        });
     });
 
     it('runs a recipe from a link', async () => {

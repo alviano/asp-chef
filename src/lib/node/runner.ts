@@ -12,7 +12,7 @@ import { ClingoCalls, type ClingoOutput, type ClingoRun } from '$lib/core/clingo
 import { fetch_github_content } from '$lib/core/helpers';
 import { expand_mustache_queries } from '$lib/core/mustache';
 import type { OperationContext, OperationLogic } from '$lib/core/operation';
-import { logic_apply, type Operations, run_ingredients, run_recipe } from '$lib/core/pipeline';
+import { logic_apply, type Operations, RecipeError, run_ingredients, run_recipe, stopped_output } from '$lib/core/pipeline';
 import { load_minizinc } from '$lib/node/minizinc';
 import { expand_short_link, type Ingredient, type RecipeData } from '$lib/core/recipe_format';
 
@@ -161,7 +161,7 @@ export async function load_operations(): Promise<LoadedOperations> {
 
 export interface RunReport {
     output: Model[];
-    /** Errors reported by ingredients (they do not stop the recipe, as in the browser). */
+    /** Errors of ingredients: the last one can be what stopped the recipe, as in the browser. */
     errors: string[];
     /** Warnings of clingo (e.g., a function that is not defined). */
     warnings: string[];
@@ -189,6 +189,21 @@ export interface NodeRunnerOptions {
 /** Run a recipe in Node. */
 export async function run_recipe_in_node(data: RecipeData, options: NodeRunnerOptions): Promise<RunReport> {
     const errors: string[] = [];
+    const reported = new Map<number, unknown[]>();
+    const take_errors = (index: number) => {
+        const taken = reported.get(index) ?? [];
+        reported.delete(index);
+        return taken;
+    };
+    const known = new Set<unknown>();
+    const add_error = (index: number, ingredient: Ingredient, error: unknown) => {
+        if (error instanceof Error && known.has(error)) {
+            return;     // of an ingredient of a nested recipe: it is also the error of that recipe
+        }
+        known.add(error);
+        explained(error, () => sources_of(data.recipe.with(index, ingredient), index, data.input));
+        errors.push(`#${index + 1}. ${ingredient.operation}: ${error instanceof Error ? error.message : error}`);
+    };
     const notifications: string[] = [];
     const stored = new Map<string, Model[]>();
     const clingo_options = new Map<string, string>();
@@ -222,8 +237,8 @@ export async function run_recipe_in_node(data: RecipeData, options: NodeRunnerOp
             show: async () => undefined,
             // as in the browser: the error is also added to `result`, as a model with one "atom" (the message)
             error: (error, result = null) => {
-                explained(error, () => sources_of(data.recipe.with(index, ingredient), index, data.input));
-                errors.push(`#${index + 1}. ${ingredient.operation}: ${error instanceof Error ? error.message : error}`);
+                add_error(index, ingredient, error);
+                reported.set(index, [...reported.get(index) ?? [], error]);
                 result?.push([{ str: `${error}` } as Model[number]]);
             },
             notify,
@@ -260,12 +275,22 @@ export async function run_recipe_in_node(data: RecipeData, options: NodeRunnerOp
             // the ingredients of a nested recipe report their errors at this index
             run_ingredients: (ingredients, input, progress) => run_ingredients(ingredients, input, {
                 apply: (_index, nested, models) => apply(index, nested, models),
-                hooks: { computed: (_index, _ingredient, output) => progress?.(output) },
+                take_errors: () => take_errors(index),
+                hooks: {
+                    threw: (_index, nested, error) => add_error(index, nested, error),
+                    computed: (_index, _ingredient, output) => progress?.(output),
+                },
             }, () => index),
         };
     };
     const apply = logic_apply(options.operations, context);
-    const output = await run_recipe(data.recipe, data.input, data.encode_input, { clingo, apply });
+    const output = await run_recipe(data.recipe, data.input, data.encode_input, { clingo, apply, take_errors, hooks: { threw: add_error } })
+        .catch(error => {
+            if (error instanceof RecipeError && error.index !== undefined) {
+                return stopped_output(error);       // as in the browser
+            }
+            throw error;
+        });
     return { output, errors, warnings: [...warnings], notifications };
 }
 

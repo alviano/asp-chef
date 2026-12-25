@@ -53,6 +53,11 @@ export function mark_errors(view: EditorView, marks: Mark[]) {
     }
 }
 
+export async function show_ingredient(index: number) {
+    await show_part('recipe');
+    document.getElementById('recipe_ingredients')?.children[index]?.scrollIntoView({behavior: 'smooth', block: 'start'});
+}
+
 /** Go to the error: select it in the editor, or show at least the ingredient. */
 export async function show_error(place: ErrorPlace) {
     await show_part(place.index === undefined ? 'input' : 'recipe');

@@ -106,6 +106,10 @@ each based on the previous one (the branch names below are gone; the commits are
   placeholder of `CodeMirror`; otherwise give an `aria-label`.
 - An ingredient that fails gives a model with its message, not parsed: ingredients that run clingo pass it along
   (`error_of` in `core/atoms.ts`), so the output shows the first error. New operations that run clingo should too.
+- Since version 2, an error stops the recipe there (`run_ingredients` in `core/pipeline.ts`): what operations put in the
+  output with `context.error(error, result)` never gets to the next ingredient. With the common option
+  `on_error: 'continue'` ("Go on if it fails"; not there otherwise), or a deprecated Remove Errors below, the recipe goes
+  on without the models that failed. `ui.stopped_at` is where it stopped.
 - Errors in what a component shows (`+Markdown.svelte`, charts...) are reported on the ingredient with `view_errors`.
 - Files on GitHub (short links, ingredient `GitHub`): `fetch_github` in `core/helpers.ts` asks the API first (fresh, but 60
   requests per hour without a token), then raw.githubusercontent.com and jsDelivr if it answers 403 or 429.

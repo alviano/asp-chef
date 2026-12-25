@@ -4,7 +4,7 @@ import { expand_mustache_queries } from './mustache';
 import { models, options_of, strings, test_context } from './testing';
 import * as input_union from '$lib/operations/InputUnion.logic';
 import * as merge from '$lib/operations/Merge.logic';
-import * as remove_errors from '$lib/operations/RemoveErrors.logic';
+import * as remove_errors from '$lib/operations/@deprecated/RemoveErrors.logic';
 import * as search_models from '$lib/operations/SearchModels.logic';
 import * as show from '$lib/operations/Show.logic';
 

@@ -10,16 +10,23 @@
     const number_of_models = $derived(ui.outputs[source]?.models);
 </script>
 
+<span class="model-counts">
 {#if ui.errors_at_index[source]}
-    <span class="model-count model-count-error">1 error</span>
-{:else if number_of_models !== undefined}
+    <span class="model-count model-count-error">{ui.stopped_at === source ? '1 error: the recipe stops here' : '1 error'}</span>
+{/if}
+{#if number_of_models !== undefined}
     <button type="button" class="model-count" title={open ? 'Hide the models' : 'Show the models here'} aria-expanded={open}
             onclick={() => { open = !open; }} data-testid="ModelCount">
         {number_of_models} {number_of_models === 1 ? 'model' : 'models'}
     </button>
 {/if}
+</span>
 
 <style>
+    .model-counts {
+        display: inline-flex;
+    }
+
     .model-count {
         padding: 0 0.625rem;
         border-radius: 99px;
