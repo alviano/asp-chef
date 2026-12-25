@@ -4,8 +4,20 @@ import orderBy from 'lodash/orderBy';
 import { Base64 } from 'js-base64';
 import { JSONPath } from 'jsonpath-plus';
 import MUSTACHE_PARSER from './mustache.pegjs';  // the grammar, compiled at build time
-import { error_of, type Model, parse_atoms } from '$lib/core/atoms';
+import { error_of, type Model, parse_atom, parse_atoms } from '$lib/core/atoms';
 import type { Clingo } from '$lib/core/operation';
+
+/** The fact `predicate(value).` for a value in a JSON: the value is a string, if it is not a term of ASP. */
+function json_fact(predicate: string, value: unknown): string {
+    const text = typeof value === 'object' ? JSON.stringify(value) : String(value);
+    try {
+        parse_atom(`${predicate}(${text})`);
+        return `${predicate}(${text}).`;
+    } catch {
+        const string = text.replaceAll('\\', '\\\\').replaceAll('"', '\\"').replaceAll('\n', '\\n');
+        return `${predicate}("${string}").`;
+    }
+}
 
 export class MustacheEngine {
     constructor(
@@ -104,7 +116,8 @@ export class MustacheEngine {
         for (const part of node.parts) {
             switch (part.type) {
                 case 'Literal':
-                    format_string += this.__escape_string(part.value);
+                    // %% was the only way to write %, and still is one
+                    format_string += this.__escape_string(part.value).replace(/%%?/g, '%%');
                     break;
 
                 case 'Variable':
@@ -402,20 +415,16 @@ export class MustacheEngine {
                 } else {
                     try {
                         const json_objects = JSON.parse(Base64.decode(atom.terms[0].string));
-                        const result = JSONPath({
+                        const result = (JSONPath({
                             path: atom.terms[1].string,
                             json: json_objects
-                        })[0];
+                        }) as unknown[]).flat();      // the elements of the arrays that match
                         const mapper =
                             atom.terms.length === 2
-                                ? (res) => `${res}`
+                                ? (res) => (typeof res === 'object' ? JSON.stringify(res) : `${res}`)
                                 : (res) =>
-                                      `${atom.terms[2].str}(${/^\p{Lu}/u.test(res) ? '"' + res.replaceAll('"', '\\"') + '"' : res}).`;
-                        if (Array.isArray(result)) {
-                            result.forEach((res) => replacement.push(mapper(res)));
-                        } else {
-                            replacement.push(mapper(result));
-                        }
+                                      json_fact(atom.terms[2].str, res);
+                        result.forEach((res) => replacement.push(mapper(res)));
                     } catch (error) {
                         this.notify(
                             `Wrong terms in #${index}. (Markdown?): ${atom.str}\n${error}`

@@ -4,7 +4,7 @@ When active, it establishes a persistent connection using Server-Sent Events (SS
 
 The following options are available:
 
-- **Server URL**: the base URL of the MCP-compatible server (default: `http://localhost:8100`).
+- **Server URL**: the base URL of the MCP-compatible server (default: `http://localhost:8100`). A server that is not on your computer is used only after a confirmation, because it can read and change the recipe and its input.
 - **Auto-reconnect**: if enabled, the operation automatically attempts to restore the connection if it is lost.
 - **Context Ingredients**: limits the number of preceding operations sent to the server as context. Set to `0` to include the entire preceding recipe.
 
@@ -34,7 +34,7 @@ The operation exposes a comprehensive set of tools to the remote server. When a 
 | `set_input` | Updates the raw text input entering the pipeline. |
 | `add_operation` | Inserts a new ingredient at a specific index. |
 | `edit_operation` | Updates the options/rules of an existing ingredient. |
-| `remove_operations` | Deletes one or more ingredients from the recipe. |
+| `remove_operations` | Deletes `how_many` ingredients from an index (`0`: all those up to the end of the exposed context). |
 | `remove_all_operations` | Deletes all ingredients within the exposed context. |
 | `swap_operations` | Reorders two ingredients. |
 | `duplicate_operation` | Clones an existing ingredient at its current position. |

@@ -17,16 +17,7 @@ const CDN_JSDELIVER_DOMAIN = consts.CDN_JSDELIVER_DOMAIN;
 /** The addresses of the files in a folder. */
 async function fetch_files(context: OperationContext, url: string): Promise<string[]> {
     const errors = [];
-    const request_options: RequestInit = {
-        cache: context.config.cache_policy,
-    };
-    const github_api_token = context.config.github_api_token;
-    if (github_api_token) {
-        request_options.headers = {
-            Authorization: `Bearer ${github_api_token}`
-        };
-    }
-    let response = await context.fetch(public_url_github(url), request_options);
+    let response = await context.fetch_github_api(public_url_github(url));
     const json = await response.json();
     if (response.status === 200) {
         return Array.from(json as {html_url: string}[]).map(entry => entry.html_url);

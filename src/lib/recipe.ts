@@ -270,11 +270,11 @@ export class Recipe {
                 get cache_policy() { return Utils.browser_cache_policy; },
                 set cache_policy(value) { Utils.browser_cache_policy = value; },
                 get remote_uuid() { return settings.clingo_remote_uuid; },
-                get github_api_token() { return localStorage.getItem('github-api-token'); },
                 get server_url() { return settings.server_url; },
             },
             fetch: (url, init = {}) => fetch(url, {cache: Utils.browser_cache_policy, ...init}),
             remember: (key, load) => Utils.remember(key, load),
+            fetch_github_api: (url) => Utils.fetch_github_api(url),
             fetch_github_content: (url, predicate = null, url_is_public = false) =>
                 Utils.fetch_github_content(url, predicate, url_is_public),
             expand_mustache_queries: (part, message, multistage = false) =>
@@ -286,6 +286,7 @@ export class Recipe {
             invalidate_cached_output: () => this.clear_cached_output(index),
             rerun_every: (seconds) => this.rerun_every(id, seconds),
             run_javascript: (code, input, options) => Utils.worker_run(code, input, options, Utils.clingo_timeout),
+            run_prolog: (program, query) => Utils.run_prolog(program, query),
             api_key: (server) => LLMs.access_api_key(server, Utils.ask),
             expand_short_link: (url) => Utils.remember(`link ${url}`, () => this.expand_if_short_link(url)),
             // the ingredients of a nested recipe report their errors at this index (no cache)
@@ -561,7 +562,7 @@ export class Recipe {
     static async expand_if_short_link(recipe_url: string, include_domain = true) : Promise<string> {
         return expand_short_link(recipe_url, {
             fetch: (url, init) => fetch(url, init),     // not just `fetch`: browsers refuse it as a method of this object
-            github_api_token: settings.github_api_token,
+            ask_github_token: (url) => Utils.ask_github_token(url),
         }, include_domain ? consts.DOMAIN : '');
     }
 

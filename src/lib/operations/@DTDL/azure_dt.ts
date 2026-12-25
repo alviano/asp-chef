@@ -132,12 +132,12 @@ export class AzureDT {
         return results;
     }
 
-    // Fetch all relationships for a twin (handles pagination)
+    // Fetch all relationships for a twin (their pages are linked by nextLink)
     public static async get_relationships(endpoint: string, api_version: string, twin_id: string): Promise<any[]> {
         let results: any[] = [];
-        let continuationToken: string | null = null;
         let pageCount = 0;
         const origin = azure_dt_origin(endpoint);
+        let url: string | null = `${origin}/digitaltwins/${encodeURIComponent(twin_id)}/relationships?api-version=${encodeURIComponent(api_version)}`;
 
         do {
             if (pageCount >= 1000) {
@@ -146,10 +146,7 @@ export class AzureDT {
             pageCount++;
 
             const token = await AzureDT.get_token();
-            let url = `${origin}/digitaltwins/${encodeURIComponent(twin_id)}/relationships?api-version=${encodeURIComponent(api_version)}`;
-            if (continuationToken) url += `&continuationToken=${encodeURIComponent(continuationToken)}`;
-
-            const response = await fetch(url, {
+            const response: Response = await fetch(url, {
                 method: 'GET',
                 headers: {
                     'Authorization': `Bearer ${token}`,
@@ -164,8 +161,11 @@ export class AzureDT {
 
             const data = await response.json();
             results = results.concat(data.value || []);
-            continuationToken = (typeof data.continuationToken === 'string' && data.continuationToken) ? data.continuationToken : null;
-        } while (continuationToken);
+            url = data.nextLink ? new URL(data.nextLink, origin).href : null;
+            if (url && new URL(url).origin !== origin) {
+                throw new Error('get_relationships: the next page is on another site (your Azure token was not sent)');
+            }
+        } while (url);
 
         return results;
     }
