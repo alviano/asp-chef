@@ -105,11 +105,12 @@ const check_version = (browser, address, version, expected) => visit(browser, `$
         }
     });
 
-/** The page with the examples and the tutorials; gives its short links. */
-async function check_examples(browser) {
+/** A page with short links, as that with the examples and that with the tutorials; gives its short links. */
+async function check_links(browser, address) {
     let links;
-    await visit(browser, 'examples', '/s', async page => {
+    await visit(browser, address, address, async page => {
         await page.getByTestId('Markdown-output').locator('a').first().waitFor();
+        await page.waitForTimeout(3000);       // the other ingredients of the page
         const addresses = await page.getByTestId('Markdown-output').locator('a[href]').evaluateAll(all => all.map(a => a.href));
         links = [...new Set(addresses.filter(href => URL.canParse(href)).map(href => new URL(href)).filter(({ pathname }) => /^\/s\/./.test(pathname))
             .map(({ pathname, hash }) => pathname + hash))];
@@ -121,7 +122,19 @@ async function check_examples(browser) {
 const check_short_link = (browser, link) => visit(browser, link, link, async page => {
     await page.waitForURL(({ pathname }) => !pathname.startsWith('/s/'), { waitUntil: 'commit' });
     await page.getByTestId('Operation').first().waitFor({ state: 'attached' });
-    if (link.startsWith('/s/tutorials/')) {
+    if (/^\/s\/tutorials\/.*\/(page|solution)$/.test(link)) {     // recipes, maybe with little text or none: they must run
+        if (link.endsWith('/page')) {
+            await wait_for_text(page.getByTestId('Markdown-output'), text => text.trim() !== '', 'no text of the page');
+            // a page does not show the errors that stop the recipe: the same recipe, with the panel of the output
+            const address = new URL(page.url()).pathname + recipe_link({ ...JSON.parse(recipe_of(page.url())), show_io_panel: true });
+            await page.goto(ORIGIN + address);     // changes only the part after #
+            await page.reload();
+        }
+        await page.waitForTimeout(3000);       // the editor is also ready before the recipe starts
+        await wait_for_text(page.getByTestId('AspChef-baking-bar').locator('.d-test'), text => text.trim() === 'Ready!', 'the recipe does not end');
+        const errors = await page.locator('.alert-danger', { has: page.locator('.alert-heading') }).allTextContents();
+        expect(errors.length === 0, `errors in the recipe: ${errors.join('; ').slice(0, 300)}`);
+    } else if (link.startsWith('/s/tutorials/')) {
         await wait_for_text(page.getByTestId('Markdown-output'), text => text.trim().length > 100, 'no text of the tutorial');
     } else {
         await page.waitForTimeout(3000);
@@ -173,8 +186,8 @@ rmSync(PICTURES, { recursive: true, force: true });
 const browser = await chromium.launch();
 try {
     const all_links = new Set();
-    const add_links = async () => {
-        for (const link of await check_examples(browser)) {
+    const add_links = async address => {
+        for (const link of await check_links(browser, address)) {
             all_links.add(link);
         }
     };
@@ -183,7 +196,8 @@ try {
         ['a recipe', () => check_recipe(browser)],
         ...[['/v1/', 1, '/v1/'], ['/v1/', 2, '/v2/'], ['/v2/', 1, '/v1/'], ['/v2/', 2, '/v2/']].map(([address, version, expected]) =>
             [`version ${version} at ${address}`, () => check_version(browser, address, version, expected)]),
-        ['the examples', add_links],
+        ['the examples', () => add_links('/s')],
+        ['the tutorials', () => add_links('/s/tutorials')],
         ['npx asp-chef', check_command],
     ]);
     const failed_links = await run(links_to_check());
@@ -193,11 +207,10 @@ try {
         console.log(`\nTrying again in ${RETRY_SECONDS} seconds: ${[...remaining.keys()].join(', ')}`);
         await new Promise(resolve => setTimeout(resolve, RETRY_SECONDS * 1000));
         rmSync(PICTURES, { recursive: true, force: true });
-        const known = all_links.size;
+        const known = new Set(all_links);
         remaining = await run([...remaining].map(([name, { check }]) => [name, check]));
-        if (known === 0) {      // the page of the examples opened only now
-            remaining = new Map([...remaining, ...await run(links_to_check())]);
-        }
+        // the page of the examples, or that of the tutorials, opened only now
+        remaining = new Map([...remaining, ...await run(links_to_check().filter(([link]) => !known.has(link)))]);
     }
     for (const [name, { error }] of remaining) {
         console.log(`::error title=${name}::${error.message.replaceAll('\n', ' ')}`);
