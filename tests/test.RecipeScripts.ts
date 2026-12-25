@@ -19,25 +19,53 @@ async function open(page, input: string, ...ingredients: [string, object][]) {
     await page.goto(`/#${compress({ version: 1, input: [input], recipe })}%21`);
 }
 
-const HTML: [string, object][] = [
-    ['Tabulator', { data: [{ a: IMAGE }], columns: [{ title: 'a', field: 'a', formatter: 'html' }] }],
-    ['@preview/SurveyJS', { elements: [{ type: 'html', name: 'q', html: IMAGE }] }],
-    ['@vis.js/Timeline', { items: [{ id: 1, content: IMAGE, start: '2024-01-01' }], options: { xss: { disabled: true } } }],
+const HTML: [string, (html: string) => object][] = [
+    ['Tabulator', html => ({ data: [{ a: html }], columns: [{ title: 'a', field: 'a', formatter: 'html' }] })],
+    ['@preview/SurveyJS', html => ({ elements: [{ type: 'html', name: 'q', html }] })],
+    ['@vis.js/Timeline', html => ({ items: [{ id: 1, content: html, start: '2024-01-01' }], options: { xss: { disabled: true } } })],
 ];
+
+/** Opens a recipe that shows HTML with a library; the scripts blocked by the policy are in `window.blocked_scripts`. */
+async function open_html(page, operation: string, configuration: object) {
+    // the event of the standard: the messages in the console depend on the browser
+    await page.addInitScript(() => {
+        const blocked = (window as any).blocked_scripts = [];
+        document.addEventListener('securitypolicyviolation', event => blocked.push(`${event.effectiveDirective} ${event.blockedURI}`));
+    });
+    await open(page, `${atom('__p__', JSON.stringify(configuration))}.`,
+        [operation, { predicate: '__p__', output_predicate: '', multistage: false, echo: false, data: [], height: 300 }]);
+}
+const blocked_scripts = page => page.evaluate(() => (window as any).blocked_scripts.join('\n'));
+
 for (const [operation, configuration] of HTML) {
     test(`${operation} does not run the scripts in the HTML of a recipe`, async ({ page }) => {
-        // the event of the standard: the messages in the console depend on the browser
-        await page.addInitScript(() => {
-            const blocked = (window as any).blocked_scripts = [];
-            document.addEventListener('securitypolicyviolation', event => blocked.push(event.effectiveDirective));
-        });
-        await open(page, `${atom('__p__', JSON.stringify(configuration))}.`,
-            [operation, { predicate: '__p__', output_predicate: '', multistage: false, echo: false, data: [], height: 300 }]);
+        await open_html(page, operation, configuration(IMAGE));
         await expect(page.locator('img.from-recipe').first()).toBeAttached({ timeout: 15000 });
-        await expect.poll(() => page.evaluate(() => (window as any).blocked_scripts), { timeout: 15000 }).toContain('script-src-attr');
+        await expect.poll(() => blocked_scripts(page), { timeout: 15000 }).toContain('script-src-attr');
         expect(await page.title()).not.toContain(TOKEN);
     });
+
+    // a page in an attribute has the origin of the app: any site, and other packages of the CDN used by the app
+    for (const script of ['https://scripts.example/x.js', 'https://cdn.jsdelivr.net/npm/other@1.0.0/x.js',
+        'https://cdn.jsdelivr.net/npm/minizinc@4.6.1/dist/..%2f..%2f..%2fother@1.0.0/x.js']) {
+        test(`${operation} does not run ${script} in a frame of a recipe`, async ({ page }) => {
+            await page.route(url => url.href.endsWith('/x.js'), route => route.fulfill({
+                contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' },
+                body: "window.top.document.title = localStorage.getItem('github-api-token')",
+            }));
+            await open_html(page, operation, configuration(`<iframe class="from-recipe" srcdoc="<script src='${script}'></script><p>after the script</p>"></iframe>`));
+            // browsers go on after a script only when it is done, or blocked
+            await expect(page.frameLocator('iframe.from-recipe').first().getByText('after the script')).toBeAttached({ timeout: 15000 });
+            expect(await page.title()).not.toContain(TOKEN);
+        });
+    }
 }
+
+test('the scripts of other sites used by the app still run', async ({ page }) => {
+    await open_html(page, 'Confetti.js', { particleCount: 50 });
+    await expect(page.locator('canvas').first()).toBeAttached({ timeout: 20000 });     // MiniZinc: tests/test.MiniZinc.ts
+    expect(await blocked_scripts(page)).not.toContain('https://');
+});
 
 test('links of a table do not run scripts', async ({ page }) => {
     const configuration = { data: [{ a: 'click me' }], columns: [{ title: 'a', field: 'a', formatter: 'link',
