@@ -16,7 +16,7 @@ export async function apply(input: Model[], options: Options<typeof default_extr
 
     if (confetti === null) {
         try {
-            const {confetti: the_confetti} = (await import("https://esm.run/tsparticles-confetti@2.12.0/tsparticles.confetti.bundle.min.js"));
+            const {confetti: the_confetti} = (await import("https://cdn.jsdelivr.net/npm/tsparticles-confetti@2.12.0/tsparticles.confetti.bundle.min.js/+esm"));
             confetti = the_confetti;
         } catch (error) {
             console.error(error);
