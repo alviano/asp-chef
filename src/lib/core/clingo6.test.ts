@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { options_of_clingo_6, reified_as_in_clingo_5, to_clingo_6 } from './clingo6';
+import { costs_as_text, options_of_clingo_6, reified_as_in_clingo_5, to_clingo_6 } from './clingo6';
 
 describe('to_clingo_6', () => {
     it.each([
@@ -36,4 +36,12 @@ describe('reified programs', () => {
 
 it('the options of clingo 5 have the names of clingo 6', () => {
     expect(options_of_clingo_6(['--output=reify', '--outf=2', '--opt-mode=optN'])).toEqual(['--convert=reify', '--outf=2', '--opt-mode=optN']);
+});
+
+describe('costs', () => {
+    it('keep their digits', () => {
+        expect(JSON.parse(costs_as_text('{"Value": ["a(\\"Costs\\": [1.0])"], "Costs": [5.0, -0.25, 3, 12000000000000000.370368]}')))
+            .toEqual({ Value: ['a("Costs": [1.0])'], Costs: ['5.0', '-0.25', 3, '12000000000000000.370368'] });
+        expect(costs_as_text('{"Costs": []}')).toBe('{"Costs": []}');
+    });
 });

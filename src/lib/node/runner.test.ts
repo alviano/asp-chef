@@ -114,6 +114,31 @@ describe('Node runner', () => {
         });
     });
 
+    it('decimals go through the ingredients', async () => {
+        const report = await run([
+            ingredient('Search Models', {rules: 'grid(X) :- X = 0.0..0.3. half(N/2.0) :- n(N). lua(@double(0.25)).\n' +
+                '#script (lua) function double(x) return x.number * 2 end #end.', number: 1, raises: true}),
+            ingredient('Search Models', {rules: 'ok :- half(3.5), grid(X), X = 0.1+0.2, lua(0.5). same :- half(3.5), n(3.5).', number: 1, raises: true}),
+            ingredient('Optimize', {rules: '1 {take(X) : grid(X)} 1. #maximize{X*10 : take(X)}. #minimize{2.5@2}.', number: 1, raises: true}),
+        ], 'n(7).');
+        expect(report.errors).toEqual([]);
+        expect(format_models(report.output).split('\n').sort()).toEqual([
+            '__costs__((2.5,-3.0)).', 'grid(0.0).', 'grid(0.1).', 'grid(0.2).', 'grid(0.3).', 'half(3.5).', 'lua(0.5).', 'n(7).', 'ok.', 'take(0.3).',
+        ]);
+    });
+
+    it('integers after decimals, in the same clingo', async () => {
+        const report = await run([ingredient('Optimize', {rules: '{a}. :- not a. #minimize{3@2 : a}.', number: 1, raises: true})]);
+        expect(format_models(report.output).split('\n').sort()).toEqual(['__costs__((3,)).', 'a.']);
+    });
+
+    it('refuses a sum of integers compared with a decimal', async () => {
+        const report = await run([ingredient('Search Models', {rules: '{a; b}.\n:- #sum{1 : a; 2 : b} = 1.0.', number: 1, raises: true})], 'n(1). n(2). n(3).');
+        // the line of the rules, not of the program with the input
+        expect(report.errors[0]).toContain('#1. Search Models: Line 2, column 25:\n    :- #sum{1 : a; 2 : b} = 1.0.\n');
+        expect(report.errors[0]).toContain('\nerror: mixed integers and decimals');
+    });
+
     it('MiniZinc has the same version in Node and in the browser (CDN)', async () => {
         const { readFileSync } = await import('node:fs');
         const { version } = JSON.parse(readFileSync('node_modules/minizinc/package.json', 'utf8'));

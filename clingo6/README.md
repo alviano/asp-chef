@@ -32,3 +32,26 @@ of 16. `malloc` of Emscripten guarantees 8: bit 3 was lost, and clasp crashed, e
 - `--output=reify` is `--convert=reify`, with `outputAtom(symbol, atom)` instead of `output(symbol, tuple)`: converted.
 - Integer divisions round down: `-7/2` is -4, it was -3 (as in C++ and Java).
 - Errors have other texts; those of Lua name the function and the line, and do not crash clingo.
+
+## Decimals
+
+`decimals.patch` changes clingo and clasp; nothing of it is in Potassco's repositories: it is ours to maintain, and recipes
+with decimals need the clingo of ASP Chef (not a remote clingo, nor the one of a terminal).
+
+- `1.5`, `-0.25`: exact decimals, up to 30 digits after the point. `1.50` is `1.5`, but `1.0` and `1` are different terms:
+  `1 = 1.0` is false; `<=`, `<`, `>=`, `>` compare the values.
+- `+ - * |X|` are exact; a decimal operand gives a decimal (`3.5+3.5` is `7.0`). `7/2` is 3, `7.0/2` is 3.5; divisions are
+  rounded to 10 digits. `@round(X,N)` rounds half away from zero, `@int(X)` drops the digits after the point.
+- `X = 1.0..3.0`: the step is the last digit written, here 0.1 (`1.00..3.00`: 0.01). At least one end is a written decimal;
+  the other can be an expression (`0.0..N*0.3`), and is ignored with a message if it has more digits than the step.
+- `#sum` and `#minimize`: weights are multiplied by a power of 10, so they are exact. A sum of integers compared with a
+  decimal by `=` or `!=`, or vice versa, is an error. Weights have 64 bits, and their sum has to be below 4.6e18 once the
+  point is dropped (4.6e12 with 6 digits); otherwise there is an error, never a wrong result.
+- Not supported: decimals in theory atoms; `--convert=reify` writes the weights without the point.
+- Without decimals nothing changes: the 2724 programs above give the same output.
+- Errors about decimals have a position, as syntax errors; `src/lib/core/clingo_errors.ts` changes it to the line of the
+  ingredient.
+
+The build has no paths of the computer inside: from the same sources, in any folder, the files are the same.
+
+What clingo remembers of decimals is global: `run` calls `clingo_reset_decimals()` first.

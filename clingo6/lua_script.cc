@@ -4,6 +4,9 @@
 // Lua is compiled as C++, so that its errors are exceptions: destructors run, and errors do not break the instance.
 #include "lua_script.hh"
 
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
 #include <clingo/script.h>
 #include <clingo/symbol.h>
 
@@ -92,8 +95,13 @@ auto to_symbol(lua_State *L, int index) -> clingo_symbol_t {
             return symbol;
         }
         case LUA_TNUMBER: {
-            // as in clingo 5: a number that is not an integer is 0 (ASP Chef gives real("...") instead)
+            // a number that is not an integer is a decimal, as Lua prints it (or 0, as in clingo 5: 1e+30, inf, nan)
             auto text = std::to_string(static_cast<long long>(lua_tointeger(L, index)));
+            if (auto number = lua_tonumber(L, index); lua_isinteger(L, index) == 0 && number != std::floor(number)) {
+                char buffer[64];
+                std::snprintf(buffer, sizeof(buffer), "%.*f", std::abs(number) < 1 ? 15 : 14 - static_cast<int>(std::log10(std::abs(number))), number);
+                text = buffer;
+            }
             check(L, clingo_symbol_create_number_str(lib_of(L), text.data(), text.size(), &symbol));
             return symbol;
         }
@@ -153,6 +161,10 @@ auto symbol_index(lua_State *L) -> int {
             return 1;
         }
         auto text = text_of(L, symbol);     // integers of clingo 6 have no limit, those of Lua have 64 bits
+        if (text.find('.') != std::string::npos) {
+            lua_pushnumber(L, std::strtod(text.c_str(), nullptr));
+            return 1;
+        }
         lua_Integer number = 0;
         if (std::from_chars(text.data(), text.data() + text.size(), number).ec != std::errc{}) {
             return luaL_error(L, "the integer %s is too large for Lua", text.c_str());
@@ -255,7 +267,7 @@ auto new_tuple(lua_State *L) -> int {
 }
 
 auto new_number(lua_State *L) -> int {
-    luaL_checkinteger(L, 1);
+    luaL_checknumber(L, 1);
     push_symbol(L, to_symbol(L, 1));
     return 1;
 }

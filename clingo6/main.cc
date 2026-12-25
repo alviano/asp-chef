@@ -12,6 +12,8 @@
 #include <string>
 #include <vector>
 
+extern "C" void clingo_reset_decimals();     // in decimals.patch
+
 extern "C" EMSCRIPTEN_KEEPALIVE auto run(char const *program, char const *options) -> int {
     std::string input = program;
     std::vector<std::string> args;
@@ -30,6 +32,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE auto run(char const *program, char const *option
         },
         nullptr, nullptr, nullptr,
     };
+    clingo_reset_decimals();    // of the previous program
     int code = 1;
     clingo_lib_t *lib = nullptr;
     if (clingo_lib_new(clingo_lib_flags_slotted | clingo_lib_flags_fast_release, &lib) && register_lua(lib)) {

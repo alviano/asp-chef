@@ -3,7 +3,7 @@
  * of Node. Programs, options and reified programs are those of clingo 5, which a remote server may have: what is different
  * in clingo 6 is changed here. The Emscripten module is given by the caller.
  */
-import { options_of_clingo_6, reified_as_in_clingo_5, to_clingo_6 } from './core/clingo6';
+import { costs_as_text, options_of_clingo_6, reified_as_in_clingo_5, to_clingo_6 } from './core/clingo6';
 import type clingo_factory from './clingo6/clingo.js';
 
 type ClingoFactory = typeof clingo_factory;
@@ -14,9 +14,9 @@ export interface ClingoResult {
     Calls: number;
     Call: {
         /** Also bounds of the cost, without a Value (while optimizing with some strategies). */
-        Witnesses?: { Value?: string[], Costs?: number[], Consequences?: any, Lower?: number[] }[];
+        Witnesses?: { Value?: string[], Costs?: (number | string)[], Consequences?: any, Lower?: number[] }[];
     }[];
-    Models: { More: 'yes' | 'no', Number: number, Optimal?: number, Costs?: number[], Brave?: 'yes' | 'no', Consequences?: any };
+    Models: { More: 'yes' | 'no', Number: number, Optimal?: number, Costs?: (number | string)[], Brave?: 'yes' | 'no', Consequences?: any };
     Result: 'SATISFIABLE' | 'UNSATISFIABLE' | 'UNKNOWN' | 'OPTIMUM FOUND';
     Time: { CPU: number, Model: number, Solve: number, Total: number, Unsat: number };
     Warnings: string[];
@@ -81,7 +81,7 @@ export async function init(factory: ClingoFactory, params: Record<string, unknow
             return { atoms: options.includes('--convert=reify') ? reified_as_in_clingo_5(output) : output, Warnings };
         }
         try {
-            const result = JSON.parse(output.join(''));
+            const result = JSON.parse(costs_as_text(output.join('')));
             delete result.Input;
             return { ...result, Warnings };
         } catch (exception) {
