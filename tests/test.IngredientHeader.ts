@@ -54,12 +54,12 @@ test.describe("Ingredient header", () => {
     test("remove", async () => {
         await click(1, 'remove');
         await expect_ingredients('Search Models');
-        await recipe.output(`a. c. b.`);
+        await recipe.output(`a. b. c.`);
     });
 
     test("skip and apply again", async () => {
         await click(1, 'skip');
-        await expect_output(`a. c. b.`);
+        await expect_output(`a. b. c.`);
         await click(1, 'skip');
         await recipe.output(`a. c.`);
     });

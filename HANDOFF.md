@@ -345,16 +345,20 @@ median of 5. Earlier measures used `vite preview`, which serves other HTML (see 
 - `scripts/install-browser.sh`: an attempt stopped by `timeout` left `apt-get` (root) running with the lock of dpkg, so the
   next attempts failed at once; now it is stopped before trying again.
 
-## clingo 5.8.1 (`feature/clingo-wasm-0.6`)
+## clingo 6 (`release-2.0`)
 
-- clingo-wasm 0.6.0 (it was 0.1.1, clingo 5.6.2). `src/lib/clingo.module.ts` no longer contains a copy of the Emscripten
-  module: it only runs the one of the package, imported by path (the package does not export it).
-- What the wrapper takes care of: `--output=...` needs `--outf=3`; a wrong option gives an exit status and no JSON; an
-  error in Lua code crashes the instance, which is loaded again. `ClingoCalls` skips the witnesses that are only bounds.
-  To update clingo-wasm, change its version and run `src/lib/clingo.module.test.ts` and the full suite.
-- `clingo.wasm` is an asset of the worker, with a hash in its name (`static/dist/clingo.wasm`, a link, is gone): it always
-  matches the code that loads it, also in pages opened before a deploy, and browsers keep it.
-- The search can find another model first, when a recipe asks for one of many.
+- Version 2 runs clingo 6, built here with Lua by `clingo6/build.sh` (see `clingo6/README.md`): `src/lib/clingo6/` has the
+  result, in the repository, as Netlify and CI do not build it. `/v1` keeps clingo-wasm 0.6.0 (clingo 5.8.1).
+- Two versions: `clingo` (up to 4 GB of memory) and `clingo64` (up to 16 GB, a bit slower, not in all browsers), chosen with
+  `settings.clingo_64` or `--more-memory`.
+- The app speaks the language of clingo 5, as a remote server may have it: `src/lib/clingo.module.ts` changes programs,
+  options and reified programs for clingo 6 (`src/lib/core/clingo6.ts`).
+- `--convert=...` needs `--outf=3`; a wrong option gives an exit status and no JSON. `ClingoCalls` skips the witnesses that
+  are only bounds.
+- `clingo.wasm` is an asset of the worker, with a hash in its name: it always matches the code that loads it, also in pages
+  opened before a deploy, and browsers keep it.
+- To update clingo: change the commit in `clingo6/build.sh`, run it, then the unit tests and the full suite, and compare the
+  short links. Another version can find another model first, when a recipe asks for one of many.
 
 ## Known gaps
 

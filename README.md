@@ -15,7 +15,7 @@ A modern browser!
 [Firefox](https://www.mozilla.org/en-US/firefox/new/) is a good choice as it has no restriction on the length of URLs.
 Large pipelines may hit the restriction on the URL length of other browsers due to the way ASP Chef encodes recipes in the URL.
 
-No other software is needed as everything is run in the browser thanks to [SvelteKit](https://kit.svelte.dev/), [clingo-wasm](https://github.com/domoritz/clingo-wasm), and many other Javascript libraries.
+No other software is needed as everything is run in the browser thanks to [SvelteKit](https://kit.svelte.dev/), [clingo](https://github.com/potassco/clingo) (compiled to WebAssembly, see [clingo6](clingo6/README.md)), and many other Javascript libraries.
 
 ## Usage
 
