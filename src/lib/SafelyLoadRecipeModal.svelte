@@ -19,11 +19,12 @@
     }
 
     async function rewrite_url(url) {
-        let recipe_url = url;
+        let recipe_url;
         try {
             recipe_url = await Recipe.expand_if_short_link(url);
         } catch (error) {
             Utils.snackbar(error, {color: 'error'});
+            return undefined;       // stay here, with the message
         }
         try {
             const hash = new URL(recipe_url).hash;
