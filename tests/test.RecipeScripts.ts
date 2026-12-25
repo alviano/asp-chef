@@ -26,11 +26,15 @@ const HTML: [string, object][] = [
 ];
 for (const [operation, configuration] of HTML) {
     test(`${operation} does not run the scripts in the HTML of a recipe`, async ({ page }) => {
-        const blocked = page.waitForEvent('console', { predicate: message => /Content Security Policy/.test(message.text()), timeout: 20000 });
+        // the event of the standard: the messages in the console depend on the browser
+        await page.addInitScript(() => {
+            const blocked = (window as any).blocked_scripts = [];
+            document.addEventListener('securitypolicyviolation', event => blocked.push(event.effectiveDirective));
+        });
         await open(page, `${atom('__p__', JSON.stringify(configuration))}.`,
             [operation, { predicate: '__p__', output_predicate: '', multistage: false, echo: false, data: [], height: 300 }]);
         await expect(page.locator('img.from-recipe').first()).toBeAttached({ timeout: 15000 });
-        await blocked;
+        await expect.poll(() => page.evaluate(() => (window as any).blocked_scripts), { timeout: 15000 }).toContain('script-src-attr');
         expect(await page.title()).not.toContain(TOKEN);
     });
 }
