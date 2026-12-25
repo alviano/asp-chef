@@ -338,7 +338,7 @@
                                 <p><strong>Important!</strong> Don't include sensitive data in shortened recipes.</p>
                             </div>
                         {/snippet}
-                        <Button size="sm" onclick={copy_short_url}>
+                        <Button size="sm" onclick={copy_short_url} aria-label="Copy short recipe URL">
                             <Icon name="arrows-angle-contract" />
                         </Button>
                     </Popover>

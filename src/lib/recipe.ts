@@ -8,7 +8,7 @@ import {v4 as uuidv4} from 'uuid';
 import {Base64} from "js-base64";
 
 import {type Model, process_input} from "$lib/core/atoms";
-import {decode_recipe_json, encode_recipe_json, expand_short_link, type Ingredient, input_of} from "$lib/core/recipe_format";
+import {decode_recipe_json, encode_recipe_json, expand_short_link, save_short_link, type Ingredient, input_of} from "$lib/core/recipe_format";
 import {LLMs} from "$lib/operations/@LLMs/llms";
 import {type DefaultExtraOptions, get_defaults, Option, type OperationContext, type OperationLogic} from "$lib/core/operation";
 import {RecipeError, run_ingredients, run_recipe} from "$lib/core/pipeline";
@@ -572,36 +572,19 @@ export class Recipe {
         const username = settings.github_username || consts.SHORT_LINKS_DEFAULT_USERNAME;
         const repository = settings.github_repository || consts.SHORT_LINKS_DEFAULT_REPOSITORY;
         const path = settings.github_path || uuidv4();
-        const url = `${consts.GITHUB_API_DOMAIN}/repos/${username}/${repository}/contents/${path}.url`;
-        const headers = {
-            "Authorization": `Bearer ${settings.github_api_token}`,
-        };
-
-        let response = await fetch(url, {
-            headers,
-            cache: "no-store",
+        const {file, version, kept} = await save_short_link(recipe_url, path, `${username}/${repository}`, {
+            fetch: (url, init) => fetch(url, init),
+            github_api_token: settings.github_api_token,
         });
-        const body = {
-                    message: 'short link',
-                    committer: {
-                        name: 'ASP Chef',
-                        email: 'asp-chef@example.com'
-                    },
-                    content: Base64.encode(recipe_url),
-                    sha: response.status === 200 ? (await response.json()).sha : undefined,
-                };
-        response = await fetch(url, {
-            method: "PUT",
-            headers,
-            body: JSON.stringify(body),
-        });
-        if (response.status !== 200 && response.status !== 201) {
-            throw new Error("Failed to write on GitHub")
+        if (kept) {
+            Utils.snackbar(`The link had a recipe of an older version: it is kept in ${kept}`);
+        } else if (version) {
+            Utils.snackbar(`The link has a recipe of a newer version, which does not change: yours is in ${file}`);
         }
         Utils.forget_downloads();   // a Recipe ingredient may use the link
 
         const hash = username === consts.SHORT_LINKS_DEFAULT_USERNAME && repository === consts.SHORT_LINKS_DEFAULT_REPOSITORY ? "" : `#${username}/${repository}`;
-        return `${consts.DOMAIN}/s/${path}${hash}`;
+        return `${consts.DOMAIN}${version ? `/v${version}` : ''}/s/${path}${hash}`;
     }
 
         static ingredients_to_json_string(start: number, how_many = 0) {
