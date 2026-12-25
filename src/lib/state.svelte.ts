@@ -70,6 +70,7 @@ export const settings = $state({
     registered_recipes: stored_json('registered-recipes') as Record<string, unknown>,
     clingo_remote_uuid: stored('clingo-remote-uuid') || uuidv4(),
     clingo_remote_on: stored('clingo-remote-on') === 'true',
+    clingo_64: stored('clingo-64') === 'true',      // clingo with 64-bit addresses: up to 16 GB of memory, not 4
     server_url: stored('server-url') || 'http://localhost:8000',
     github_api_token: stored('github-api-token') || '',
     github_username: stored('github-username') || '',
@@ -93,6 +94,7 @@ const STORAGE: Record<Setting, [string, 'string' | 'json', boolean]> = {
     registered_recipes: ['registered-recipes', 'json', true],
     clingo_remote_uuid: ['clingo-remote-uuid', 'string', true],
     clingo_remote_on: ['clingo-remote-on', 'string', true],
+    clingo_64: ['clingo-64', 'string', true],
     server_url: ['server-url', 'string', true],
     github_api_token: ['github-api-token', 'string', true],
     github_username: ['github-username', 'string', true],

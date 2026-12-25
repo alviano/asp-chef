@@ -1,6 +1,7 @@
 <script lang="ts">
     // The bar at the top of the page: name and state of the recipe, and everything that is about the whole recipe.
     // Also the keyboard shortcuts of these commands.
+    import { supports_64_bits } from '$lib/core/clingo6';
     import {resolve} from "$app/paths";
     import AboutModal from "$lib/AboutModal.svelte";
     import WhatsNew from "$lib/WhatsNew.svelte";
@@ -229,7 +230,10 @@
             {label: 'Allow editing', key: 'E', checked: !ui.readonly_ingredients, onclick: shortcuts.E, help: editing_help},
             {label: 'Remote clingo', checked: settings.clingo_remote_on,
                 onclick: () => { settings.clingo_remote_on = !settings.clingo_remote_on; },
-                help: 'Replace clingo-wasm with native clingo served by a remote server.'},
+                help: 'Replace the clingo of this page with native clingo served by a remote server.'},
+            ...(supports_64_bits() ? [{label: 'More memory for clingo', checked: settings.clingo_64,
+                onclick: () => { settings.clingo_64 = !settings.clingo_64; },
+                help: 'Up to 16 GB, if your computer has it, instead of 4 GB. Clingo is a bit slower.'}] : []),
             {label: 'Options', icon: 'gear', key: 'O', onclick: shortcuts.O,
                 help: 'Set options of ASP Chef (saved in the local storage of your browser).'},
         ]},
