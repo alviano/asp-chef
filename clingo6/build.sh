@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Build clingo 6 with Lua for the web: src/lib/clingo6/clingo.{js,wasm} and clingo64.{js,wasm} (64 bits: up to 16 GB of memory).
 # Needs git, cmake, make, re2c and Emscripten (emcc in the PATH). Usage: clingo6/build.sh [work folder]
-# The code that is executed the most is optimized for speed, according to clingo.profdata. After a change of the patches or
-# of CLINGO_COMMIT, TRAIN=1 makes it again (with train.mjs): it takes one more build.
+# The code that is executed the most is optimized for speed, according to clingo.profdata. It is made again (with train.mjs, and
+# one more build) if something changed since the last build: see clingo.sha256.
 set -euo pipefail
 CLINGO_COMMIT=efd47ffee8fbf9d21b9b0a1ace6145838aaa0546      # branch wip-20 of potassco/clingo, 2026-12-23 (no release yet)
 LUA=lua-5.4.8
@@ -17,6 +17,10 @@ if [ ! -d clingo ]; then
     git -C clingo checkout -q FETCH_HEAD
     git -C clingo remote add origin https://github.com/potassco/clingo.git
     git -C clingo submodule update -q --init --depth 1 --recursive third_party/{hopscotch-map,imath,ordered-map,clasp}
+fi
+if [ "$(git -C clingo rev-parse HEAD)" != "$CLINGO_COMMIT" ]; then
+    echo "$work/clingo has another commit of clingo: remove it, or use another work folder" >&2
+    exit 1
 fi
 if [ ! -d $LUA ]; then
     curl -sSfO https://www.lua.org/ftp/$LUA.tar.gz
@@ -39,7 +43,18 @@ build() {   # name, flags, maximum memory, more options of the linker
         -DWEB_LINK_OPTIONS="-sMAXIMUM_MEMORY=$3;-sSTACK_SIZE=8mb${4:-}"
     cmake --build "web-$1" --target clingo-web -j "$(nproc)"
 }
-if [ -n "${TRAIN:-}" ]; then
+# what the engines are made from, and the results: a unit test checks that clingo.sha256 is up to date
+sources() {
+    echo "# $(emcc --version | head -n 1)"
+    (cd "$here" && sha256sum build.sh train.mjs clasp-64.patch decimals.patch CMakeLists.txt main.cc output.js lua_script.cc lua_script.hh)
+}
+results() { (cd "$here" && sha256sum clingo.profdata ../src/lib/clingo6/clingo{,64}.{js,wasm}); }
+sources=$(sources)
+if [ -f "$here/clingo.profdata" ] && [ "$sources" = "$(head -n "$(wc -l <<< "$sources")" "$here/clingo.sha256" 2> /dev/null)" ] &&
+    (cd "$here" && grep ' clingo.profdata$' clingo.sha256 | sha256sum -c --status); then
+    echo "clingo.profdata is up to date"
+else
+    echo "clingo.profdata is not up to date: training"
     build training "-fprofile-generate" 4GB ";-fprofile-generate;-sEXPORTED_FUNCTIONS=_run,___llvm_profile_write_file;-sEXPORTED_RUNTIME_METHODS=ccall,stringToNewUTF8,FS"
     node "$here/train.mjs" web-training/bin/web/training.js clingo.profraw
     "$(em-config LLVM_ROOT)/llvm-profdata" merge --sparse -o "$here/clingo.profdata" clingo.profraw
@@ -59,3 +74,4 @@ for name in clingo clingo64; do cp "web-$name/bin/web/$name".{js,wasm} "$here/..
     printf '===== Lua =====\n\n'
     sed -n '/^\* Copyright (C)/,/^\*\*\*/p' $LUA/src/lua.h | sed '$d; s/^\* \?//'
 } > "$here/../src/lib/clingo6/LICENSES.txt"
+{ echo "$sources"; results; } > "$here/clingo.sha256"

@@ -26,10 +26,11 @@ patches and with sanitizers, and runs the tests of clingo and clasp and many ran
 ## Optimization with a profile
 
 `build.sh` compiles for speed the code that is executed the most, and for size the rest, according to `clingo.profdata`.
-`TRAIN=1 clingo6/build.sh` makes that file again: it builds an engine that counts, and runs the programs of `train.mjs`
-on it. It is needed after changes of the sources (functions that changed are compiled as usual, without a warning), and
-after an update of Emscripten that cannot read the file. Training twice gives a slightly different file; from the same
-file, the engines are always the same.
+If a source, a patch, `train.mjs`, `build.sh` or the version of Emscripten changed since the last build, `build.sh` first
+makes that file again: it builds an engine that counts, and runs the programs of `train.mjs` on it (one more minute).
+`clingo.sha256` has the checksums of the last build. A unit test (`src/lib/clingo.build.test.ts`) fails if they are not
+those of the repository: then run `build.sh`, and commit all that it writes. Training twice gives a slightly different
+file; from the same file, the engines are always the same.
 
 Measured on the programs of the short links, which are not in `train.mjs`: 1% less time when a program is executed for the
 first time, 19% less the second, 23% less from the third (JavaScript engines compile WebAssembly again while it is in use,
