@@ -10,6 +10,7 @@
     import IngredientGap from "$lib/IngredientGap.svelte";
     import InterceptorLine from "$lib/InterceptorLine.svelte";
     import PlaceLine from "$lib/PlaceLine.svelte";
+    import {read_shift, release_shift} from "$lib/shift.svelte";
     import {after, drag, PANELS} from "$lib/places.svelte";
     import {INTERCEPTOR} from "$lib/insertion";
     import Nop from "$lib/operations/Nop.svelte";
@@ -102,6 +103,8 @@
         unsubscribe();
     });
 </script>
+
+<svelte:window onkeydowncapture={read_shift} onkeyupcapture={read_shift} onblur={release_shift} />
 
 <Card class={['p-0 recipe-panel', small_bars && 'recipe-editable']}>
     <CardBody class="p-0">

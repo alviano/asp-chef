@@ -19,6 +19,7 @@
     import TopBar from "$lib/TopBar.svelte";
     import RecipePanel from "$lib/RecipePanel.svelte";
     import Tour from "$lib/Tour.svelte";
+    import RemovedNotice from "$lib/RemovedNotice.svelte";
     import UpdatedNotice from "$lib/UpdatedNotice.svelte";
     import {replaceState} from "$app/navigation";
     import {page} from "$app/state";
@@ -363,5 +364,6 @@
     {/if}
     {#if settings.privacy_policy}
         <UpdatedNotice reload={reload_app} />
+        <RemovedNotice />
     {/if}
 {/await}

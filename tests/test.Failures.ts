@@ -247,4 +247,29 @@ test.describe("Failures", () => {
         await expect(buttons.filter({ hasText: 'Search Models' })).toHaveCount(1);
         expect(errors).toEqual([]);
     });
+
+    test("in the filter of operations, digits add operations and Alt+digit types them", async ({ page }) => {
+        await TestRecipe.create(page);
+        const buttons = page.getByTestId('OperationsPanel-list').getByRole('button');
+        const search = page.getByTestId('OperationsDetail-search');
+        const ingredients = page.locator('#recipe_ingredients').getByText('Search Models');
+
+        await search.fill('ab');
+        await search.press('ArrowLeft');
+        await search.press('Alt+Digit1');       // at the cursor
+        await search.press('Alt+Digit0');
+        await expect(search).toHaveValue('a10b');
+        await expect(buttons).toHaveCount(0);   // the list is filtered with the new text
+        await search.press('ControlOrMeta+a');
+        await search.press('Alt+Digit2');       // on the selection
+        await expect(search).toHaveValue('2');
+
+        await search.fill('^search m|^nop$');
+        await expect(buttons).toHaveCount(2);
+        const before = page.url();
+        await search.press('Digit1');
+        await expect(search).toHaveValue('^search m|^nop$');
+        await expect(page).not.toHaveURL(before);
+        await expect(ingredients.first()).toBeVisible();
+    });
 });

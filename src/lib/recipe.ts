@@ -15,6 +15,7 @@ import {ClingoFailure, type ErrorPlace, explained, sources_of} from "$lib/core/c
 import {decode_recipe_json, encode_recipe_json, expand_short_link, type Ingredient, input_of} from "$lib/core/recipe_format";
 import {LLMs} from "$lib/operations/@LLMs/llms";
 import {type DefaultExtraOptions, get_defaults, Option, type OperationContext, type OperationLogic} from "$lib/core/operation";
+import {forget_removed, remember_removed, take_removed} from "$lib/removed.svelte";
 import {RESTORE, restore_problem, store_above} from "$lib/stored";
 import {RecipeError, run_ingredients, run_recipe, stopped_output} from "$lib/core/pipeline";
 
@@ -594,6 +595,7 @@ export class Recipe {
         // nothing changes if the link is broken (the lines above throw)
         this.last_serialization = serialized_data;
         const ingredients = this.with_unique_ids(json.recipe);
+        forget_removed();   // they were of another recipe
         recipe.set(ingredients);
         const {input_after, output_after} = json as {[key: string]: unknown};
         const id_after = (value: unknown) => ingredients[(decode_after(value, ingredients.length) ?? 0) - 1]?.id;
@@ -1034,6 +1036,20 @@ export class Recipe {
     static remove_operation(index: number) {
         this.invalidate_cached_output(index);
         recipe.set(this.recipe.filter((value, the_index) => index !== the_index));
+    }
+
+    /** As asked by the user in the page, who can undo it for some seconds. */
+    static remove_operation_with_undo(index: number) {
+        remember_removed(this.recipe, index);
+        this.remove_operation(index);
+    }
+
+    static undo_remove_operation() {
+        const removed = take_removed(this.recipe);
+        if (removed) {
+            this.invalidate_cached_output(removed.index);
+            recipe.set(this.recipe.toSpliced(removed.index, 0, removed.ingredient));
+        }
     }
 
     static remove_operations(index: number, how_many = 0) {
