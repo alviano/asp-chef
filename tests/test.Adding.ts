@@ -36,6 +36,29 @@ test.describe("Adding ingredients", () => {
         await expect(page.getByTestId('ModelsPeek')).toHaveCount(0);
     });
 
+    test("Table adds its rows in steps, and searches in all of them", async ({ page }) => {
+        const table = (rules: string, number: number) => [{ id: '1', operation: 'Search Models', options: { ...common, rules, number } },
+            { id: '2', operation: 'Table', options: { ...common, search: '', hide_search: false, hide_model_index: false, hide_sort_buttons: false } }];
+        await open(page, { recipe: table('p(1..1200).', 1) });
+        const rows = page.locator('[data-testid="Table"] tbody tr'), more = page.getByTestId('Table-more');
+        await expect(more).toHaveText('701 more rows', { timeout: 15000 });
+        await expect(rows).toHaveCount(500);
+        await page.getByTestId('Table-search').fill('p\\(11\\d\\d\\)');
+        await expect(rows).toHaveCount(100);
+        await expect(rows.first()).toContainText('1100');
+        await expect(more).toHaveCount(0);
+        await page.getByTestId('Table-search').fill('p(');      // not yet an expression: everything
+        await expect(rows).toHaveCount(500);
+        await more.click();
+        await expect(rows).toHaveCount(1201);     // with that of the input
+        await expect(more).toHaveCount(0);
+
+        await open(page, { recipe: table('{a(1..8)}.', 0) });
+        await page.reload();
+        await expect(more).toContainText('more row', { timeout: 15000 });
+        expect(await page.getByTestId('Table').count()).toBeLessThan(110);
+    });
+
     test("many models are closed, and not all in the page", async ({ page }) => {
         await open(page, { recipe: [search('1', '{q(1..7)}.')] });
         await page.getByTestId('ModelCount').click({ timeout: 15000 });
