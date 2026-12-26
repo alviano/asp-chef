@@ -52,18 +52,16 @@
         Utils.snackbar("URL ready to be pasted!", { position: "top-left", color: "success" });
     }
 
-    async function copy_short_url() {
-        Utils.confirm({
-            message: `The recipe contains no sensitive information and I want to create a short URL (path ${settings.github_path}) for it.`,
-            onconfirm: async () => {
-                try {
-                    const url = await Recipe.shorten_link(Recipe.as_url().replace("http://localhost:5188", "https://asp-chef.alviano.net"));
-                    await navigator.clipboard.writeText(url);
-                    Utils.snackbar("Short URL ready to be pasted!", { position: "top-left", color: "success" });
-                } catch (error) {
-                    Utils.snackbar(error, { position: "top-left", color: "error" });
-                }
-            },
+    function copy_short_url() {
+        const long_url = Recipe.as_url();
+        Utils.confirm_short_link(long_url, `The recipe contains no sensitive information and I want to create a short URL (path ${settings.github_path}) for it.`, async () => {
+            try {
+                const url = await Recipe.shorten_link(long_url.replace("http://localhost:5188", "https://asp-chef.alviano.net"));
+                await navigator.clipboard.writeText(url);
+                Utils.snackbar("Short URL ready to be pasted!", { position: "top-left", color: "success" });
+            } catch (error) {
+                Utils.snackbar(String(error), { position: "top-left", color: "error" });
+            }
         });
     }
 
