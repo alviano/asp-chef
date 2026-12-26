@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Build clingo 6 with Lua for the web: src/lib/clingo6/clingo.{js,wasm} and clingo64.{js,wasm} (64 bits: up to 16 GB of memory).
 # Needs git, cmake, make, re2c and Emscripten (emcc in the PATH). Usage: clingo6/build.sh [work folder]
+# The code that is executed the most is optimized for speed, according to clingo.profdata. After a change of the patches or
+# of CLINGO_COMMIT, TRAIN=1 makes it again (with train.mjs): it takes one more build.
 set -euo pipefail
 CLINGO_COMMIT=efd47ffee8fbf9d21b9b0a1ace6145838aaa0546      # branch wip-20 of potassco/clingo, 2026-12-23 (no release yet)
 LUA=lua-5.4.8
@@ -29,16 +31,24 @@ patch -d clingo -p1 --batch --quiet < "$here/decimals.patch"
 [ -z "${ONLY_SOURCES:-}" ] || exit 0     # for test.sh
 cp "$here"/{CMakeLists.txt,main.cc,output.js,lua_script.cc,lua_script.hh} clingo/web/
 mkdir -p "$here/../src/lib/clingo6"
-build() {   # name, flags, maximum memory
-    local flags="$2 -ffile-prefix-map=$PWD/="     # no paths of this computer inside: the result is always the same
+build() {   # name, flags, maximum memory, more options of the linker
+    # no paths of this computer inside, also in the names of the profile: the result is always the same
+    local flags="$2 -ffile-prefix-map=$PWD/= -mllvm -static-func-full-module-prefix=false"
     emcmake cmake -S clingo -B "web-$1" -DCMAKE_BUILD_TYPE=Release -DCLINGO_BUILD_WEB=On -DCLINGO_BUILD_APP=Off \
         -DCLINGO_BUILD_EXAMPLES=Off -DLUA_DIR="$work/$LUA" -DWEB_OUTPUT_NAME="$1" -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags" \
-        -DWEB_LINK_OPTIONS="-sMAXIMUM_MEMORY=$3;-sSTACK_SIZE=8mb"
+        -DWEB_LINK_OPTIONS="-sMAXIMUM_MEMORY=$3;-sSTACK_SIZE=8mb${4:-}"
     cmake --build "web-$1" --target clingo-web -j "$(nproc)"
-    cp "web-$1"/bin/web/"$1".{js,wasm} "$here/../src/lib/clingo6/"
 }
-build clingo "" 4GB
-build clingo64 "-m64" 16GB
+if [ -n "${TRAIN:-}" ]; then
+    build training "-fprofile-generate" 4GB ";-fprofile-generate;-sEXPORTED_FUNCTIONS=_run,___llvm_profile_write_file;-sEXPORTED_RUNTIME_METHODS=ccall,stringToNewUTF8,FS"
+    node "$here/train.mjs" web-training/bin/web/training.js clingo.profraw
+    "$(em-config LLVM_ROOT)/llvm-profdata" merge --sparse -o "$here/clingo.profdata" clingo.profraw
+fi
+# code without a profile (e.g., what is only in the 64-bit version) is compiled as usual
+profile="-fprofile-use=$here/clingo.profdata -Wno-profile-instr-unprofiled -Wno-profile-instr-out-of-date -Wno-backend-plugin"
+build clingo "$profile" 4GB
+build clingo64 "-m64 $profile" 16GB
+for name in clingo clingo64; do cp "web-$name/bin/web/$name".{js,wasm} "$here/../src/lib/clingo6/"; done
 # the licenses of what is in clingo.wasm, distributed with it
 {
     for name in clingo clingo/third_party/{clasp,clasp/libpotassco,hopscotch-map,imath,ordered-map}; do
