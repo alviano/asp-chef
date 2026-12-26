@@ -63,6 +63,22 @@ test.describe("Routes and loading of recipes", () => {
         await expect_output(page, `b. c.`);
     });
 
+    test("a paused recipe is told, also when it is scrolled, and runs from the notice", async ({ page }) => {
+        await recipe.input("a.");
+        const notice = page.getByTestId("PausedNotice");
+        await expect(notice).toBeHidden();
+        await recipe.click_pause_baking();
+        await expect(notice).toContainText("The recipe is paused");
+        await expect(page.getByTestId("AspChef-baking-bar")).toContainText("Paused");
+        for (let index = 0; index < 5; index++) await recipe.ingredient("Search Models");
+        await page.getByTestId("Operation").last().scrollIntoViewIfNeeded();
+        await expect(notice).toBeInViewport();
+        await recipe.input("b.");
+        await notice.getByRole("button", { name: "Run the recipe" }).click();
+        await expect(notice).toBeHidden();
+        await expect(page.getByTestId("OutputPanel-textarea")).toContainText("b.", { timeout: 15000 });
+    });
+
     test("pause baking: the output is not updated until baking is resumed", async () => {
         await recipe.click_pause_baking();
         await recipe.input(`b.`);
