@@ -422,6 +422,11 @@ kbd.key {
   scroll-margin: 0.75rem;
 }
 
+/* PausedNotice is over the top of the recipe */
+#recipe_panel_column:has(.paused-notice) {
+  scroll-padding-top: 3.25rem;
+}
+
 .ingredient-selected .ingredient-with-header,
 .ingredient-selected:not(:has(.ingredient-with-header)) {
   outline: 2px solid var(--color-primary);
