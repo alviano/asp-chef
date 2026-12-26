@@ -184,6 +184,7 @@
         O: () => { set_options = true; },
         S: () => { safely_open_recipe = true; },
         R: _reload_recipe,
+        V: () => { if (!page_view) { preview_page(); } },    // a page is already what readers see
     };
 
     const FIND = 'Find an operation or a command';
@@ -210,7 +211,7 @@
             {label: 'Open a link safely', icon: 'envelope-open', key: 'S', onclick: shortcuts.S,
                 help: 'Load a recipe from a link without baking it.'},
             reload_entry,
-            {label: 'Preview as a page', icon: 'eye', onclick: preview_page, testid: 'TopBar-preview',
+            {label: 'Preview as a page', icon: 'eye', key: 'V', onclick: shortcuts.V, testid: 'TopBar-preview',
                 help: 'What readers see if you share the recipe as a page, in a new tab. For other choices, and the link, use Share.'},
             {label: FIND, icon: 'search', onclick: () => { ui.palette = {commands: true}; }},
         ]},

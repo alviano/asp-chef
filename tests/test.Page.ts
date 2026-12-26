@@ -106,7 +106,7 @@ test.describe("Pages", () => {
         await expect(input(page)).toBeInViewport();
     });
 
-    test("preview as a page, from the menu and from Ctrl K: the same of the window to share", async ({ page, context }) => {
+    test("preview as a page, from the menu, Ctrl K and V: the same of the window to share", async ({ page, context }) => {
         await open(page, { output_place: 'recipe' });
         await expect(output(page)).toHaveText('a. b.', { timeout: 15000 });
         await page.getByRole('button', { name: 'Share the recipe' }).click();
@@ -123,15 +123,21 @@ test.describe("Pages", () => {
             await page.getByTestId('Palette-search').fill('as a page');
             await page.getByTestId('Palette-search').press('Enter');
         };
-        for (const choose of [from_menu, from_palette]) {
+        const from_key = async () => {
+            await page.keyboard.press('Escape');    // no field in use
+            await page.keyboard.press('v');
+        };
+        for (const choose of [from_menu, from_palette, from_key]) {
             const [preview] = await Promise.all([context.waitForEvent('page'), choose()]);
             await expect(preview.getByTestId('PageBar')).toBeVisible({ timeout: 15000 });
             await expect(output(preview)).toHaveText('a. b.', { timeout: 15000 });
             await expect(preview.getByTestId('InputPanel')).toHaveCount(0);
+            await preview.keyboard.press('v');      // nothing: it is already a page
             expect(new URL(preview.url()).hash).toBe(new URL(expected, page.url()).hash);
             await preview.close();
             await expect(page.getByTestId('TopBar')).toBeVisible();     // the view of the author does not change
         }
+        expect(context.pages()).toHaveLength(1);
     });
 
     test("the window to share: preview of a page, the view of the author does not change", async ({ page }) => {
