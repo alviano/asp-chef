@@ -29,8 +29,9 @@ export async function apply(input: Model[], options: Options<typeof default_extr
     if (options.url === '') {
         return input;
     }
-    const recipe_url = await context.expand_short_link(options.url);
-    if (recipe_url !== options.url) {
+    const saved = await context.saved_recipe?.(options.name, options.url);
+    const recipe_url = saved ?? await context.expand_short_link(options.url);
+    if (saved === undefined && recipe_url !== options.url) {
         context.notify(`Fetched recipe ${recipe_url.substring(0, 25)}...`, { position: "top-left", color: "info" });
     }
     if (recipe_url.indexOf('#') === -1) {
