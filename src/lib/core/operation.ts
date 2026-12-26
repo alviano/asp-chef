@@ -140,6 +140,8 @@ export interface OperationContext {
     api_key(server: string): Promise<string>;
     /** The full URL of a recipe, if `url` is a short link (fetched from GitHub); `url` otherwise. */
     expand_short_link(url: string): Promise<string>;
+    /** The full URL of the saved copy of a recipe that the user registered with this name and address (in the browser). */
+    saved_recipe?(name: string, url: string): Promise<string | undefined>;
     /**
      * Apply `ingredients` to `input`, as a recipe does (a nested recipe): errors of their operations are reported for
      * this ingredient. `progress` receives the output of each applied ingredient.
