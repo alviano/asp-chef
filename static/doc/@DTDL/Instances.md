@@ -48,10 +48,11 @@ For example, to find all twins of a specific model and the hot ones:
 
 ```asp
 target(T) :- dtdl_instance(T, "dtmi:com:example:Thermostat;1").
-alert(T, "hot") :- dtdl_property_value(T, "temperature", V), @expr(V, " > 25") = true.
+alert(T, "hot") :- dtdl_property_value(T, "temperature", V), V > 25.
 ```
 
-Decimal values are terms of the form `real("21.5")`, as clingo only has integers: compare and combine them with `@expr` or `@exprf` (see **Lua Expression @-terms**; here they are already available).
-A direct comparison is wrong with decimals: `V > 25` is true for every `real("...")`, also for `real("21.5")`.
+Values are numbers, also if they are decimals (`21.5`): compare and sum them as the others. A value like `21.0` is given as `21`.
+The functions `@expr` and `@exprf` can be used in the rules (see **Lua Expression @-terms**).
+(In version 1 of ASP Chef decimals were `real("21.5")`, that had to be compared with `@expr`: such rules still work.)
 
 After pressing **Run Rules**, the derived `target/1` and `alert/2` facts are emitted in an extra model, to be processed by downstream ingredients.

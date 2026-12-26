@@ -5,7 +5,7 @@ Facts from the input model are included in the Prolog program, allowing you to r
 
 The output is generated as new facts in the model, using the `__answer__/*` predicate. Each term in the predicate corresponds to a variable substitution, with the variables ordered alphabetically by their names.
 - Strings are double-quoted.
-- Non-integral numbers are wrapped in `real("NUMBER")` (e.g., `real("3.14")`).
+- Integers are integers, and floats are decimals: `X is 7/2.0` gives `3.5`, and `X is 6/2.0` gives `3.0`. (In version 1 of ASP Chef they were `real("3.5")`, and `3`.)
 
 The input is echoed in output.
 
