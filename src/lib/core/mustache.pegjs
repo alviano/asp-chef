@@ -43,7 +43,7 @@
 }
 
 Start
-  = Content*
+  = (node:Content { return { ...node, offset: location().start.offset } })*
 
 Content
   = "{{-}}" { return { type: "Reset" } }

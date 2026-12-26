@@ -140,6 +140,24 @@ describe('persistent atoms', () => {
     });
 });
 
+describe('persistent atoms in the next stages', () => {
+    const inner = '{{= {{f"{{= X : p(X) }}"}} }}';
+
+    it.each([
+        ['are those of where the query was written', `{{+ separator(",") }}${inner};{{-}}${inner};{{+ separator("/") }}${inner}`, '1,2;1\n2;1/2'],
+        ['also for {{* }}', `{{* #show separator(","). }}${inner}`, '1,2'],
+        ['not before they are written', `${inner}{{+ separator(",") }}`, '1\n2'],
+        ['also after more stages', '{{+ separator(",") }}{{= {{f"{{= {{f"{{= X : p(X) }}"}} }}"}} }}', '1,2'],
+        ['are less important than those of the query', '{{+ separator(",") }}{{= {{f"{{ #show X : p(X). #show separator(";"). }}"}} }}', '1;2'],
+        ['prefix is for both', '{{+ prefix("-") }}{{= {{f"${X}:{{= Y : p(Y), Y != ${X} }}"}} : p(X) }}', '-1:-2\n-2:-1'],
+        ['{{-}} in the inner text', `{{+ separator(",") }}{{= {{f"{{-}}{{= X : p(X) }}"}} }};${inner}`, '1\n2;1,2'],
+        ['{{+ }} in the inner text', '{{+ separator(",") }}{{= {{f"{{-}}{{+ separator("/") }}{{= X : p(X) }}"}} }}', '1/2'],
+        ['are in the text around, too', '{{+ separator(",") }}{{= "{" }}{{= "{" }}= X : p(X) }}', '1,2'],
+    ])('%s', async (_name, text, expected) => {
+        expect(await expand(text, ['p(1)', 'p(2)'], true)).toBe(expected);
+    });
+});
+
 describe('the predicates of the answer', () => {
     it.each([
         ['show', '{{ #show show((X,"v"),K) : d(K,X). #show show(tr(X,"v"),K) : d(K,X). #show sort(-2). }}', '|2|v|\n|1|v|\n2, v\n1, v'],

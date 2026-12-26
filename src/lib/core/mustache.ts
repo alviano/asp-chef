@@ -7,7 +7,7 @@ import { error_of, type Model, parse_atoms } from '$lib/core/atoms';
 import { ClingoFailure } from '$lib/core/clingo_errors';
 import type { Clingo } from '$lib/core/operation';
 import { render_answer } from './mustache_render';
-import { type Node, parse_mustache, program_of, type Query, rules_of, string_to_asp } from './mustache_syntax';
+import { parse_mustache, program_of, type Query, rules_of, string_to_asp } from './mustache_syntax';
 
 type Search = Pick<Clingo, 'search_models'>;
 type Notify = (message: string) => void;
@@ -16,7 +16,7 @@ type Notify = (message: string) => void;
 export const MAX_STAGES = 100;
 
 /** The nodes of a text; its errors have their position, as the errors of clingo. */
-function parse(message: string): Node[] {
+function parse(message: string) {
     try {
         return parse_mustache(message);
     } catch (error) {
@@ -40,55 +40,68 @@ async function answer(clingo: Search, part: Model, query: Query): Promise<string
     return models[0];
 }
 
-async function expand_stage(clingo: Search, notify: Notify, part: Model, message: string, index: number): Promise<string> {
-    const res: string[] = [];
-    let persistent: string[] = [];      // {{+ ... }} and {{* ... }}, until the end of the stage or {{-}}
-    const expand = async (query: Query) => {
-        const atoms = parse_atoms([...persistent, ...await answer(clingo, part, query)]);
-        res.push(render_answer(atoms, message => notify(`${message} (Mustache query in #${index})`)));
-    };
+/** The settings ({{+ ... }} and {{* ... }}) for the queries of a text, from `offset` to the next one. */
+interface Settings { offset: number, atoms: string[] }
 
-    for (const node of parse(message)) {
+/** A text, and the settings that were in force where each part of it was written. */
+interface Stage { text: string, settings: Settings[] }
+
+async function expand_stage(clingo: Search, notify: Notify, part: Model, { text, settings }: Stage, index: number): Promise<Stage> {
+    const res: Stage = { text: '', settings: [] };
+    let own: string[] = [];                 // the settings in this text
+    let cleared: Settings | undefined;      // {{-}} clears the settings of previous stages only for what is written with it
+
+    for (const node of parse(text)) {
+        const inherited = settings.findLast(({ offset }) => offset <= node.offset);
+        const atoms = [...inherited === undefined || inherited === cleared ? [] : inherited.atoms, ...own];
+        res.settings.push({ offset: res.text.length, atoms });
+
+        const expand = async (query: Query) => {
+            const model = parse_atoms([...atoms, ...await answer(clingo, part, query)]);
+            res.text += render_answer(model, message => notify(`${message} (Mustache query in #${index})`));
+        };
         switch (node.type) {
             case 'Text':
-                res.push(node.value);
+                res.text += node.value;
                 break;
             case 'MultilineString':
-                res.push(string_to_asp(node));
+                res.text += string_to_asp(node);
                 break;
             case 'FString':     // {{f"..."}} is {{= {{f"..."}} }}
                 await expand({ type: 'Expression', terms: [node], body: [] });
                 break;
             case 'Reset':
-                persistent = [];
+                own = [];
+                cleared = inherited;
                 break;
             case 'PersistentTerms':
             case 'PersistentProgram':
-                persistent.push(...await answer(clingo, part, node));
+                own.push(...await answer(clingo, part, node));
                 break;
             default:
                 await expand(node);
         }
     }
-    return res.join('');
+    return res;
 }
 
 /**
  * Expand the Mustache queries in `message`, using the atoms of `part` (`index`: the ingredient, for messages). If
- * `multistage`, the queries in the result are expanded too, until nothing changes.
+ * `multistage`, the queries in the result are expanded too, until nothing changes: they have the settings in force where they
+ * were written.
  */
 export async function expand_mustache_queries(clingo: Search, notify: Notify, part: Model, message: string, index: number,
                                               multistage = false): Promise<string> {
-    let current = await expand_stage(clingo, notify, part, message, index);
-    if (!multistage) return current;
+    let current = await expand_stage(clingo, notify, part, { text: message, settings: [] }, index);
+    if (!multistage) return current.text;
 
     let previous = message;
-    for (let stage = 1; current !== previous; stage++) {
+    for (let stage = 1; current.text !== previous; stage++) {
         if (stage === MAX_STAGES) {
             throw new Error(`Stopped after ${MAX_STAGES} stages of "Expand queries again": the queries always give other queries`);
         }
-        previous = current;
+        previous = current.text;
         current = await expand_stage(clingo, notify, part, current, index);
     }
-    return current;
+    return current.text;
 }

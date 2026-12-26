@@ -17,8 +17,8 @@ export type Query =
     | { type: 'Expression', terms: Code, body: Code };
 export type Node = Text | MultilineString | FString | Query | { type: 'Reset' };
 
-/** The nodes of a text (it throws the errors of the parser, with `location`). */
-export function parse_mustache(text: string): Node[] {
+/** The nodes of a text, with their position (it throws the errors of the parser, with `location`). */
+export function parse_mustache(text: string): (Node & { offset: number })[] {
     return MUSTACHE_PARSER.parse(text);
 }
 

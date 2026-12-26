@@ -25,7 +25,7 @@ The same array can be reset to the empty array using
 `{{-}}` (no query within such curly brackets is permitted).
 
 The expansion can be reiterated by enabling the **Expand queries again** option: queries can give other queries, expanded by the next stage (at most 100 stages).
-The persistent array is empty at the beginning of each stage.
+A query given by another query has the persistent array of the place where it was written; begin the inner text with `{{-}}` to have an empty one.
 Mind that queries in the data are expanded too.
 
 A query cannot be directly inside another query: put the inner one in `{{f"..."}}`, and enable **Expand queries again** (see the detailed docs).
