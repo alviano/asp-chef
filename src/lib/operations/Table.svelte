@@ -41,13 +41,31 @@
         );
     }
 
-    function match(atom) {
+    const pattern = $derived.by(() => {
         try {
-            return atom.str.match(new RegExp(options.search, 'i'));
+            return new RegExp(options.search, 'i');
         } catch {
-            return true;
+            return /(?:)/;      // it is being written: everything
         }
-    }
+    });
+    const found = $derived(models.map(model => model.filter(atom => pattern.test(atom.str))));
+
+    // thousands of rows would slow the whole page down: they are added in steps, after the search in all of them
+    const ROWS = 500;
+    const TITLE = 5;        // the space of the title and of the first row of a model, in rows
+    let room = $state(ROWS);
+    const shown = $derived.by(() => {
+        const res = [];
+        for (let i = 0, left = room; i < models.length && left > 0; i++) {
+            res.push(found[i].slice(0, left));
+            left -= res[i].length + TITLE;
+        }
+        return res;
+    });
+    const count = (tables) => tables.reduce((sum, atoms) => sum + atoms.length, 0);
+    const rows_left = $derived(count(found) - count(shown));
+    const more = $derived(rows_left > 0 ? `${rows_left} more ${rows_left === 1 ? 'row' : 'rows'}` :
+        shown.length < models.length ? `${models.length - shown.length} more ${models.length - shown.length === 1 ? 'model' : 'models'}` : '');
 
     onMount(() => {
         Recipe.show_in_view(id, (input) => {
@@ -77,7 +95,8 @@
                 </InputGroup>
             {/if}
             <div class="m-1" style="overflow-y: auto;">
-                {#each models as model, model_index (model_index)}
+                {#each shown as atoms, model_index (model_index)}
+                    {const model = $derived(models[model_index] ?? [])}
                     {#if !options.hide_model_index}
                         <h6 class="text-center">Model #{model_index + 1}</h6>
                     {/if}
@@ -122,24 +141,27 @@
                                     <td>EMPTY</td>
                                 </tr>
                             {:else}
-                                {#each model as atom, item_index (item_index)}
-                                    {#if match(atom)}
-                                        <tr>
-                                            <td><code>{atom.predicate || 'CONSTANT'}</code></td>
-                                            {#if atom.terms}
-                                                {#each atom.terms as term, item_index (item_index)}
-                                                    <td><code>{term.str}</code></td>
-                                                {/each}
-                                            {:else if atom.string !== undefined || atom.number !== undefined}
-                                                <td><code>{atom.str}</code></td>
-                                            {/if}
-                                        </tr>
-                                    {/if}
+                                {#each atoms as atom, item_index (item_index)}
+                                    <tr>
+                                        <td><code>{atom.predicate || 'CONSTANT'}</code></td>
+                                        {#if atom.terms}
+                                            {#each atom.terms as term, item_index (item_index)}
+                                                <td><code>{term.str}</code></td>
+                                            {/each}
+                                        {:else if atom.string !== undefined || atom.number !== undefined}
+                                            <td><code>{atom.str}</code></td>
+                                        {/if}
+                                    </tr>
                                 {/each}
                             {/if}
                         </tbody>
                     </Table>
                 {/each}
+                {#if more}
+                    <div class="text-center">
+                        <Button size="sm" outline onclick={() => { room += 2 * ROWS; }} data-testid="Table-more">{more}</Button>
+                    </div>
+                {/if}
             </div>
         </div>
     {/snippet}
