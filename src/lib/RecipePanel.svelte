@@ -17,6 +17,8 @@
     import Nop from "$lib/operations/Nop.svelte";
     import LazyOperation from "$lib/LazyOperation.svelte";
     import {onDestroy, onMount} from "svelte";
+    import {is_phone} from "$lib/phone.svelte";
+    import ShortcutHints from "$lib/ShortcutHints.svelte";
     import EmptyRecipe from "$lib/EmptyRecipe.svelte";
     import NewVersion from "$lib/NewVersion.svelte";
     import Welcome from "$lib/Welcome.svelte";
@@ -188,5 +190,8 @@
             {/each}
         </section>
         {#if output && ui.output_after === undefined}<div class="recipe-io recipe-io-end">{@render output()}</div>{/if}
+        {#if small_bars && ui.show_help && settled && !is_phone() && !ui.tour && settings.privacy_policy && (items.length > 0 || (settings.tour && settings.news) || ui.recipe_input !== '')}
+            <ShortcutHints over={!output || ui.output_after !== undefined} />
+        {/if}
     </CardBody>
 </Card>

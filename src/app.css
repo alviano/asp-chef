@@ -405,6 +405,18 @@ body [data-sonner-toaster][data-sonner-theme] [data-sonner-toast][data-styled='t
   outline: 2px solid var(--color-primary);
 }
 
+/* a key of the keyboard, in the text */
+kbd.key {
+  padding: 0 0.375rem;
+  border: 1px solid var(--color-base-300);
+  border-radius: 0.25rem;
+  font-family: inherit;
+  font-size: 0.75rem;
+  color: var(--color-base-content);
+  background-color: var(--color-hover);
+  box-shadow: none;
+}
+
 /* with the keyboard: see SelectionKeys.svelte */
 .ingredient-item {
   scroll-margin: 0.75rem;
