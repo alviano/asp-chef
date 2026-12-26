@@ -343,7 +343,7 @@ export function explain(message: string, program: string, sources: Source[] = []
         return `${describe(place, line, column, sources, what)}:${text.trim() === '' ? '' : `\n${quote(text, from, to)}`}`;
     }
 
-    const res = lines_of(message).map((text) => {
+    const res = lines_of(message).map((text): string | {text: string, advice?: string} => {
         const [, line, column, end_line, end_column, problem] = POSITION.exec(text)?.map((value, i) => i > 0 && i < 5 ? Number(value ?? 0) : value) as
             [string, number, number, number, number, string] ?? [];
         if (problem === undefined) {
@@ -373,12 +373,34 @@ export function explain(message: string, program: string, sources: Source[] = []
         let clear = found.trim() === '' ? problem : problem.replace(/(but got )(<(?:identifier|variable|number|string)>)$/, () => `but got \`${found}\``);
         clear = clear.replace(/expected one of ('[^']*'|<[^>]*>|#\w+) but/, 'expected $1 but');
         WORDS.forEach(([word, meaning]) => { clear = clear.replace(word, meaning); });
-        return `${where}\n${clear}${advice ? `\nHint: ${advice}` : ''}`;
+        return {text: `${where}\n${clear}`, advice};
     });
     // "parsing failed" and the like say nothing more
-    const useful = positions === 0 ? res : res.filter(text =>
+    const useful = positions === 0 ? res : res.filter(text => typeof text !== 'string' ||
         !/^(?:parsing failed|rewriting failed|grounding failed|evaluation of const statements failed|grounding stopped because of errors)$/.test(text));
-    return {message: useful.join('\n').trim(), places};
+    // a hint goes after all that clingo says of its error, which can be more lines (e.g., the unsafe variables)
+    const written: string[] = [];
+    let advice: string | undefined;
+    const write_advice = () => {
+        if (advice) {
+            written.push(`Hint: ${advice}`);
+        }
+        advice = undefined;
+    };
+    for (const line of useful) {
+        if (typeof line === 'string') {
+            written.push(line);
+        } else {
+            write_advice();
+            written.push(line.text);
+            advice = line.advice;
+        }
+    }
+    while (advice && written.at(-1)?.trim() === '') {
+        written.pop();
+    }
+    write_advice();
+    return {message: written.join('\n').trim(), places};
 }
 
 /** An error of an ingredient: if it is of clingo, its message tells where it is (only once: errors go up in the recipe). */

@@ -6,6 +6,7 @@ import { defineConfig } from 'vite';
 import { fileURLToPath } from 'node:url';
 import { pegjs } from './pegjs.vite.js';
 import sveltekit_options from './sveltekit.options.js';
+import { preload_home } from './scripts/preload-home.js';
 
 // The browser tests (tests/test.*.ts) also run in Node, with the recipe run by the Node runner: these files stand in for
 // '@playwright/test' and tests/utils.js. Tests that look at the page itself stay in the browser only.
@@ -27,13 +28,13 @@ const browser_tests_in_node = {
     },
 };
 const BROWSER_ONLY_TESTS = [
-    'test.Accessibility.ts', 'test.Selection.ts', 'test.Tour.ts', 'test.TopBar.ts', 'test.Adding.ts', 'test.Page.ts', 'test.Places.ts', 'test.Options.ts', 'test.StoreButtons.ts', 'test.ShortLinks.ts', 'test.GitHub.ts', 'test.ts', 'test.DTDLGenerate.ts', 'test.DTDLInstances.ts', 'test.DTDLKeys.ts', 'test.MCPAIAssistant.ts', 'test.RecipeScripts.ts', 'test.PrivacyPolicy.ts', 'test.InputPanel.ts', 'test.OptionEdits.ts', 'test.RunesInterop.ts',
+    'test.Accessibility.ts', 'test.Selection.ts', 'test.Tour.ts', 'test.TopBar.ts', 'test.Adding.ts', 'test.Finding.ts', 'test.Page.ts', 'test.Places.ts', 'test.Options.ts', 'test.StoreButtons.ts', 'test.ShortLinks.ts', 'test.GitHub.ts', 'test.ts', 'test.DTDLGenerate.ts', 'test.DTDLInstances.ts', 'test.DTDLKeys.ts', 'test.MCPAIAssistant.ts', 'test.RecipeScripts.ts', 'test.PrivacyPolicy.ts', 'test.InputPanel.ts', 'test.OptionEdits.ts', 'test.RunesInterop.ts',
     'test.Settings.ts', 'test.Smoke.ts', 'test.Theme.ts', 'test.Phone.ts', 'test.ErrorPlaces.ts',
     'test.Markdown.ts',  // checks the rendered page
     'test.Table.ts',     // sorting is done in the table, not in the output of the operation
     'test.Recipe.ts',    // implode/explode are buttons of the component (nested recipes: src/lib/node/runner.test.ts)
     'test.MiniZinc.ts',  // MiniZinc runs in the browser only
-    'test.Javascript.ts', 'test.RegisteredUpdates.ts',    // the web worker of the browser (in Node: src/lib/node/runner.test.ts)
+    'test.Javascript.ts', 'test.RegisteredUpdates.ts', 'test.RegisteredRecipes.ts',    // the web worker of the browser (in Node: src/lib/node/runner.test.ts)
     'test.Libraries.ts',     // stylesheets of the page
     'test.SurveyJS.ts',      // the form shown by the component
     'test.Timer.ts',     // the recipe runs again
@@ -44,7 +45,7 @@ const config = defineConfig(({ command }) => {
     const isProduction = command === 'build';
 
     return {
-        plugins: [pegjs(), tailwindcss(), mdsvex({ extensions: ['.md'] }), sveltekit(sveltekit_options), svelteTesting()],
+        plugins: [pegjs(), tailwindcss(), mdsvex({ extensions: ['.md'] }), sveltekit(sveltekit_options), preload_home({ base: sveltekit_options.paths?.base }), svelteTesting()],
         // SvelteKit 3 has no $lib of its own (for TypeScript it is in tsconfig.json)
         resolve: { alias: { $lib: fileURLToPath(new URL('./src/lib', import.meta.url)) } },
         optimizeDeps: {

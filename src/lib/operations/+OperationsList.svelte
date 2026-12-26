@@ -13,6 +13,7 @@
     import AddOperation from "$lib/AddOperation.svelte";
     import {interceptor_index} from "$lib/insertion";
     import {valid_recent} from "$lib/recent_operations";
+    import {related_operations} from "$lib/related_operations";
     import {settings, ui} from "$lib/state.svelte";
     import {recipe} from "$lib/stores";
 
@@ -29,6 +30,7 @@
     let filter = $state('');
     let filter_focused = $state(false);
     let operations = $state.raw([]);  // names of operations (their components are loaded when added)
+    let related = $state(false);        // no name has the text: they are for other words, or for typos
     let operation_to_add = $state.raw(null);
 
     // The last ones added are also at the top of the whole list. They do not change while the list is in use, or it would move
@@ -58,6 +60,10 @@
 
     async function load_operations(filter) {
         operations = Recipe.operations(filter);
+        related = operations.length === 0;
+        if (related) {
+            operations = related_operations(Recipe.operations(''), filter);
+        }
         if (list) {
             list.scrollTop = 0;     // from the first one found
         }
@@ -197,13 +203,19 @@
                             onclick={() => add_operation(number)}>
                         {operation}
                         {#if keybinding(number, filter_focused) !== undefined}
-                            <code class="float-end">[{keybinding(number, filter_focused)}]</code>
+                            <code class="float-end" style="pointer-events: none;">[{keybinding(number, filter_focused)}]</code>
                         {/if}
                     </Button>
                 </Popover>
             {/each}
         </div>
         <div class="operations-title" aria-hidden="true">All</div>
+    {/if}
+    {#if related}
+        <div class="operations-none" role="status" data-testid="OperationsList-none">
+            No operation has this name.
+            {#if operations.length > 0}Maybe:{:else}<button type="button" onclick={() => { filter = ''; }}>Show all</button>{/if}
+        </div>
     {/if}
     {#each operations as operation, position (operation)}
         {const number = $derived(position + shown_recent.length)}

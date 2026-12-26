@@ -72,7 +72,7 @@
                 {#if ui.errors_at_index[index]}
                     <div class="alert-danger p-3">
                         <h5 class="alert-heading">Errors</h5>
-                        <div class="font-monospace" style="white-space: pre; overflow: auto;">{ui.errors_at_index[index]}</div>
+                        <div class="font-monospace" style="white-space: pre; overflow: auto;">{#each String(ui.errors_at_index[index]).split(/^(Hint: .*\n?)/m) as part, i (i)}{#if i % 2}<span class="error-hint">{part}</span>{:else}{part}{/if}{/each}</div>
                         <ErrorPlaces error={ui.errors_at_index[index]} {index} />
                         {#if ui.stopped_at === index || options.on_error === 'continue'}
                             <div class="mt-2 flex flex-wrap items-center gap-2" data-testid="Operation-on-error">
@@ -113,13 +113,19 @@
                 onclick={() => Recipe.add_operation(operation, {...options}, index)}>
             {operation}
             {#if keybinding !== undefined}
-                <code class="float-end">[{keybinding}]</code>
+                <code class="float-end" style="pointer-events: none;">[{keybinding}]</code>
             {/if}
         </Button>
     </Popover>
 {/if}
 
 <style>
+    /* the lines above it are as they are (with marks under the columns); this one is a sentence */
+    .error-hint {
+        display: block;
+        white-space: pre-wrap;
+    }
+
     :global(.mw-70) {
         max-width: 70%!important;
     }

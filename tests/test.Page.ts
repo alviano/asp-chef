@@ -181,3 +181,14 @@ test.describe("Pages", () => {
         }).toPass({ timeout: 10000 });
     });
 });
+
+// it says something on the production build (npm run test:browsers), whose HTML asks at once for the files of the main page
+test("no file of the app is downloaded twice", async ({ page }) => {
+    const requests: string[] = [];
+    page.on('request', request => requests.push(request.url()));
+    await page.addInitScript(() => localStorage.setItem('privacy-policy', 'accepted'));
+    await page.goto('/');
+    await expect(page.getByTestId('TopBar')).toContainText('Ready', { timeout: 30000 });
+    const files = requests.filter(url => url.includes('/_app/immutable/'));
+    expect(files.filter((url, i) => files.indexOf(url) !== i)).toEqual([]);
+});
