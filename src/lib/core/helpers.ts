@@ -61,6 +61,27 @@ export function lua_lib() {
     return [lua_lib_string(), lua_lib_expression()].join('\n\n');
 }
 
+// used by both the libraries, that can be used alone
+const LUA_FORMAT = `
+-- numbers for %s and for concatenations are written as clingo does, with all their digits: Lua would write 14 of them
+local function __text(arg)
+  return arg.type == clingo.SymbolType.Number and tostring(arg) or (__unpack(arg))
+end
+
+local function __format(format, ...)
+  local args, i = {...}, 0
+  for conversion in string.gmatch(format, "%%[-+ #0-9.]*([%a%%])") do
+    if conversion ~= "%" then
+      i = i + 1
+      if args[i] ~= nil then
+        args[i] = conversion == "s" and __text(args[i]) or (__unpack(args[i]))
+      end
+    end
+  end
+  return string.format(format, table.unpack(args))
+end
+`.trim();
+
 export function lua_lib_string(prefix = 'string_') {
         return `
 #script (lua)
@@ -81,15 +102,16 @@ local function __unpack(...)
   return table.unpack(args)
 end
 
+${LUA_FORMAT}
 
 function ${prefix}join(sep, ...)
-  local args = {__unpack(...)}
+  local args = {...}
   local res = ""
   for i = 1, select("#", ...) do
     if i == 1 then
-      res = res .. args[i]
+      res = res .. __text(args[i])
     else
-      res = res .. sep.string .. args[i]
+      res = res .. sep.string .. __text(args[i])
     end
   end
   return res
@@ -112,7 +134,7 @@ function ${prefix}find(s, p, i)
 end
 
 function ${prefix}format(fs, ...)
-  return string.format(fs.string, __unpack(...))
+  return __format(fs.string, ...)
 end
 
 function ${prefix}gmatch(s, p)
@@ -187,6 +209,8 @@ local function __unpack(...)
   end
   return table.unpack(args)
 end
+
+${LUA_FORMAT}
 
 -- the kinds of numbers among the arguments: decimals (1.5), and those of version 1 (real("1.5"))
 local function __kinds(...)
@@ -290,7 +314,7 @@ function ${prefix}f(format, ...)
 end
 
 function ${prefix}f_string(format, ...)
-  return string.format(format.string, __unpack(...))
+  return __format(format.string, ...)
 end
 
 #end.
@@ -313,26 +337,37 @@ export interface GitHubEnvironment {
     /** Sent with every request to the API of GitHub. */
     github_api_token?: string | null;
     /** In the browser, instead: the token, if the user allows it for this address (asked only if GitHub refuses without it). */
-    ask_github_token?: (url: string) => Promise<string | null>;
+    ask_github_token?: (url: string, limit_reached: boolean) => Promise<string | null>;
+}
+
+/** GitHub refuses because of too many requests, and not because of the file. */
+function is_limit_reached(response: Response) {
+    return response.status === 429 || response.status === 403 &&
+        (response.headers.get('x-ratelimit-remaining') === '0' || response.headers.has('retry-after'));
 }
 
 /**
  * A request to the API of GitHub. The token of the user reads also private files, and a recipe (which comes from anyone)
  * could send them elsewhere: that is why the user is asked. The token is not sent to other sites.
+ * With too many requests, also public files are refused: `public_copy` is tried before asking the user.
  */
-export async function fetch_github_api(env: GitHubEnvironment, url: string, init: RequestInit = {}): Promise<Response> {
+export async function fetch_github_api(env: GitHubEnvironment, url: string, init: RequestInit = {},
+                                       public_copy?: () => Promise<Response | null>): Promise<Response> {
     const with_token = (token: string) => env.fetch(url, {
         ...init, headers: { ...(init.headers as Record<string, string>), Authorization: `Bearer ${token}` },
     });
     if (new URL(url).origin !== consts.GITHUB_API_DOMAIN) {
         return env.fetch(url, init);
     }
-    if (env.github_api_token) {
-        return with_token(env.github_api_token);
+    const response = await (env.github_api_token ? with_token(env.github_api_token) : env.fetch(url, init));
+    if (public_copy && [403, 429].includes(response.status)) {
+        const copy = await public_copy();
+        if (copy) {
+            return copy;
+        }
     }
-    const response = await env.fetch(url, init);
-    if (env.ask_github_token && [401, 403, 404, 429].includes(response.status)) {
-        const token = await env.ask_github_token(url);
+    if (!env.github_api_token && env.ask_github_token && [401, 403, 404, 429].includes(response.status)) {
+        const token = await env.ask_github_token(url, is_limit_reached(response));
         if (token) {
             return with_token(token);
         }
@@ -346,24 +381,25 @@ export async function fetch_github_api(env: GitHubEnvironment, url: string, init
  * (raw) or hours (jsDelivr) behind, so they are not the first choice; the headers, with the token, are not sent to them.
  */
 export async function fetch_github(env: GitHubEnvironment, url: string, init: RequestInit = {}): Promise<Response> {
-    const response = await fetch_github_api(env, url, init);
     const { origin, pathname } = new URL(url);
     const [, user, repo, file] = pathname.match(/^\/repos\/([^/]+)\/([^/]+)\/contents\/(.+)$/) ?? [];
-    if (![403, 429].includes(response.status) || origin !== consts.GITHUB_API_DOMAIN || !file) {
-        return response;
+    if (origin !== consts.GITHUB_API_DOMAIN || !file) {
+        return fetch_github_api(env, url, init);
     }
-    for (const address of [
-        `${consts.GITHUB_RAW_DOMAIN}/${user}/${repo}/HEAD/${file}`,
-        `${consts.CDN_JSDELIVER_DOMAIN}/gh/${user}/${repo}/${file}`,
-    ]) {
-        try {
-            const other = await env.fetch(address);
-            if (other.status === 200) {
-                return other;
-            }
-        } catch { /* not reachable: try the next one */ }
-    }
-    return response;
+    return fetch_github_api(env, url, init, async () => {
+        for (const address of [
+            `${consts.GITHUB_RAW_DOMAIN}/${user}/${repo}/HEAD/${file}`,
+            `${consts.CDN_JSDELIVER_DOMAIN}/gh/${user}/${repo}/${file}`,
+        ]) {
+            try {
+                const copy = await env.fetch(address);
+                if (copy.status === 200) {
+                    return copy;
+                }
+            } catch { /* not reachable: try the next one */ }
+        }
+        return null;
+    });
 }
 
 async function fetch_github_content_internal(env: GitHubEnvironment, url, predicate, errors) {

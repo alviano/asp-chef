@@ -45,7 +45,8 @@ Details are provided in the extended documentation.
 * `@string_double_quote(s)` - returns a copy of `s` surrounded by double quotes
 
 
-Real numbers are represented in the format `real("NUMBER")`.
+Decimals are written with all their digits by `@string_concat`, `@string_join` and `%s`: `@string_concat(1.5, " m")` is `"1.5 m"`.
+Real numbers of version 1 of ASP Chef, in the format `real("NUMBER")`, are accepted, too.
 So, for example, the program
 ```asp
 fact(@string_format("%f is an approximation of pi", real("3.1415926535898"))).
