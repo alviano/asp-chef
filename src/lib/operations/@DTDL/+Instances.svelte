@@ -23,7 +23,7 @@
     import { Utils } from '$lib/utils.js';
     import { set_derived_facts } from '$lib/operations/@DTDL/Instances.svelte';
     import { AzureDT } from '$lib/operations/@DTDL/azure_dt';
-    import { ignores_decimals, is_scalar, read_config, rules_program, twins_to_facts } from '$lib/operations/@DTDL/instances';
+    import { is_scalar, read_config, rules_program, twins_to_facts } from '$lib/operations/@DTDL/instances';
 
     let {
         id,
@@ -1074,13 +1074,6 @@
                     >
                 {/if}
             </div>
-
-            {#if ignores_decimals(get_asp_facts(), rulesText)}
-                <Alert color="warning" class="mt-2 mb-0" style="font-size:0.82em;">
-                    Some values are decimals, as <code>real("21.5")</code>: compare them with
-                    <code>{'@expr(V, " > 25") = true'}</code>, because <code>{'V > 25'}</code> is true for all of them.
-                </Alert>
-            {/if}
 
             {#if rulesError}
                 <Alert color="danger" class="mt-2 py-2" style="font-size:0.82em;"

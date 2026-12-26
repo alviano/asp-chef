@@ -33,6 +33,22 @@ interface OperationComponent {
     default_extra_options?: DefaultExtraOptions;
 }
 
+/** A JavaScript operation of the user, in the local storage of the browser (shared by all the versions of ASP Chef). */
+export interface RegisteredJavascript {
+    prefix: string;
+    name: string;
+    url: string;
+    code: string;
+    doc: string;
+    options: string[];
+    /** The user allowed the token of GitHub to read this file. */
+    with_token?: boolean;
+    /** The user keeps this version: no checks. */
+    fixed?: boolean;
+    /** The fingerprint of the update that the user skipped. */
+    skipped?: string;
+}
+
 export class Recipe {
     private static _operation_types = new Map();
     private static _operation_components = new Map();
@@ -41,7 +57,7 @@ export class Recipe {
     // documentation of the operations, fetched on first use (e.g., when a popover shows it): about 140 files
     private static _operation_doc = new Map<string, string | Promise<string>>();
     private static uncachable_operations_types = new Set();
-    private static _remote_javascript_operations = new Map();
+    private static _remote_javascript_operations = new Map<string, RegisteredJavascript>();
     private static _remote_recipe_operations = new Map();
     private static last_serialization = null;
     private static cached_output = [];
@@ -142,7 +158,7 @@ export class Recipe {
                 eager_components.push(key);
             }
         }
-        this._remote_javascript_operations = new Map(Object.entries(settings.registered_javascript));
+        this._remote_javascript_operations = new Map(Object.entries(settings.registered_javascript as Record<string, RegisteredJavascript>));
         this._remote_recipe_operations = new Map(Object.entries(settings.registered_recipes));
         const total = logic_modules.length + eager_components.length +
             this._remote_javascript_operations.size + this._remote_recipe_operations.size;
@@ -166,28 +182,12 @@ export class Recipe {
             }),
         ]);
 
+        // the saved code is used: updates are proposed to the user (see registered.svelte.ts)
         for (const [key, value] of [...this._remote_javascript_operations.entries()]) {
-            let err = null;
-            let new_key = key;
-            try {
-                new_key = await this.new_remote_javascript_operation(value.prefix, value.url, false);
-                if (new_key !== key) {
-                    this._remote_javascript_operations.delete(key);
-                }
-            } catch {
-                // as it was described when it was registered: code that fails now must not stop the app
-                this._add_remote_javascript_operation(value);
-                err = `Oops! Cannot update ${key}... loaded latest fetched version.`;
-            }
-            const options = (this._remote_javascript_operations.get(new_key).options ?? []).map(option => {
-                const [label, type, name, value] = Utils.split_with_limit(option, '|', 4);
-                return [name, Option(value, label, type)];
-            });
-            this._operation_default_extra_options.set(this.operation_type_filename(new_key), Object.fromEntries(options));
+            this._add_remote_javascript_operation(value);
             processed++;
-            feedback(processed, total, key, false, err);
+            feedback(processed, total, key, false, null);
         }
-        this._update_registered_javascript_store();
 
         for (const [key, value] of [...this._remote_recipe_operations.entries()]) {
             const err = null;
@@ -414,19 +414,17 @@ export class Recipe {
         return `&r/${name}`;
     }
 
-    private static async _new_remote_javascript_operation(prefix: string, url: string, code: string) {
-        const {name, doc, options} = await Utils.worker_run(code, [], "DESCRIBE");
-        return this._add_remote_javascript_operation({prefix, name, url, code, doc, options});
-    }
-
-    private static _add_remote_javascript_operation(remote: {prefix: string, name: string, url: string, code: string,
-                                                             doc: string, options: string[]}) {
+    private static _add_remote_javascript_operation(remote: RegisteredJavascript) {
         const {prefix, name, doc} = remote;
         const operation = this.make_remote_javascript_operation_name(prefix, name);
         this._remote_javascript_operations.set(operation, {...remote});
         this._operation_components.set(this.operation_type_filename(operation), operation);
         this._operation_types.set(operation, this._operation_types.get("Javascript"));
         this._operation_doc.set(operation, doc);
+        this._operation_default_extra_options.set(this.operation_type_filename(operation), Object.fromEntries((remote.options ?? []).map(option => {
+            const [label, type, name, value] = Utils.split_with_limit(option, '|', 4);
+            return [name, Option(value, label, type)];
+        })));
 
         return operation;
     }
@@ -454,14 +452,52 @@ export class Recipe {
         settings.registered_recipes = Object.fromEntries(this._remote_recipe_operations.entries());
     }
 
-    static async new_remote_javascript_operation(prefix: string, url: string, update_store = true) {
-        const code = Base64.decode(await Utils.fetch_github_content(url, null, true));
+    static async new_remote_javascript_operation(prefix: string, url: string) {
+        const {code, with_token, error} = await Utils.fetch_registered_code(url, 'ask');
+        if (code === undefined) {
+            throw error;
+        }
+        const {name, doc, options} = await Utils.describe_code(code);
+        const operation = this._add_remote_javascript_operation({prefix, name, url, code, doc, options, with_token});
+        this._update_registered_javascript_store();
+        return operation;
+    }
 
-        const operation = await this._new_remote_javascript_operation(prefix, url, code);
-        if (update_store) {
+    /** Replace the code of a registered operation, also in the open recipe. Its name may change: the result is the new one. */
+    static async update_remote_javascript_operation(operation: string, code: string) {
+        const {prefix, url, with_token} = this.get_remote_javascript_operation(operation);
+        const {name, doc, options} = await Utils.describe_code(code);
+        const updated = this.make_remote_javascript_operation_name(prefix, name);
+        if (updated !== operation) {
+            if (this.is_remote_javascript_operation(updated)) {
+                throw new Error(`its new name is ${updated}, that is the name of another operation`);
+            }
+            this.unregister_remote_javascript_operation(operation, false);
+        }
+        this._add_remote_javascript_operation({prefix, name, url, code, doc, options, with_token});
+        this._update_registered_javascript_store();
+
+        const the_recipe = this.recipe as Ingredient[];
+        const index = the_recipe.findIndex(ingredient => ingredient.operation === operation);
+        if (index !== -1) {
+            this.invalidate_cached_output(index);
+            // new ids: the components are created again, with the new options
+            recipe.set(the_recipe.map(ingredient => ingredient.operation !== operation ? ingredient :
+                {...ingredient, id: uuidv4(), operation: updated, options: {...ingredient.options, code}}));
+        }
+        return updated;
+    }
+
+    /** What the user decided on the updates of a registered operation. */
+    static set_remote_javascript_operation(operation: string, choice: Pick<RegisteredJavascript, 'with_token' | 'fixed' | 'skipped'>) {
+        if (this.is_remote_javascript_operation(operation)) {      // not unregistered in the meantime
+            this._remote_javascript_operations.set(operation, {...this.get_remote_javascript_operation(operation), ...choice});
             this._update_registered_javascript_store();
         }
-        return operation;
+    }
+
+    static remote_javascript_operations() {
+        return [...this._remote_javascript_operations.entries()];
     }
 
     static async new_remote_recipe_operation(name: string, url: string, remappable_predicates: string[], doc: string, update_store = true) {
@@ -631,7 +667,7 @@ export class Recipe {
     static async expand_if_short_link(recipe_url: string, include_domain = true) : Promise<string> {
         return expand_short_link(recipe_url, {
             fetch: (url, init) => fetch(url, init),     // not just `fetch`: browsers refuse it as a method of this object
-            ask_github_token: (url) => Utils.ask_github_token(url),
+            ask_github_token: (url, limit_reached) => Utils.ask_github_token(url, limit_reached),
         }, include_domain ? consts.DOMAIN : '');
     }
 
