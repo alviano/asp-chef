@@ -3,6 +3,7 @@ import orderBy from 'lodash/orderBy';
 import { Base64 } from 'js-base64';
 import { JSONPath } from 'jsonpath-plus';
 import { type Atom, type Model, parse_atom } from '$lib/core/atoms';
+import { hide_queries } from './mustache_syntax';
 
 type Notify = (message: string) => void;
 
@@ -136,7 +137,7 @@ const ALIGNMENTS = { center: ':-:', right: '-:' };
 
 const PRINTERS: Record<string, Printer> = {
     '': (atom, style) => [line(atom, style)],
-    base64: (atom, style) => [line(atom, style, term => Base64.decode(text_of(term)))],
+    base64: (atom, style) => [line(atom, style, term => hide_queries(Base64.decode(text_of(term))))],
     ul: (atom, style) => [`- ${line(atom, style)}`],
     ol: (atom, style) => [`1. ${line(atom, style)}`],
     png: image,
@@ -161,8 +162,8 @@ const PRINTERS: Record<string, Printer> = {
         const [base64, path, predicate] = terms;
         const json = JSON.parse(Base64.decode(base64.string));
         const matches = (JSONPath({ path: path.string, json }) as unknown[]).flat();    // the elements of the arrays that match
-        return matches.map(match => predicate ? json_fact(predicate.str, match)
-            : typeof match === 'object' ? JSON.stringify(match) : String(match));
+        return matches.map(match => hide_queries(predicate ? json_fact(predicate.str, match)
+            : typeof match === 'object' ? JSON.stringify(match) : String(match)));
     },
 };
 
