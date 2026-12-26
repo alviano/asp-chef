@@ -2,7 +2,9 @@
     // The keys that select an ingredient, when no field is in use: G, J, K, its number, + or - and how many, Enter and Esc.
     import {current_index, edit_selected, ingredient_around, jump_is_complete, jump_target, select, select_next, selected_index,
         selection, type_jump} from "$lib/selection.svelte";
+    import {is_phone} from "$lib/phone.svelte";
     import {release_shift} from "$lib/shift.svelte";
+    import {ui} from "$lib/state.svelte";
     import {recipe} from "$lib/stores";
     import {keydown} from "dumbo-svelte";
     import {onDestroy, onMount} from "svelte";
@@ -121,9 +123,18 @@
             selection.last = ingredient_around(element) ?? selection.last;
         }
     }
+    // a click on the title of an ingredient selects it; what is in use elsewhere is not anymore (the title takes no focus)
+    function click(event: MouseEvent) {
+        const element = event.target instanceof Element ? event.target : null;
+        const id = element?.closest('.ingredient-header') && !element.closest('button, a, input, .ingredient-actions') ? ingredient_around(element) : undefined;
+        if (id !== undefined && !is_phone() && !ui.readonly_ingredients) {
+            (document.activeElement as HTMLElement | null)?.blur();
+            selection.id = selection.last = id;
+        }
+    }
 </script>
 
-<svelte:window onkeydowncapture={escape} onpointerdowncapture={use} onfocusincapture={(event) => { use(event); read_focus(); }} onfocusoutcapture={read_focus} />
+<svelte:window onclickcapture={click} onkeydowncapture={escape} onpointerdowncapture={use} onfocusincapture={(event) => { use(event); read_focus(); }} onfocusoutcapture={read_focus} />
 
 <div role="status" class="sr-only">{selected === -1 ? '' : `${name(selected)} selected`}</div>
 {#if selection.jump !== ''}

@@ -193,6 +193,32 @@ test.describe('Selecting ingredients with the keyboard', () => {
         await expect(items.last().locator('.cm-content')).toBeFocused();
     });
 
+    test("the keys are below the ingredient also with the line of new ingredients, or after a click on the title", async ({ page }) => {
+        await open(page, { recipe: [search('1'), search('2'), { id: 'x', operation: 'Interceptor', options: common }, search('4')] });
+        const filter = page.getByTestId('OperationsDetail-search'), line = page.getByTestId('Interceptor'), end = page.getByTestId('ShortcutHints');
+        await page.keyboard.press('2');
+        await expect_selected(page, 2);
+        const place = await line.boundingBox();
+        await expect(line.getByTestId('ShortcutHints-left')).toContainText('previous, next');
+        await expect(end).toHaveCount(0);
+        await page.keyboard.press('k');
+        await page.keyboard.press('k');
+        await expect_selected(page, 4);
+        await expect(line.getByTestId('ShortcutHints-left')).toHaveCount(0);
+        expect((await line.boundingBox())!.height).toBe(place!.height);
+
+        await filter.fill('nop');       // it is added above the line
+        await filter.press('Enter');
+        await expect(line).toContainText('#4.');
+        await expect(line.getByTestId('ShortcutHints-left')).toContainText('select the new ingredient');
+
+        await page.locator('#recipe_ingredients > *').first().locator('.cm-content').click();
+        await expect(page.getByTestId('IngredientGap').first().getByTestId('ShortcutHints-left')).toContainText('back to the ingredient');
+        await page.locator('#recipe_ingredients > *').nth(1).locator('h5').first().click();
+        await expect_selected(page, 2);
+        await expect(page.getByTestId('IngredientGap').nth(1).getByTestId('ShortcutHints-left')).toContainText('previous, next');
+    });
+
     test("in an empty recipe, how to start", async ({ page }) => {
         await open(page, { recipe: [search('1')] });
         await page.getByRole('button', { name: 'Recipe menu' }).click();
