@@ -104,7 +104,8 @@
 
     const nothing_in_use = () => document.activeElement === null || document.activeElement === document.body;
 
-    // when it is known: not between losing the focus and giving it to something else
+    // when it is known: not between losing the focus and giving it to something else. Also after every key and click, as Firefox
+    // and Safari say nothing if what had the focus is removed (e.g., a window is closed)
     function read_focus() {
         setTimeout(() => {
             selection.focus_id = nothing_in_use() ? undefined : ingredient_around(document.activeElement);
@@ -160,7 +161,7 @@
     }
 </script>
 
-<svelte:window onclickcapture={click} onkeydowncapture={escape} onpointerdowncapture={use} onfocusincapture={(event) => { use(event); read_focus(); }} onfocusoutcapture={read_focus} />
+<svelte:window onclickcapture={(event) => { click(event); read_focus(); }} onkeydowncapture={escape} onkeyupcapture={read_focus} onpointerdowncapture={use} onfocusincapture={(event) => { use(event); read_focus(); }} onfocusoutcapture={read_focus} />
 
 <div role="status" class="sr-only">{selected === -1 ? '' : `${name(selected)} selected`}</div>
 {#if selection.jump !== ''}
