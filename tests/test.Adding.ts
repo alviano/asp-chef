@@ -153,7 +153,7 @@ test.describe("Adding ingredients", () => {
         await filter.fill('union');
         await expect(recent).toHaveCount(0);
         await filter.press('Enter');
-        await expect(names(page).last()).toContainText('Input Union');
+        await expect(names(page).last()).toHaveText(/^\W*\d+\. Union\s*$/);
     });
 
     test("the help of the field is on request, and does not take the focus", async ({ page }) => {

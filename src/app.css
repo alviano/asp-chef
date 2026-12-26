@@ -275,7 +275,7 @@ pre.scroll div:has(button:first-child) {
     border: none !important;
   }
 
-  .grecaptcha-badge, .offcanvas {
+  .grecaptcha-badge {
     visibility: hidden;
   }
 

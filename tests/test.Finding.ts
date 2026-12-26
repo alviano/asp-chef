@@ -40,6 +40,36 @@ test.describe('Finding', () => {
         expect(await buttons.count()).toBeGreaterThan(50);
     });
 
+    test('the operation with the name typed is the first one, also if others have it inside', async ({page}) => {
+        await open(page);
+        const filter = page.getByTestId('OperationsDetail-search');
+        const buttons = page.getByTestId('OperationsPanel-list').locator('.operation-button');
+        for (const name of ['Table', 'union', 'Intersection', 'npm', 'Encode']) {
+            await filter.fill(name);
+            await expect(buttons.first()).toHaveText(new RegExp(`^\\s*${name}\\s*(\\[.*)?$`, 'i'));
+        }
+        await filter.fill('^Meta .* Models$');      // regular expressions still work
+        await expect(buttons).toHaveCount(4);
+        await filter.fill('Table');
+        await filter.press('Enter');
+        await expect(page.getByTestId('Operation').locator('.ingredient-header')).toContainText('Table');
+        await expect(page.getByTestId('Operation').locator('.ingredient-header')).not.toContainText('Meta');
+    });
+
+    test('before the first result, the output says that the recipe is baking', async ({page}) => {
+        let release = () => {};
+        const released = new Promise<void>(resolve => { release = resolve; });
+        await page.route(/clingo.*\.wasm/, async route => { await released; await route.continue(); });
+        await open(page, [rules('one', 'b.')]);
+        const output = page.getByTestId('OutputPanel');
+        await expect(output.getByTestId('OutputPanel-baking')).toBeVisible();
+        await expect(output).not.toContainText('NO MODELS');
+        await expect(output).not.toContainText('0 models');
+        release();
+        await expect(output.getByTestId('OutputPanel-baking')).toHaveCount(0, {timeout: 30000});
+        await expect(output).toContainText('1 model');
+    });
+
     test('Ctrl K too', async ({page}) => {
         await open(page);
         await page.keyboard.press('Control+k');

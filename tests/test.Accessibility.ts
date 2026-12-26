@@ -61,9 +61,8 @@ for (const [name, path] of Object.entries({
             await page.getByRole('button', { name: 'Recipe menu' }).click({ timeout: 15000 });
             await page.waitForTimeout(500);
         } else if (name === 'tour') {
-            await page.getByRole('button', { name: 'Accept and close' }).click();
             await expect(page.getByTestId('Tour')).toBeVisible({ timeout: 15000 });
-            await page.waitForTimeout(500);     // the banner of the privacy policy leaves with an animation
+            await page.waitForTimeout(500);
         } else {
             await expect(page.locator('h1, h2, h3').first()).toBeVisible({ timeout: 15000 });
         }
