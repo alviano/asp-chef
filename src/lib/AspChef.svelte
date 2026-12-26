@@ -17,6 +17,7 @@
     import PhoneBar from "$lib/PhoneBar.svelte";
     import StopPill from "$lib/StopPill.svelte";
     import TopBar from "$lib/TopBar.svelte";
+    import PausedNotice from "$lib/PausedNotice.svelte";
     import RecipePanel from "$lib/RecipePanel.svelte";
     import Tour from "$lib/Tour.svelte";
     import UndoNotice from "$lib/UndoNotice.svelte";
@@ -337,6 +338,7 @@
                         min={consts.OPERATIONS_PANEL_MIN_VALUE} max={widest(consts.OPERATIONS_PANEL_MAX_VALUE, show_io_panel ? settings.io_panel_width : 0)} />
         {/if}
         <Col id="recipe_panel_column" class={['p-0 app-column', !ui.show_ingredient_headers && 'recipe-page']} style="overflow-x: hidden; overflow-y: scroll;">
+            <PausedNotice {page_view} />
             <RecipePanel input={ui.input_place === 'recipe' ? input_panel : undefined} output={ui.output_place === 'recipe' ? output_panel : undefined} />
         </Col>
         {#if show_io_panel}
