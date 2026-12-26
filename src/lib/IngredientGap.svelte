@@ -121,7 +121,7 @@
     }
 
     /* room for the fingers */
-    @media (max-width: 48rem) {
+    @media (max-width: 48rem), (pointer: coarse) {
         .ingredient-gap {
             grid-template-columns: auto 1fr;
             padding: 0.125rem 0.75rem;

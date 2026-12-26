@@ -17,7 +17,7 @@
     import Nop from "$lib/operations/Nop.svelte";
     import LazyOperation from "$lib/LazyOperation.svelte";
     import {onDestroy, onMount} from "svelte";
-    import {is_phone} from "$lib/phone.svelte";
+    import {has_mouse, is_phone} from "$lib/phone.svelte";
     import ShortcutHints from "$lib/ShortcutHints.svelte";
     import EmptyRecipe from "$lib/EmptyRecipe.svelte";
     import NewVersion from "$lib/NewVersion.svelte";
@@ -76,7 +76,7 @@
 
     // the keys useful now: below the ingredient selected, in use, just added or used last (there, in the line of the interceptor, or below
     // the ingredients without title bar that are with it), or at the end (-1)
-    const with_hints = $derived(small_bars && ui.show_help && settled && !is_phone() && !ui.tour &&
+    const with_hints = $derived(small_bars && ui.show_help && settled && !is_phone() && has_mouse() && !ui.tour &&
         (items.length > 0 || (settings.tour && settings.news) || ui.recipe_input !== ''));
     const hints_at = $derived.by(() => {
         const id = (selection.focus === undefined ? selection.id : selection.focus_id) ?? selection.added ?? left_id();

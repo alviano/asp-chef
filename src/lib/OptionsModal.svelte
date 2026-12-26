@@ -11,6 +11,7 @@
         ModalFooter,
         ModalHeader
     } from "$lib/ui";
+    import {columns} from "$lib/phone.svelte";
     import {settings} from "$lib/state.svelte";
     import {consts} from "$lib/consts";
     import {supports_64_bits} from "$lib/core/clingo6";
@@ -32,24 +33,24 @@
     <ModalHeader {toggle}>Options</ModalHeader>
     <ModalBody>
         <FormGroup>
-            <Label>Operations panel ({Math.round(settings.operations_panel_width)}%)</Label>
+            <Label>Operations panel ({Math.round(columns.operations_width)}%)</Label>
             <Input
                     type="range"
                     name="operations"
                     min={consts.OPERATIONS_PANEL_MIN_VALUE}
                     max={consts.OPERATIONS_PANEL_MAX_VALUE}
-                    bind:value={settings.operations_panel_width}
+                    bind:value={columns.operations_width}
                     step={1}
             />
         </FormGroup>
         <FormGroup>
-            <Label>I/O panel ({Math.round(settings.io_panel_width)}%)</Label>
+            <Label>I/O panel ({Math.round(columns.io_width)}%)</Label>
             <Input
                     type="range"
                     name="io"
                     min={consts.IO_PANEL_MIN_VALUE}
                     max={consts.IO_PANEL_MAX_VALUE}
-                    bind:value={settings.io_panel_width}
+                    bind:value={columns.io_width}
                     step={1}
             />
         </FormGroup>

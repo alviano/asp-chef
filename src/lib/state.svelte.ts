@@ -70,6 +70,9 @@ export const settings = $state({
     theme: (stored('theme') ?? '') as '' | 'light' | 'dark',    // of the editor; '': as the system
     operations_panel_width: stored_int_in_range('operations-panel-width', consts.OPERATIONS_PANEL_MIN_VALUE, consts.OPERATIONS_PANEL_MAX_VALUE, consts.OPERATIONS_PANEL_DEFAULT_VALUE),
     io_panel_width: stored_int_in_range('io-panel-width', consts.IO_PANEL_MIN_VALUE, consts.IO_PANEL_MAX_VALUE, consts.IO_PANEL_DEFAULT_VALUE),
+    // on a tablet held upright: see phone.svelte.ts
+    tablet_operations_width: stored_int_in_range('tablet-operations-width', consts.OPERATIONS_PANEL_MIN_VALUE, consts.OPERATIONS_PANEL_MAX_VALUE, consts.TABLET_OPERATIONS_DEFAULT_VALUE),
+    tablet_io_width: stored_int_in_range('tablet-io-width', consts.IO_PANEL_MIN_VALUE, consts.IO_PANEL_MAX_VALUE, consts.TABLET_IO_DEFAULT_VALUE),
     input_height: stored_int_in_range('input-height', consts.INPUT_HEIGHT_MIN_VALUE, consts.INPUT_HEIGHT_MAX_VALUE, consts.INPUT_HEIGHT_DEFAULT_VALUE),
     baking_delay: stored_int_in_range('baking-delay', consts.BAKING_DELAY_MIN_VALUE, consts.BAKING_DELAY_MAX_VALUE, consts.BAKING_DELAY_DEFAULT_VALUE),
     registered_javascript: stored_json('registered-javascript') as Record<string, unknown>,
@@ -95,6 +98,8 @@ const STORAGE: Record<Setting, [string, 'string' | 'json', boolean]> = {
     theme: ['theme', 'string', true],
     operations_panel_width: ['operations-panel-width', 'string', false],
     io_panel_width: ['io-panel-width', 'string', false],
+    tablet_operations_width: ['tablet-operations-width', 'string', false],
+    tablet_io_width: ['tablet-io-width', 'string', false],
     input_height: ['input-height', 'string', false],
     baking_delay: ['baking-delay', 'string', true],
     registered_javascript: ['registered-javascript', 'json', true],
