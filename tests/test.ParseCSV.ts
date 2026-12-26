@@ -51,11 +51,12 @@ cell(2,2,2).
         `);
     });
 
-    test("non-integer numbers are mapped to functions", async () => {
+    test("numbers with a point are decimals", async () => {
         await check(recipe, `
-1.2
+1.2 3.0
         `, 'SPACE', 'cell',`
-cell(1,1,real("1.2")).
+cell(1,1,1.2).
+cell(1,2,3.0).
         `);
     });
 
@@ -79,9 +80,9 @@ cell(2,4,4).
         await check(recipe, `
 50% 100% 12.5%
         `, 'SPACE', 'cell',`
-cell(1,1,real("0.5")).
-cell(1,2,1).
-cell(1,3,real("0.125")).
+cell(1,1,0.5).
+cell(1,2,1.0).
+cell(1,3,0.125).
         `);
     });
 

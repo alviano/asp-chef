@@ -21,8 +21,17 @@ Every atom of the **Decode predicate** (default `__base64__`) is expected to con
 
 Other atoms in the model are kept; the encoded atom is removed, unless **Keep encoded content** is enabled.
 
-Integers are represented as integers.
-Values that are not integers are represented either as `real("Value")` (non-integral numbers, e.g., `real("3.14")`; percentages are also mapped to reals, e.g., `50%` gives `real("0.5")`) or as quoted strings.
+Integers are represented as integers, and numbers with digits after the point as decimals, with all their digits: `3.14` gives `3.14`, and `341.0` gives `341.0`.
+Percentages are decimals too: `50%` gives `0.5`, and `100%` gives `1.0`.
+Everything else is a quoted string.
+
+Decimals can be used in rules as any other number, also in `#sum` and `#minimize`:
+```asp
+hot(Row) :- __cell__(Row, 2, T), T > 21.5.
+total(S) :- S = #sum{V,Row : __cell__(Row, 3, V)}.
+```
+`341.0` and `341` are different terms, even if none is greater than the other: use `@int(V)` to join a decimal with an integer.
+(In version 1 of ASP Chef, decimals were given as `real("3.14")`.)
 
 #### Separator
 
