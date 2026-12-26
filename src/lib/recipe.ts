@@ -8,7 +8,7 @@ import {v4 as uuidv4} from 'uuid';
 import {Base64} from "js-base64";
 
 import {type Model, process_input} from "$lib/core/atoms";
-import {decode_recipe_json, encode_recipe_json, expand_short_link, save_short_link, type Ingredient, input_of} from "$lib/core/recipe_format";
+import {decode_recipe_json, encode_recipe_json, expand_short_link, save_short_link, type Ingredient, input_of, RECIPE_FORMAT_VERSION} from "$lib/core/recipe_format";
 import {LLMs} from "$lib/operations/@LLMs/llms";
 import {type DefaultExtraOptions, get_defaults, Option, type OperationContext, type OperationLogic} from "$lib/core/operation";
 import {RecipeError, run_ingredients, run_recipe} from "$lib/core/pipeline";
@@ -42,6 +42,23 @@ export interface RegisteredJavascript {
     skipped?: string;
 }
 
+/** A recipe registered as an operation, in the local storage of the browser (shared by all the versions of ASP Chef). */
+export interface RegisteredRecipe {
+    name: string;
+    url: string;
+    remappable_predicates: string[];
+    doc: string;
+    /**
+     * If `url` is a short link, the recipe it led to (a link without the domain), and the fingerprint of the update that
+     * the user skipped. By version of the format: a short link can lead to different recipes in the versions of ASP Chef.
+     */
+    copies?: Record<number, { link: string, skipped?: string }>;
+    /** The user allowed the token of GitHub to read the short link. */
+    with_token?: boolean;
+    /** The user keeps this version: no checks. */
+    fixed?: boolean;
+}
+
 export class Recipe {
     private static _operation_types = new Map();
     private static _operation_components = new Map();
@@ -51,7 +68,7 @@ export class Recipe {
     private static _operation_doc = new Map<string, string | Promise<string>>();
     private static uncachable_operations_types = new Set();
     private static _remote_javascript_operations = new Map<string, RegisteredJavascript>();
-    private static _remote_recipe_operations = new Map();
+    private static _remote_recipe_operations = new Map<string, RegisteredRecipe>();
     private static last_serialization = null;
     private static cached_output = [];
     // the smallest index invalidated since the current run started (e.g., an ingredient was edited): from there on, the
@@ -151,7 +168,7 @@ export class Recipe {
             }
         }
         this._remote_javascript_operations = new Map(Object.entries(settings.registered_javascript as Record<string, RegisteredJavascript>));
-        this._remote_recipe_operations = new Map(Object.entries(settings.registered_recipes));
+        this._remote_recipe_operations = new Map(Object.entries(settings.registered_recipes as Record<string, RegisteredRecipe>));
         const total = logic_modules.length + eager_components.length +
             this._remote_javascript_operations.size + this._remote_recipe_operations.size;
         let processed = 0;
@@ -182,28 +199,10 @@ export class Recipe {
         }
 
         for (const [key, value] of [...this._remote_recipe_operations.entries()]) {
-            const err = null;
-            const new_key = await this.new_remote_recipe_operation(
-                value.name,
-                value.url,
-                value.remappable_predicates,
-                value.doc,
-                false
-            );
-            if (new_key !== key) {
-              this._remote_recipe_operations.delete(key);
-            }
-            this._operation_default_extra_options.set(this.operation_type_filename(new_key), {
-                predicate_mapping: Option(
-                    value.remappable_predicates.map((pred) => [pred, '']),
-                    'Mapping for remappable predicates',
-                    '[predicate_name, predicate_name][]'
-                )
-            });
+            this._add_remote_recipe_operation(value);
             processed++;
-            feedback(processed, total, key, false, err);
+            feedback(processed, total, key, false, null);
         }
-        this._update_registered_recipes_store();
     }
 
     static has_operation_type(key: string): boolean {
@@ -289,6 +288,7 @@ export class Recipe {
             run_prolog: (program, query) => Utils.run_prolog(program, query),
             api_key: (server) => LLMs.access_api_key(server, Utils.ask),
             expand_short_link: (url) => Utils.remember(`link ${url}`, () => this.expand_if_short_link(url)),
+            saved_recipe: (name, url) => this.saved_recipe(name, url),
             // the ingredients of a nested recipe report their errors at this index (no cache)
             run_ingredients: (ingredients, input, progress) => run_ingredients(ingredients, input, {
                 apply: (_index, ingredient, models) => this.apply_operation_type(index, ingredient, models),
@@ -404,18 +404,19 @@ export class Recipe {
         return operation;
     }
 
-    private static async _new_remote_recipe_operation(name: string, url: string, remappable_predicates: string[], doc: string) {
-        const operation = this.make_remote_recipe_operation_name(name);
-        this._remote_recipe_operations.set(operation, {
-            name,
-            url,
-            remappable_predicates,
-            doc,
-        });
+    private static _add_remote_recipe_operation(remote: RegisteredRecipe) {
+        const operation = this.make_remote_recipe_operation_name(remote.name);
+        this._remote_recipe_operations.set(operation, {...remote});
         this._operation_components.set(this.operation_type_filename(operation), operation);
         this._operation_types.set(operation, this._operation_types.get("Recipe"));
-        this._operation_doc.set(operation, doc);
-
+        this._operation_doc.set(operation, remote.doc);
+        this._operation_default_extra_options.set(this.operation_type_filename(operation), {
+            predicate_mapping: Option(
+                (remote.remappable_predicates ?? []).map((pred) => [pred, '']),
+                'Mapping for remappable predicates',
+                '[predicate_name, predicate_name][]'
+            )
+        });
         return operation;
     }
 
@@ -475,12 +476,69 @@ export class Recipe {
         return [...this._remote_javascript_operations.entries()];
     }
 
-    static async new_remote_recipe_operation(name: string, url: string, remappable_predicates: string[], doc: string, update_store = true) {
-        const operation = await this._new_remote_recipe_operation(name, url, remappable_predicates, doc);
-        if (update_store) {
-            this._update_registered_recipes_store();
+    static async new_remote_recipe_operation(name: string, url: string, remappable_predicates: string[], doc: string) {
+        const {code: link, with_token, error} = await Utils.fetch_registered_link(url, 'ask');
+        if (link === undefined) {
+            throw error;
+        }
+        const operation = this._add_remote_recipe_operation({name, url, remappable_predicates, doc,
+            ...(link !== url && {copies: {[RECIPE_FORMAT_VERSION]: {link}}, with_token})});
+        this._update_registered_recipes_store();
+        return operation;
+    }
+
+    /** What changes in a registered recipe: a copy, or what the user decided on its updates. */
+    static set_remote_recipe_operation(operation: string, {link, skipped, ...choice}: {link?: string, skipped?: string} & Pick<RegisteredRecipe, 'with_token' | 'fixed'>) {
+        const remote = this.get_remote_recipe_operation(operation);
+        if (remote === undefined) {     // unregistered in the meantime
+            return;
+        }
+        const copy = link !== undefined ? {link} : {...this.saved_copy(remote), ...(skipped !== undefined && {skipped})};
+        this._remote_recipe_operations.set(operation, {...remote, ...choice,
+            ...(copy.link !== undefined && {copies: {...remote.copies, [RECIPE_FORMAT_VERSION]: copy}})});
+        this._update_registered_recipes_store();
+    }
+
+    /** Replace the copy of a registered recipe, and run it if it is in the open recipe. */
+    static update_remote_recipe_operation(operation: string, link: string) {
+        decode_recipe_json(link.split('#')[1] ?? '');       // an error if it is not a recipe
+        this.set_remote_recipe_operation(operation, {link});
+        const index = this.recipe.findIndex(ingredient => ingredient.operation === 'Recipe');    // it can be in another recipe
+        if (index !== -1) {
+            this.invalidate_cached_output(index);
+            recipe.set(this.recipe);
         }
         return operation;
+    }
+
+    static remote_recipe_operations() {
+        return [...this._remote_recipe_operations.entries()];
+    }
+
+    static saved_copy(remote: RegisteredRecipe) {
+        return remote.copies?.[RECIPE_FORMAT_VERSION];
+    }
+
+    /** The saved copy of a registered recipe, for an ingredient with its name and address; undefined if it is not registered. */
+    private static async saved_recipe(name: string, url: string): Promise<string | undefined> {
+        const operation = this.make_remote_recipe_operation_name(name);
+        const remote = this.get_remote_recipe_operation(operation);
+        if (!name || remote?.url !== url) {
+            return undefined;
+        }
+        const copy = this.saved_copy(remote);
+        if (copy) {
+            return consts.DOMAIN + copy.link;
+        }
+        // registered when copies were not saved, or by another version of ASP Chef
+        const {code: link, with_token, error} = await Utils.fetch_registered_link(url, 'ask');
+        if (link === undefined) {
+            throw error;
+        } else if (link === url) {
+            return url;
+        }
+        this.set_remote_recipe_operation(operation, {link, ...(with_token && {with_token})});
+        return consts.DOMAIN + link;
     }
 
     static unregister_remote_javascript_operation(operation: string, update_store = true) {
@@ -799,14 +857,13 @@ export class Recipe {
 
     static async add_operation(operation: string, options: Ingredient['options'], index: number = undefined) {
         if (this.is_remote_recipe_operation(operation)) {
-            const recipe = Recipe.get_remote_recipe_operation(operation);
+            const {name, url, doc, remappable_predicates} = Recipe.get_remote_recipe_operation(operation);
             options = {
                 ...options,
-                ...recipe,
-                predicate_mapping: (Recipe.get_remote_recipe_operation(operation).remappable_predicates || []).map((pred) => [pred, '']),
+                name, url, doc,
+                predicate_mapping: (remappable_predicates || []).map((pred) => [pred, '']),
                 locked: true,
             };
-            options.remappable_predicates = undefined;
             operation = "Recipe";
         }
 

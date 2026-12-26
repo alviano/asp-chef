@@ -1,6 +1,6 @@
 <script lang="ts">
-    // Registered JavaScript operations whose code changed: nothing changes until the user accepts (see registered.svelte.ts)
-    import {accept, changes_url, check_with_token, keep, registered, type RegisteredUpdate, skip} from "$lib/registered.svelte";
+    // Registered JavaScript operations and recipes that changed: nothing changes until the user accepts (see registered.svelte.ts)
+    import {accept, changes_url, check_with_token, is_recipe, keep, registered, type RegisteredUpdate, skip} from "$lib/registered.svelte";
     import {Button} from "$lib/ui";
     import {Utils} from "$lib/utils";
 
@@ -37,7 +37,7 @@
                         <div>
                             <strong>{update.operation} has an update.</strong><br />
                             The version you have is used until you accept
-                            (<a href={changes_url(update.url)} target="_blank" rel="noreferrer">see what changed</a>).
+                            (<a href={changes_url(update.url)} target="_blank" rel="noreferrer">{is_recipe(update) ? 'open the new one' : 'see what changed'}</a>).
                         </div>
                         <div class="actions">
                             <Button size="sm" outline disabled={busy} onclick={() => keep(update)} title="Never check again: register the operation again to change your mind">Keep this version</Button>

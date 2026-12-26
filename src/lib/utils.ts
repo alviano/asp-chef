@@ -1,6 +1,8 @@
 import { consts } from '$lib/consts';
 import { Base64 } from 'js-base64';
 import { BROWSER_CACHE_POLICY_VALUES, fetch_github_api, fetch_github_content, lua_lib, lua_lib_expression, lua_lib_string, parse_relaxed_json, public_url_github, public_url_github_from_jsDelivr, public_url_hack_md, split_with_limit } from '$lib/core/helpers';
+import type { GitHubEnvironment } from '$lib/core/helpers';
+import { expand_short_link } from '$lib/core/recipe_format';
 import { ClingoCalls } from '$lib/core/clingo';
 import { RecentDownloads } from '$lib/core/recent';
 import { MustacheEngine, expand_mustache_queries } from '$lib/core/mustache';
@@ -465,7 +467,16 @@ export class Utils {
      * 'ask' the user, 'use' it (the user allowed it for this address), or 'no'.
      * `refused`: it may be a private file. Failures are in `error`.
      */
-    static async fetch_registered_code(url: string, token: 'ask' | 'use' | 'no'):
+    static fetch_registered_code(url: string, token: 'ask' | 'use' | 'no') {
+        return this.fetch_registered(token, async env => Base64.decode(await fetch_github_content(env, url, null, true)));
+    }
+
+    /** The same for a recipe: what its short link leads to, without the domain (`url` itself, if it is not a short link). */
+    static fetch_registered_link(url: string, token: 'ask' | 'use' | 'no') {
+        return this.fetch_registered(token, env => expand_short_link(url, env, ''));
+    }
+
+    private static async fetch_registered(token: 'ask' | 'use' | 'no', read: (env: GitHubEnvironment) => Promise<string>):
         Promise<{ code?: string, with_token: boolean, refused: boolean, error?: Error }> {
         let with_token = false;
         let refused = false;
@@ -480,7 +491,7 @@ export class Utils {
             },
         };
         try {
-            return { code: Base64.decode(await fetch_github_content(env, url, null, true)), with_token, refused };
+            return { code: await read(env), with_token, refused };
         } catch (error) {
             return { with_token, refused, error };
         }
