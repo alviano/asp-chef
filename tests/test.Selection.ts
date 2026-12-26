@@ -149,7 +149,14 @@ test.describe('Selecting ingredients with the keyboard', () => {
         await page.keyboard.press('Escape');
         await expect(selected(page)).toHaveCount(0);
         await expect(again).toContainText('select it again');
+        await expect(second.getByTestId('ShortcutHints-right')).toContainText('add above, after it');
         await expect(second.getByTestId('ShortcutHints-right')).toContainText('remove');
+        for (const [key, where] of [['k', 'after'], ['j', 'above']]) {      // also they work from there
+            await page.keyboard.press(`ControlOrMeta+${key}`);
+            await expect(page.getByTestId('Palette-place')).toContainText(`${where} #2.`);
+            await page.keyboard.press('Escape');
+            await expect(again).toContainText('select it again');
+        }
         await page.keyboard.press('j');     // from there, without G
         await expect_selected(page, 1);
         await page.keyboard.press('Escape');

@@ -1,6 +1,6 @@
 <script lang="ts">
     // The keys that select an ingredient, when no field is in use: G, J, K, its number, + or - and how many, Enter, Shift+Backspace and Esc.
-    import {current_index, edit_selected, ingredient_around, jump_is_complete, jump_target, left_id, select, select_next, selected_index,
+    import {current_index, edit_selected, ingredient_around, jump_is_complete, jump_target, outlined_index, select, select_next, selected_index,
         selection, type_jump} from "$lib/selection.svelte";
     import {INTERCEPTOR} from "$lib/insertion";
     import {is_phone} from "$lib/phone.svelte";
@@ -50,8 +50,7 @@
 
     /** The selected ingredient, or the one used last (it has an outline too). Then the next one is selected, to go on: not the line of new ingredients. */
     async function remove() {
-        const id = selection.id ?? left_id();
-        const index = $recipe.findIndex(ingredient => ingredient.id === id);
+        const index = outlined_index();
         if (index === -1 || ui.readonly_ingredients) {
             return;
         }

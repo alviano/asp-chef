@@ -1,7 +1,7 @@
 <script lang="ts">
     // A few keys, those useful now: below the ingredient in use, or in the empty space below the recipe. All of them are in ShortcutsModal.svelte.
     import {interceptor_index} from "$lib/insertion";
-    import {left_id, selected_index, selection} from "$lib/selection.svelte";
+    import {outlined_index, selected_index, selection} from "$lib/selection.svelte";
     import {SHORTCUT, SHORTCUT_ABOVE} from "$lib/shortcut";
     import {recipe} from "$lib/stores";
 
@@ -14,7 +14,7 @@
 
     const is_added = $derived($recipe.some(({id}) => id === selection.added));
     const ALL: [string[], string] = [['?'], 'all shortcuts'];     // F is in the field to find an operation
-    const REMOVE: [string[], string] = [['Shift ⌫'], 'remove'];
+    const ESC: [string[], string] = [['Esc'], 'deselect'];
 
     const hints: [string[], string][] = $derived.by(() => {
         if (selection.focus === 'ingredient') {
@@ -25,13 +25,12 @@
             return [[['Esc'], 'leave the field, to use the other keys'], [[SHORTCUT], 'add an ingredient']];
         } else if ($recipe.length === 0) {
             return [[[SHORTCUT], 'add the first ingredient'], [['I'], 'go to the input'], ALL];
-        } else if (selection.id !== undefined && selected_index() !== -1) {
-            return [[['J', 'K'], 'previous, next'], [['Enter'], 'edit'], [[SHORTCUT_ABOVE, SHORTCUT], 'add above, after it'], REMOVE, [['Esc'], 'deselect'], ALL];
+        } else if (outlined_index() !== -1) {      // the same keys in the same places, selected or not
+            const is_selected = selected_index() !== -1;
+            return [is_selected ? [['Enter'], 'edit'] : [['G'], 'select it again'], [['J', 'K'], 'previous, next'],
+                [[SHORTCUT_ABOVE, SHORTCUT], 'add above, after it'], [['Shift ⌫'], 'remove'], ...is_selected ? [ESC] : [], ALL];
         }
-        const add: [string[], string] = [[SHORTCUT], interceptor_index($recipe) === -1 ? 'add at the end' : 'add at the line'];
-        return $recipe.some(({id}) => id === left_id())
-            ? [[['G'], 'select it again'], [['J', 'K'], 'previous, next'], add, REMOVE, ALL]
-            : [[['G'], 'select an ingredient'], add, ALL];
+        return [[['G'], 'select an ingredient'], [[SHORTCUT], interceptor_index($recipe) === -1 ? 'add at the end' : 'add at the line'], ALL];
     });
 </script>
 

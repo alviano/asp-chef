@@ -8,7 +8,7 @@
     import {Recipe} from "$lib/recipe";
     import {ui} from "$lib/state.svelte";
     import {SHORTCUT, SHORTCUT_ABOVE, is_shortcut} from "$lib/shortcut";
-    import {selected_index, show_added} from "$lib/selection.svelte";
+    import {outlined_index, show_added} from "$lib/selection.svelte";
     import {show_part} from "$lib/phone.svelte";
     import {recipe} from "$lib/stores";
     import {Icon, Modal} from "$lib/ui";
@@ -37,7 +37,7 @@
     function open() {
         const items = [...document.getElementById('recipe_ingredients')?.children ?? []];
         const in_use = items.findIndex(item => item.contains(document.activeElement));
-        const index = ui.readonly_ingredients ? -1 : in_use !== -1 ? in_use : selected_index();
+        const index = ui.readonly_ingredients ? -1 : in_use !== -1 ? in_use : outlined_index();
         ui.palette = {commands: true, ...index !== -1 && {index: index + 1}};
     }
 
