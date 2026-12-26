@@ -108,8 +108,10 @@ describe('queries in queries', () => {
     });
 
     it('stops if the stages never end', async () => {
-        const forever = 'x{{= Q : q(Q) }}';
-        await expect(expand(forever, [`q("${forever}")`], true)).rejects.toThrow('Multi-Stage stopped after 100 stages');
+        // the query joins its own text from three strings
+        const query = '{ #show (A,B,C) : q(A,B,C). #show term_separator(""). }';
+        const data = `q("x{","${query.replaceAll('"', '\\"')}","}")`;
+        await expect(expand(`{${query}}`, [data], true)).rejects.toThrow('topped after 100 stages');
     });
 });
 
@@ -137,6 +139,24 @@ describe('persistent atoms', () => {
         ['{{+ (X,) : p(X) }}{{= separator(";") }}', '1;2'],
     ])('%s', async (text, expected) => {
         expect(await expand(text, ['p(1)', 'p(2)'])).toBe(expected);
+    });
+});
+
+describe('queries in the data', () => {
+    const QUERY = '{{= X : p(X) }}';
+    const atoms = ['p(1)', `t("${QUERY}")`, 't2("a {{ b }}} {{{")', `b("${Base64.encode(QUERY)}")`, `j("${Base64.encode(JSON.stringify({ a: { b: QUERY } }))}")`];
+
+    it.each([
+        ['a string', '{{= X : t(X) }}', QUERY],
+        ['braces that are not a query', '{{= X : t2(X) }}', 'a {{ b }}} {{{'],
+        ['in an inner query', '{{= {{f"{{= "${X}, " }}{{= Y : p(Y) }}"}} : t(X) }}', `${QUERY}, 1`],
+        ['compared by an inner query', '{{= {{f"{{= "same" : t("${X}") }}"}} : t(X) }}', 'same'],
+        ['base64', '{{= base64(X) : b(X) }}', QUERY],
+        ['json', '{{= json(X, "$.a") : j(X) }}', `{"b":"${QUERY}"}`],
+        ['json as facts', '{{= json(X, "$.a.b", f) : j(X) }}', `f("${QUERY}").`],
+    ])('are text: %s', async (_name, text, expected) => {
+        expect(await expand(text, atoms, true)).toBe(expected);
+        if (!text.includes('{{f')) expect(await expand(text, atoms)).toBe(expected);
     });
 });
 
