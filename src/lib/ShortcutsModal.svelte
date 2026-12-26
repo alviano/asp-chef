@@ -1,6 +1,6 @@
 <script lang="ts">
     // All the keyboard shortcuts of the app, in one place.
-    import {SHORTCUT} from "$lib/shortcut";
+    import {REDO, SHORTCUT, UNDO} from "$lib/shortcut";
     import {Modal, ModalBody, ModalHeader} from "$lib/ui";
 
     let {open = $bindable(false)}: {open?: boolean} = $props();
@@ -11,6 +11,8 @@
             ['Esc', 'Leave the field in use'],
         ]},
         {title: 'Recipe', note: 'When no field is in use: press Esc first.', keys: [
+            [UNDO, 'Undo a change of the ingredients'],
+            [REDO, 'Do it again'],
             ['F', 'Find an operation in the list'],
             ['I', 'Go to the input'],
             ['V', 'Preview as a page'],

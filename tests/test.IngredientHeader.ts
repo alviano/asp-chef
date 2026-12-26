@@ -1,6 +1,6 @@
 import {expect, test} from '@playwright/test';
 import {compress} from 'dumbo-svelte/compress';
-import {TestRecipe, with_d_test_elements} from "./utils.js";
+import {choose_in_menu, TestRecipe, with_d_test_elements} from "./utils.js";
 
 // the buttons in the header of an ingredient (browser only: they edit the recipe in the page)
 test.describe("Ingredient header", () => {
@@ -60,7 +60,7 @@ test.describe("Ingredient header", () => {
     test("remove with Shift, and undo", async () => {
         const menu = (index: number) => ingredient(index).getByTestId('IngredientHeader-menu');
         const bin = (index: number) => ingredient(index).getByTestId('IngredientHeader-shift-remove');
-        const undo = page.getByTestId('RemovedNotice').getByRole('button', { name: 'Undo' });
+        const undo = page.getByTestId('UndoNotice').getByRole('button', { name: 'Undo' });
 
         await menu(1).hover();
         await expect(bin(1)).toBeHidden();
@@ -78,7 +78,7 @@ test.describe("Ingredient header", () => {
         await page.mouse.down();
         await page.mouse.up();
         await expect_ingredients('Search Models');
-        await expect(page.getByTestId('RemovedNotice')).toContainText('Removed #1. Select Predicates');
+        await expect(page.getByTestId('UndoNotice')).toContainText('Removed #1. Select Predicates');
         await expect(bin(1)).toBeVisible();
         await expect.poll(async () => (await bin(1).boundingBox())?.y).toBe(place.y);   // after the animation
         await page.mouse.down();
@@ -91,18 +91,55 @@ test.describe("Ingredient header", () => {
         await expect_ingredients('Search Models');
         await undo.click();
         await expect_ingredients('Select Predicates', 'Search Models');
-        await expect(page.getByTestId('RemovedNotice')).toHaveCount(0);
+        await expect(page.getByTestId('UndoNotice')).toContainText('Undone: removed #1. Select Predicates');
         await recipe.output(`a. c.`);
     });
 
-    test("undo after removing from the menu, in a recipe that changed", async () => {
-        await click(2, 'remove');
-        await expect_output(`a.`);
+    test("Ctrl+Z undoes the changes of the ingredients one at a time, and Ctrl+Shift+Z does them again", async () => {
+        const notice = page.getByTestId('UndoNotice');
+        await click(2, 'move-up');
+        await expect_ingredients('Search Models', 'Select Predicates');
         await click(1, 'duplicate');
-        await expect_ingredients('Select Predicates', 'Select Predicates');
-        await page.getByTestId('RemovedNotice').getByRole('button', { name: 'Undo' }).click();
-        await expect_ingredients('Select Predicates', 'Select Predicates', 'Search Models');
+        await click(3, 'remove');
+        await expect_ingredients('Search Models', 'Search Models');
+        await page.keyboard.press('ControlOrMeta+z');
+        await expect(notice).toContainText('Undone: removed #3. Select Predicates');
+        await expect_ingredients('Search Models', 'Search Models', 'Select Predicates');
+        await page.keyboard.press('ControlOrMeta+z');
+        await expect_ingredients('Search Models', 'Select Predicates');
+        await page.keyboard.press('ControlOrMeta+z');
+        await expect_ingredients('Select Predicates', 'Search Models');
         await expect_output(`a. c.`);
+        await page.keyboard.press('ControlOrMeta+Shift+z');
+        await expect_ingredients('Search Models', 'Select Predicates');
+        await notice.getByRole('button', { name: 'Undo' }).click();
+        await expect_ingredients('Select Predicates', 'Search Models');
+    });
+
+    test("Ctrl+Z in a field is for its text, elsewhere it does not touch the text", async () => {
+        await click(2, 'skip');
+        await expect_output(`a.`);
+        const rules = ingredient(2).getByRole('textbox').first();
+        await rules.fill('d :- a.');
+        await rules.press('ControlOrMeta+z');
+        await expect(rules).not.toHaveValue('d :- a.');
+        await expect(page.getByTestId('UndoNotice')).toHaveCount(0);
+        await rules.fill('e :- a.');
+        await expect(rules).toHaveValue('e :- a.');
+        await page.waitForTimeout(500);
+        await page.keyboard.press('Escape');
+        await page.keyboard.press('ControlOrMeta+z');
+        await expect(page.getByTestId('UndoNotice')).toContainText('Undone: skipped #2. Search Models');
+        await recipe.output(`a. e.`);
+    });
+
+    test("all ingredients are removed at once, and can be back", async () => {
+        await choose_in_menu(page, 'Remove all ingredients');
+        await expect_ingredients();
+        await expect(page.getByTestId('UndoNotice')).toContainText('Removed all ingredients');
+        await choose_in_menu(page, 'Undo');
+        await expect_ingredients('Select Predicates', 'Search Models');
+        await recipe.output(`a. c.`);
     });
 
     test("typing capital letters does not show all the buttons to remove, holding Shift does", async () => {
@@ -212,7 +249,7 @@ test.describe("Ingredient header", () => {
         await expect(button).toBeFocused();
         await click(1, 'help-entry');
         await expect(help).toContainText('Select Predicates');
-        await page.locator('#recipe_panel_column').click({ position: { x: 3, y: 3 } });
+        await page.locator('#recipe_panel_column').click({ position: { x: 10, y: 3 } });
         await expect(help).toHaveCount(0);
         await button.click();
         const link = help.getByRole('link', { name: 'Full documentation' });

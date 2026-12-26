@@ -34,7 +34,7 @@
                 <br />
                 <Button size="sm" onclick={reset}>Try again</Button>
                 {#if Recipe.is_ingredient(props.id, props.index)}    <!-- not one of a nested recipe -->
-                    <Button size="sm" color="danger" onclick={() => Recipe.remove_operation_with_undo(props.index)}>Remove ingredient</Button>
+                    <Button size="sm" color="danger" onclick={() => Recipe.remove_operation(props.index)}>Remove ingredient</Button>
                 {/if}
             </Alert>
         {/snippet}

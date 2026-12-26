@@ -538,6 +538,36 @@ body [data-sonner-toaster][data-sonner-theme] [data-sonner-toast][data-styled='t
   border-left: 1px solid var(--color-base-300);
 }
 
+/* it takes no room (the children of a row have a padding) */
+.app-columns > .column-grip {
+  position: relative;
+  z-index: 2;
+  flex: none;
+  width: 0;
+  padding: 0;
+  touch-action: none;
+}
+
+/* at the right of the border: at its left there is a scrollbar */
+.column-grip::before, .column-grip::after {
+  content: '';
+  position: absolute;
+  inset: 0 -0.4375rem 0 0;
+  cursor: col-resize;
+}
+
+.column-grip::after {
+  right: -0.1875rem;
+}
+
+.column-grip:focus {
+  outline: none;
+}
+
+.column-grip:is(:hover, :focus-visible)::after, .column-grip-active::after {
+  background-color: var(--color-secondary);
+}
+
 .output-place-below {
   border-top: 1px solid var(--color-base-300);
 }

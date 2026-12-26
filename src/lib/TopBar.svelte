@@ -13,6 +13,8 @@
     import SafelyLoadRecipeModal from "$lib/SafelyLoadRecipeModal.svelte";
     import {NAMES, page_place, PANELS, place_of} from "$lib/places.svelte";
     import ShareModal from "$lib/ShareModal.svelte";
+    import {recipe_history} from "$lib/history.svelte";
+    import {REDO, UNDO} from "$lib/shortcut";
     import ShortcutsModal from "$lib/ShortcutsModal.svelte";
     import {toggle_pause_baking} from "$lib/pause";
     import {Recipe} from "$lib/recipe";
@@ -147,15 +149,6 @@
         snackbar("Baking " + (ui.pause_baking ? "disabled" : "enabled"));
     }
 
-    function remove_all() {
-        Utils.confirm({
-            message: "Remove all ingredients from the recipe?",
-            onconfirm: () => {
-                Recipe.remove_all_operations();
-            }
-        });
-    }
-
     // the name is saved when it is complete (each change of the link is a step in the history of the browser)
     function on_name_change(event: Event) {
         ui.recipe_name = (event.target as HTMLInputElement).value.trim();
@@ -260,7 +253,11 @@
             about_entry,
         ]},
         {entries: [
-            {label: 'Remove all ingredients', icon: 'trash', danger: true, onclick: remove_all},
+            ...(recipe_history.undo.length > 0 && !ui.readonly_ingredients ? [{label: 'Undo', icon: 'arrow-counterclockwise', key: UNDO,
+                onclick: () => Recipe.undo(), help: `Last change: ${recipe_history.undo.at(-1).label}.`}] : []),
+            ...(recipe_history.redo.length > 0 && !ui.readonly_ingredients ? [{label: 'Redo', icon: 'arrow-clockwise', key: REDO,
+                onclick: () => Recipe.undo(true), help: `Undone: ${recipe_history.redo.at(-1).label}.`}] : []),
+            {label: 'Remove all ingredients', icon: 'trash', danger: true, onclick: () => Recipe.remove_all_operations()},
         ]},
     ]);
 
