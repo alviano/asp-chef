@@ -5,6 +5,7 @@ import type {Ingredient} from "$lib/core/recipe_format";
 import {show_part} from "$lib/phone.svelte";
 import {ui} from "$lib/state.svelte";
 import {recipe} from "$lib/stores";
+import type {Place} from "$lib/view";
 import {tick} from "svelte";
 
 export type Panel = 'input' | 'output';
@@ -48,6 +49,11 @@ function drop_at(panel: Panel, position: number) {
 
 export function place_of(panel: Panel) {
     return panel === 'input' ? ui.input_place : ui.output_place;
+}
+
+/** On a page, unless the author chooses: what has a place in the recipe is there, what is at the side usually is for the author. */
+export function page_place(panel: Panel): Place {
+    return place_of(panel) === 'recipe' || after(panel) !== undefined ? 'recipe' : 'hidden';
 }
 
 /** The ingredients still in the recipe can be fewer: a panel after a removed one goes after the previous one. */

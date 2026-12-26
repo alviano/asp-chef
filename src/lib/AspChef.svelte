@@ -20,6 +20,7 @@
     import PausedNotice from "$lib/PausedNotice.svelte";
     import RecipePanel from "$lib/RecipePanel.svelte";
     import Tour from "$lib/Tour.svelte";
+    import RemovedNotice from "$lib/RemovedNotice.svelte";
     import {look_for_updates} from "$lib/registered.svelte";
     import RegisteredUpdates from "$lib/RegisteredUpdates.svelte";
     import UpdatedNotice from "$lib/UpdatedNotice.svelte";
@@ -368,6 +369,7 @@
     {/if}
     {#if settings.privacy_policy}
         <UpdatedNotice reload={reload_app} />
+        <RemovedNotice />
         <RegisteredUpdates />
     {/if}
 {/await}

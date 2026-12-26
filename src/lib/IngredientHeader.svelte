@@ -7,6 +7,7 @@
     import IngredientHelp from "$lib/IngredientHelp.svelte";
     import Popover from "$lib/Popover.svelte";
     import {Recipe} from "$lib/recipe";
+    import {shift} from "$lib/shift.svelte";
 
     interface Props {
         operation: string;
@@ -24,6 +25,9 @@
 
     // the title bar is dragged from everywhere, but its buttons; on touch screens only from the grip (the rest scrolls)
     function over(event: PointerEvent) {
+        // also if the key was pressed in another window; without it nothing is known, as Chromium does not tell the keys
+        // in the events it sends when something changes under a still pointer
+        shift.down ||= event.shiftKey;
         const target = event.target as Element;
         ui.drag_disabled = event.pointerType === 'mouse' ? target.closest('.ingredient-actions, button, a') !== null
             : target.closest('.drag') === null;
@@ -69,19 +73,32 @@
             {label: `Help of ${operation}`, icon: 'question-circle', testid: 'IngredientHeader-help-entry', onclick: () => { help = true; }},
         ]},
         {entries: [
-            {label: 'Remove', icon: 'trash', danger: true, testid: 'IngredientHeader-remove', onclick: () => Recipe.remove_operation(index)},
+            {label: 'Remove', icon: 'trash', danger: true, testid: 'IngredientHeader-remove', note: is_phone() ? undefined : 'Shift+click',
+                onclick: () => Recipe.remove_operation_with_undo(index),
+                help: is_phone() ? undefined : 'Faster: hold Shift, and click on the bin that replaces the button of this menu.'},
         ]},
     ]);
 </script>
 
 {#snippet actions()}
-    <Menu label="More actions for #{index + 1}. {operation}" title="More actions" groups={menu} size="sm" data-testid="IngredientHeader-menu">
-        <Icon name="three-dots" />
-    </Menu>
+    <!-- with Shift, the button to remove covers the one of the menu (still there for the keyboard: Shift+Tab goes back to it) -->
+    <span class="ingredient-end">
+        <span class="ingredient-remove">
+            <Button size="sm" color="danger" tabindex="-1" title="Remove" aria-label="Remove #{index + 1}. {operation}" data-testid="IngredientHeader-shift-remove"
+                    onclick={(event: MouseEvent) => { if (event.shiftKey) { Recipe.remove_operation_with_undo(index); } }}>
+                <Icon name="trash" />
+            </Button>
+        </span>
+        <span class="ingredient-more">
+            <Menu label="More actions for #{index + 1}. {operation}" title="More actions" groups={menu} size="sm" data-testid="IngredientHeader-menu">
+                <Icon name="three-dots" />
+            </Menu>
+        </span>
+    </span>
     <IngredientHelp {operation} anchor={() => header} bind:open={help} />
 {/snippet}
 
-<div class={['ingredient-header', floating && 'ingredient-header-floating']} role="presentation" bind:this={header}
+<div class={['ingredient-header', floating && 'ingredient-header-floating', shift.down && 'with-shift', shift.everywhere && 'with-shift-everywhere']} role="presentation" bind:this={header}
      onpointerover={over} onpointerleave={() => { ui.drag_disabled = true; }}>
     <span aria-hidden="true" class="drag">
         <Icon name="grip-vertical" />
@@ -204,6 +221,31 @@
         display: flex;
         align-items: center;
         margin-left: auto;
+    }
+
+    .ingredient-end {
+        position: relative;
+        isolation: isolate;
+    }
+
+    .ingredient-remove {
+        position: absolute;
+        inset: 0;
+        z-index: 1;     /* the transparent button of the menu would take the clicks */
+        visibility: hidden;
+    }
+
+    /* not where the menu has the focus of the keyboard */
+    .with-shift-everywhere, .with-shift:hover {
+        .ingredient-end:not(:has(.ingredient-more :global(:focus-visible))) {
+            .ingredient-remove {
+                visibility: visible;
+            }
+
+            .ingredient-more {
+                opacity: 0;
+            }
+        }
     }
 
     /* seen when the pointer (or the focus) is in the ingredient; always on touch screens */

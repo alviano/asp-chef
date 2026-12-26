@@ -57,6 +57,84 @@ test.describe("Ingredient header", () => {
         await recipe.output(`a. b. c.`);
     });
 
+    test("remove with Shift, and undo", async () => {
+        const menu = (index: number) => ingredient(index).getByTestId('IngredientHeader-menu');
+        const bin = (index: number) => ingredient(index).getByTestId('IngredientHeader-shift-remove');
+        const undo = page.getByTestId('RemovedNotice').getByRole('button', { name: 'Undo' });
+
+        await menu(1).hover();
+        await expect(bin(1)).toBeHidden();
+        const place = await menu(1).boundingBox();
+        await page.keyboard.down('Shift');
+        await expect(bin(1)).toBeVisible();
+        expect(await bin(1).boundingBox()).toEqual(place);      // nothing moves under the pointer
+        await expect(bin(2)).toBeVisible();                     // also where the pointer is not
+        await page.keyboard.up('Shift');
+        await expect(bin(1)).toBeHidden();
+        await expect(bin(2)).toBeHidden();
+
+        // two in a row, without moving the pointer
+        await page.keyboard.down('Shift');
+        await page.mouse.down();
+        await page.mouse.up();
+        await expect_ingredients('Search Models');
+        await expect(page.getByTestId('RemovedNotice')).toContainText('Removed #1. Select Predicates');
+        await expect(bin(1)).toBeVisible();
+        await expect.poll(async () => (await bin(1).boundingBox())?.y).toBe(place.y);   // after the animation
+        await page.mouse.down();
+        await page.mouse.up();
+        await expect_ingredients();
+        await page.keyboard.up('Shift');
+
+        // back in their places, with their options
+        await undo.click();
+        await expect_ingredients('Search Models');
+        await undo.click();
+        await expect_ingredients('Select Predicates', 'Search Models');
+        await expect(page.getByTestId('RemovedNotice')).toHaveCount(0);
+        await recipe.output(`a. c.`);
+    });
+
+    test("undo after removing from the menu, in a recipe that changed", async () => {
+        await click(2, 'remove');
+        await expect_output(`a.`);
+        await click(1, 'duplicate');
+        await expect_ingredients('Select Predicates', 'Select Predicates');
+        await page.getByTestId('RemovedNotice').getByRole('button', { name: 'Undo' }).click();
+        await expect_ingredients('Select Predicates', 'Select Predicates', 'Search Models');
+        await expect_output(`a. c.`);
+    });
+
+    test("typing capital letters does not show all the buttons to remove, holding Shift does", async () => {
+        const bin = (index: number) => ingredient(index).getByTestId('IngredientHeader-shift-remove');
+        await page.getByTestId('OperationsDetail-search').focus();
+        await ingredient(2).getByText('#2. Search Models').hover();
+        await page.keyboard.down('Shift');
+        await page.keyboard.press('A');
+        await expect(bin(2)).toBeVisible();         // under the pointer
+        await page.waitForTimeout(600);
+        await expect(bin(1)).toBeHidden();
+        await page.keyboard.up('Shift');
+        await expect(bin(2)).toBeHidden();
+
+        await page.keyboard.down('Shift');
+        await expect(bin(1)).toBeVisible();
+        await page.keyboard.up('Shift');
+        await expect(bin(1)).toBeHidden();
+    });
+
+    test("Shift+Tab leaves the menu button, also with the pointer on the title bar", async () => {
+        await ingredient(2).getByText('#2. Search Models').hover();
+        const menu = ingredient(2).getByTestId('IngredientHeader-menu');
+        await page.keyboard.press('Tab');
+        await menu.focus();
+        await page.keyboard.down('Shift');
+        await expect(menu).toBeFocused();
+        await page.keyboard.press('Tab');
+        await page.keyboard.up('Shift');
+        await expect(ingredient(2).getByTestId('IngredientHeader-stop')).toBeFocused();
+    });
+
     test("skip and apply again", async () => {
         await click(1, 'skip');
         await expect_output(`a. b. c.`);
