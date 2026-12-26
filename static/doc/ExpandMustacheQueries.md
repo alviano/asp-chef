@@ -26,7 +26,8 @@ The same array can be reset to the empty array using
 
 The expansion can be reiterated by enabling the **Multi-Stage** option: queries can give other queries, expanded by the next stage (at most 100 stages).
 A query given by another query has the persistent array of the place where it was written; begin the inner text with `{{-}}` to have an empty one.
-Mind that queries in the data are expanded too.
+Only the queries written in the text are expanded: `{{` and `}}` in the data (the atoms of the model, also if decoded by `base64` and `json`) are just text.
+Mind that another ingredient reading the result does not know where its parts come from.
 
 A query cannot be directly inside another query: put the inner one in `{{f"..."}}`, and enable **Multi-Stage** (see the detailed docs).
 

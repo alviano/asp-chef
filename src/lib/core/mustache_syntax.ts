@@ -59,6 +59,19 @@ function rules_of(query: Query): string {
     return is_terms ? `#show ${code}.` : code;
 }
 
+// Only the queries written in the template are run: {{ and }} in the data are hidden from the next stages, by a character
+// that is not used by texts (a noncharacter of Unicode), and shown again at the end.
+const HIDDEN = '\uFDD0';
+
+/** Some data: its {{ and }} are not the ones of a query. */
+export function hide_queries(data: string): string {
+    return data.replace(/\{(?=\{)|\}(?=\})/g, brace => brace + HIDDEN);
+}
+
+export function show_queries(text: string): string {
+    return text.replaceAll(HIDDEN, '');
+}
+
 /** The program that answers a query on the atoms of a model. */
 export function program_of(model: Model, query: Query): string {
     const facts = model.map(atom => atom.predicate || atom.functor ? `${atom.str}.` : `__const__(${atom.str}).`);
