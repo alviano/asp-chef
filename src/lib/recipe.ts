@@ -486,6 +486,7 @@ export class Recipe {
             recipe.set(the_recipe.map(ingredient => ingredient.operation !== operation ? ingredient :
                 {...ingredient, id: uuidv4(), operation: updated, options: {...ingredient.options, code}}));
         }
+        forget_history();   // the ingredients there, also removed ones, have the old name and code
         return updated;
     }
 
