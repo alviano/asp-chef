@@ -226,8 +226,8 @@ export async function expand_short_link(recipe_url: string, env: ShortLinkEnviro
         Accept: "application/vnd.github.raw+json",
     };
     let token = env.github_api_token;
-    const response = await fetch_github({...env, ask_github_token: env.ask_github_token && (async (url) => {
-        token = await env.ask_github_token(url);
+    const response = await fetch_github({...env, ask_github_token: env.ask_github_token && (async (url, limit_reached) => {
+        token = await env.ask_github_token(url, limit_reached);
         return token;
     })}, `${folder}/${path}.url`, {headers});
     if (response.status !== 200) {
