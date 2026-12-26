@@ -19,7 +19,8 @@
     import TopBar from "$lib/TopBar.svelte";
     import RecipePanel from "$lib/RecipePanel.svelte";
     import Tour from "$lib/Tour.svelte";
-    import RemovedNotice from "$lib/RemovedNotice.svelte";
+    import UndoNotice from "$lib/UndoNotice.svelte";
+    import ColumnGrip from "$lib/ColumnGrip.svelte";
     import UpdatedNotice from "$lib/UpdatedNotice.svelte";
     import {replaceState} from "$app/navigation";
     import {page} from "$app/state";
@@ -218,6 +219,9 @@
         }
     });
 
+    // dragging a column leaves some room to the recipe
+    const widest = (max, other) => Math.min(max, 80 - other);
+
     function rerun_recipe() {
         Recipe.invalidate_cached_output(0);
         delayed_process(ui.recipe_input, ui.encode_input, ui.decode_output, ui.pause_baking);
@@ -326,12 +330,18 @@
             <Col class="p-0 app-column operations-column" style="min-width: {settings.operations_panel_width}%; max-width: {settings.operations_panel_width}%; overflow: hidden;">
                 <Operations />
             </Col>
+            <ColumnGrip name="Operations" side="left" bind:width={settings.operations_panel_width} usual={consts.OPERATIONS_PANEL_DEFAULT_VALUE}
+                        min={consts.OPERATIONS_PANEL_MIN_VALUE} max={widest(consts.OPERATIONS_PANEL_MAX_VALUE, show_io_panel ? settings.io_panel_width : 0)} />
         {/if}
         <Col id="recipe_panel_column" class={['p-0 app-column', !ui.show_ingredient_headers && 'recipe-page']} style="overflow-x: hidden; overflow-y: scroll;">
             <RecipePanel input={ui.input_place === 'recipe' ? input_panel : undefined} output={ui.output_place === 'recipe' ? output_panel : undefined} />
         </Col>
         {#if show_io_panel}
             {const both = $derived(ui.input_place === ui.output_place)}
+            {#if !page_view && !on_phone}
+                <ColumnGrip name="Input and output" side="right" bind:width={settings.io_panel_width} usual={consts.IO_PANEL_DEFAULT_VALUE}
+                            min={consts.IO_PANEL_MIN_VALUE} max={widest(consts.IO_PANEL_MAX_VALUE, show_operations ? settings.operations_panel_width : 0)} />
+            {/if}
             <Col class="p-0 app-column io-column" style="min-width: {settings.io_panel_width}%; max-width: {settings.io_panel_width}%; overflow: hidden;">
                 {#if ui.input_place === 'side'}
                     <div class="input-place" style="height: {both ? settings.input_height : 100}%; overflow-x: hidden; overflow-y: scroll;">
@@ -364,6 +374,6 @@
     {/if}
     {#if settings.privacy_policy}
         <UpdatedNotice reload={reload_app} />
-        <RemovedNotice />
+        <UndoNotice />
     {/if}
 {/await}

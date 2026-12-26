@@ -16,7 +16,7 @@ import {decode_recipe_json, encode_recipe_json, expand_short_link, type Ingredie
 import {LLMs} from "$lib/operations/@LLMs/llms";
 import {type DefaultExtraOptions, get_defaults, Option, type OperationContext, type OperationLogic} from "$lib/core/operation";
 import {remember_operation} from "$lib/recent_operations";
-import {forget_removed, remember_removed, take_removed} from "$lib/removed.svelte";
+import {forget_history, go_back} from "$lib/history.svelte";
 import {RESTORE, restore_problem, store_above} from "$lib/stored";
 import {RecipeError, run_ingredients, run_recipe, stopped_output} from "$lib/core/pipeline";
 
@@ -596,8 +596,8 @@ export class Recipe {
         // nothing changes if the link is broken (the lines above throw)
         this.last_serialization = serialized_data;
         const ingredients = this.with_unique_ids(json.recipe);
-        forget_removed();   // they were of another recipe
         recipe.set(ingredients);
+        forget_history();   // it was of another recipe
         const {input_after, output_after} = json as {[key: string]: unknown};
         const id_after = (value: unknown) => ingredients[(decode_after(value, ingredients.length) ?? 0) - 1]?.id;
         return {
@@ -1040,18 +1040,9 @@ export class Recipe {
         recipe.set(this.recipe.filter((value, the_index) => index !== the_index));
     }
 
-    /** As asked by the user in the page, who can undo it for some seconds. */
-    static remove_operation_with_undo(index: number) {
-        remember_removed(this.recipe, index);
-        this.remove_operation(index);
-    }
-
-    static undo_remove_operation() {
-        const removed = take_removed(this.recipe);
-        if (removed) {
-            this.invalidate_cached_output(removed.index);
-            recipe.set(this.recipe.toSpliced(removed.index, 0, removed.ingredient));
-        }
+    /** Undoes the last change of the ingredients, or does it again: see history.svelte.ts. */
+    static undo(again = false) {
+        go_back(index => this.invalidate_cached_output(index), again);
     }
 
     static remove_operations(index: number, how_many = 0) {

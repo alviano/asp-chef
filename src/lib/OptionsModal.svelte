@@ -32,7 +32,7 @@
     <ModalHeader {toggle}>Options</ModalHeader>
     <ModalBody>
         <FormGroup>
-            <Label>Operations panel ({settings.operations_panel_width}%)</Label>
+            <Label>Operations panel ({Math.round(settings.operations_panel_width)}%)</Label>
             <Input
                     type="range"
                     name="operations"
@@ -43,7 +43,7 @@
             />
         </FormGroup>
         <FormGroup>
-            <Label>I/O panel ({settings.io_panel_width}%)</Label>
+            <Label>I/O panel ({Math.round(settings.io_panel_width)}%)</Label>
             <Input
                     type="range"
                     name="io"

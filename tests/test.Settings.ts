@@ -57,6 +57,31 @@ test.describe("Settings", () => {
         }
     });
 
+    test("the columns at the sides can be dragged, and have their usual width with a double click", async ({ page }) => {
+        const width = async (name: string) => (await page.locator(`.${name}-column`).boundingBox()).width / page.viewportSize().width * 100;
+        for (const [side, name, usual, move, wider] of [['left', 'operations', 15, 100, 1], ['right', 'io', 30, -100, 1]] as const) {
+            const grip = page.getByTestId(`ColumnGrip-${side}`);
+            const expected = usual + 100 / page.viewportSize().width * 100;
+            await expect.poll(() => width(name)).toBeCloseTo(usual, 0);
+            const box = await page.locator(`.${name}-column`).boundingBox();
+            const x = (side === 'left' ? box.x + box.width : box.x) + 3, y = box.y + 200;
+            await page.mouse.move(x, y);
+            await page.mouse.down();
+            await page.mouse.move(x + move / 2, y);
+            await page.mouse.move(x + move, y);
+            await page.mouse.up();
+            await expect.poll(() => width(name)).toBeCloseTo(expected, 0);
+            await page.reload();        // it is saved
+            await expect(grip).toBeAttached({ timeout: 15000 });
+            await expect.poll(() => width(name)).toBeCloseTo(expected, 0);
+            await grip.focus();
+            await grip.press(side === 'left' ? 'ArrowRight' : 'ArrowLeft');
+            await expect.poll(() => width(name)).toBeCloseTo(expected + wider, 0);
+            await grip.dispatchEvent('dblclick');
+            await expect.poll(() => width(name)).toBeCloseTo(usual, 0);
+        }
+    });
+
     test("the baking delay is a slider, and its value is saved", async ({ page }) => {
         await choose_in_menu(page, 'Options');
         const delay = page.locator('input[name="delay"]');

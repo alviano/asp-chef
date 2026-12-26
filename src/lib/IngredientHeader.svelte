@@ -74,7 +74,7 @@
         ]},
         {entries: [
             {label: 'Remove', icon: 'trash', danger: true, testid: 'IngredientHeader-remove', note: is_phone() ? undefined : 'Shift+click',
-                onclick: () => Recipe.remove_operation_with_undo(index),
+                onclick: () => Recipe.remove_operation(index),
                 help: is_phone() ? undefined : 'Faster: hold Shift, and click on the bin that replaces the button of this menu.'},
         ]},
     ]);
@@ -85,7 +85,7 @@
     <span class="ingredient-end">
         <span class="ingredient-remove">
             <Button size="sm" color="danger" tabindex="-1" title="Remove" aria-label="Remove #{index + 1}. {operation}" data-testid="IngredientHeader-shift-remove"
-                    onclick={(event: MouseEvent) => { if (event.shiftKey) { Recipe.remove_operation_with_undo(index); } }}>
+                    onclick={(event: MouseEvent) => { if (event.shiftKey) { Recipe.remove_operation(index); } }}>
                 <Icon name="trash" />
             </Button>
         </span>
