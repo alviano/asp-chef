@@ -12,7 +12,7 @@
     import PlaceLine from "$lib/PlaceLine.svelte";
     import {read_shift, release_shift} from "$lib/shift.svelte";
     import {after, drag, PANELS} from "$lib/places.svelte";
-    import {selection} from "$lib/selection.svelte";
+    import {left_id, selection} from "$lib/selection.svelte";
     import {INTERCEPTOR} from "$lib/insertion";
     import Nop from "$lib/operations/Nop.svelte";
     import LazyOperation from "$lib/LazyOperation.svelte";
@@ -74,13 +74,17 @@
             (next?.operation !== INTERCEPTOR && !(item.options.hide_header && next?.options.hide_header)));
     }
 
-    // the keys useful now: below the ingredient selected or in use, if there is a space, or at the end (-1)
+    // the keys useful now: below the ingredient selected, in use, just added or used last (there, in the line of the interceptor, or below
+    // the ingredients without title bar that are with it), or at the end (-1)
     const with_hints = $derived(small_bars && ui.show_help && settled && !is_phone() && !ui.tour && settings.privacy_policy &&
         (items.length > 0 || (settings.tour && settings.news) || ui.recipe_input !== ''));
     const hints_at = $derived.by(() => {
-        const id = selection.focus === undefined ? selection.id : selection.focus_id;
-        const index = id === undefined ? -1 : items.findIndex(item => item.id === id);
-        return index !== -1 && has_gap(index) ? index : -1;
+        const id = (selection.focus === undefined ? selection.id : selection.focus_id) ?? selection.added ?? left_id();
+        let index = id === undefined ? -1 : items.findIndex(item => item.id === id);
+        while (index !== -1 && index < items.length && items[index].operation !== INTERCEPTOR && !has_gap(index)) {
+            index++;
+        }
+        return index < items.length ? index : -1;
     });
 
     const flipDurationMs = 300;
@@ -135,7 +139,8 @@
         <section id="recipe_ingredients" style="padding-bottom: {output && ui.output_after === undefined ? 0 : '20em'};" {@attach fromAction(dndzone, () => ({items, dragDisabled, flipDurationMs, useCursorForDetection: true}))} onconsider={handleDndConsider} onfinalize={handleDndFinalize}>
             {#each items as item, index (item.id)}
                 <div animate:flip="{{duration: flipDurationMs}}"
-                     class={['ingredient-item', ui.show_ingredient_headers && !item.options.hide_header && 'ingredient-place', selection.id === item.id && 'ingredient-selected']}>
+                     class={['ingredient-item', ui.show_ingredient_headers && !item.options.hide_header && 'ingredient-place', selection.id === item.id && 'ingredient-selected', selection.added === item.id && 'ingredient-added',
+                         with_hints && left_id() === item.id && 'ingredient-left']}>
                     {#if small_bars && item.options.hide_header && item.operation !== INTERCEPTOR}
                         {#if hidden[index]}
                             {const group = $derived(hidden_group(index))}
@@ -156,7 +161,7 @@
                     {/if}
                     <div class="ingredient-content" bind:offsetHeight={heights[item.id]}>
                     {#if item.operation === INTERCEPTOR}
-                        {#if small_bars}<InterceptorLine {index} />{/if}
+                        {#if small_bars}<InterceptorLine {index} hints={with_hints && hints_at === index} />{/if}
                     {:else if Recipe.is_remote_javascript_operation(item.operation)}
                         <Javascript remote_name={item.operation} id={item.id} bind:options={() => reactive_options(item.options), (options) => Recipe.edit_operation(item.id, index, options)} {index} add_to_recipe={undefined} keybinding={undefined} />
                     {:else if Recipe.is_remote_recipe_operation(item.operation)}

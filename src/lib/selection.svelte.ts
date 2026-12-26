@@ -2,12 +2,16 @@
 //
 // It has not the focus of the browser: the shortcuts of the page work only if nothing has it.
 import type {Ingredient} from "$lib/core/recipe_format";
+import {INTERCEPTOR} from "$lib/insertion";
+import {is_phone} from "$lib/phone.svelte";
 import {recipe} from "$lib/stores";
+import {tick} from "svelte";
 import {get} from "svelte/store";
 
 export const selection = $state({
     id: undefined as string | undefined,
     last: undefined as string | undefined,      // the ingredient used last, selected or not
+    added: undefined as string | undefined,     // just added, while who added it is still in another field: G selects it
     focus: undefined as 'ingredient' | 'elsewhere' | undefined,     // what has the focus of the browser: these keys do not work
     focus_id: undefined as string | undefined,      // the ingredient that has it
     jump: '',       // what is typed to go to an ingredient: its number, or how many above (-) and below (+)
@@ -20,6 +24,9 @@ const index_of = (id: string | undefined) => id === undefined ? -1 : ingredients
 
 /** Its index, or -1. */
 export const selected_index = () => index_of(selection.id);
+
+/** The ingredient used last, that G selects again, if nothing is selected or in use. */
+export const left_id = () => selection.focus === undefined && selection.id === undefined && selection.added === undefined ? selection.last : undefined;
 
 /** What is typed after `text`, if `key` can be a part of it. */
 export function type_jump(text: string, key: string): string | undefined {
@@ -74,16 +81,43 @@ export function select(index: number, block: ScrollLogicalPosition = 'nearest') 
         return;
     }
     selection.id = selection.last = ingredient.id;
+    selection.added = undefined;
+    scroll_to(index, block, () => selection.id === ingredient.id);
+}
+
+function scroll_to(index: number, block: ScrollLogicalPosition, still_wanted: () => boolean) {
     const element = elements()[index];
     // of a long one, the start
     const scroll = () => element?.scrollIntoView({behavior: 'smooth', block: element.offsetHeight > column().height ? 'start' : block});
     scroll();
     setTimeout(() => {      // what is new was still taking its place
         const {top, bottom} = column(), y = element?.getBoundingClientRect().top;
-        if (selection.id === ingredient.id && element?.isConnected && (y < top || y > bottom - 40)) {
+        if (still_wanted() && element?.isConnected && (y < top || y > bottom - 40)) {
             scroll();
         }
     }, SETTLED);
+}
+
+/**
+ * After the user added an ingredient: the recipe goes to it. It is selected too, so that Enter edits it, unless the user is
+ * in a field (e.g., that of the list of operations, to add others) or on a button reached with the keyboard.
+ */
+export async function show_added(id: string) {
+    await tick();
+    const index = index_of(id), active = document.activeElement as HTMLElement | null;
+    if (index === -1) {
+        return;
+    }
+    if (is_phone() || ingredients()[index].operation === INTERCEPTOR) {     // no keys there, or nothing to edit
+        scroll_to(index, 'nearest', () => true);
+    } else if (active === null || active === document.body || !active.matches(':focus-visible')) {
+        active?.blur();
+        select(index);
+    } else {
+        selection.id = undefined;
+        selection.last = selection.added = id;
+        scroll_to(index, 'nearest', () => selection.added === id);
+    }
 }
 
 /** The next one, or the previous one: not those that show nothing. */

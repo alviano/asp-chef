@@ -42,8 +42,7 @@ export const ui = $state({
     outputs: [] as ({models: number} | undefined)[],
     // the search of operations and commands is open; `index`: where the operation goes (default: where new ingredients go);
     // `above`: above the ingredient before that place; `commands`: also them;
-    // `in_use`: from the ingredient that has the focus
-    palette: undefined as {index?: number, above?: boolean, commands?: boolean, in_use?: boolean} | undefined,
+    palette: undefined as {index?: number, above?: boolean, commands?: boolean} | undefined,
     open_options: {} as Record<string, boolean>,    // ingredients (ids) whose list of options is open
     hovered_operation: undefined as string | undefined,     // in the list of operations
 });

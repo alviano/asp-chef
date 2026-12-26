@@ -1,5 +1,5 @@
 <script lang="ts">
-    // Ctrl K: finds an operation to add after the ingredient in use, or a command. Ctrl K again: above that ingredient.
+    // Ctrl K: finds an operation to add after the ingredient in use, or a command. Ctrl J, or Ctrl K again: above that ingredient.
     // Also opened by the + between two ingredients.
     import AddOperation from "$lib/AddOperation.svelte";
     import {describe_place, insertion_index, other_side} from "$lib/insertion";
@@ -7,8 +7,8 @@
     import {find_operations} from "$lib/related_operations";
     import {Recipe} from "$lib/recipe";
     import {ui} from "$lib/state.svelte";
-    import {SHORTCUT, is_shortcut} from "$lib/shortcut";
-    import {select as select_ingredient, selected_index} from "$lib/selection.svelte";
+    import {SHORTCUT, SHORTCUT_ABOVE, is_shortcut} from "$lib/shortcut";
+    import {selected_index, show_added} from "$lib/selection.svelte";
     import {show_part} from "$lib/phone.svelte";
     import {recipe} from "$lib/stores";
     import {Icon, Modal} from "$lib/ui";
@@ -24,6 +24,7 @@
 
     const usual_place = $derived(insertion_index($recipe, ui.palette?.index));
     const place = $derived(ui.palette?.above ? other_side(usual_place) : usual_place);
+    const is_above = $derived(!!ui.palette?.above === (usual_place > 0));      // of the ingredient in use
     const place_text = $derived(ui.palette?.above && usual_place > 0 ? `above #${usual_place}. ${$recipe[usual_place - 1].operation}`
         : describe_place($recipe, place));
     const found_commands = $derived(ui.palette?.commands
@@ -37,7 +38,7 @@
         const items = [...document.getElementById('recipe_ingredients')?.children ?? []];
         const in_use = items.findIndex(item => item.contains(document.activeElement));
         const index = ui.readonly_ingredients ? -1 : in_use !== -1 ? in_use : selected_index();
-        ui.palette = {commands: true, ...index !== -1 && {index: index + 1, in_use: true}};
+        ui.palette = {commands: true, ...index !== -1 && {index: index + 1}};
     }
 
     function change_side() {
@@ -63,7 +64,6 @@
         // from the + after an ingredient: above the line where the recipe stops, if any
         const previous = ui.palette?.index === undefined || ui.palette.above ? undefined : $recipe[index - 1]?.id;
         const length = $recipe.length;
-        const use_it = ui.palette?.in_use;
         close();
         if (operation !== undefined) {
             to_add = {operation, index};
@@ -74,10 +74,8 @@
             if (previous !== undefined && $recipe.length > length) {
                 Recipe.move_stop(previous, $recipe[index].id);
             }
-            document.getElementById('recipe_ingredients')?.children[index]?.scrollIntoView({behavior: 'smooth', block: 'nearest'});
-            if (use_it) {   // Ctrl K goes on from the new one, and Enter edits it
-                (document.activeElement as HTMLElement | null)?.blur();
-                select_ingredient(index);
+            if ($recipe.length > length) {      // Ctrl K goes on from the new one, and Enter edits it
+                await show_added($recipe[index].id);
             }
         } else if (command?.href) {
             window.open(command.href, '_blank');
@@ -109,15 +107,21 @@
 
     // also from the editors, that have the focus (capture: before their own shortcuts)
     function on_window_keydown(event: KeyboardEvent) {
-        if (!is_shortcut(event)) {
+        const above = is_shortcut(event, 'j');
+        if (!above && !is_shortcut(event)) {
             return;
         }
         event.preventDefault();
         event.stopPropagation();
         if (ui.palette) {
-            change_side();
+            if (!above || !is_above) {
+                change_side();
+            }
         } else if (!document.querySelector('dialog[open]')) {
             open();
+            if (above && !is_above) {
+                change_side();
+            }
         }
     }
 
@@ -174,7 +178,7 @@
             <span id="palette-place" data-testid="Palette-place" aria-live="polite">The new ingredient goes {place_text}</span>
             {#if $recipe.length > 0}
                 <button type="button" class="palette-side" onclick={change_side} data-testid="Palette-side">
-                    {!!ui.palette?.above === (usual_place > 0) ? 'Put it after' : 'Put it above'} <span class="palette-key">{SHORTCUT}</span>
+                    {is_above ? 'Put it after' : 'Put it above'} <span class="palette-key">{is_above ? SHORTCUT : SHORTCUT_ABOVE}</span>
                 </button>
             {/if}
         </div>

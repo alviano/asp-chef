@@ -2,12 +2,13 @@
     // The Interceptor of the recipe: a line where new ingredients go. InterceptorWire joins it to the operations.
     import ModelCount from "$lib/ModelCount.svelte";
     import ModelsPeek from "$lib/ModelsPeek.svelte";
+    import ShortcutHints from "$lib/ShortcutHints.svelte";
     import {Recipe} from "$lib/recipe";
     import {ui} from "$lib/state.svelte";
     import {recipe} from "$lib/stores";
     import {Icon} from "$lib/ui";
 
-    let {index}: {index: number} = $props();
+    let {index, hints = false}: {index: number, hints?: boolean} = $props();     // with the keys useful for the ingredient above
     let open = $state(false);
 
     function remove() {
@@ -19,13 +20,13 @@
 </script>
 
 <div class="interceptor-line" data-testid="Interceptor">
-    <span class="dashes"></span>
+    {#if hints}<ShortcutHints place="left" />{:else}<span class="dashes"></span>{/if}
     <span class="interceptor-text">
         <span class="interceptor-number">#{index + 1}.</span>
         {ui.hovered_operation ? `${ui.hovered_operation} goes here` : 'New ingredients go here'}
     </span>
     <ModelCount {index} bind:open />
-    <span class="dashes"></span>
+    {#if hints}<ShortcutHints place="right" />{:else}<span class="dashes"></span>{/if}
     <span aria-hidden="true" class="drag" title="Drag to move"
           onmouseenter={() => { ui.drag_disabled = false; }} onmouseleave={() => { ui.drag_disabled = true; }}><Icon name="grip-vertical" /></span>
     <button type="button" title="New ingredients go to the end of the recipe" aria-label="Remove the line: new ingredients go to the end"
@@ -51,6 +52,10 @@
 
     .interceptor-number {
         font-weight: 400;
+    }
+
+    .interceptor-line > :global(.beside) {
+        flex: 1;
     }
 
     .dashes {

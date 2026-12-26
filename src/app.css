@@ -392,7 +392,7 @@ body [data-sonner-toaster][data-sonner-theme] [data-sonner-toast][data-styled='t
   cursor: move !important;
 }
 
-/* the ingredient in use: Ctrl K adds after it */
+/* the ingredient in use: Ctrl K adds after it, Ctrl J above */
 .recipe-editable .ingredient-item:focus-within .ingredient-with-header:not(.ingredient-error) {
   border-color: color-mix(in oklab, var(--color-primary) 50%, var(--color-base-300));
 }
@@ -434,6 +434,26 @@ kbd.key {
 
 .ingredient-selected:not(:has(.ingredient-with-header)) {
   outline-offset: -2px;
+}
+
+/* not selected anymore: G selects it again */
+.ingredient-left .ingredient-with-header:not(.ingredient-error),
+.ingredient-left:not(:has(.ingredient-with-header)) {
+  outline: 2px dashed color-mix(in oklab, var(--color-primary) 45%, transparent);
+}
+
+.ingredient-left:not(:has(.ingredient-with-header)) {
+  outline-offset: -2px;
+}
+
+/* it appears, and fades: who added it is still elsewhere (see show_added) */
+.ingredient-added .ingredient-with-header {
+  animation: ingredient-added 2s ease-out;
+}
+
+@keyframes ingredient-added {
+  0%, 40% { box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-primary) 60%, transparent); }
+  100% { box-shadow: 0 0 0 3px transparent; }
 }
 
 /* where a dragged panel goes */
