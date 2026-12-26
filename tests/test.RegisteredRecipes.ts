@@ -128,7 +128,11 @@ test.describe('Updates of registered recipes', () => {
         github.file = DOMAIN + link('newer');
         const before = page.url();
         await page.getByTestId('OperationsDetail-search').fill('&r/user/Mine');
-        await page.getByTestId('OperationsPanel-list').getByRole('button', {name: NAME}).first().click();
+        // on the hint of its key, that disappears when the button is pressed
+        const hint = page.getByTestId('OperationsPanel-list').getByRole('button', {name: NAME}).first().locator('code');
+        await expect(hint).toHaveText('[⏎]');
+        const box = await hint.boundingBox();
+        await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, {delay: 50});
         await expect(page).not.toHaveURL(before);       // added
         await page.waitForTimeout(1500);
         await expect(output(page)).not.toContainText('newer.');
