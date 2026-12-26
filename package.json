@@ -104,6 +104,7 @@
         "treespider": "^1.0.2",
         "uuid": "^14.0.0",
         "vega": "^6.4.3",
+        "vega-interpreter": "^2.3.5",
         "vis-graph3d": "^7.0.2",
         "vis-network": "^10.3.7",
         "vis-timeline": "^8.4.0",
