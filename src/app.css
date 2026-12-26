@@ -538,11 +538,13 @@ body [data-sonner-toaster][data-sonner-theme] [data-sonner-toast][data-styled='t
   border-left: 1px solid var(--color-base-300);
 }
 
-.column-grip {
+/* it takes no room (the children of a row have a padding) */
+.app-columns > .column-grip {
   position: relative;
   z-index: 2;
   flex: none;
   width: 0;
+  padding: 0;
   touch-action: none;
 }
 

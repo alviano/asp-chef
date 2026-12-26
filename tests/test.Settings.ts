@@ -64,6 +64,7 @@ test.describe("Settings", () => {
             const expected = usual + 100 / page.viewportSize().width * 100;
             await expect.poll(() => width(name)).toBeCloseTo(usual, 0);
             const box = await page.locator(`.${name}-column`).boundingBox();
+            expect((await grip.boundingBox()).width).toBe(0);       // no gap between the columns
             const x = (side === 'left' ? box.x + box.width : box.x) + 3, y = box.y + 200;
             await page.mouse.move(x, y);
             await page.mouse.down();
