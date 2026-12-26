@@ -406,8 +406,8 @@ export class Utils {
         }
         if (!this.github_permissions.has(repository)) {
             this.github_permissions.set(repository, this.ask((limit_reached
-                ? `Too many requests to GitHub from your network: for up to one hour, it may refuse to read ${repository} without your token. `
-                : `GitHub refuses to read ${repository} without your token: it may be private. `) +
+                ? `Too many requests to GitHub from your network: for up to one hour, it may refuse to give a file of ${repository} without your token. `
+                : `GitHub refuses to give a file of ${repository} without your token: it may be private. `) +
                 'Use your token to read this repository? The recipe can send its files elsewhere: ' +
                 'accept only if you trust the recipe.'));
         }
