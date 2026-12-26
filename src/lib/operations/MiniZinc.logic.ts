@@ -1,4 +1,5 @@
 import {ClingoFailure} from "$lib/core/clingo_errors";
+import {computed2term} from "$lib/core/decimals";
 import {Option, type OperationContext, type Options} from "$lib/core/operation";
 // the Model of minizinc is a MiniZinc model: models of atoms are AtomModel here
 import {decode_content, type Model as AtomModel, parse_atom, error_of} from "$lib/core/atoms";
@@ -27,14 +28,31 @@ function minizinc_failure(error, program: string) {
         new ClingoFailure(`<string>:${line}:${column}-${lastLine > line ? `${lastLine}:` : ''}${lastColumn + 1}: error: ${message}`, program, 'the MiniZinc model');
 }
 
-function process_output_value(value) {
-    if (typeof value === "number" && !Number.isInteger(value)) {
-        return `float("${value}")`;
+// Whether the program may have floats (float, 1.5, 1e3): only then the types of the variables are asked for
+const FLOATS = /\bfloat\b|\d\.\d|\d[eE][-+]?\d/;
+
+/** The names of the float variables: their values are decimals also if they are integers (3.0 is 3 in the solution). */
+async function float_variables(minizinc_model, program: string, timeout: number): Promise<Set<string>> {
+    if (!FLOATS.test(program)) {
+        return new Set();
     }
-    return value;
+    let timer;
+    try {
+        const {output} = await Promise.race([
+            minizinc_model.interface({options: {solver: 'gecode'}}),
+            new Promise<never>((_resolve, reject) => { timer = setTimeout(reject, timeout * 1000); }),
+        ]);
+        return new Set(Object.keys(output).filter(name => output[name].type === "float"));
+    } catch {
+        return new Set();   // the error is reported by solve()
+    } finally {
+        clearTimeout(timer);
+    }
 }
 
-function process_output(output_predicate, variable, value) {
+function process_output(output_predicate, variable, value, is_float) {
+    const process_output_value = value => typeof value === "number" ? computed2term(value, is_float) :
+        Array.isArray(value) ? value.map(process_output_value) : value;     // an interval of a set
     if (Array.isArray(value)) {
         if (value.length > 0 && Array.isArray(value[0])) {
             return [parse_atom(`${output_predicate}("${variable}", array2d)`)].concat(value.flatMap(
@@ -67,8 +85,9 @@ const INPUT_FORMAT = 'declare each variable with __input__("name", value), __inp
     '__input__("name", index, 10); __input__("name", row, column, 10); __input__("name", element) or ' +
     '__input__("name", from, to)';
 
+// decimals are numbers; float("1.5") is of version 1, real("1.5") is given by @expr
 function process_input_value(term) {
-    return term.functor === "float" ? Number.parseFloat(term.terms[0].string) : term.number;
+    return ["float", "real"].includes(term.functor) ? Number.parseFloat(term.terms[0].string) : term.number;
 }
 
 // In the browser, MiniZinc comes from a CDN (in Node, from its package, of the same version: src/lib/node/minizinc.ts): loaded when the operation first runs, not when the app starts. Its workers are started
@@ -164,6 +183,7 @@ export async function apply(input: AtomModel[], options: Options<typeof default_
             }
 
             const timeout = context.config.clingo_timeout;
+            const floats = await float_variables(minizinc_model, program, timeout);
             const solve = minizinc_model.solve({
                 options: {
                     solver: 'gecode',
@@ -178,7 +198,7 @@ export async function apply(input: AtomModel[], options: Options<typeof default_
             solve.on('solution', solution => {
                 res.push(ignored_atoms.concat(
                     Object.entries(solution.output.json)
-                        .flatMap(([key, value]) => process_output(options.output_predicate, key, value))
+                        .flatMap(([key, value]) => process_output(options.output_predicate, key, value, floats.has(key)))
                 ));
             });
             // the solver runs in a worker of MiniZinc, terminated after the timeout (as for clingo)

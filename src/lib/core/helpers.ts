@@ -61,6 +61,27 @@ export function lua_lib() {
     return [lua_lib_string(), lua_lib_expression()].join('\n\n');
 }
 
+// used by both the libraries, that can be used alone
+const LUA_FORMAT = `
+-- numbers for %s and for concatenations are written as clingo does, with all their digits: Lua would write 14 of them
+local function __text(arg)
+  return arg.type == clingo.SymbolType.Number and tostring(arg) or (__unpack(arg))
+end
+
+local function __format(format, ...)
+  local args, i = {...}, 0
+  for conversion in string.gmatch(format, "%%[-+ #0-9.]*([%a%%])") do
+    if conversion ~= "%" then
+      i = i + 1
+      if args[i] ~= nil then
+        args[i] = conversion == "s" and __text(args[i]) or (__unpack(args[i]))
+      end
+    end
+  end
+  return string.format(format, table.unpack(args))
+end
+`.trim();
+
 export function lua_lib_string(prefix = 'string_') {
         return `
 #script (lua)
@@ -81,15 +102,16 @@ local function __unpack(...)
   return table.unpack(args)
 end
 
+${LUA_FORMAT}
 
 function ${prefix}join(sep, ...)
-  local args = {__unpack(...)}
+  local args = {...}
   local res = ""
   for i = 1, select("#", ...) do
     if i == 1 then
-      res = res .. args[i]
+      res = res .. __text(args[i])
     else
-      res = res .. sep.string .. args[i]
+      res = res .. sep.string .. __text(args[i])
     end
   end
   return res
@@ -112,7 +134,7 @@ function ${prefix}find(s, p, i)
 end
 
 function ${prefix}format(fs, ...)
-  return string.format(fs.string, __unpack(...))
+  return __format(fs.string, ...)
 end
 
 function ${prefix}gmatch(s, p)
@@ -187,6 +209,8 @@ local function __unpack(...)
   end
   return table.unpack(args)
 end
+
+${LUA_FORMAT}
 
 -- the kinds of numbers among the arguments: decimals (1.5), and those of version 1 (real("1.5"))
 local function __kinds(...)
@@ -290,7 +314,7 @@ function ${prefix}f(format, ...)
 end
 
 function ${prefix}f_string(format, ...)
-  return string.format(format.string, __unpack(...))
+  return __format(format.string, ...)
 end
 
 #end.
