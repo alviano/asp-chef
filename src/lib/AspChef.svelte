@@ -19,6 +19,8 @@
     import TopBar from "$lib/TopBar.svelte";
     import RecipePanel from "$lib/RecipePanel.svelte";
     import Tour from "$lib/Tour.svelte";
+    import {look_for_updates} from "$lib/registered.svelte";
+    import RegisteredUpdates from "$lib/RegisteredUpdates.svelte";
     import UpdatedNotice from "$lib/UpdatedNotice.svelte";
     import {replaceState} from "$app/navigation";
     import {page} from "$app/state";
@@ -285,6 +287,7 @@
         }
         // Markdown is not needed to start: load it now, before the user hovers on help or adds a Markdown ingredient
         setTimeout(() => load_markdown(), 0);
+        void look_for_updates();
         recipe_unsubscribe = recipe.subscribe(async (the_recipe) => {
             follow_recipe(the_recipe);
             void update_url(ui.recipe_input, ui.encode_input, ui.decode_output);
@@ -363,5 +366,6 @@
     {/if}
     {#if settings.privacy_policy}
         <UpdatedNotice reload={reload_app} />
+        <RegisteredUpdates />
     {/if}
 {/await}
