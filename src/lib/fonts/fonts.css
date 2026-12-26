@@ -1,0 +1,14 @@
+/* Written by scripts/subset-fonts.mjs. After the whole fonts, that are for the characters that are not here. */
+@font-face {
+    font-family: bootstrap-icons;
+    font-display: block;
+    src: url('./icons.woff2') format('woff2');
+    unicode-range: U+f109, U+f116, U+f117, U+f127, U+f128, U+f12f, U+f130, U+f138, U+f147, U+f148, U+f149, U+f14a, U+f152, U+f155, U+f194, U+f19d, U+f1bc, U+f1be, U+f1c1, U+f1c3, U+f1c6, U+f225, U+f23f, U+f27f, U+f280, U+f282, U+f285, U+f28a, U+f28e, U+f292, U+f2c0, U+f2cc, U+f2ce, U+f2cf, U+f2d4, U+f302, U+f30a, U+f32e, U+f33b, U+f340, U+f341, U+f3c0, U+f3ca, U+f3e5, U+f3fe, U+f41f, U+f42a, U+f431, U+f434, U+f438, U+f44f, U+f451, U+f471, U+f475, U+f478, U+f479, U+f499, U+f4ad, U+f4b1, U+f4c1, U+f4c3, U+f4eb, U+f4f4, U+f4f5, U+f505, U+f51a, U+f520, U+f52a, U+f52c, U+f549, U+f558, U+f55e, U+f564, U+f56b, U+f584, U+f589, U+f593, U+f5aa, U+f5c4, U+f5cc, U+f5d4, U+f5de, U+f5e2, U+f5f7, U+f5fe, U+f62a, U+f633, U+f64d, U+f64e, U+f659, U+f660, U+f6b1, U+f759, U+f7f6;
+}
+
+@font-face {
+    font-family: 'Rock Salt';
+    font-display: swap;
+    src: url('./logo.woff2') format('woff2');
+    unicode-range: U+20, U+41, U+43, U+50, U+53, U+65, U+66, U+68;
+}

@@ -6,6 +6,7 @@
   import '@fontsource/roboto/700.css';
   import '@fontsource/rock-salt/400.css';
   import 'bootstrap-icons/font/bootstrap-icons.min.css';
+  import '$lib/fonts/fonts.css';      // after the whole fonts
   import '../app.css';
   import { Button, Container, Offcanvas, Row } from "$lib/ui";
   import {resolve} from "$app/paths";
