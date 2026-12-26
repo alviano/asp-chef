@@ -79,6 +79,35 @@ function large(x) return x.number*1e19 end
             .toEqual(['a(0)', 'b(8,1)', 'p(2)', 'p(2.5)']);
     });
 
+    it('computes consequences of the optimal models', async () => {
+        const program = '1 {a; b; c} 1. d. #minimize{1 : a}.';
+        expect((await calls.brave_consequences(program)).sort()).toEqual(['b', 'c', 'd']);
+        expect(await calls.cautious_consequences(program)).toEqual(['d']);
+        expect((await calls.cautious_consequences(`${program} :- c.`)).sort()).toEqual(['b', 'd']);
+    });
+
+    it('runs programs larger than the stack', async () => {
+        // from 1 MB it crashed, or never ended
+        for (const size of [1020, 3000, 9000]) {
+            const facts = 'p(12345678). '.repeat(size * 1024 / 13);
+            expect(await calls.search_model(`${facts} q.`), `${size} KB`).toEqual(['p(12345678)', 'q']);
+        }
+    }, 20000);
+
+    it('goes on after a program that is too deep', async () => {
+        const result = await run(`a(${'1+'.repeat(50000)}1).`) as { Result: string, Error: string };
+        expect(result.Result).toBe('ERROR');
+        expect(await calls.search_model('b.')).toEqual(['b']);
+    });
+
+    it('writes the text as it is', async () => {
+        // long lines, in more pieces, with characters of 1-4 bytes at any position
+        const text = (i: number) => `"${'x'.repeat(i % 7)}è日😀\\n${i}"`;
+        const model = await calls.search_model(Array.from({ length: 3000 }, (_, i) => `a(${i},${text(i)}).`).join('\n'));
+        expect(model).toEqual(Array.from({ length: 3000 }, (_, i) => `a(${i},${text(i)})`));
+        expect((await calls.reify_program('{a(1..300)}.')).filter(atom => atom.startsWith('output(')).length).toBe(300);
+    });
+
     it('reports errors with a readable message, and goes on', async () => {
         for (const [program, options, message] of [
             ['syntax error', [], 'expected one of'],

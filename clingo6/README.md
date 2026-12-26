@@ -10,6 +10,19 @@ It needs Emscripten (7.0.5 was used), cmake and re2c, and takes a few minutes. T
 clingo 6 has no Lua: `lua_script.cc` adds it through `clingo_script_register`, with the part of the `clingo` module of
 clingo 5 used by `@name(...)`. The function `main(prg)` is not supported.
 
+## Tests
+
+`src/lib/clingo.module.test.ts` and `src/lib/clingo.decimals.test.ts` run in CI, on the engines in the repository. After a
+change of the patches or of `CLINGO_COMMIT`, run also `test.sh`: it builds clingo for this computer, with and without the
+patches and with sanitizers, and runs the tests of clingo and clasp and many random programs (`fuzz.py`).
+
+## Input and output
+
+- `run` takes the program from the heap. As a string of `ccall` it was in the stack: from 1 MB clingo crashed or never ended.
+- The stack has 8 MB: a recursion that is too deep stops with an exception of JavaScript, and does not write in other memory.
+- `output.js` gives the output to `print` by lines. Emscripten calls a function for each byte: up to 3 times slower with
+  many models.
+
 ## The patch for 64 bits
 
 `clasp-64.patch`: `SboEdgeVec` of clasp marks its pointers with the bits 2 and 3, so blocks of memory must start at multiples
@@ -30,6 +43,9 @@ of 16. `malloc` of Emscripten guarantees 8: bit 3 was lost, and clasp crashed, e
 - Atoms are sorted by default: `--sort-atoms=no` keeps the order of the program, which can still differ from clingo 5.
 - `#show b : c1. #show b : c2.`: with cautious consequences, `b` is not a consequence of `c1 | c2`.
 - `--output=reify` is `--convert=reify`, with `outputAtom(symbol, atom)` instead of `output(symbol, tuple)`: converted.
+- Consequences with `#minimize`: by default clingo 6 ignores the costs, with a warning, and clingo 5 gave one optimal
+  model. `ClingoCalls` asks for the consequences of all the optimal models (`--opt-mode=optN`).
+- `{a}. d :- a. d : a :- a. a : d :- not c. c.` has the answer set `{a, c, d}`: clingo 5 did not find it.
 - Integer divisions round down: `-7/2` is -4, it was -3 (as in C++ and Java).
 - Errors have other texts; those of Lua name the function and the line, and do not crash clingo.
 
@@ -46,7 +62,7 @@ with decimals need the clingo of ASP Chef (not a remote clingo, nor the one of a
   the other can be an expression (`0.0..N*0.3`), and it is an error if it has more digits than the step.
 - `#sum` and `#minimize`: weights are multiplied by a power of 10, so they are exact. A sum of integers compared with a
   decimal by `=` or `!=`, or vice versa, is an error. Weights have 64 bits, and their sum has to be below 4.6e18 once the
-  point is dropped (4.6e12 with 6 digits); otherwise there is an error, never a wrong result.
+  point is dropped (4.6e12 with 6 digits), and each of them below 2^60, 1.15e18; otherwise there is an error, never a wrong result.
 - `**`, `\`, `&`, `?`, `^`, `~` and the ranges of integers (`1..X`) are not defined for decimals: they are errors, not
   messages as other undefined operations. `X = @int(X)` in the body keeps only the integers.
 - Lua: a function with a decimal among its arguments, also inside of terms, gives `2.0` for the number 2.0; otherwise it
