@@ -11,7 +11,7 @@
     import Palette from "$lib/Palette.svelte";
     import Popover from "$lib/Popover.svelte";
     import SafelyLoadRecipeModal from "$lib/SafelyLoadRecipeModal.svelte";
-    import {NAMES, PANELS, place_of} from "$lib/places.svelte";
+    import {NAMES, page_place, PANELS, place_of} from "$lib/places.svelte";
     import ShareModal from "$lib/ShareModal.svelte";
     import {Recipe} from "$lib/recipe";
     import {settings, ui} from "$lib/state.svelte";
@@ -22,6 +22,7 @@
     import {Button, Icon, Menu} from "$lib/ui";
     import type {MenuEntry, MenuGroup} from "$lib/ui/Menu.svelte";
     import {Utils} from "$lib/utils";
+    import {PAGE} from "$lib/view";
     import {keydown} from "dumbo-svelte";
     import {onDestroy, onMount, tick} from "svelte";
     import {v4 as uuidv4} from "uuid";
@@ -209,6 +210,8 @@
             {label: 'Open a link safely', icon: 'envelope-open', key: 'S', onclick: shortcuts.S,
                 help: 'Load a recipe from a link without baking it.'},
             reload_entry,
+            {label: 'Preview as a page', icon: 'eye', onclick: preview_page, testid: 'TopBar-preview',
+                help: 'What readers see if you share the recipe as a page, in a new tab. For other choices, and the link, use Share.'},
             {label: FIND, icon: 'search', onclick: () => { ui.palette = {commands: true}; }},
         ]},
         {title: 'Show', entries: [
@@ -256,6 +259,12 @@
             {label: 'Remove all ingredients', icon: 'trash', danger: true, onclick: remove_all},
         ]},
     ]);
+
+    /** As the preview in the window to share, with its first choices. */
+    function preview_page() {
+        window.open(Recipe.link_with_view({...PAGE, page_colors: ui.page_colors, input_place: page_place('input'), output_place: page_place('output')}),
+            '_blank', 'noopener');
+    }
 
     function open_in_v1() {
         window.open(address_in_v1(new URL(Recipe.as_url()).hash.slice(1)), '_blank', 'noopener');

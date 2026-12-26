@@ -1,7 +1,7 @@
 <script lang="ts">
     // Share the recipe: what readers see (the editor or a page), and the links.
     import {Recipe} from "$lib/recipe";
-    import {after, place_of, position_of, type Panel} from "$lib/places.svelte";
+    import {page_place, position_of, type Panel} from "$lib/places.svelte";
     import {ui} from "$lib/state.svelte";
     import {recipe} from "$lib/stores";
     import {Button, Icon, Modal, ModalBody, ModalFooter, ModalHeader} from "$lib/ui";
@@ -16,12 +16,11 @@
     let {open = $bindable(false), copy_link, copy_short_link}: Props = $props();
 
     let as_page = $state(false);
-    // of the page: what has a place in the recipe is there also for the readers, what is at the side usually is for the author
+    // of the page
     let input_place: Place | undefined = $state();
     let output_place: Place | undefined = $state();
-    const default_place = (panel: Panel): Place => place_of(panel) === 'recipe' || after(panel) !== undefined ? 'recipe' : 'hidden';
-    const page_input = $derived(input_place ?? default_place('input'));
-    const page_output = $derived(output_place ?? default_place('output'));
+    const page_input = $derived(input_place ?? page_place('input'));
+    const page_output = $derived(output_place ?? page_place('output'));
 
     let page_colors: PageColors | undefined = $state();
     const colors = $derived(page_colors ?? ui.page_colors);
