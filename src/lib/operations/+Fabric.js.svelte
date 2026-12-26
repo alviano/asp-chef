@@ -1,9 +1,8 @@
 <script>
     import {Canvas} from 'fabric';
-    import {Utils} from "$lib/utils";
-    import {Base64} from "js-base64";
     import {onMount} from "svelte";
     import {view_errors} from "$lib/view_errors.svelte";
+    import {expand_configuration} from "$lib/view_template";
 
     let {
         part,
@@ -20,21 +19,9 @@
     let style = $state.raw('');
 
     onMount(async () => {
-        let atom = configuration_atom;
-        if (atom.terms.length !== 1) {
-            Utils.snackbar(`Unexpected predicate ${atom.predicate}/${atom.terms.length} in #${index + 1}. Fabric.js`, {color: 'warning'});
-            return;
-        }
-        atom = atom.terms[0];
-        if (atom.string === undefined) {
-            Utils.snackbar(`Unexpected non-string argument in #${index + 1}. Fabric.js`, {color: 'warning'});
-            return;
-        }
-
         try {
-            const content = Base64.decode(atom.string);
-            const expanded_content = await Utils.expand_mustache_queries(part, content, index, multistage);
-            const configuration = await Utils.parse_relaxed_json(expanded_content);
+            const configuration = await expand_configuration('Fabric.js', {part, index, configuration_atom, multistage});
+            if (configuration === undefined) return;
             canvas = new Canvas(chart);
             await canvas.loadFromJSON({ objects: configuration.objects });
             if (configuration.dimensions !== undefined) {
