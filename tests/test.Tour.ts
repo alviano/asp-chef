@@ -19,10 +19,12 @@ test.describe("Tour", () => {
 
     test("the tour cooks a recipe, that is left to the user", async ({ page }) => {
         await open(page);
-        await expect(page.getByTestId('Welcome')).toBeHidden();     // after the privacy policy
-        await accept_privacy_policy(page);
+        const notice = page.getByTestId('PrivacyNotice');
+        await expect(notice).toBeVisible();
+        expect((await notice.boundingBox())!.height).toBeLessThan(80);      // the page is not covered, and can be used
         await page.getByRole('button', { name: 'Take the tour' }).click();
         await expect(page.getByTestId('Welcome')).toBeHidden();
+        await expect(notice).toBeHidden();      // it is back after the tour
 
         const tour = page.getByTestId('Tour');
         for (const title of ['The input', 'The operations', 'The recipe', 'The output', 'Between ingredients', 'More ingredients']) {
@@ -41,6 +43,8 @@ test.describe("Tour", () => {
         await tour.getByRole('button', { name: 'Next' }).click();
         await tour.getByRole('button', { name: 'Start cooking' }).click();
         await expect(tour).toBeHidden();
+        await accept_privacy_policy(page);
+        await expect(notice).toBeHidden();
         await expect(page.getByTestId('Operation')).toHaveCount(3);
 
         await page.waitForTimeout(300);     // the URL is updated after a short delay
