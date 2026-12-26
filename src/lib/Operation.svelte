@@ -3,6 +3,7 @@
     import {Button, Card, CardBody} from "$lib/ui";
     import IngredientHeader from "$lib/IngredientHeader.svelte";
     import {type DefaultExtraOptions, Recipe} from "$lib/recipe";
+    import {show_added} from "$lib/selection.svelte";
     import ClingoWarnings from "$lib/ClingoWarnings.svelte";
     import ErrorPlaces from "$lib/ErrorPlaces.svelte";
     import Popover from "$lib/Popover.svelte";
@@ -41,7 +42,7 @@
     // runs once, with the initial values of the props, when the component is created (as in the legacy version)
     // svelte-ignore state_referenced_locally
     if (add_to_recipe) {
-        Recipe.add_operation(operation, options, index);
+        Recipe.add_operation(operation, options, index).then(show_added);
     }
 
     // in the list of operations: the interceptor of the recipe tells where the operation goes
@@ -110,7 +111,7 @@
         <Button block outline class="operation-button" data-operation={operation}
                 onmouseenter={() => hover(operation)} onmouseleave={() => hover(undefined)}
                 onfocus={() => hover(operation)} onblur={() => hover(undefined)}
-                onclick={() => Recipe.add_operation(operation, {...options}, index)}>
+                onclick={() => Recipe.add_operation(operation, {...options}, index).then(show_added)}>
             {operation}
             {#if keybinding !== undefined}
                 <code class="float-end" style="pointer-events: none;">[{keybinding}]</code>

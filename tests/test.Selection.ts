@@ -27,7 +27,7 @@ test.describe('Selecting ingredients with the keyboard', () => {
         await open(page);
         const jump = page.getByTestId('SelectionKeys-jump');
         await expect(selected(page)).toHaveCount(0);
-        for (const [key, number] of [['g', 1], ['j', 2], ['j', 3], ['k', 2], ['k', 1], ['k', 1], ['7', 7], ['j', 8]] as const) {
+        for (const [key, number] of [['g', 1], ['k', 2], ['k', 3], ['j', 2], ['j', 1], ['j', 1], ['7', 7], ['k', 8]] as const) {
             await page.keyboard.press(key);
             await expect_selected(page, number);
         }
@@ -92,7 +92,7 @@ test.describe('Selecting ingredients with the keyboard', () => {
         await expect(names.nth(2)).toContainText('#3. Union');
         await expect(names.nth(3)).toContainText('#4. Nop');
         await expect_selected(page, 4);
-        await page.keyboard.press('k');
+        await page.keyboard.press('j');
         await page.keyboard.press('Enter');
         await expect(page.getByTestId('Operation').nth(2).locator('.cm-content')).toBeFocused();
     });
@@ -107,9 +107,9 @@ test.describe('Selecting ingredients with the keyboard', () => {
         await expect(selected(page)).toHaveCount(0);
         await page.keyboard.press('1');
         await expect_selected(page, 1);
-        await page.keyboard.press('j');
+        await page.keyboard.press('k');
         await expect(selected(page)).toContainText('3 hidden ingredients');
-        await page.keyboard.press('j');
+        await page.keyboard.press('k');
         await expect_selected(page, 5);
     });
 
@@ -123,15 +123,15 @@ test.describe('Selecting ingredients with the keyboard', () => {
         const place = await page.getByTestId('Operation').nth(1).boundingBox(), place_of_count = await count.boundingBox();
         await page.keyboard.press('g');         // now below the ingredient, and nothing moves
         const [left, right] = ['left', 'right'].map(side => page.getByTestId('IngredientGap').first().getByTestId(`ShortcutHints-${side}`));
-        await expect(left).toContainText('next, previous');
-        await expect(right).toContainText('add after it');
+        await expect(left).toContainText('previous, next');
+        await expect(right).toContainText('add above, after it');
         await expect(hints).toHaveCount(0);
         expect(await page.getByTestId('Operation').nth(1).boundingBox()).toEqual(place);
         expect(await count.boundingBox()).toEqual(place_of_count);
         await page.getByTestId('IngredientGap').first().hover();        // the buttons are there
         await expect(right).toHaveCSS('opacity', '0');
-        await page.keyboard.press('j');
-        await expect(second.getByTestId('ShortcutHints-left')).toContainText('next, previous');
+        await page.keyboard.press('k');
+        await expect(second.getByTestId('ShortcutHints-left')).toContainText('previous, next');
         await expect(left).toHaveCount(0);
         await page.keyboard.press('Enter');
         await expect(second.getByTestId('ShortcutHints-left')).toContainText('back to the ingredient');
@@ -145,6 +145,52 @@ test.describe('Selecting ingredients with the keyboard', () => {
         await expect(hints).toHaveCount(1);
         await page.keyboard.press('e');     // editing is not allowed
         await expect(hints).toHaveCount(0);
+    });
+
+    test("Ctrl J adds above the selected ingredient", async ({ page }) => {
+        await open(page);
+        const names = page.getByTestId('Operation').locator('h5').filter({ hasText: '#' });
+        const place = page.getByTestId('Palette-place');
+        await page.keyboard.press('3');
+        await page.keyboard.press('ControlOrMeta+j');
+        await expect(place).toContainText('above #3.');
+        await page.keyboard.press('ControlOrMeta+j');       // still there
+        await expect(place).toContainText('above #3.');
+        await page.keyboard.press('ControlOrMeta+k');
+        await expect(place).toContainText('after #3.');
+        await page.keyboard.press('ControlOrMeta+j');
+        await expect(place).toContainText('above #3.');
+        await page.keyboard.type('nop');
+        await page.keyboard.press('Enter');
+        await expect(names.nth(2)).toContainText('#3. Nop');
+        await expect_selected(page, 3);
+        await page.keyboard.press('ControlOrMeta+j');       // on, from the new one
+        await expect(place).toContainText('above #3. Nop');
+    });
+
+    test("the recipe goes to an ingredient added from the list, and says how to select it", async ({ page }) => {
+        await open(page);
+        const filter = page.getByTestId('OperationsDetail-search'), items = page.locator('#recipe_ingredients > *');
+        await filter.fill('nop');
+        await filter.press('Enter');
+        await expect(items).toHaveCount(13);
+        await expect(items.last().locator('h5').first()).toBeInViewport();
+        await expect(filter).toBeFocused();         // to add others
+        await expect(selected(page)).toHaveCount(0);
+        const added = page.locator('.ingredient-added');
+        await expect(added).toContainText('#13. Nop');
+        await expect(added.getByTestId('ShortcutHints-left')).toContainText('select the new ingredient');
+        await page.keyboard.press('Escape');
+        await page.keyboard.press('g');
+        await expect_selected(page, 13);
+        await expect(added).toHaveCount(0);
+
+        // with a click it is selected at once
+        await filter.fill('search models');
+        await page.getByTestId('OperationsPanel-list').getByRole('button', { name: 'Search Models' }).click();
+        await expect_selected(page, 14);
+        await page.keyboard.press('Enter');
+        await expect(items.last().locator('.cm-content')).toBeFocused();
     });
 
     test("in an empty recipe, how to start", async ({ page }) => {

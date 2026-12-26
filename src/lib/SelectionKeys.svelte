@@ -40,8 +40,8 @@
 
     const keys: Record<string, () => void> = {
         G: () => select(current_index()),
-        J: () => select_next(1),
-        K: () => select_next(-1),
+        J: () => select_next(-1),
+        K: () => select_next(1),
     };
 
     const uuid = uuidv4();
@@ -73,7 +73,7 @@
     });
     onDestroy(() => {
         clearTimeout(timeout);
-        selection.id = undefined;
+        selection.id = selection.added = undefined;
         selection.jump = '';
         $keydown = $keydown.filter(([key]) => key !== uuid);
     });
@@ -117,7 +117,7 @@
     function use(event: Event) {
         const element = event.target instanceof Element ? event.target : null;
         if (!element?.closest('dialog')) {
-            selection.id = undefined;
+            selection.id = selection.added = undefined;
             selection.last = ingredient_around(element) ?? selection.last;
         }
     }

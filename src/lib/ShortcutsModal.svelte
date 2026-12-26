@@ -1,13 +1,14 @@
 <script lang="ts">
     // All the keyboard shortcuts of the app, in one place.
-    import {REDO, SHORTCUT, UNDO} from "$lib/shortcut";
+    import {REDO, SHORTCUT, SHORTCUT_ABOVE, UNDO} from "$lib/shortcut";
     import {Modal, ModalBody, ModalHeader} from "$lib/ui";
 
     let {open = $bindable(false)}: {open?: boolean} = $props();
 
     const GROUPS: {title: string, note?: string, keys: [string, string][]}[] = [
         {title: 'Anywhere', keys: [
-            [SHORTCUT, 'Find an operation or a command'],
+            [SHORTCUT, 'Find an operation or a command: it goes after the ingredient in use'],
+            [SHORTCUT_ABOVE, 'Find an operation: it goes above the ingredient in use'],
             ['Esc', 'Leave the field in use, and select its ingredient'],
         ]},
         {title: 'Recipe', note: 'When no field is in use: press Esc first.', keys: [
@@ -42,8 +43,8 @@
             ['Alt+1 … Alt+0', 'Type the digit'],
         ]},
         {title: 'Ingredients', note: 'When no field is in use.', keys: [
-            ['G', 'Select the last one in use'],
-            ['J, K', 'Select the next, the previous'],
+            ['G', 'Select the last one in use, or just added'],
+            ['J, K', 'Select the previous, the next'],
             ['7, 12', 'Select #7, #12'],
             ['+3, -3', 'Select 3 below, 3 above'],
             ['Enter', 'Edit the selected one'],

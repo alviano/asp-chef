@@ -78,7 +78,7 @@
     const with_hints = $derived(small_bars && ui.show_help && settled && !is_phone() && !ui.tour && settings.privacy_policy &&
         (items.length > 0 || (settings.tour && settings.news) || ui.recipe_input !== ''));
     const hints_at = $derived.by(() => {
-        const id = selection.focus === undefined ? selection.id : selection.focus_id;
+        const id = (selection.focus === undefined ? selection.id : selection.focus_id) ?? selection.added;
         const index = id === undefined ? -1 : items.findIndex(item => item.id === id);
         return index !== -1 && has_gap(index) ? index : -1;
     });
@@ -135,7 +135,7 @@
         <section id="recipe_ingredients" style="padding-bottom: {output && ui.output_after === undefined ? 0 : '20em'};" {@attach fromAction(dndzone, () => ({items, dragDisabled, flipDurationMs, useCursorForDetection: true}))} onconsider={handleDndConsider} onfinalize={handleDndFinalize}>
             {#each items as item, index (item.id)}
                 <div animate:flip="{{duration: flipDurationMs}}"
-                     class={['ingredient-item', ui.show_ingredient_headers && !item.options.hide_header && 'ingredient-place', selection.id === item.id && 'ingredient-selected']}>
+                     class={['ingredient-item', ui.show_ingredient_headers && !item.options.hide_header && 'ingredient-place', selection.id === item.id && 'ingredient-selected', selection.added === item.id && 'ingredient-added']}>
                     {#if small_bars && item.options.hide_header && item.operation !== INTERCEPTOR}
                         {#if hidden[index]}
                             {const group = $derived(hidden_group(index))}

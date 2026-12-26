@@ -1,7 +1,7 @@
 <script lang="ts">
     // A few keys, those useful now: below the ingredient in use, or in the empty space below the recipe. All of them are in ShortcutsModal.svelte.
     import {selected_index, selection} from "$lib/selection.svelte";
-    import {SHORTCUT} from "$lib/shortcut";
+    import {SHORTCUT, SHORTCUT_ABOVE} from "$lib/shortcut";
     import {recipe} from "$lib/stores";
 
     interface Props {
@@ -11,17 +11,20 @@
 
     let {place = 'end', over = false}: Props = $props();
 
+    const is_added = $derived($recipe.some(({id}) => id === selection.added));
     const ALL: [string[], string] = [['?'], 'all shortcuts'];
 
     const hints: [string[], string][] = $derived.by(() => {
         if (selection.focus === 'ingredient') {
-            return [[['Esc'], 'back to the ingredient'], [[SHORTCUT], 'add after it']];
+            return [[['Esc'], 'back to the ingredient'], [[SHORTCUT_ABOVE, SHORTCUT], 'add above, after it']];
+        } else if (is_added) {
+            return [[[...selection.focus === 'elsewhere' ? ['Esc'] : [], 'G'], 'select the new ingredient'], [['Enter'], 'then edits it']];
         } else if (selection.focus === 'elsewhere') {
             return [[['Esc'], 'leave the field, to use the other keys'], [[SHORTCUT], 'add an ingredient']];
         } else if ($recipe.length === 0) {
             return [[[SHORTCUT], 'add the first ingredient'], [['F'], 'look for it in the list'], [['I'], 'go to the input'], ALL];
         } else if (selection.id !== undefined && selected_index() !== -1) {
-            return [[['J', 'K'], 'next, previous'], [['Enter'], 'edit'], [[SHORTCUT], 'add after it'], [['Esc'], 'deselect'], ALL];
+            return [[['J', 'K'], 'previous, next'], [['Enter'], 'edit'], [[SHORTCUT_ABOVE, SHORTCUT], 'add above, after it'], [['Esc'], 'deselect'], ALL];
         }
         return [[['G'], 'select an ingredient'], [[SHORTCUT], 'add one'], [['F'], 'look for it in the list'], ALL];
     });
