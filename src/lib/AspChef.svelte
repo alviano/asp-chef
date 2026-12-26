@@ -76,8 +76,10 @@
                 clearTimeout(process_timeout);
                 process_timeout = null;
             }
+            Recipe.run_pending = false;
             return;
         }
+        Recipe.run_pending = true;
         for (let count_attempt = 0; processing; count_attempt++) {
             if (id !== delayed_process_counter) {
                 return;
@@ -107,6 +109,9 @@
             } finally {
                 process_timeout = null;
                 processing = false;
+                if (id === delayed_process_counter) {
+                    Recipe.run_pending = false;
+                }
             }
         }, first_run ? 0 : Recipe.is_quick() ? Math.min(settings.baking_delay, consts.QUICK_BAKING_DELAY) : settings.baking_delay);
     }
