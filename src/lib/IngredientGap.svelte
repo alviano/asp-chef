@@ -2,6 +2,7 @@
     // Between two ingredients (after that at `index`; -1: above the first one): the number of models and, under the pointer, a few small buttons.
     import {INTERCEPTOR} from "$lib/insertion";
     import ModelCount from "$lib/ModelCount.svelte";
+    import ShortcutHints from "$lib/ShortcutHints.svelte";
     import ModelsPeek from "$lib/ModelsPeek.svelte";
     import {Recipe} from "$lib/recipe";
     import {ui} from "$lib/state.svelte";
@@ -10,7 +11,7 @@
     import {recipe} from "$lib/stores";
     import {Icon} from "$lib/ui";
 
-    let {index}: {index: number} = $props();
+    let {index, hints = false}: {index: number, hints?: boolean} = $props();     // with the keys useful now
     let open = $state(false);
     const place = $derived(index === -1 ? 'at the start' : `after #${index + 1}`);
 
@@ -41,6 +42,10 @@
 <div class="ingredient-gap" data-testid={index === -1 ? 'IngredientGap-start' : 'IngredientGap'}>
     {#if index !== -1}
         <ModelCount {index} bind:open />
+    {/if}
+    {#if hints}
+        <ShortcutHints place="left" />
+        <ShortcutHints place="right" />
     {/if}
     <span class="gap-buttons">
         <button type="button" class="gap-add" title="Add an ingredient here ({SHORTCUT} adds after the ingredient in use, twice: above it)" aria-label="Add an ingredient {place}"
@@ -146,6 +151,10 @@
 
         .ingredient-gap:hover .gap-buttons, .gap-buttons:has(:focus-visible) {
             opacity: 1;
+        }
+
+        .ingredient-gap:is(:hover, :has(.gap-buttons :focus-visible)) > :global(.beside-right) {
+            opacity: 0;
         }
     }
 </style>

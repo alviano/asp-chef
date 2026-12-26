@@ -83,7 +83,8 @@
     // when it is known: not between losing the focus and giving it to something else
     function read_focus() {
         setTimeout(() => {
-            selection.focus = nothing_in_use() ? undefined : ingredient_around(document.activeElement) !== undefined ? 'ingredient' : 'elsewhere';
+            selection.focus_id = nothing_in_use() ? undefined : ingredient_around(document.activeElement);
+            selection.focus = nothing_in_use() ? undefined : selection.focus_id !== undefined ? 'ingredient' : 'elsewhere';
         });
     }
 

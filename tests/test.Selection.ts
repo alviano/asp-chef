@@ -117,10 +117,21 @@ test.describe('Selecting ingredients with the keyboard', () => {
         await open(page, { recipe: [search('1'), search('2')] });
         const hints = page.getByTestId('ShortcutHints');
         await expect(hints).toContainText('select an ingredient', { timeout: 15000 });
-        await page.keyboard.press('g');
-        await expect(hints).toContainText('next, previous');
+        const second = page.getByTestId('IngredientGap').nth(1);
+        const place = await page.getByTestId('Operation').nth(1).boundingBox();
+        await page.keyboard.press('g');         // now below the ingredient, and nothing moves
+        const [left, right] = ['left', 'right'].map(side => page.getByTestId('IngredientGap').first().getByTestId(`ShortcutHints-${side}`));
+        await expect(left).toContainText('next, previous');
+        await expect(right).toContainText('add after it');
+        await expect(hints).toHaveCount(0);
+        expect(await page.getByTestId('Operation').nth(1).boundingBox()).toEqual(place);
+        await page.getByTestId('IngredientGap').first().hover();        // the buttons are there
+        await expect(right).toHaveCSS('opacity', '0');
+        await page.keyboard.press('j');
+        await expect(second.getByTestId('ShortcutHints-left')).toContainText('next, previous');
+        await expect(left).toHaveCount(0);
         await page.keyboard.press('Enter');
-        await expect(hints).toContainText('back to the ingredient');
+        await expect(second.getByTestId('ShortcutHints-left')).toContainText('back to the ingredient');
         await page.getByTestId('OperationsDetail-search').click();
         await expect(hints).toContainText('leave the field');
         await page.keyboard.press('Escape');

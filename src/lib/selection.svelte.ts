@@ -9,6 +9,7 @@ export const selection = $state({
     id: undefined as string | undefined,
     last: undefined as string | undefined,      // the ingredient used last, selected or not
     focus: undefined as 'ingredient' | 'elsewhere' | undefined,     // what has the focus of the browser: these keys do not work
+    focus_id: undefined as string | undefined,      // the ingredient that has it
     jump: '',       // what is typed to go to an ingredient: its number, or how many above (-) and below (+)
 });
 
