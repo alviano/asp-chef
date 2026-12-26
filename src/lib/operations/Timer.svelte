@@ -69,7 +69,7 @@
         <code class="float-start">
             {hours} hours, {minutes} minutes and {seconds % 60} seconds
         </code>
-        <code class="float-end">
+        <code class="float-end" style="pointer-events: none;">
             {options.seconds} seconds
         </code>
     </div>
