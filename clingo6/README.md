@@ -43,15 +43,22 @@ with decimals need the clingo of ASP Chef (not a remote clingo, nor the one of a
 - `+ - * |X|` are exact; a decimal operand gives a decimal (`3.5+3.5` is `7.0`). `7/2` is 3, `7.0/2` is 3.5; divisions are
   rounded to 10 digits. `@round(X,N)` rounds half away from zero, `@int(X)` drops the digits after the point.
 - `X = 1.0..3.0`: the step is the last digit written, here 0.1 (`1.00..3.00`: 0.01). At least one end is a written decimal;
-  the other can be an expression (`0.0..N*0.3`), and is ignored with a message if it has more digits than the step.
+  the other can be an expression (`0.0..N*0.3`), and it is an error if it has more digits than the step.
 - `#sum` and `#minimize`: weights are multiplied by a power of 10, so they are exact. A sum of integers compared with a
   decimal by `=` or `!=`, or vice versa, is an error. Weights have 64 bits, and their sum has to be below 4.6e18 once the
   point is dropped (4.6e12 with 6 digits); otherwise there is an error, never a wrong result.
+- `**`, `\`, `&`, `?`, `^`, `~` and the ranges of integers (`1..X`) are not defined for decimals: they are errors, not
+  messages as other undefined operations. `X = @int(X)` in the body keeps only the integers.
+- Lua: a function with a decimal among its arguments, also inside of terms, gives `2.0` for the number 2.0; otherwise it
+  gives `2`, as with clingo 5 (`X.number/2`). Numbers from 2^63 are errors (they were 0).
 - Not supported: decimals in theory atoms; `--convert=reify` writes the weights without the point.
 - Without decimals nothing changes: the 2724 programs above give the same output.
 - Errors about decimals have a position, as syntax errors; `src/lib/core/clingo_errors.ts` changes it to the line of the
   ingredient.
 
 The build has no paths of the computer inside: from the same sources, in any folder, the files are the same.
+
+Weights of 64 bits need addresses that are multiples of 8: `RuleBuilder` of clasp puts the bound and the literals of sums
+there. WebAssembly works also without, but C++ does not allow it.
 
 What clingo remembers of decimals is global: `run` calls `clingo_reset_decimals()` first.
