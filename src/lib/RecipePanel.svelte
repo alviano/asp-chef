@@ -76,7 +76,7 @@
 
     // the keys useful now: below the ingredient selected, in use, just added or used last (there, in the line of the interceptor, or below
     // the ingredients without title bar that are with it), or at the end (-1)
-    const with_hints = $derived(small_bars && ui.show_help && settled && !is_phone() && !ui.tour && settings.privacy_policy &&
+    const with_hints = $derived(small_bars && ui.show_help && settled && !is_phone() && !ui.tour &&
         (items.length > 0 || (settings.tour && settings.news) || ui.recipe_input !== ''));
     const hints_at = $derived.by(() => {
         const id = (selection.focus === undefined ? selection.id : selection.focus_id) ?? selection.added ?? left_id();
@@ -124,11 +124,11 @@
 
 <Card class={['p-0 recipe-panel', small_bars && 'recipe-editable']}>
     <CardBody class="p-0">
-        {#if items.length === 0 && ui.recipe_input === '' && !settings.tour && settings.privacy_policy && !ui.tour}
+        {#if items.length === 0 && ui.recipe_input === '' && !settings.tour && !ui.tour}
             <Welcome />
-        {:else if items.length === 0 && ui.recipe_input === '' && !settings.news && settings.privacy_policy && !ui.tour}
+        {:else if items.length === 0 && ui.recipe_input === '' && !settings.news && !ui.tour}
             <NewVersion />
-        {:else if items.length === 0 && settled && !ui.readonly_ingredients && settings.privacy_policy && !ui.tour}
+        {:else if items.length === 0 && settled && !ui.readonly_ingredients && !ui.tour}
             <EmptyRecipe />
         {/if}
         {#if input && ui.input_after === undefined}<div class="recipe-io">{@render input()}</div>{/if}

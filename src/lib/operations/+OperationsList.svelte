@@ -13,6 +13,7 @@
     import AddOperation from "$lib/AddOperation.svelte";
     import {interceptor_index} from "$lib/insertion";
     import {valid_recent} from "$lib/recent_operations";
+    import {best_first} from "$lib/palette";
     import {related_operations} from "$lib/related_operations";
     import {settings, ui} from "$lib/state.svelte";
     import {recipe} from "$lib/stores";
@@ -59,7 +60,7 @@
     });
 
     async function load_operations(filter) {
-        operations = Recipe.operations(filter);
+        operations = best_first(Recipe.operations(filter), filter);
         related = operations.length === 0;
         if (related) {
             operations = related_operations(Recipe.operations(''), filter);

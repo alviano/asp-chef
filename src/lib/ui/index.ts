@@ -25,7 +25,6 @@ export { default as ModalHeader } from './ModalHeader.svelte';
 export { default as Nav } from './Nav.svelte';
 export { default as NavItem } from './NavItem.svelte';
 export { default as NavLink } from './NavLink.svelte';
-export { default as Offcanvas } from './Offcanvas.svelte';
 export { default as Progress } from './Progress.svelte';
 export { default as Row } from './Row.svelte';
 export { default as Spinner } from './Spinner.svelte';

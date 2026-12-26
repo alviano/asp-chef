@@ -11,7 +11,9 @@
         and taste the output. Nothing to install: it runs in your browser.
     </p>
     <p>Is this your first time in the kitchen? In one minute, we cook a small recipe together.</p>
-    <Button color="primary" onclick={() => { ui.tour = true; }}>Take the tour</Button>
-    <Button href="/s" target="_blank" outline>Browse the examples</Button>
-    <Button outline onclick={() => { settings.tour = 'done'; }}>No, thanks</Button>
+    <div class="flex flex-wrap gap-2">
+        <Button color="primary" onclick={() => { ui.tour = true; }}>Take the tour</Button>
+        <Button class="no-underline" href="/s" target="_blank" outline>Browse the examples</Button>
+        <Button outline onclick={() => { settings.tour = 'done'; }}>No, thanks</Button>
+    </div>
 </section>

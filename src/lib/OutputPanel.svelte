@@ -15,7 +15,7 @@
     import PlaceMenu from "$lib/PlaceMenu.svelte";
 
 
-    let { value = [], change_input = (_input) => {}, plain = false } = $props();
+    let { value = [], waiting = false, change_input = (_input) => {}, plain = false } = $props();
 
     let text_value = $derived(!ui.decode_output ? Utils.flatten_output(value) : value.map(model =>
         model.length === 0 ? 'EMPTY MODEL' :
@@ -50,7 +50,7 @@
                     </Popover>
                 {:else if ui.input_error}
                     <span class="me-3 count count-error">1 error</span>
-                {:else}
+                {:else if !waiting}
                     <span class="me-3 count">{value.length} {value.length === 1 ? 'model' : 'models'}</span>
                 {/if}
                 <Popover title="Decode output" value="If active, Base64 encoded content in __base64__/1 instances is decoded.">
@@ -67,6 +67,9 @@
     {/if}
     <CardBody class="p-0">
         <div data-testid="OutputPanel-textarea">
+            {#if waiting}
+                <div class="baking" data-testid="OutputPanel-baking">Baking...</div>
+            {:else}
             <ModelsView models={value} open_first={3} decode={ui.decode_output} text={text_value}>
                 {#snippet none()}
                     {#if emptied_by !== -1 && !ui.readonly_ingredients}
@@ -78,6 +81,7 @@
                     {/if}
                 {/snippet}
             </ModelsView>
+            {/if}
             <pre class="d-test">{text_value}</pre>
         </div>
         {#if ui.stopped_at !== undefined && !ui.readonly_ingredients}
@@ -94,6 +98,11 @@
 </Card>
 
 <style>
+    .baking {
+        padding: 0.375rem 0.75rem;
+        color: var(--color-secondary);
+    }
+
     .emptied-by {
         margin: 0 0 0.5rem;
         font-size: 0.8125rem;

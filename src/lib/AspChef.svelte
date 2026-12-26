@@ -35,6 +35,7 @@
     import {v4 as uuidv4} from 'uuid';
     import {consts} from "$lib/consts";
 
+    let baked = $state(false);  // at least once: before, the output is not known
     let output_value = $state.raw([]);  // models: replaced as a whole, no need to proxy every atom
 
     const stop_index = $derived($recipe.findIndex(ingredient => ingredient.options.stop));
@@ -107,7 +108,7 @@
             if (id !== delayed_process_counter) {
                 return;
             }
-            if (count_attempt % 30 === 0) {
+            if (count_attempt % 50 === 49) {      // after 5 seconds: usually it is quick, and the top bar says that it is baking
                 await Utils.snackbar('Waiting for previous process to terminate...', { position: 'bottom-right' });
             }
             await Recipe.abort();
@@ -133,6 +134,7 @@
                 process_timeout = null;
                 processing = false;
                 if (id === delayed_process_counter) {
+                    baked = true;
                     Recipe.run_pending = false;
                 }
             }
@@ -314,7 +316,7 @@
     <InputPanel bind:value={ui.recipe_input} plain={page_view && ui.input_place === 'recipe'} />
 {/snippet}
 {#snippet output_panel()}
-    <OutputPanel value={output_value} change_input={(value) => ui.recipe_input = value} plain={page_view && ui.output_place === 'recipe'} />
+    <OutputPanel value={output_value} waiting={!baked && !ui.pause_baking} change_input={(value) => ui.recipe_input = value} plain={page_view && ui.output_place === 'recipe'} />
 {/snippet}
 
 {#await loading}
@@ -376,7 +378,7 @@
     {#if (!on_phone || phone.part === 'recipe') && ui.show_ingredient_headers && stop_index !== -1}
         <StopPill index={stop_index} />
     {/if}
-    {#if ui.tour && settings.privacy_policy}
+    {#if ui.tour}
         <Tour onclose={() => { ui.tour = false; settings.tour = 'done'; }} />
     {/if}
     {#if settings.privacy_policy}

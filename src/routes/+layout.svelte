@@ -8,8 +8,8 @@
   import 'bootstrap-icons/font/bootstrap-icons.min.css';
   import '$lib/fonts/fonts.css';      // after the whole fonts
   import '../app.css';
-  import { Button, Container, Offcanvas, Row } from "$lib/ui";
-  import {resolve} from "$app/paths";
+  import { Container } from "$lib/ui";
+  import PrivacyNotice from "$lib/PrivacyNotice.svelte";
   import {flushSync} from "svelte";
   import { Keybindings } from 'dumbo-svelte';
   import {settings, ui} from "$lib/state.svelte";
@@ -39,15 +39,7 @@
 
 <Keybindings />
 
-<Offcanvas
-  header="Our Cookies and Your Privacy"
-  scroll
-  isOpen={!settings.privacy_policy}
-  backdrop={false}
-  placement="bottom"
->
-  <p>We have cookies! They are technical cookies... read more on our <a href={resolve('/privacy-policy')}>privacy policy</a>.</p>
-  <Row class="m-3">
-    <Button color="primary" onclick={() => settings.privacy_policy = 'accepted'}>Accept and close</Button>
-  </Row>
-</Offcanvas>
+<!-- not over the tour: it is back at the end -->
+{#if !settings.privacy_policy && !ui.tour}
+  <PrivacyNotice />
+{/if}
