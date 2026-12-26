@@ -8,7 +8,7 @@
     const GROUPS: {title: string, note?: string, keys: [string, string][]}[] = [
         {title: 'Anywhere', keys: [
             [SHORTCUT, 'Find an operation or a command'],
-            ['Esc', 'Leave the field in use'],
+            ['Esc', 'Leave the field in use, and select its ingredient'],
         ]},
         {title: 'Recipe', note: 'When no field is in use: press Esc first.', keys: [
             [UNDO, 'Undo a change of the ingredients'],
@@ -41,7 +41,13 @@
             ['1 … 9, 0', 'Add the one with that number'],
             ['Alt+1 … Alt+0', 'Type the digit'],
         ]},
-        {title: 'Ingredients', keys: [
+        {title: 'Ingredients', note: 'When no field is in use.', keys: [
+            ['G', 'Select the last one in use'],
+            ['J, K', 'Select the next, the previous'],
+            ['7, 12', 'Select #7, #12'],
+            ['+3, -3', 'Select 3 below, 3 above'],
+            ['Enter', 'Edit the selected one'],
+            ['Esc', 'Select nothing'],
             ['Shift (hold)', 'Show the buttons to remove them'],
         ]},
     ];

@@ -1,0 +1,114 @@
+import { expect, test } from '@playwright/test';
+import { compress } from 'dumbo-svelte/compress';
+
+test.describe('Selecting ingredients with the keyboard', () => {
+    test.describe.configure({ mode: 'parallel' });
+
+    const common = { apply: true, stop: false, show: true, readonly: false, hide_header: false };
+    const search = (id: string) => ({ id, operation: 'Search Models', options: { ...common, rules: `r${id}.`, height: 100, number: 1 } });
+    const twelve = Array.from({ length: 12 }, (_, i) => search(`${i + 1}`));
+
+    async function open(page, json = {}) {
+        await page.addInitScript(() => localStorage.setItem('privacy-policy', 'accepted'));
+        await page.goto(`/#${compress({ version: 2, input: ['a.'], recipe: twelve, ...json })}%21`);
+        await expect(page.getByTestId('TopBar')).toBeVisible({ timeout: 15000 });
+        await expect(page.getByTestId('Operation').first()).toBeVisible();
+    }
+
+    const selected = (page) => page.locator('.ingredient-selected');
+    const expect_selected = async (page, number: number) => {
+        await expect(selected(page)).toHaveCount(1);
+        await expect(selected(page)).toContainText(`#${number}. `);
+        await expect(selected(page).locator('h5').first()).toBeInViewport();
+    };
+
+    test("next, previous, by number, above and below", async ({ page }) => {
+        await open(page);
+        const jump = page.getByTestId('SelectionKeys-jump');
+        await expect(selected(page)).toHaveCount(0);
+        for (const [key, number] of [['g', 1], ['j', 2], ['j', 3], ['k', 2], ['k', 1], ['k', 1], ['7', 7], ['j', 8]] as const) {
+            await page.keyboard.press(key);
+            await expect_selected(page, number);
+        }
+        await page.keyboard.press('1');
+        await expect(jump).toContainText('#1. Search Models');
+        await page.keyboard.press('2');
+        await expect_selected(page, 12);
+        await expect(jump).toHaveCount(0);
+        await page.keyboard.press('1');     // and a pause
+        await expect_selected(page, 1);
+        await page.keyboard.press('+');
+        await expect(jump).toContainText('How many below?');
+        await page.keyboard.press('3');
+        await expect_selected(page, 4);
+        await page.keyboard.press('-');
+        await page.keyboard.press('1');
+        await expect(jump).toContainText('#3. Search Models');
+        await page.keyboard.press('Enter');
+        await expect_selected(page, 3);
+        await page.keyboard.press('-');
+        await page.keyboard.press('Escape');
+        await expect(jump).toHaveCount(0);
+        await expect_selected(page, 3);
+        await page.keyboard.press('Escape');
+        await expect(selected(page)).toHaveCount(0);
+        await page.keyboard.press('g');     // the last one
+        await expect_selected(page, 3);
+    });
+
+    test("Enter edits the selected ingredient, Esc goes back to it, and the other shortcuts work", async ({ page }) => {
+        await open(page);
+        await page.keyboard.press('2');
+        await page.keyboard.press('Enter');
+        const editor = page.getByTestId('Operation').nth(1).locator('.cm-content');
+        await expect(editor).toBeFocused();
+        await expect(selected(page)).toHaveCount(0);
+        await page.keyboard.type('7j ');
+        await expect(editor).toContainText('7j ');
+        await expect(editor.locator('.cm-line')).toHaveCount(1);        // Enter is not in the text
+        await page.keyboard.press('Escape');
+        await expect_selected(page, 2);
+        await page.keyboard.press('ArrowLeft');
+        await expect(page.getByTestId('OperationsPanel-list')).toBeHidden();
+        await expect_selected(page, 2);
+        await page.getByTestId('Operation').nth(3).locator('.cm-content').click();
+        await expect(selected(page)).toHaveCount(0);
+        await page.keyboard.press('Escape');
+        await expect_selected(page, 4);
+    });
+
+    test("Ctrl K adds after the selected ingredient, and goes on from the new one", async ({ page }) => {
+        await open(page);
+        const names = page.getByTestId('Operation').locator('h5').filter({ hasText: '#' });
+        await page.keyboard.press('2');
+        for (const operation of ['union', 'nop']) {
+            await page.keyboard.press('ControlOrMeta+k');
+            await expect(page.getByTestId('Palette-search')).toBeFocused();
+            await page.keyboard.type(operation);
+            await page.keyboard.press('Enter');
+            await expect(page.getByTestId('Palette-search')).toHaveCount(0);
+        }
+        await expect(names.nth(2)).toContainText('#3. Union');
+        await expect(names.nth(3)).toContainText('#4. Nop');
+        await expect_selected(page, 4);
+        await page.keyboard.press('k');
+        await page.keyboard.press('Enter');
+        await expect(page.getByTestId('Operation').nth(2).locator('.cm-content')).toBeFocused();
+    });
+
+    test("the keys of the recipe come first, and J and K skip what shows nothing", async ({ page }) => {
+        const hidden = (id: string) => ({ id, operation: 'Nop', options: { ...common, show: false, hide_header: true } });
+        await open(page, { recipe: [search('1'), hidden('2'), hidden('3'), hidden('4'), search('5'),
+            { id: 'k', operation: 'Keybinding', options: { ...common, key: 'g', case_sensitive: false, output_predicate: '__key__' } }] });
+        await expect(page.getByTestId('RecipePanel-hidden')).toContainText('3 hidden ingredients', { timeout: 15000 });
+        await page.keyboard.press('g');
+        await expect(page.getByTestId('OutputPanel-textarea')).toContainText('__key__', { timeout: 15000 });
+        await expect(selected(page)).toHaveCount(0);
+        await page.keyboard.press('1');
+        await expect_selected(page, 1);
+        await page.keyboard.press('j');
+        await expect(selected(page)).toContainText('3 hidden ingredients');
+        await page.keyboard.press('j');
+        await expect_selected(page, 5);
+    });
+});

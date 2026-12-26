@@ -7,6 +7,7 @@
     import {Recipe} from "$lib/recipe";
     import {ui} from "$lib/state.svelte";
     import {SHORTCUT, is_shortcut} from "$lib/shortcut";
+    import {select as select_ingredient, selected_index} from "$lib/selection.svelte";
     import {show_part} from "$lib/phone.svelte";
     import {recipe} from "$lib/stores";
     import {Icon, Modal} from "$lib/ui";
@@ -31,7 +32,8 @@
 
     function open() {
         const items = [...document.getElementById('recipe_ingredients')?.children ?? []];
-        const index = ui.readonly_ingredients ? -1 : items.findIndex(item => item.contains(document.activeElement));
+        const in_use = items.findIndex(item => item.contains(document.activeElement));
+        const index = ui.readonly_ingredients ? -1 : in_use !== -1 ? in_use : selected_index();
         ui.palette = {commands: true, ...index !== -1 && {index: index + 1, in_use: true}};
     }
 
@@ -70,8 +72,9 @@
                 Recipe.move_stop(previous, $recipe[index].id);
             }
             document.getElementById('recipe_ingredients')?.children[index]?.scrollIntoView({behavior: 'smooth', block: 'nearest'});
-            if (use_it) {   // Ctrl K goes on from the new one
-                (document.getElementById('recipe_ingredients')?.children[index] as HTMLElement)?.focus({preventScroll: true});
+            if (use_it) {   // Ctrl K goes on from the new one, and Enter edits it
+                (document.activeElement as HTMLElement | null)?.blur();
+                select_ingredient(index);
             }
         } else if (command?.href) {
             window.open(command.href, '_blank');

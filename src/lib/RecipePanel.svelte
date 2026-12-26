@@ -12,6 +12,7 @@
     import PlaceLine from "$lib/PlaceLine.svelte";
     import {read_shift, release_shift} from "$lib/shift.svelte";
     import {after, drag, PANELS} from "$lib/places.svelte";
+    import {selection} from "$lib/selection.svelte";
     import {INTERCEPTOR} from "$lib/insertion";
     import Nop from "$lib/operations/Nop.svelte";
     import LazyOperation from "$lib/LazyOperation.svelte";
@@ -123,7 +124,7 @@
         <section id="recipe_ingredients" style="padding-bottom: {output && ui.output_after === undefined ? 0 : '20em'};" {@attach fromAction(dndzone, () => ({items, dragDisabled, flipDurationMs, useCursorForDetection: true}))} onconsider={handleDndConsider} onfinalize={handleDndFinalize}>
             {#each items as item, index (item.id)}
                 <div animate:flip="{{duration: flipDurationMs}}"
-                     class={['ingredient-item', ui.show_ingredient_headers && !item.options.hide_header && 'ingredient-place']}>
+                     class={['ingredient-item', ui.show_ingredient_headers && !item.options.hide_header && 'ingredient-place', selection.id === item.id && 'ingredient-selected']}>
                     {#if small_bars && item.options.hide_header && item.operation !== INTERCEPTOR}
                         {#if hidden[index]}
                             {const group = $derived(hidden_group(index))}

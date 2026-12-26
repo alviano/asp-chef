@@ -405,6 +405,20 @@ body [data-sonner-toaster][data-sonner-theme] [data-sonner-toast][data-styled='t
   outline: 2px solid var(--color-primary);
 }
 
+/* with the keyboard: see SelectionKeys.svelte */
+.ingredient-item {
+  scroll-margin: 0.75rem;
+}
+
+.ingredient-selected .ingredient-with-header,
+.ingredient-selected:not(:has(.ingredient-with-header)) {
+  outline: 2px solid var(--color-primary);
+}
+
+.ingredient-selected:not(:has(.ingredient-with-header)) {
+  outline-offset: -2px;
+}
+
 /* where a dragged panel goes */
 .drop-line {
   position: relative;
