@@ -5,6 +5,7 @@ import type { GitHubEnvironment } from '$lib/core/helpers';
 import { expand_short_link } from '$lib/core/recipe_format';
 import { ClingoCalls } from '$lib/core/clingo';
 import { RecentDownloads } from '$lib/core/recent';
+import { secrets_warning } from '$lib/core/secrets';
 import { MustacheEngine, expand_mustache_queries } from '$lib/core/mustache';
 import { type Atom, type Model, is_valid_predicate, parse_atom, parse_atoms, predicates, rename_predicate } from '$lib/core/atoms';
 // dumbo-svelte's helpers, from their modules: its `Utils` class would bundle all of them (Markdown included) at startup
@@ -516,6 +517,27 @@ export class Utils {
 
     static split_with_limit(str: string, sep: string, limit: number) {
         return split_with_limit(str, sep, limit);
+    }
+
+    /** Asks before a recipe is saved for a short link, that everyone can read: if it has some key, the dialog says where. */
+    static confirm_short_link(link: string, message: string, onconfirm: () => void) {
+        const warning = secrets_warning(link, this.saved_keys());
+        this.confirm({ title: warning ? 'Is there a key in the recipe?' : 'Confirm', message: warning ?? message, onconfirm });
+    }
+
+    /** The keys that the user saved in this browser (@LLMs/Register API Key, @DTDL/Register Azure Key, the GitHub token). */
+    private static saved_keys(): string[] {
+        const read = (storage: Storage, name: string) => {
+            try {
+                return JSON.parse(storage.getItem(name) ?? 'null') ?? {};
+            } catch {
+                return {};
+            }
+        };
+        return [settings.github_api_token, ...[localStorage, sessionStorage].flatMap(storage => [
+            ...Object.values(read(storage, '@LLMs/API keys')),
+            read(storage, '@DTDL/Azure credentials').client_secret,
+        ])].filter((key): key is string => typeof key === 'string');
     }
 
     /** Ask the user to confirm (a dialog): true if confirmed. */
