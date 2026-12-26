@@ -1,4 +1,4 @@
-import {expect, test} from '@playwright/test';
+import {expect, test, type Page} from '@playwright/test';
 import {compress} from 'dumbo-svelte/compress';
 
 /*
@@ -39,4 +39,48 @@ test("Short links are opened also when the API of GitHub refuses (too many reque
     await page.goto('/s/index');
     await expect(page.getByTestId('InputPanel-textarea')).toContainText('from_another_address.', { timeout: 15000 });
     expect(hosts).toEqual(['api.github.com', 'raw.githubusercontent.com']);
+});
+
+async function ask_short_link(page: Page, input: string) {
+    const written: string[] = [];
+    await page.route('https://api.github.com/**', async route => {
+        const method = route.request().method();
+        if (method === 'PUT') written.push(route.request().url());
+        await route.fulfill({ status: method === 'PUT' ? 201 : method === 'GET' ? 404 : 204, body: method === 'PUT' ? '{}' : '',
+            headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } });
+    });
+    await page.addInitScript(() => {
+        localStorage.setItem('privacy-policy', 'accepted');
+        localStorage.setItem('tour', 'done');
+        localStorage.setItem('github-api-token', 'my-own-token-1');
+        localStorage.setItem('github-slug', 'lesson');
+        localStorage.setItem('@LLMs/API keys', JSON.stringify({ server: 'my-own-key-2' }));
+    });
+    await page.goto(`/#${compress({ version: 2, input: [input], recipe: [] })}%21`);
+    await expect(page.getByTestId('InputPanel-textarea')).toBeVisible({ timeout: 15000 });
+    await page.getByTestId('TopBar-share').click();
+    await page.getByTestId('Share-short').click();
+    return { written, dialog: page.locator('dialog[open]').filter({ hasText: 'Cancel' }) };
+}
+
+test("A recipe with a key: the dialog says it before the short link is saved", async ({ page }) => {
+    const key = `gsk_${'aB3dE6gH9k'.repeat(5)}`;    // made here: this file has nothing that looks like a key
+    const { written, dialog } = await ask_short_link(page, `api_key("${key}").`);
+    await expect(dialog).toContainText('There seems to be a Groq API key in the input');
+    await expect(dialog).not.toContainText('gsk_');
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(dialog).toHaveCount(0);
+    expect(written).toEqual([]);
+});
+
+test("A key saved in the browser is recognized, and the link can be saved anyway", async ({ page }) => {
+    const { written, dialog } = await ask_short_link(page, 'api_key("my-own-key-2").');
+    await expect(dialog).toContainText('a key saved in this browser in the input');
+    await dialog.getByRole('button', { name: 'OK' }).click();
+    await expect.poll(() => written.length).toBe(1);
+});
+
+test("Without keys, the dialog of short links is the usual one", async ({ page }) => {
+    const { dialog } = await ask_short_link(page, 'a.');
+    await expect(dialog).toContainText('contains no sensitive information');
 });
