@@ -25,6 +25,9 @@ const index_of = (id: string | undefined) => id === undefined ? -1 : ingredients
 /** Its index, or -1. */
 export const selected_index = () => index_of(selection.id);
 
+/** The ingredient used last, that G selects again, if nothing is selected or in use. */
+export const left_id = () => selection.focus === undefined && selection.id === undefined && selection.added === undefined ? selection.last : undefined;
+
 /** What is typed after `text`, if `key` can be a part of it. */
 export function type_jump(text: string, key: string): string | undefined {
     if (key === '+' || key === '-') {

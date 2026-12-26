@@ -436,6 +436,16 @@ kbd.key {
   outline-offset: -2px;
 }
 
+/* not selected anymore: G selects it again */
+.ingredient-left .ingredient-with-header:not(.ingredient-error),
+.ingredient-left:not(:has(.ingredient-with-header)) {
+  outline: 2px dashed color-mix(in oklab, var(--color-primary) 45%, transparent);
+}
+
+.ingredient-left:not(:has(.ingredient-with-header)) {
+  outline-offset: -2px;
+}
+
 /* it appears, and fades: who added it is still elsewhere (see show_added) */
 .ingredient-added .ingredient-with-header {
   animation: ingredient-added 2s ease-out;

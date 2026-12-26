@@ -137,14 +137,25 @@ test.describe('Selecting ingredients with the keyboard', () => {
         await expect(second.getByTestId('ShortcutHints-left')).toContainText('back to the ingredient');
         await page.getByTestId('OperationsDetail-search').click();
         await expect(hints).toContainText('leave the field');
+        await expect(page.locator('.ingredient-left')).toHaveCount(0);
+        await page.keyboard.press('Escape');        // they stay with the ingredient used last, also if it is not selected
+        const again = second.getByTestId('ShortcutHints-left');
+        await expect(again).toContainText('select it again');
+        await expect(page.locator('.ingredient-left')).toContainText('#2. Search Models');
+        await page.keyboard.press('g');
+        await expect_selected(page, 2, false);
+        await expect(page.locator('.ingredient-left')).toHaveCount(0);
         await page.keyboard.press('Escape');
-        await expect(hints).toContainText('select an ingredient');
-        await page.keyboard.press('h');
+        await expect(selected(page)).toHaveCount(0);
+        await expect(again).toContainText('select it again');
         await expect(hints).toHaveCount(0);
         await page.keyboard.press('h');
-        await expect(hints).toHaveCount(1);
+        await expect(again).toHaveCount(0);
+        await expect(page.locator('.ingredient-left')).toHaveCount(0);
+        await page.keyboard.press('h');
+        await expect(again).toHaveCount(1);
         await page.keyboard.press('e');     // editing is not allowed
-        await expect(hints).toHaveCount(0);
+        await expect(again).toHaveCount(0);
     });
 
     test("Ctrl J adds above the selected ingredient", async ({ page }) => {

@@ -1,6 +1,7 @@
 <script lang="ts">
     // A few keys, those useful now: below the ingredient in use, or in the empty space below the recipe. All of them are in ShortcutsModal.svelte.
-    import {selected_index, selection} from "$lib/selection.svelte";
+    import {interceptor_index} from "$lib/insertion";
+    import {left_id, selected_index, selection} from "$lib/selection.svelte";
     import {SHORTCUT, SHORTCUT_ABOVE} from "$lib/shortcut";
     import {recipe} from "$lib/stores";
 
@@ -26,7 +27,7 @@
         } else if (selection.id !== undefined && selected_index() !== -1) {
             return [[['J', 'K'], 'previous, next'], [['Enter'], 'edit'], [[SHORTCUT_ABOVE, SHORTCUT], 'add above, after it'], [['Esc'], 'deselect'], ALL];
         }
-        return [[['G'], 'select an ingredient'], [[SHORTCUT], 'add one'], [['F'], 'look for it in the list'], ALL];
+        return [[['G'], $recipe.some(({id}) => id === left_id()) ? 'select it again' : 'select an ingredient'], [[SHORTCUT], interceptor_index($recipe) === -1 ? 'add at the end' : 'add at the line'], [['F'], 'look for it in the list'], ALL];
     });
 </script>
 
