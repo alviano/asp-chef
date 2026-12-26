@@ -68,7 +68,9 @@ const options = {
             'object-src': ['none'],
             'frame-src': ['none'],
             'frame-ancestors': ['none'],
-            'base-uri': ['none']
+            'base-uri': ['none'],
+            // the app has no forms: one in the HTML of a recipe (e.g., with Tabulator) could send what is typed to another site
+            'form-action': ['none']
         })
     },
     // the pages already open look every hour for a new version of the app, and offer to reload (UpdatedNotice.svelte)
