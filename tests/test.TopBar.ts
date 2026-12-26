@@ -14,7 +14,10 @@ test.describe("Top bar", () => {
     test.describe.configure({ mode: 'parallel' });
 
     async function open(page, json = {}) {
-        await page.addInitScript(() => localStorage.setItem('privacy-policy', 'accepted'));
+        await page.addInitScript(() => {
+            localStorage.setItem('privacy-policy', 'accepted');
+            localStorage.setItem('operations-order', 'name');
+        });
         await page.goto(`/#${compress({ version: 2, input: ['a.'], recipe: [], ...json })}%21`);
         await expect(page.getByTestId('TopBar')).toBeVisible({ timeout: 15000 });
     }

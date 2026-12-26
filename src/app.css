@@ -1074,10 +1074,73 @@ kbd.key {
   padding-right: 1.875rem;
 }
 
+/* in view as long as its operations are */
 .operations-title {
-  padding: 0.5rem 0.625rem 0.125rem;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 0.375rem 0.625rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-base-content);
+  background-color: var(--color-base-100);
+  border-top: 1px solid var(--color-base-300);
+}
+
+.operations-group {
+  display: flex;
+  align-items: baseline;
+  gap: 0.375rem;
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+}
+
+.operations-group:hover {
+  background-color: var(--color-hover);
+}
+
+.operations-group:focus-visible {
+  outline-offset: -2px;
+}
+
+.operations-group .bi {
+  font-size: 0.6875rem;
+}
+
+.operations-group-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.operations-count {
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--color-secondary);
+}
+
+.operations-order {
+  display: flex;
+  gap: 0.25rem;
+  padding-top: 0.375rem;
+}
+
+.operations-order button {
+  padding: 0.125rem 0.5rem;
+  border-radius: var(--radius-field);
   font-size: 0.75rem;
   color: var(--color-secondary);
+  cursor: pointer;
+}
+
+.operations-order button:hover {
+  background-color: var(--color-hover);
+}
+
+.operations-order button[aria-pressed='true'] {
+  font-weight: 600;
+  color: var(--color-base-content);
+  background-color: var(--color-hover);
 }
 
 .operations-none {

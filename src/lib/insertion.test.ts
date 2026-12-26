@@ -36,6 +36,7 @@ describe('the search of operations', () => {
         expect(first_sentence('Opens [this](https://example.org) for\nyou.')).toBe('Opens this for you');
         expect(first_sentence('__This is bold!__')).toBe('This is bold!');
         expect(first_sentence('Decodes `__base64__` and `__x__`.')).toBe('Decodes __base64__ and __x__');
+        expect(first_sentence('Its _brave consequences_, in __base64__ or a_b_c.')).toBe('Its brave consequences, in __base64__ or a_b_c');
         expect(first_sentence('')).toBe('');
     });
 });

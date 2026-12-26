@@ -26,6 +26,7 @@
     <ModalBody>
         <ul class="news">
             <li><strong>Add an ingredient where you want.</strong> Move the pointer between two ingredients and press +, or press {SHORTCUT} and type its name.</li>
+            <li><strong>Operations in groups.</strong> Open the group you need, or type its name; A–Z above the list gives the list you know.</li>
             <li><strong>See the models at each step.</strong> Click the number of models between two ingredients.</li>
             <li><strong>Share a page.</strong> Share gives a link to the recipe, or to a page with only what readers need.</li>
             <li><strong>Store and Restore are connected.</strong> Restore has a list of the stored models: no IDs to copy.</li>

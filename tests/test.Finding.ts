@@ -9,6 +9,7 @@ async function open(page: Page, recipe: object[] = []) {
     await page.addInitScript(() => {
         localStorage.setItem('privacy-policy', 'accepted');
         localStorage.setItem('tour', 'done');
+        localStorage.setItem('operations-order', 'name');
     });
     await page.goto(recipe.length ? `/#${compress({version: 2, input: ['a.'], recipe})}%21` : '/');
     await page.getByTestId('OperationsDetail-search').waitFor({timeout: 30000});

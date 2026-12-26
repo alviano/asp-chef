@@ -70,7 +70,7 @@ test.describe("Tour", () => {
         await open(page);
         await accept_privacy_policy(page);
         await expect(page.getByTestId('Welcome')).toBeVisible();
-        await page.getByTestId('OperationsPanel-list').getByRole('button', { name: 'Clear', exact: true }).click();
+        await page.getByTestId('OperationsPanel-list').getByRole('button', { name: 'Search Models', exact: true }).click();
         await expect(page.getByTestId('Operation')).toHaveCount(1);
         await expect(page.getByTestId('Welcome')).toBeHidden();
     });
@@ -149,7 +149,7 @@ test.describe("Tour", () => {
         await expect(empty.getByRole('link', { name: 'Take the tour' })).toHaveAttribute('href', /\?tour$/);     // not here: it changes the input
 
         const without = page.url();
-        await page.getByTestId('OperationsPanel-list').getByRole('button', { name: 'Nop', exact: true }).click();
+        await page.getByTestId('OperationsPanel-list').getByRole('button', { name: 'Search Models', exact: true }).click();
         await expect(empty).toHaveCount(0);
         await expect.poll(() => page.url()).not.toBe(without);      // the recipe is in the address
         await page.reload();

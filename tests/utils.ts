@@ -595,6 +595,7 @@ export class TestRecipe {
 }
 
 export async function visit_homepage_and_accept_privacy_policy(page) {
+    await page.addInitScript(() => localStorage.setItem('operations-order', 'name'));     // all in view
     await page.goto('/');
     await page.getByRole('button').filter({ hasText: 'Accept and close' }).click();
 
