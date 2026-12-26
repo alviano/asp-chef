@@ -299,6 +299,9 @@ export class Recipe {
 
     private static readonly timers = new Map<string, { interval: ReturnType<typeof setInterval>, seconds: number }>();
 
+    /** Whether a run of the recipe waits to start, or is in progress. */
+    static run_pending = false;
+
     /** Run the recipe again from ingredient `id` every `seconds`, until it is removed (null: stop). */
     private static rerun_every(id: string, seconds: number | null) {
         const timer = this.timers.get(id);
@@ -313,7 +316,8 @@ export class Recipe {
                 if (index === -1) {
                     clearInterval(interval);
                     this.timers.delete(id);
-                } else {    // with its current options: the user may have just changed them
+                } else if (!this.run_pending) {     // otherwise that run is never done, if it needs more than `seconds`
+                    // with its current options: the user may have just changed them
                     this.edit_operation(id, index, this.recipe[index].options);
                 }
             }, seconds * 1000);
