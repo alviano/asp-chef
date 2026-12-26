@@ -54,6 +54,7 @@ test.describe("Pages", () => {
     test("a paused page can be run", async ({ page }) => {
         await open(page, { ...PAGE, pause_baking: true });
         await expect(page.getByTestId('PageBar')).toContainText('Paused');
+        await expect(page.getByTestId('PausedNotice')).toContainText('The recipe is paused');
         await page.getByRole('button', { name: 'Resume baking' }).click();
         await expect(page.getByTestId('Operation').last()).toContainText('b', { timeout: 15000 });
         await expect(page.getByTestId('PageBar')).not.toContainText('Paused');
