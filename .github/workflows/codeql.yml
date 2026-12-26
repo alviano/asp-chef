@@ -1,0 +1,41 @@
+name: CodeQL
+
+# The code is analyzed for security problems: https://github.com/alviano/asp-chef/security/code-scanning
+# Not with the default setup of GitHub, that looks at master only. This file has to be in each of the three branches.
+on:
+  push:
+    branches: [master, v1, v2]
+  pull_request:
+    branches: [master, v1, v2]
+  schedule:
+    - cron: '23 4 * * 1'    # new rules find problems in old code (GitHub runs it on master)
+
+concurrency:
+  group: codeql-${{ github.event.pull_request.number || format('{0}-{1}', github.ref_name, github.sha) }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    name: CodeQL (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [javascript-typescript, actions]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+      - uses: github/codeql-action/analyze@v4
+        with:
+          category: /language:${{ matrix.language }}
