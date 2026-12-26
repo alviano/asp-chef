@@ -2,6 +2,7 @@
     // The keys that select an ingredient, when no field is in use: G, J, K, its number, + or - and how many, Enter, Shift+Backspace and Esc.
     import {current_index, edit_selected, ingredient_around, jump_is_complete, jump_target, outlined_index, select, select_next, selected_index,
         selection, type_jump} from "$lib/selection.svelte";
+    import {end_step} from "$lib/history.svelte";
     import {INTERCEPTOR} from "$lib/insertion";
     import {is_phone} from "$lib/phone.svelte";
     import {Recipe} from "$lib/recipe";
@@ -54,6 +55,7 @@
         if (index === -1 || ui.readonly_ingredients) {
             return;
         }
+        end_step();     // each removal has its undo, also if they are quick
         if ($recipe[index].operation === INTERCEPTOR && index > 0) {    // if the recipe stops at the line, it still does
             Recipe.move_stop($recipe[index].id, $recipe[index - 1].id);
         }

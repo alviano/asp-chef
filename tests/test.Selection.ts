@@ -290,6 +290,26 @@ test.describe('Selecting ingredients with the keyboard', () => {
         await expect(items).toHaveCount(2);
     });
 
+    test("Ctrl+Z undoes one removal, also of two that are very quick", async ({ page }) => {
+        await open(page, { recipe: twelve.slice(0, 4) });
+        const items = page.locator('#recipe_ingredients > *');
+        await page.keyboard.press('2');
+        await expect_selected(page, 2);
+        await page.evaluate(async () => {       // the second key comes before any timer
+            for (let i = 0; i < 2; i++) {
+                document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', shiftKey: true, bubbles: true, cancelable: true }));
+                for (let j = 0; j < 50; j++) {
+                    await Promise.resolve();
+                }
+            }
+        });
+        await expect(items).toHaveCount(2);
+        await page.keyboard.press('ControlOrMeta+z');
+        await expect(items).toHaveCount(3);
+        await page.keyboard.press('ControlOrMeta+z');
+        await expect(items).toHaveCount(4);
+    });
+
     test("Shift+Backspace twice does not remove the line of new ingredients", async ({ page }) => {
         await open(page, { recipe: [search('1'), search('2'), { id: 'x', operation: 'Interceptor', options: common }, search('4')] });
         const items = page.locator('#recipe_ingredients > *');
