@@ -21,6 +21,7 @@
     import RecipePanel from "$lib/RecipePanel.svelte";
     import Tour from "$lib/Tour.svelte";
     import UndoNotice from "$lib/UndoNotice.svelte";
+    import SelectionKeys from "$lib/SelectionKeys.svelte";
     import ColumnGrip from "$lib/ColumnGrip.svelte";
     import {look_for_updates} from "$lib/registered.svelte";
     import RegisteredUpdates from "$lib/RegisteredUpdates.svelte";
@@ -362,6 +363,7 @@
         {/if}
     </Row>
     {#if on_phone}<PhoneBar />{/if}
+    {#if !page_view && !on_phone}<SelectionKeys />{/if}
     </div>
     {#if show_operations && !on_phone && ui.show_ingredient_headers && !ui.readonly_ingredients && interceptor_index($recipe) !== -1}
         <InterceptorWire index={interceptor_index($recipe)} />

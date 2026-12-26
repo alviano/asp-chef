@@ -15,6 +15,7 @@ import {ClingoFailure, type ErrorPlace, explained, sources_of} from "$lib/core/c
 import {decode_recipe_json, encode_recipe_json, expand_short_link, type Ingredient, input_of} from "$lib/core/recipe_format";
 import {LLMs} from "$lib/operations/@LLMs/llms";
 import {type DefaultExtraOptions, get_defaults, Option, type OperationContext, type OperationLogic} from "$lib/core/operation";
+import {selection} from "$lib/selection.svelte";
 import {remember_operation} from "$lib/recent_operations";
 import {forget_history, go_back} from "$lib/history.svelte";
 import {RESTORE, restore_problem, store_above} from "$lib/stored";
@@ -976,6 +977,7 @@ export class Recipe {
         } else {
             recipe.set(the_recipe);
         }
+        selection.last = ingredient.id;
         return ingredient.id;
     }
 
