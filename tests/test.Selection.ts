@@ -149,6 +149,7 @@ test.describe('Selecting ingredients with the keyboard', () => {
         await page.keyboard.press('Escape');
         await expect(selected(page)).toHaveCount(0);
         await expect(again).toContainText('select it again');
+        await expect(second.getByTestId('ShortcutHints-right')).toContainText('remove');
         await page.keyboard.press('j');     // from there, without G
         await expect_selected(page, 1);
         await page.keyboard.press('Escape');
