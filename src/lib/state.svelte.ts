@@ -75,6 +75,7 @@ export const settings = $state({
     baking_delay: stored_int_in_range('baking-delay', consts.BAKING_DELAY_MIN_VALUE, consts.BAKING_DELAY_MAX_VALUE, consts.BAKING_DELAY_DEFAULT_VALUE),
     registered_javascript: stored_json('registered-javascript') as Record<string, unknown>,
     registered_recipes: stored_json('registered-recipes') as Record<string, unknown>,
+    recent_operations: stored_json('recent-operations') as string[],     // see recent_operations.ts: it can be anything
     clingo_remote_uuid: stored('clingo-remote-uuid') || uuidv4(),
     clingo_remote_on: stored('clingo-remote-on') === 'true',
     clingo_64: stored('clingo-64') === 'true',      // clingo with 64-bit addresses: up to 16 GB of memory, not 4
@@ -99,6 +100,7 @@ const STORAGE: Record<Setting, [string, 'string' | 'json', boolean]> = {
     baking_delay: ['baking-delay', 'string', true],
     registered_javascript: ['registered-javascript', 'json', true],
     registered_recipes: ['registered-recipes', 'json', true],
+    recent_operations: ['recent-operations', 'json', true],
     clingo_remote_uuid: ['clingo-remote-uuid', 'string', true],
     clingo_remote_on: ['clingo-remote-on', 'string', true],
     clingo_64: ['clingo-64', 'string', true],

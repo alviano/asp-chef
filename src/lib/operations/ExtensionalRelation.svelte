@@ -8,8 +8,9 @@
 
 <script>
     import {Recipe} from "$lib/recipe";
-    import {Input, InputGroup, InputGroupText} from "$lib/ui";
+    import HeightGrip from "$lib/HeightGrip.svelte";
     import Operation from "$lib/Operation.svelte";
+    import Options from "$lib/Options.svelte";
     import CodeMirror from "$lib/CodeMirror.svelte";
 
     let {
@@ -23,26 +24,13 @@
     function edit() {
         Recipe.edit_operation(id, index, options);
     }
+
+    const fields = [
+        {key: 'predicate', label: 'Predicate', help: "Of the atoms made from the instances", placeholder: 'relation predicate', main: true, testid: 'ExtensionalRelation-predicate'},
+    ];
 </script>
 
 <Operation {id} {operation} {options} {index} {default_extra_options} {add_to_recipe} {keybinding}>
-    <InputGroup>
-        <InputGroupText>Height</InputGroupText>
-        <Input type="number"
-               bind:value={options.height}
-               min="20"
-               step="20"
-               style="max-width: 5em;"
-               oninput={edit}
-        />
-        <InputGroupText>Predicate</InputGroupText>
-        <Input type="text"
-               bind:value={options.predicate}
-               placeholder="relation predicate"
-               oninput={edit}
-               data-testid="ExtensionalRelation-predicate"
-        />
-    </InputGroup>
     <div style="height: {options.height}px; overflow-y: auto" data-testid="ExtensionalRelation-content">
         <CodeMirror asp bind:value={options.instances}
                     placeholder="One or more instances..."
@@ -51,4 +39,6 @@
         />
         <pre class="d-test">{options.instances}</pre>
     </div>
+    <HeightGrip bind:height={options.height} usual={default_extra_options.height.default} onedit={edit} />
+    <Options {id} bind:options defaults={default_extra_options} {fields} onedit={edit} />
 </Operation>

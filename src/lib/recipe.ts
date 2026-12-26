@@ -15,6 +15,7 @@ import {ClingoFailure, type ErrorPlace, explained, sources_of} from "$lib/core/c
 import {decode_recipe_json, encode_recipe_json, expand_short_link, type Ingredient, input_of} from "$lib/core/recipe_format";
 import {LLMs} from "$lib/operations/@LLMs/llms";
 import {type DefaultExtraOptions, get_defaults, Option, type OperationContext, type OperationLogic} from "$lib/core/operation";
+import {remember_operation} from "$lib/recent_operations";
 import {forget_removed, remember_removed, take_removed} from "$lib/removed.svelte";
 import {RESTORE, restore_problem, store_above} from "$lib/stored";
 import {RecipeError, run_ingredients, run_recipe, stopped_output} from "$lib/core/pipeline";
@@ -928,6 +929,7 @@ export class Recipe {
     }
 
     static async add_operation(operation: string, options: Ingredient['options'], index: number = undefined) {
+        remember_operation(operation);
         if (this.is_remote_recipe_operation(operation)) {
             const recipe = Recipe.get_remote_recipe_operation(operation);
             options = {

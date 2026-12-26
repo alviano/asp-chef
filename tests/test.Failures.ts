@@ -237,7 +237,7 @@ test.describe("Failures", () => {
             }
         });
         await TestRecipe.create(page);
-        const buttons = page.getByTestId('OperationsPanel-list').getByRole('button');
+        const buttons = page.getByTestId('OperationsPanel-list').locator('.operation-button');
         const search = page.getByTestId('OperationsDetail-search');
         await search.fill('^search m');     // a regular expression
         await expect(buttons).toHaveText([/Search Models/]);
@@ -250,7 +250,7 @@ test.describe("Failures", () => {
 
     test("in the filter of operations, digits add operations and Alt+digit types them", async ({ page }) => {
         await TestRecipe.create(page);
-        const buttons = page.getByTestId('OperationsPanel-list').getByRole('button');
+        const buttons = page.getByTestId('OperationsPanel-list').locator('.operation-button');
         const search = page.getByTestId('OperationsDetail-search');
         const ingredients = page.locator('#recipe_ingredients').getByText('Search Models');
 

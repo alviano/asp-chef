@@ -980,6 +980,25 @@ body [data-sonner-toaster][data-sonner-theme] [data-sonner-toast][data-styled='t
   cursor: pointer;
 }
 
+.operations-help {
+  position: absolute;
+  top: 0.9375rem;
+  right: 1.25rem;
+  font-size: 0.8125rem;
+  line-height: 1.375rem;
+  color: var(--color-secondary);
+}
+
+.operations-with-help .input.input {
+  padding-right: 1.875rem;
+}
+
+.operations-title {
+  padding: 0.5rem 0.625rem 0.125rem;
+  font-size: 0.75rem;
+  color: var(--color-secondary);
+}
+
 /* no room for it: it would cover the text of the field */
 @container (max-width: 11.5rem) {
   .operations-shortcut {

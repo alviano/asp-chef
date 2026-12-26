@@ -13,6 +13,7 @@
     import SafelyLoadRecipeModal from "$lib/SafelyLoadRecipeModal.svelte";
     import {NAMES, page_place, PANELS, place_of} from "$lib/places.svelte";
     import ShareModal from "$lib/ShareModal.svelte";
+    import ShortcutsModal from "$lib/ShortcutsModal.svelte";
     import {toggle_pause_baking} from "$lib/pause";
     import {Recipe} from "$lib/recipe";
     import {settings, ui} from "$lib/state.svelte";
@@ -47,6 +48,7 @@
     let hidden_headers = $state(false);
     let about = $state(false);
     let share = $state(false);
+    let show_shortcuts = $state(false);
 
     // the ingredients with errors, by index
     const errors = $derived(ui.errors_at_index.flatMap((error, index) => error ? [index] : []));
@@ -180,6 +182,7 @@
         O: () => { set_options = true; },
         S: () => { safely_open_recipe = true; },
         R: _reload_recipe,
+        '?': () => { if (!page_view) { show_shortcuts = true; } },
         V: () => { if (!page_view) { preview_page(); } },    // a page is already what readers see
     };
 
@@ -202,6 +205,16 @@
         {label: 'Copy link', icon: 'clipboard-plus', key: 'C', onclick: shortcuts.C},
     ]});
 
+    // rarely used: they are in the options, and here for Ctrl K
+    const clingo_commands: MenuGroup = $derived({entries: [
+        {label: 'Remote clingo', checked: settings.clingo_remote_on,
+            onclick: () => { settings.clingo_remote_on = !settings.clingo_remote_on; },
+            help: 'Replace the clingo of this page with native clingo served by a remote server.'},
+        ...(supports_64_bits() ? [{label: 'More memory for clingo', checked: settings.clingo_64,
+            onclick: () => { settings.clingo_64 = !settings.clingo_64; },
+            help: 'Up to 16 GB, if your computer has it, instead of 4 GB. Clingo is a bit slower.'}] : []),
+    ]});
+
     const recipe_menu: MenuGroup[] = $derived([
         {entries: [
             {label: 'Open a link safely', icon: 'envelope-open', key: 'S', onclick: shortcuts.S,
@@ -214,7 +227,6 @@
         {title: 'Show', entries: [
             ...(is_phone() ? [] : [     // on a phone, there are no columns
                 {label: 'Operations', key: 'ArrowLeft', checked: show_operations, onclick: () => { show_operations = !show_operations; }},
-                {label: 'Input and output', key: 'ArrowRight', checked: show_io_panel, onclick: toggle_io_panel},
             ]),
             ...PANELS.map(panel => ({label: NAMES[panel], checked: place_of(panel) !== 'hidden', onclick: () => {
                 const place = place_of(panel) === 'hidden' ? 'side' : 'hidden';
@@ -233,18 +245,13 @@
                 note: number_of_hidden_headers ? `${number_of_hidden_headers} hidden` : undefined,
                 help: 'Choose the ingredients with a title bar.'},
             {label: 'Allow editing', key: 'E', checked: !ui.readonly_ingredients, onclick: shortcuts.E, help: editing_help},
-            {label: 'Remote clingo', checked: settings.clingo_remote_on,
-                onclick: () => { settings.clingo_remote_on = !settings.clingo_remote_on; },
-                help: 'Replace the clingo of this page with native clingo served by a remote server.'},
-            ...(supports_64_bits() ? [{label: 'More memory for clingo', checked: settings.clingo_64,
-                onclick: () => { settings.clingo_64 = !settings.clingo_64; },
-                help: 'Up to 16 GB, if your computer has it, instead of 4 GB. Clingo is a bit slower.'}] : []),
             {label: 'Options', icon: 'gear', key: 'O', onclick: shortcuts.O,
                 help: 'Set options of ASP Chef (saved in the local storage of your browser).'},
         ]},
         {entries: [
             {label: 'Take the tour', icon: 'signpost-split', href: `${resolve('/')}?tour`,
                 help: 'Cook a small recipe, step by step (in a new tab).'},
+            {label: 'Keyboard shortcuts', icon: 'keyboard', key: '?', onclick: shortcuts['?']},
             {label: 'Examples and tutorials', icon: 'book', href: '/s'},
             {label: "What's new in version 2", icon: 'stars', onclick: () => { ui.whats_new = true; }},
             // only in the site: elsewhere there is no other version
@@ -379,8 +386,9 @@
 <HiddenHeadersModal bind:open={hidden_headers} />
 <AboutModal bind:open={about} />
 <WhatsNew />
+<ShortcutsModal bind:open={show_shortcuts} />
 <ShareModal bind:open={share} {copy_link} {copy_short_link} />
-<Palette commands={(page_view ? page_menu : [share_commands, ...recipe_menu]).flatMap(group => group.entries).filter(entry => entry.label !== FIND)} />
+<Palette commands={(page_view ? page_menu : [share_commands, ...recipe_menu, clingo_commands]).flatMap(group => group.entries).filter(entry => entry.label !== FIND)} />
 
 <style>
     .top-bar {

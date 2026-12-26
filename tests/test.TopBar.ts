@@ -72,7 +72,7 @@ test.describe("Top bar", () => {
         await open(page);
         await choose_in_menu(page, 'Operations');
         await expect(page.getByTestId('OperationsPanel-list')).toBeHidden();
-        await choose_in_menu(page, 'Input and output');
+        await page.keyboard.press('ArrowRight');
         await expect(page.getByTestId('InputPanel')).toBeHidden();
         await page.getByRole('button', { name: 'Recipe menu' }).click();
         await expect(page.getByRole('menuitemcheckbox', { name: 'Operations' })).toHaveAttribute('aria-checked', 'false');
@@ -80,6 +80,27 @@ test.describe("Top bar", () => {
         await expect(page.getByRole('menu')).toHaveCount(0);
         await page.keyboard.press('ArrowLeft');     // nothing keeps the focus: the shortcuts of the page work
         await expect(page.getByTestId('OperationsPanel-list')).toBeVisible();
+    });
+
+    test("? lists the keyboard shortcuts", async ({ page }) => {
+        await open(page);
+        const list = page.getByTestId('Shortcuts');
+        await page.keyboard.press('?');
+        await expect(list).toContainText('Preview as a page');
+        await page.keyboard.press('Escape');
+        await expect(list).toBeHidden();
+        await choose_in_menu(page, 'Keyboard shortcuts');
+        await expect(list).toBeVisible();
+    });
+
+    test("the settings of clingo are in the options, and in Ctrl K", async ({ page }) => {
+        await open(page);
+        await page.getByRole('button', { name: 'Recipe menu' }).click();
+        await expect(page.getByRole('menuitemcheckbox', { name: 'Remote clingo' })).toHaveCount(0);
+        await page.keyboard.press('Escape');
+        await page.keyboard.press('ControlOrMeta+k');
+        await page.getByTestId('Palette-search').fill('remote clingo');
+        await expect(page.getByRole('option', { name: /^Remote clingo/ })).toBeVisible();
     });
 
     test("the menu with the keyboard", async ({ page }) => {

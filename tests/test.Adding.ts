@@ -94,9 +94,64 @@ test.describe("Adding ingredients", () => {
     test("an error is counted as such, and ingredients that are not run have no number", async ({ page }) => {
         await open(page, { recipe: [search('1', 'b(X).'), search('2', '', { stop: true }), search('3', '')] });
         const gaps = page.getByTestId('IngredientGap');
-        await expect(gaps.first()).toHaveText('1 error: the recipe stops here', { timeout: 15000 });
+        await expect(page.getByTestId('Operation').first()).toContainText('The recipe stops here', { timeout: 15000 });
+        await expect(gaps.first()).toHaveText('');      // the ingredient tells its error
         await expect(gaps.last()).toHaveText('');
         await expect(gaps.last().getByRole('button')).toHaveCount(3);
+    });
+
+    test("the error of an ingredient that shows nothing is below it", async ({ page }) => {
+        await open(page, { recipe: [search('1', 'b(X).', { hide_header: true, show: false }), search('2', '')] });
+        await expect(page.getByTestId('IngredientGap').first()).toHaveText('1 error: the recipe stops here', { timeout: 15000 });
+    });
+
+    test("the last operations added are at the top of the list, that does not move while it is in use", async ({ page }) => {
+        await open(page);
+        const list = page.getByTestId('OperationsPanel-list');
+        const recent = page.getByTestId('OperationsList-recent').getByRole('button');
+        await expect(recent).toHaveCount(0);
+        const clear = list.getByRole('button', { name: 'Clear', exact: true });
+        await clear.click();
+        await expect(names(page)).toHaveCount(4);
+        const place = await clear.boundingBox();
+        await list.getByRole('button', { name: 'Encode', exact: true }).click();
+        expect(await clear.boundingBox()).toEqual(place);
+        await expect(recent).toHaveCount(0);
+        await page.getByTestId('TopBar').hover();
+        await expect(recent).toHaveText(['Encode', 'Clear']);
+
+        // the numbers include them, also after a reload; not when something is searched
+        await page.reload();
+        const filter = page.getByTestId('OperationsDetail-search');
+        await filter.focus({ timeout: 15000 });
+        await expect(recent).toHaveText([/^Encode/, /^Clear\s*\[1\]/]);
+        await filter.press('1');
+        await expect(names(page)).toHaveText([/Search/, /Search/, /Search/, /Clear/, /Encode/, /Clear/]);
+        await filter.fill('union');
+        await expect(recent).toHaveCount(0);
+        await filter.press('Enter');
+        await expect(names(page).last()).toContainText('Input Union');
+    });
+
+    test("the help of the field is on request, and does not take the focus", async ({ page }) => {
+        await open(page);
+        const filter = page.getByTestId('OperationsDetail-search'), help = page.getByTestId('OperationsDetail-help');
+        await filter.click();
+        await page.waitForTimeout(500);
+        await expect(page.getByRole('tooltip')).toHaveCount(0);
+        await help.getByRole('button').click();
+        await expect(page.getByRole('tooltip')).toContainText('Alt+1');
+        await expect(filter).toBeFocused();
+    });
+
+    test("in a narrow list the hint of the field is short", async ({ page }) => {
+        await page.setViewportSize({ width: 1440, height: 700 });
+        await open(page);
+        const filter = page.getByTestId('OperationsDetail-search');
+        await expect(filter).toHaveAttribute('placeholder', 'Find an operation');
+        await page.setViewportSize({ width: 1000, height: 700 });
+        await expect(filter).toHaveAttribute('placeholder', 'Find...');
+        await expect(page.getByRole('searchbox', { name: 'Find an operation' })).toBeVisible();
     });
 
     test("the + adds an operation there", async ({ page }) => {
