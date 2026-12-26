@@ -46,7 +46,7 @@
                    bind:value={options.model_index}
                    onchange={edit}
                    />
-            <code class="float-end">
+            <code class="float-end" style="pointer-events: none;">
                 model {options.model_index} of {number_of_models}
             </code>
         </div>

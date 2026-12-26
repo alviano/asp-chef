@@ -197,7 +197,7 @@
                             onclick={() => add_operation(number)}>
                         {operation}
                         {#if keybinding(number, filter_focused) !== undefined}
-                            <code class="float-end">[{keybinding(number, filter_focused)}]</code>
+                            <code class="float-end" style="pointer-events: none;">[{keybinding(number, filter_focused)}]</code>
                         {/if}
                     </Button>
                 </Popover>

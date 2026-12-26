@@ -113,7 +113,7 @@
                 onclick={() => Recipe.add_operation(operation, {...options}, index)}>
             {operation}
             {#if keybinding !== undefined}
-                <code class="float-end">[{keybinding}]</code>
+                <code class="float-end" style="pointer-events: none;">[{keybinding}]</code>
             {/if}
         </Button>
     </Popover>
