@@ -41,9 +41,10 @@ export function preload_home({ page = 'src/routes/+page.svelte', html = 'build/i
                     throw new Error('preload-home: the files of the main page, or the HTML of the app, were not found');
                 }
                 const text = readFileSync(path, 'utf8');
+                // crossorigin, as Vite and the CSS ask for them: otherwise they are downloaded twice
                 const links = [
                     ...files.scripts.map(name => [name, 'rel="modulepreload"']),
-                    ...files.styles.map(name => [name, 'rel="preload" as="style"']),
+                    ...files.styles.map(name => [name, 'rel="preload" as="style" crossorigin']),
                     ...files.fonts.map(name => [name, 'rel="preload" as="font" type="font/woff2" crossorigin']),
                 ].filter(([name]) => !text.includes(`${base}/${name}"`)).map(([name, how]) => `<link href="${base}/${name}" ${how}>`);
                 writeFileSync(path, text.replace(/(\s*)<title>/, (title, space) => `${links.map(link => space + link).join('')}${title}`));
