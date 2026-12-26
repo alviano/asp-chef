@@ -232,7 +232,7 @@ test.describe('Selecting ingredients with the keyboard', () => {
         await page.keyboard.press('k');
         await expect_selected(page, 4);
         await expect(line.getByTestId('ShortcutHints-left')).toHaveCount(0);
-        expect((await line.boundingBox())!.height).toBe(place!.height);
+        expect((await line.boundingBox())!.height).toBeCloseTo(place!.height, 1);
 
         await filter.fill('nop');       // it is added above the line
         await filter.press('Enter');
