@@ -112,4 +112,47 @@ test.describe('Selecting ingredients with the keyboard', () => {
         await page.keyboard.press('j');
         await expect_selected(page, 5);
     });
+
+    test("below the recipe there are the keys useful now, with the inline help", async ({ page }) => {
+        await open(page, { recipe: [search('1'), search('2')] });
+        const hints = page.getByTestId('ShortcutHints');
+        await expect(hints).toContainText('select an ingredient', { timeout: 15000 });
+        const second = page.getByTestId('IngredientGap').nth(1);
+        const count = page.getByTestId('ModelCount').first();
+        await expect(count).toBeVisible();
+        const place = await page.getByTestId('Operation').nth(1).boundingBox(), place_of_count = await count.boundingBox();
+        await page.keyboard.press('g');         // now below the ingredient, and nothing moves
+        const [left, right] = ['left', 'right'].map(side => page.getByTestId('IngredientGap').first().getByTestId(`ShortcutHints-${side}`));
+        await expect(left).toContainText('next, previous');
+        await expect(right).toContainText('add after it');
+        await expect(hints).toHaveCount(0);
+        expect(await page.getByTestId('Operation').nth(1).boundingBox()).toEqual(place);
+        expect(await count.boundingBox()).toEqual(place_of_count);
+        await page.getByTestId('IngredientGap').first().hover();        // the buttons are there
+        await expect(right).toHaveCSS('opacity', '0');
+        await page.keyboard.press('j');
+        await expect(second.getByTestId('ShortcutHints-left')).toContainText('next, previous');
+        await expect(left).toHaveCount(0);
+        await page.keyboard.press('Enter');
+        await expect(second.getByTestId('ShortcutHints-left')).toContainText('back to the ingredient');
+        await page.getByTestId('OperationsDetail-search').click();
+        await expect(hints).toContainText('leave the field');
+        await page.keyboard.press('Escape');
+        await expect(hints).toContainText('select an ingredient');
+        await page.keyboard.press('h');
+        await expect(hints).toHaveCount(0);
+        await page.keyboard.press('h');
+        await expect(hints).toHaveCount(1);
+        await page.keyboard.press('e');     // editing is not allowed
+        await expect(hints).toHaveCount(0);
+    });
+
+    test("in an empty recipe, how to start", async ({ page }) => {
+        await open(page, { recipe: [search('1')] });
+        await page.getByRole('button', { name: 'Recipe menu' }).click();
+        await page.getByRole('menuitem', { name: 'Remove all ingredients' }).click();
+        await expect(page.getByTestId('ShortcutHints')).toContainText('add the first ingredient');
+        await page.keyboard.press('ControlOrMeta+z');
+        await expect(page.getByTestId('ShortcutHints')).toContainText('select an ingredient');
+    });
 });

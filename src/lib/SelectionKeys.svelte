@@ -80,6 +80,19 @@
 
     const nothing_in_use = () => document.activeElement === null || document.activeElement === document.body;
 
+    // when it is known: not between losing the focus and giving it to something else
+    function read_focus() {
+        setTimeout(() => {
+            selection.focus_id = nothing_in_use() ? undefined : ingredient_around(document.activeElement);
+            selection.focus = nothing_in_use() ? undefined : selection.focus_id !== undefined ? 'ingredient' : 'elsewhere';
+        });
+    }
+
+    $effect(() => {
+        void $recipe;       // what had the focus can be removed
+        read_focus();
+    });
+
     // Esc leaves the field in use (dumbo-svelte): its ingredient is then selected. Again: nothing is.
     function escape(event: KeyboardEvent) {
         if (event.key !== 'Escape' || document.querySelector('dialog[open]')) {
@@ -110,7 +123,7 @@
     }
 </script>
 
-<svelte:window onkeydowncapture={escape} onpointerdowncapture={use} onfocusincapture={use} />
+<svelte:window onkeydowncapture={escape} onpointerdowncapture={use} onfocusincapture={(event) => { use(event); read_focus(); }} onfocusoutcapture={read_focus} />
 
 <div role="status" class="sr-only">{selected === -1 ? '' : `${name(selected)} selected`}</div>
 {#if selection.jump !== ''}

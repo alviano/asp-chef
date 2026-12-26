@@ -17,6 +17,8 @@
     import Nop from "$lib/operations/Nop.svelte";
     import LazyOperation from "$lib/LazyOperation.svelte";
     import {onDestroy, onMount} from "svelte";
+    import {is_phone} from "$lib/phone.svelte";
+    import ShortcutHints from "$lib/ShortcutHints.svelte";
     import EmptyRecipe from "$lib/EmptyRecipe.svelte";
     import NewVersion from "$lib/NewVersion.svelte";
     import Welcome from "$lib/Welcome.svelte";
@@ -71,6 +73,15 @@
         return item.operation !== INTERCEPTOR && (item.options.stop ||
             (next?.operation !== INTERCEPTOR && !(item.options.hide_header && next?.options.hide_header)));
     }
+
+    // the keys useful now: below the ingredient selected or in use, if there is a space, or at the end (-1)
+    const with_hints = $derived(small_bars && ui.show_help && settled && !is_phone() && !ui.tour && settings.privacy_policy &&
+        (items.length > 0 || (settings.tour && settings.news) || ui.recipe_input !== ''));
+    const hints_at = $derived.by(() => {
+        const id = selection.focus === undefined ? selection.id : selection.focus_id;
+        const index = id === undefined ? -1 : items.findIndex(item => item.id === id);
+        return index !== -1 && has_gap(index) ? index : -1;
+    });
 
     const flipDurationMs = 300;
     async function handleDndConsider(e) {
@@ -168,7 +179,7 @@
                     {/if}
                     </div>
                     {#if small_bars && has_gap(index)}
-                        <IngredientGap {index} />
+                        <IngredientGap {index} hints={with_hints && hints_at === index} />
                     {/if}
                     {#if item.options.stop && ui.show_ingredient_headers}
                         <div class="recipe-stop" data-testid="RecipePanel-stop">
@@ -188,5 +199,8 @@
             {/each}
         </section>
         {#if output && ui.output_after === undefined}<div class="recipe-io recipe-io-end">{@render output()}</div>{/if}
+        {#if with_hints && hints_at === -1}
+            <ShortcutHints over={!output || ui.output_after !== undefined} />
+        {/if}
     </CardBody>
 </Card>

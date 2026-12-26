@@ -65,7 +65,7 @@
                     {#if note}<p>{note}</p>{/if}
                     <dl>
                         {#each keys as [key, what] (key)}
-                            <dt><kbd>{key}</kbd></dt>
+                            <dt><kbd class="key">{key}</kbd></dt>
                             <dd>{what}</dd>
                         {/each}
                     </dl>
@@ -109,16 +109,5 @@
 
     dd {
         margin: 0;
-    }
-
-    kbd {
-        padding: 0 0.375rem;
-        border: 1px solid var(--color-base-300);
-        border-radius: 0.25rem;
-        font-family: inherit;
-        font-size: 0.75rem;
-        color: var(--color-base-content);
-        background-color: var(--color-hover);
-        box-shadow: none;
     }
 </style>
