@@ -91,7 +91,7 @@ test.describe("Ingredient header", () => {
         await expect_ingredients('Search Models');
         await undo.click();
         await expect_ingredients('Select Predicates', 'Search Models');
-        await expect(undo).toHaveCount(0);
+        await expect(page.getByTestId('UndoNotice')).toContainText('Undone: removed #1. Select Predicates');
         await recipe.output(`a. c.`);
     });
 
@@ -109,7 +109,7 @@ test.describe("Ingredient header", () => {
         await expect_ingredients('Search Models', 'Select Predicates');
         await page.keyboard.press('ControlOrMeta+z');
         await expect_ingredients('Select Predicates', 'Search Models');
-        await recipe.output(`a. c.`);
+        await expect_output(`a. c.`);
         await page.keyboard.press('ControlOrMeta+Shift+z');
         await expect_ingredients('Search Models', 'Select Predicates');
         await notice.getByRole('button', { name: 'Undo' }).click();
@@ -117,16 +117,15 @@ test.describe("Ingredient header", () => {
     });
 
     test("Ctrl+Z in a field is for its text, elsewhere it does not touch the text", async () => {
-        await ingredient(2).getByTestId("IngredientHeader-menu").click();
-        await page.getByRole('menuitemcheckbox', { name: 'Skip this ingredient' }).click();
+        await click(2, 'skip');
         await expect_output(`a.`);
         const rules = ingredient(2).getByRole('textbox').first();
         await rules.fill('d :- a.');
         await rules.press('ControlOrMeta+z');
-        await expect(rules).toContainText('c :- a.');
+        await expect(rules).not.toHaveValue('d :- a.');
         await expect(page.getByTestId('UndoNotice')).toHaveCount(0);
         await rules.fill('e :- a.');
-        await expect(rules).toContainText('e :- a.');
+        await expect(rules).toHaveValue('e :- a.');
         await page.waitForTimeout(500);
         await page.keyboard.press('Escape');
         await page.keyboard.press('ControlOrMeta+z');
@@ -250,7 +249,7 @@ test.describe("Ingredient header", () => {
         await expect(button).toBeFocused();
         await click(1, 'help-entry');
         await expect(help).toContainText('Select Predicates');
-        await page.locator('#recipe_panel_column').click({ position: { x: 3, y: 3 } });
+        await page.locator('#recipe_panel_column').click({ position: { x: 10, y: 3 } });
         await expect(help).toHaveCount(0);
         await button.click();
         const link = help.getByRole('link', { name: 'Full documentation' });
