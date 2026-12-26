@@ -188,7 +188,59 @@ local function __unpack(...)
   return table.unpack(args)
 end
 
-local function __expr(expression)
+-- the kinds of numbers among the arguments: decimals (1.5), and those of version 1 (real("1.5"))
+local function __kinds(...)
+  local has_decimal, has_real = false, false
+  for i = 1, select("#", ...) do
+    local arg = select(i, ...)
+    if arg.type == clingo.SymbolType.Number then
+      has_decimal = has_decimal or string.find(tostring(arg), ".", 1, true) ~= nil
+    elseif arg.type == clingo.SymbolType.Function and arg.name == "real" and #arg.arguments == 1 then
+      has_real = true
+    end
+  end
+  return has_decimal, has_real
+end
+
+-- a number of Lua as a term: with real("1.5") among the arguments the result is as in version 1, otherwise it is a decimal
+-- (not in a remote clingo 5: it has no decimals)
+local function __number(res, has_decimal, has_real)
+  local infinite = res ~= res or res == math.huge or res == -math.huge
+  if has_real or infinite or string.sub(clingo.__version__, 1, 2) == "5." then
+    local integer = not infinite and math.tointeger(res)
+    if integer then
+      return integer
+    end
+    return clingo.Function("real", {tostring(res)})
+  end
+  if math.type(res) == "integer" then
+    return res
+  end
+  local text
+  if res % 1 == 0 then
+    text = string.format("%.0f", res)
+    if text == "-0" then
+      text = "0"
+    end
+    if has_decimal then
+      text = text .. ".0"
+    end
+  else
+    -- 15 digits are those that a number of Lua always keeps: 0.1+0.2 is 0.3
+    local sign, first, others, exponent = string.match(string.format("%.14e", res), "^(-?)(%d)%.(%d+)e([-+]%d+)$")
+    local digits, point = first .. others, tonumber(exponent) + 1
+    if point <= 0 then
+      digits, point = string.rep("0", 1 - point) .. digits, 1
+    end
+    digits = digits .. string.rep("0", point - #digits)
+    -- at most 30 digits after the point, as in clingo
+    local after = string.gsub(string.sub(digits, point + 1, point + 30), "0+$", "")
+    text = sign .. string.sub(digits, 1, point) .. "." .. (after == "" and "0" or after)
+  end
+  return clingo.parse_term(text)
+end
+
+local function __expr(expression, ...)
   local sandbox_env = {
     tonumber = tonumber,
     tostring = tostring,
@@ -205,10 +257,7 @@ local function __expr(expression)
 
   local res = func()
   if type(res) == "number" then
-    if res % 1 == 0 then
-      return res
-    end
-    return clingo.Function("real", {tostring(res)})
+    return __number(res, __kinds(...))
   elseif type(res) == "boolean" then
     return clingo.Function(tostring(res))
   end
@@ -217,20 +266,27 @@ end
 
 
 function ${prefix}(...)
-  return __expr(${prefix}_string(...))
+  return __expr(${prefix}_string(...), ...)
 end
 
 function ${prefix}_string(...)
-  local args = {__unpack(...)}
   local expression = ""
   for i = 1, select("#", ...) do
-    expression = expression .. args[i]
+    local arg = select(i, ...)
+    local text = tostring((__unpack(arg)))      -- an error for integers with more than 64 bits: Lua would round them
+    if arg.type == clingo.SymbolType.Number then
+      text = tostring(arg)      -- decimals with all their digits
+    end
+    if arg.type ~= clingo.SymbolType.String and string.sub(text, 1, 1) == "-" and string.sub(expression, -1) == "-" then
+      text = " " .. text    -- otherwise 2--1 is 2 and a comment
+    end
+    expression = expression .. text
   end
   return expression
 end
 
 function ${prefix}f(format, ...)
-  return __expr(${prefix}f_string(format, ...))
+  return __expr(${prefix}f_string(format, ...), ...)
 end
 
 function ${prefix}f_string(format, ...)
