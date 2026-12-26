@@ -24,7 +24,11 @@ To ease the application of several queries with the same separators (or other at
 The same array can be reset to the empty array using 
 `{{-}}` (no query within such curly brackets is permitted).
 
-The expansion can be reiterated by enabling the **Expand queries again** option.
+The expansion can be reiterated by enabling the **Expand queries again** option: queries can give other queries, expanded by the next stage (at most 100 stages).
+The persistent array is empty at the beginning of each stage.
+Mind that queries in the data are expanded too.
+
+A query cannot be directly inside another query: put the inner one in `{{f"..."}}`, and enable **Expand queries again** (see the detailed docs).
 
 Other predicates are thought to be coupled with **Markdown** ingredients.
 They are described next.
@@ -121,3 +125,24 @@ Relation({{
 ```
 and finally (in the second stage) to `Relation(A, B)`.
 Note that the inner mustache query is part of the _formatted multiline_ string, so it is expanded only in the second stage.
+
+In a _formatted multiline_ string, `${...}` is replaced also in the inner queries, but not in an inner `{{f"..."}}`: its variables are those of the inner query.
+For example, given `p(1..2)`, the content
+```asp
+{{= {{f"${X}: {{= {{f"<${Y:%02d}>"}} : p(Y), Y != ${X} }}"}} : p(X) }}
+```
+is first expanded to
+```asp
+1: {{= {{f"<${Y:%02d}>"}} : p(Y), Y != 1 }}
+2: {{= {{f"<${Y:%02d}>"}} : p(Y), Y != 2 }}
+```
+and finally to
+```
+1: <02>
+2: <01>
+```
+
+A query is closed by the first `}}` that is not in a string, in a comment or in a set, so that `{{= X : X = #count{Y : p(Y)}}}` is fine.
+In a string of `{{= ... }}`, `{{` and `}}` are text: `{{= "{{ name }}" }}` gives `{{ name }}`.
+
+Out of queries, `{{"..."}}` gives the string with its quotes (and the escapes that are needed), and `{{f"..."}}` its value.

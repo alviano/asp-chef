@@ -3,7 +3,7 @@ import { BROWSER_CACHE_POLICY_VALUES, fetch_github_api, fetch_github_content, lu
 import { ClingoCalls } from '$lib/core/clingo';
 import type { ClingoFailure } from '$lib/core/clingo_errors';
 import { RecentDownloads } from '$lib/core/recent';
-import { MustacheEngine, expand_mustache_queries } from '$lib/core/mustache';
+import { expand_mustache_queries } from '$lib/core/mustache';
 import { type Atom, type Model, is_valid_predicate, parse_atom, parse_atoms, predicates, rename_predicate } from '$lib/core/atoms';
 // dumbo-svelte's helpers, from their modules: its `Utils` class would bundle all of them (Markdown included) at startup
 import { show_alert, show_confirm, snackbar } from 'dumbo-svelte/dialogs';
@@ -478,10 +478,6 @@ export class Utils {
         }));
     }
 
-    static check_one_term_string(atom, index) {
-        return new MustacheEngine(Utils, (message) => Utils.snackbar(message, {color: 'warning'})).check_one_term_string(atom, index);
-    }
-
     static compare_jsons(a, b) {
         if (a === b) return true;
         if (typeof a !== typeof b) return false;
@@ -501,14 +497,6 @@ export class Utils {
     static async expand_mustache_queries(part, message, index, multistage = false) {
         const clingo = new ClingoCalls((...args) => Utils.clingo_run(...args), warnings => Utils.clingo_warn(index, warnings));
         return expand_mustache_queries(clingo, (message) => Utils.snackbar(message, {color: 'warning'}), part, message, index, multistage);
-    }
-
-    static markdown_process_match(part, query_answer, index) {
-        return new MustacheEngine(Utils, (message) => Utils.snackbar(message, {color: 'warning'})).markdown_process_match(part, query_answer, index);
-    }
-
-    static replace_escaped_chars(str: string) {
-        return new MustacheEngine(Utils, () => {}).replace_escaped_chars(str);
     }
 
     static uuid() {
