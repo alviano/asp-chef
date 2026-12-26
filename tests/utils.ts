@@ -254,10 +254,11 @@ export class TestRecipe {
         decode_predicate = '__base64__'
     } = {}) {
         return this.ingredient('Reify Program', async ingredient => {
+            await open_options(ingredient);
             await ingredient.getByTestId('ReifyProgram-rules').getByRole('textbox').fill(rules.trim());
             await ingredient.getByTestId('ReifyProgram-decode-predicate').fill(decode_predicate);
             if (use_constraints) {
-                await ingredient.getByRole('button').filter({ hasText: 'Use constraints' }).click();
+                await ingredient.getByLabel('Input as constraints', { exact: true }).click();
             }
         });
     }

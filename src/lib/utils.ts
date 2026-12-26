@@ -287,7 +287,7 @@ export class Utils {
         } catch (error) {
             throw new Error(`The remote clingo server ${settings.server_url} failed (${error}). ` +
                 'Is it running, and did you allow this site to access it? It needs clingo and bubblewrap (bwrap) installed. ' +
-                'Remote clingo can be disabled in the header of the recipe.', { cause: error });
+                'Remote clingo can be disabled in the options of ASP Chef.', { cause: error });
         } finally {
             clearTimeout(timeout_ref);
         }
@@ -311,7 +311,7 @@ export class Utils {
                 // clingo keeps the memory it has: a new one is loaded
                 this._clingo_discard_worker();
                 result.Error = 'clingo is out of memory' + (this._clingo_worker_64 || !supports_64_bits() ? '' :
-                    ': more than 4 GB can be allowed in the menu of the recipe (More memory for clingo)');
+                    ': more than 4 GB can be allowed in the options of ASP Chef (More memory for clingo)');
             }
             return result;
         } finally {

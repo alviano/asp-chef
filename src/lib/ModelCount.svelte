@@ -7,11 +7,15 @@
 
     // a skipped ingredient has no output: that of the previous ones goes on
     const source = $derived($recipe.slice(0, index + 1).findLastIndex(ingredient => ingredient.options.apply));
+    // the ingredient shows its error, unless it has no title bar and no details
+    const ingredient = $derived($recipe[source]);
+    const error_is_shown = $derived(ingredient && ((ui.show_ingredient_headers && !ingredient.options.hide_header)
+        || (ui.show_ingredient_details && ingredient.options.show)));
     const number_of_models = $derived(ui.outputs[source]?.models);
 </script>
 
 <span class="model-counts">
-{#if ui.errors_at_index[source]}
+{#if ui.errors_at_index[source] && !error_is_shown}
     <span class="model-count model-count-error">{ui.stopped_at === source ? '1 error: the recipe stops here' : '1 error'}</span>
 {/if}
 {#if number_of_models !== undefined}

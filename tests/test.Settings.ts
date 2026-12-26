@@ -32,7 +32,8 @@ test.describe("Settings", () => {
 
     test("a toggle is saved (remote clingo)", async ({ page }) => {
         expect(await stored(page, 'clingo-remote-on')).toBe('false');
-        await choose_in_menu(page, 'Remote clingo');
+        await choose_in_menu(page, 'Options');
+        await page.getByLabel('Remote clingo', { exact: true }).click();
         await expect.poll(() => stored(page, 'clingo-remote-on')).toBe('true');
     });
 
@@ -46,8 +47,10 @@ test.describe("Settings", () => {
         await expect_output('a. b.');
         for (const [on, program, output] of [['true', 'e :- a.', 'a. e.'], ['false', 'f :- a.', 'a. f.']]) {
             workers.length = 0;
-            await choose_in_menu(page, 'More memory for clingo');
+            await choose_in_menu(page, 'Options');
+            await page.getByLabel('More memory for clingo', { exact: true }).click();
             await expect.poll(() => stored(page, 'clingo-64')).toBe(on);
+            await page.keyboard.press('Escape');
             await page.getByTestId('SearchModels-rules').getByRole('textbox').fill(program);
             await expect_output(output);
             expect(workers.some(url => /clingo64/.test(url))).toBe(on === 'true');

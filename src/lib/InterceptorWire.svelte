@@ -8,8 +8,10 @@
     let {index}: {index: number} = $props();
 
     function from() {
-        const operation = ui.hovered_operation
-            && document.querySelector(`.operations-column [data-operation="${CSS.escape(ui.hovered_operation)}"]`);
+        // a recent operation is twice in the list
+        const operations = ui.hovered_operation
+            ? [...document.querySelectorAll(`.operations-column [data-operation="${CSS.escape(ui.hovered_operation)}"]`)] : [];
+        const operation = operations.find(element => element.matches(':hover, :focus')) ?? operations[0];
         return (operation || document.getElementById('OperationsDetail-search'))?.getBoundingClientRect();
     }
 </script>
