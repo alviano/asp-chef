@@ -2,7 +2,7 @@ The **@config/Register Recipes** operation adds operations to the local storage 
 
 New operations are given in predicate `__base64__` (it can be changed). Each Base64-encoded atom must provide a name in the first line, a URL in the second line, a space-separated list of predicates (to be remapped) in the third line, and an optional (but strongly suggested) documentation in the remaining lines (Markdown can be used). The **Encode** operation can be used to pack data for a new Recipe operation.
 
-URLs are not rewritten (and will not work if they are not ASP Chef recipes). URLs can be short links (expanded at running time, so to essentially have automatic updates).
+URLs are not rewritten (and will not work if they are not ASP Chef recipes). URLs can be short links: the recipe they lead to is saved in the browser, and its updates are proposed (see below).
 
 The input is forwarded to the next ingredient.
 
@@ -31,6 +31,16 @@ https://asp-chef.netlify.app/#recipe=...
 result_predicate error_predicate
 This operation performs a complex sub-task defined in a separate recipe.
 ```
+
+#### Updates
+
+A short link can lead to another recipe tomorrow. The recipe is saved in your browser when you register it, and it changes only if you accept.
+When ASP Chef starts, it looks for updates of the short links. If there is one, a notice asks what to do:
+- **Update**: the new recipe is saved and used, also in the open recipe.
+- **Skip this one**: you are asked again only if the recipe changes again.
+- **Keep this version**: no more checks. Register the recipe again to have the last version, and the checks.
+
+The saved copy is only in your browser: who opens a link of yours that includes the recipe gets what the short link leads to at that moment. The same holds for short links inside the registered recipe.
 
 #### Usage
 

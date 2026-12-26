@@ -129,7 +129,12 @@
     }
 
     async function register(options) {
-        await Recipe.new_remote_recipe_operation(options.name, options.url, options.predicate_mapping.map(([a, _]) => a), 'Undocumented recipe');
+        try {
+            await Recipe.new_remote_recipe_operation(options.name, options.url, options.predicate_mapping.map(([a, _]) => a), 'Undocumented recipe');
+        } catch (error) {
+            Utils.snackbar(`Not registered: ${error?.message ?? error}`, {color: 'error'});
+            return;
+        }
         Utils.snackbar("Registered! Search in the Operations panel to find the new operation", {color: 'success'});
     }
 
