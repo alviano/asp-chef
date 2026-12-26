@@ -79,4 +79,10 @@
     .above-phone-bar {
         bottom: 4.5rem;
     }
+
+    /* the other notices are at the bottom, and stay */
+    :global(body:has(.registered-updates, .updated-notice)) .undo-notice {
+        top: 4.5rem;
+        bottom: auto;
+    }
 </style>
