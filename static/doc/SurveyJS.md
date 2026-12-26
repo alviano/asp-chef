@@ -1,4 +1,4 @@
-The **@preview/SurveyJS** operation renders interactive surveys using the Survey.js library.
+The **SurveyJS** operation renders interactive surveys using the Survey.js library.
 
 Surveys are configured by means of Base64-encoded JSON strings in the input model.
 
@@ -35,8 +35,10 @@ A simple survey configuration (before Base64 encoding) might look like this:
 
 #### Collecting Responses
 
-When a user completes the survey, the results are Base64-encoded and added to the output model using the **Predicate for the answers** (default: `__output__`).
+When the user presses **OK** (or the button **Complete** of the survey, shown if its configuration has `"showCompleteButton": true`), the results are Base64-encoded and added to the output model using the **Predicate for the answers** (default: `__output__`).
 - **Format**: `__output__("BASE64_JSON_ANSWERS")`.
+
+Nothing is added before that, not even default values. **Clear** removes the answers, also from the output, and shows the survey as at the beginning.
 
 You can then use a **JSON Path Plus** or **Search Models** ingredient to reason about the user's input.
 
@@ -45,5 +47,4 @@ You can then use a **JSON Path Plus** or **Search Models** ingredient to reason 
 *   **Mustache Queries**: Mustache queries within the survey configuration are expanded using facts from the input model. This allows for dynamic surveys that adapt to previous results. If **Expand queries again** is enabled (off by default), the expansion is repeated as long as queries are produced.
 *   **Keep encoded content**: The `__survey__` atoms are removed from the output, unless it is enabled (off by default).
 *   **Model numbers**: Option to show which model the survey instance belongs to when multiple configurations are present.
-*   **Persistent Data**: The survey answers are stored within the recipe state, allowing them to participate in the data flow of subsequent ingredients.
-
+*   **Persistent Data**: The survey answers are stored within the recipe state, allowing them to participate in the data flow of subsequent ingredients. Answers are used only for the survey they were given to: if the input changes the survey (after the expansion of its queries), they are ignored until the same survey is back.

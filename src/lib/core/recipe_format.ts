@@ -72,6 +72,7 @@ export const MIGRATIONS: ((json: JSONObject) => JSONObject)[] = [
 const RENAMED_OPERATIONS: Record<string, string> = {
     'ApexCharts': '@deprecated/Apex Charts',
     '@deprecated/ApexCharts': '@deprecated/Apex Charts',
+    '@preview/SurveyJS': 'SurveyJS',
 };
 
 function with_current_names(recipe: Ingredient[]): Ingredient[] {

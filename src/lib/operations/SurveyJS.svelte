@@ -48,11 +48,9 @@
         Recipe.edit_operation(id, index, options);
     }
 
-    function set_data(model_index, configuration_index, data) {
-        if (!options.data[model_index]) {
-            options.data[model_index] = [];
-        }
-        options.data[model_index][configuration_index] = data;
+    function set_data(model_index, configuration_index, data, survey) {
+        logic.store_answers(options, model_index, configuration_index, data, survey);
+        edit();
     }
 
     onMount(() => {
@@ -131,9 +129,9 @@
                                 index={index}
                                 configuration_atom={configuration}
                                 multistage={options.multistage}
-                                data={options.data[model_index] ? options.data[model_index][configuration_index] : null}
-                                on_ok={(data) => { set_data(model_index, configuration_index, data); edit(); }}
-                                on_clear={() => { set_data(model_index, configuration_index, []); edit(); }}
+                                stored={logic.stored_answers(options, model_index, configuration_index)}
+                                on_ok={(data, survey) => set_data(model_index, configuration_index, data, survey)}
+                                on_clear={() => set_data(model_index, configuration_index, null, null)}
                             />
                         {/each}
                     {/key}

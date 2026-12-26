@@ -21,7 +21,7 @@ async function open(page, input: string, ...ingredients: [string, object][]) {
 
 const HTML: [string, (html: string) => object][] = [
     ['Tabulator', html => ({ data: [{ a: html }], columns: [{ title: 'a', field: 'a', formatter: 'html' }] })],
-    ['@preview/SurveyJS', html => ({ elements: [{ type: 'html', name: 'q', html }] })],
+    ['SurveyJS', html => ({ elements: [{ type: 'html', name: 'q', html }] })],
     ['@vis.js/Timeline', html => ({ items: [{ id: 1, content: html, start: '2024-01-01' }], options: { xss: { disabled: true } } })],
 ];
 
