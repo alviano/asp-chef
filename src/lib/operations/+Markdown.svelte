@@ -1,12 +1,12 @@
 <script>
     import {onMount, tick} from "svelte";
-    import {Base64} from "js-base64";
     import {Utils} from "$lib/utils";
     import renderMathInElement from 'katex/dist/contrib/auto-render.mjs';
     import 'katex/dist/katex.min.css';
     import QRious from "qrious";
     import {has_own_colors} from "$lib/own_colors";
     import {view_errors} from "$lib/view_errors.svelte";
+    import {expand_template} from "$lib/view_template";
 
     let {
         part,
@@ -24,21 +24,9 @@
         if (!output_div) {
             return;
         }
-        let atom = configuration_atom;
-        if (atom.terms.length !== 1) {
-            Utils.snackbar(`Unexpected predicate ${atom.predicate}/${atom.terms.length} in #${index + 1}. Markdown`, {color: 'warning'});
-            return;
-        }
-
-        atom = atom.terms[0];
-        if (atom.string === undefined) {
-            Utils.snackbar(`Unexpected non-string argument in #${index + 1}. Markdown`, {color: 'warning'});
-            return;
-        }
-
         try {
-            const content = Base64.decode(atom.string);
-            const expanded_content = await Utils.expand_mustache_queries(part, content, index, multistage);
+            const expanded_content = await expand_template('Markdown', {part, index, configuration_atom, multistage});
+            if (expanded_content === undefined) return;
             output_div.innerHTML = await Utils.render_markdown_async(expanded_content);  // render_markdown sanifies the content
             own_colors = has_own_colors(output_div.innerHTML);
         } catch (err) {
