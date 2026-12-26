@@ -1,5 +1,6 @@
 <script>
     import {View, parse, loader, Warn} from 'vega';
+    import {expressionInterpreter} from 'vega-interpreter';
     import {Utils} from "$lib/utils";
     import {Base64} from "js-base64";
     import {onMount} from "svelte";
@@ -32,7 +33,9 @@
             const content = Base64.decode(atom.string);
             const expanded_content = await Utils.expand_mustache_queries(part, content, index, multistage);
             const configuration = await Utils.parse_relaxed_json(expanded_content);
-            new View(parse(configuration), {
+            // the expressions, which come from the recipe, are interpreted: they do not become code of the page
+            new View(parse(configuration, undefined, {ast: true}), {
+              expr: expressionInterpreter,
               loader: loader({baseURL: configuration.baseURL || 'https://vega.github.io/vega/'}),
               logLevel: Warn,
               renderer: 'svg'

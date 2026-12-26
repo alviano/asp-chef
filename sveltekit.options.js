@@ -51,7 +51,9 @@ const options = {
             'object-src': ['none'],
             'frame-src': ['none'],
             'frame-ancestors': ['none'],
-            'base-uri': ['none']
+            'base-uri': ['none'],
+            // the app has no forms: one in the HTML of a recipe (e.g., with Tabulator) could send what is typed to another site
+            'form-action': ['none']
         })
     },
     // the app does not use `updated` of $app/state: no request every hour to look for new versions
