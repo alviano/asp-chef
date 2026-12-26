@@ -33,7 +33,7 @@ const BROWSER_ONLY_TESTS = [
     'test.Table.ts',     // sorting is done in the table, not in the output of the operation
     'test.Recipe.ts',    // implode/explode are buttons of the component (nested recipes: src/lib/node/runner.test.ts)
     'test.MiniZinc.ts',  // MiniZinc runs in the browser only
-    'test.Javascript.ts',    // the web worker of the browser (in Node: src/lib/node/runner.test.ts)
+    'test.Javascript.ts', 'test.RegisteredUpdates.ts',    // the web worker of the browser (in Node: src/lib/node/runner.test.ts)
     'test.Libraries.ts',     // stylesheets of the page
     'test.Timer.ts',     // the recipe runs again
     'test.IngredientHeader.ts', 'test.Routes.ts', 'test.Failures.ts',   // buttons and pages of the app

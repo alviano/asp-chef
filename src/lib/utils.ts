@@ -1,4 +1,5 @@
 import { consts } from '$lib/consts';
+import { Base64 } from 'js-base64';
 import { BROWSER_CACHE_POLICY_VALUES, fetch_github_api, fetch_github_content, lua_lib, lua_lib_expression, lua_lib_string, parse_relaxed_json, public_url_github, public_url_github_from_jsDelivr, public_url_hack_md, split_with_limit } from '$lib/core/helpers';
 import { ClingoCalls } from '$lib/core/clingo';
 import { RecentDownloads } from '$lib/core/recent';
@@ -129,6 +130,30 @@ export class Utils {
         return options !== 'DESCRIBE'
             ? res.map((part) => part.map((atom) => Utils.parse_atom(atom.str)))
             : res;
+    }
+
+    /**
+     * What the code of an operation says of itself. In its own worker: the one of `worker_run` is stopped by the recipe,
+     * and stops it.
+     */
+    static async describe_code(code: string, timeout = 30): Promise<{ name: string, doc: string, options: string[] }> {
+        const worker = new JavascriptWorker();
+        let timeout_ref: ReturnType<typeof setTimeout>;
+        try {
+            const res = await new Promise<any>((resolve, reject) => {
+                worker.onmessage = ({ data }) => data.err ? reject(new Error(data.err)) : resolve(data.res);
+                worker.onerror = (event) => reject(new Error(event.message || 'the web worker failed'));
+                worker.postMessage({ code, input: [], options: 'DESCRIBE' });
+                timeout_ref = setTimeout(() => reject(new Error(`TIMEOUT ${timeout} seconds`)), timeout * 1000);
+            });
+            if (!res?.name) {
+                throw new Error('The code does not give its name (see the documentation of @config/Register Javascript)');
+            }
+            return res;
+        } finally {
+            clearTimeout(timeout_ref);
+            worker.terminate();
+        }
     }
 
     /** The answers of SWI Prolog, computed in a web worker (see prolog.ts). */
@@ -429,11 +454,35 @@ export class Utils {
         return fetch_github_api(this.github, url);
     }
 
-    /** With `may_ask` false, the user is not asked for the token: files that need it are not read. */
-    static async fetch_github_content(url, predicate = null, url_is_public = false, may_ask = true) {
-        const env = may_ask ? this.github : { fetch: this.github.fetch };
-        const content = await this.remember(`file ${url}`, () => fetch_github_content(env, url, null, url_is_public));
+    static async fetch_github_content(url, predicate = null, url_is_public = false) {
+        const content = await this.remember(`file ${url}`, () => fetch_github_content(this.github, url, null, url_is_public));
         return predicate ? parse_atom(`${predicate}("${content}")`) : content;
+    }
+
+    /**
+     * The code at a (public) address, given by the user to register an operation. The token, if GitHub refuses without it:
+     * 'ask' the user, 'use' it (the user allowed it for this address), or 'no'.
+     * `refused`: it may be a private file. Failures are in `error`.
+     */
+    static async fetch_registered_code(url: string, token: 'ask' | 'use' | 'no'):
+        Promise<{ code?: string, with_token: boolean, refused: boolean, error?: Error }> {
+        let with_token = false;
+        let refused = false;
+        const env = {
+            fetch: this.github.fetch,
+            ask_github_token: async (address: string, limit_reached: boolean) => {
+                const allowed = token === 'ask' ? await this.ask_github_token(address, limit_reached) :
+                    token === 'use' ? settings.github_api_token || null : null;
+                with_token ||= allowed !== null;
+                refused ||= !limit_reached;
+                return allowed;
+            },
+        };
+        try {
+            return { code: Base64.decode(await fetch_github_content(env, url, null, true)), with_token, refused };
+        } catch (error) {
+            return { with_token, refused, error };
+        }
     }
 
     static public_url_github(url, use_jsDelivr = false) {
