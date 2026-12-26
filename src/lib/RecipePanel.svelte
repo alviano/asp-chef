@@ -1,4 +1,5 @@
 <script>
+    import {toggle_pause_baking} from "$lib/pause";
     import {Recipe} from "$lib/recipe";
     import {consts} from "$lib/consts";
     import {link_in_new_version} from "$lib/core/new_version";
@@ -84,10 +85,8 @@
         rerun_recipe();
     }
 
-    function toggle_pause_baking() {
-        ui.pause_baking = !ui.pause_baking;
-        ui.errors_at_index.length = 0;
-        Recipe.invalidate_cached_output(0);
+    function toggle_pause() {
+        toggle_pause_baking();
         Utils.snackbar("Baking " + (ui.pause_baking ? "disabled" : "enabled"), { position: "top-left" });
     }
 
@@ -144,7 +143,7 @@
                 copy_to_clipboard();
                 return true;
             } else if (event.uKey === 'P') {
-                toggle_pause_baking();
+                toggle_pause();
                 return true;
             } else if (event.uKey === 'H') {
                 toggle_show_help();
@@ -315,7 +314,7 @@
                         <Button size="sm"
                                 color={ui.pause_baking ? "danger" : "secondary"}
                                 outline={!ui.pause_baking}
-                                onclick={() => toggle_pause_baking()}
+                                onclick={() => toggle_pause()}
                                 data-testid="RecipePanel-pause-baking"
                         >
                             <Icon name="pause-fill" />
