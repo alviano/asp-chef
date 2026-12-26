@@ -169,9 +169,9 @@ ok
   test("nesting 2", async () => {
     await check(recipe, `
     `, `
-{{ #show "{{= "ok" : #true }}" : #true. }}
+{{ #show {{f"{{= "ok" : #true }}"}} : #true. }}
     `, `
-ok
+{{= "ok" : #true }}
     `);
   });
 
@@ -238,6 +238,14 @@ data(5, "Margret Marmajuke", 16, "yellow", "31/01/1999").`,
         await recipe.expand_mustache_queries();
         await recipe.select_predicates("__base64__");
         await recipe.output(`{{= X : p(X) }}`, true, true);
+    });
+
+    test("a query in a query, in multi-stage mode", async () => {
+        await recipe.input(`p(1).`);
+        await recipe.encode('{{= {{f"X = ${X}{{= "!" : p(${X}) }}"}} : p(X) }}');
+        await recipe.expand_mustache_queries({ multi_stage: true });
+        await recipe.select_predicates("__base64__");
+        await recipe.output(`X = 1!`, true, true);
     });
 
     test("multi-stage", async () => {
