@@ -16,6 +16,7 @@
     import {recipe_history} from "$lib/history.svelte";
     import {REDO, UNDO} from "$lib/shortcut";
     import ShortcutsModal from "$lib/ShortcutsModal.svelte";
+    import {toggle_pause_baking} from "$lib/pause";
     import {Recipe} from "$lib/recipe";
     import {settings, ui} from "$lib/state.svelte";
     import {is_phone, show_part} from "$lib/phone.svelte";
@@ -143,13 +144,8 @@
         rerun_recipe();
     }
 
-    function toggle_pause_baking() {
-        ui.pause_baking = !ui.pause_baking;
-        ui.errors_at_index.length = 0;
-        ui.warnings_at_index.length = 0;
-        ui.input_error = undefined;
-        ui.stopped_at = undefined;
-        Recipe.invalidate_cached_output(0);
+    function toggle_pause() {
+        toggle_pause_baking();
         snackbar("Baking " + (ui.pause_baking ? "disabled" : "enabled"));
     }
 
@@ -172,7 +168,7 @@
     const shortcuts: Record<string, () => void> = {
         D: toggle_show_details,
         C: () => copy_link(Recipe.as_url()),
-        P: toggle_pause_baking,
+        P: toggle_pause,
         H: () => { ui.show_help = !ui.show_help; },
         E: () => { if (page_view) { edit_page(); } else { toggle_readonly_ingredients(); } },
         B: () => { ui.show_ingredient_headers = !ui.show_ingredient_headers; },
@@ -310,7 +306,7 @@
     <div data-testid="AspChef-baking-bar">
         <span class="d-test">{activity === 'baking' ? "Baking..." : "Ready!"}</span>
         {#if ui.pause_baking}
-            <span class="recipe-status status-off"><Icon name="pause-fill" />Paused</span>
+            <span class="recipe-status status-paused"><Icon name="pause-fill" />Paused</span>
         {:else if activity === 'baking'}
             <span class="recipe-status status-busy"><Icon name="fire" /><span class="top-bar-text">Baking...</span></span>
         {:else if activity === 'waiting'}
@@ -343,7 +339,7 @@
     <div class={['page-bar d-print-none', own_row && 'page-bar-row']} data-testid="PageBar" bind:this={page_bar} {@attach in_recipe}>
         {@render state()}
         {#if ui.pause_baking}
-            <Button color="primary" onclick={toggle_pause_baking} aria-label="Resume baking"><Icon name="play-fill" /> Run</Button>
+            <Button color="primary" onclick={toggle_pause} aria-label="Resume baking"><Icon name="play-fill" /> Run</Button>
         {/if}
         <Menu label="Menu of the page" groups={page_menu} data-testid="PageBar-menu"><Icon name="three-dots" /></Menu>
     </div>
@@ -369,7 +365,7 @@
                 <p>You may want to pause the baking of your recipe if it becomes too expensive.</p>
                 <p>Keybinding: <code>P</code></p>
             {/snippet}
-            <Button color={ui.pause_baking ? 'primary' : 'secondary'} onclick={toggle_pause_baking}
+            <Button color={ui.pause_baking ? 'primary' : 'secondary'} onclick={toggle_pause}
                     aria-label={ui.pause_baking ? 'Resume baking' : 'Pause baking'} data-testid="RecipePanel-pause-baking">
                 <Icon name={ui.pause_baking ? 'play-fill' : 'pause-fill'} /><span class="top-bar-text">{ui.pause_baking ? 'Resume' : 'Pause'}</span>
             </Button>
@@ -531,6 +527,12 @@
 
     .status-busy {
         color: var(--color-warning);
+    }
+
+    .status-paused {
+        font-weight: 500;
+        color: var(--color-warning);
+        background-color: var(--color-warning-soft);
     }
 
     .status-error {
