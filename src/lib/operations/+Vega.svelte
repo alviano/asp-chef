@@ -1,5 +1,6 @@
 <script>
     import {View, parse, loader, Warn} from 'vega';
+    import {expressionInterpreter} from 'vega-interpreter';
     import {onMount} from "svelte";
     import {view_errors} from "$lib/view_errors.svelte";
     import {expand_configuration} from "$lib/view_template";
@@ -19,7 +20,9 @@
         try {
             const configuration = await expand_configuration('Vega', {part, index, configuration_atom, multistage});
             if (configuration === undefined) return;
-            new View(parse(configuration), {
+            // the expressions, which come from the recipe, are interpreted: they do not become code of the page
+            new View(parse(configuration, undefined, {ast: true}), {
+              expr: expressionInterpreter,
               loader: loader({baseURL: configuration.baseURL || 'https://vega.github.io/vega/'}),
               logLevel: Warn,
               renderer: 'svg'
