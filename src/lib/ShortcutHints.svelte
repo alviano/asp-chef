@@ -25,7 +25,7 @@
         } else if ($recipe.length === 0) {
             return [[[SHORTCUT], 'add the first ingredient'], [['F'], 'find an operation'], [['I'], 'go to the input'], ALL];
         } else if (selection.id !== undefined && selected_index() !== -1) {
-            return [[['J', 'K'], 'previous, next'], [['Enter'], 'edit'], [[SHORTCUT_ABOVE, SHORTCUT], 'add above, after it'], [['Esc'], 'deselect'], ALL];
+            return [[['J', 'K'], 'previous, next'], [['Enter'], 'edit'], [[SHORTCUT_ABOVE, SHORTCUT], 'add above, after it'], [['Shift ⌫'], 'remove'], [['Esc'], 'deselect'], ALL];
         }
         const add: [string[], string] = [[SHORTCUT], interceptor_index($recipe) === -1 ? 'add at the end' : 'add at the line'];
         return $recipe.some(({id}) => id === left_id())
@@ -46,7 +46,7 @@
     </div>
 {:else}
     <!-- one line, without the list of all: a half at each side of the number of models -->
-    {const half = $derived(Math.ceil((hints.length - (hints.at(-1) === ALL ? 1 : 0)) / 2))}
+    {const half = $derived(Math.floor((hints.length - (hints.at(-1) === ALL ? 1 : 0)) / 2))}
     <p class="beside beside-{place} d-print-none" data-testid="ShortcutHints-{place}">
         {@render list(place === 'left' ? hints.slice(0, half) : hints.slice(half).filter(hint => hint !== ALL))}
     </p>

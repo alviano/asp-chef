@@ -36,7 +36,7 @@ These keys work when no field is in use (`Esc` leaves a field):
 | Key | |
 |---|---|
 | `Ctrl K`, `Ctrl J` | add an ingredient after the one in use, or above it (also in a field) |
-| `G`, then `J`, `K` | select an ingredient, then the previous, the next; `Enter` edits it |
+| `G`, then `J`, `K` | select an ingredient, then the previous, the next; `Enter` edits it, `Shift+Backspace` removes it |
 | `F` | find an operation in the list |
 | `I` | write in the input |
 | `P` | pause, or resume |

@@ -125,6 +125,7 @@ test.describe('Selecting ingredients with the keyboard', () => {
         const [left, right] = ['left', 'right'].map(side => page.getByTestId('IngredientGap').first().getByTestId(`ShortcutHints-${side}`));
         await expect(left).toContainText('previous, next');
         await expect(right).toContainText('add above, after it');
+        await expect(right).toContainText('remove');
         await expect(hints).toHaveCount(0);
         expect(await page.getByTestId('Operation').nth(1).boundingBox()).toEqual(place);
         expect(await count.boundingBox()).toEqual(place_of_count);
@@ -250,6 +251,49 @@ test.describe('Selecting ingredients with the keyboard', () => {
             await expect(page.locator('.ingredient-left')).toContainText('#2. Search Models');
             await expect(selected(page)).toHaveCount(0);
         }
+    });
+
+    test("Shift+Backspace removes the selected ingredient, or the one used last, and goes on", async ({ page }) => {
+        await open(page, { recipe: twelve.slice(0, 4) });
+        const items = page.locator('#recipe_ingredients > *'), rules = selected(page).locator('.cm-content');
+        await page.keyboard.press('Shift+Backspace');       // nothing was used
+        await page.keyboard.press('2');
+        await page.keyboard.press('Backspace');
+        await expect_selected(page, 2);
+        await expect(items).toHaveCount(4);
+        await page.keyboard.press('Shift+Backspace');
+        await expect(items).toHaveCount(3);
+        await expect_selected(page, 2);
+        await expect(rules).toContainText('r3.');
+        await page.keyboard.press('Escape');                // only the outline
+        await page.keyboard.press('Shift+Backspace');
+        await expect(items).toHaveCount(2);
+        await expect(rules).toContainText('r4.');
+        await page.keyboard.press('Shift+Backspace');       // the last one: the one above is selected
+        await expect(items).toHaveCount(1);
+        await expect_selected(page, 1);
+        await page.keyboard.press('ControlOrMeta+z');
+        await expect(items).toHaveCount(2);
+
+        await items.first().locator('.cm-content').click();     // in a field it removes text
+        await page.keyboard.press('End');
+        await page.keyboard.press('Shift+Backspace');
+        await expect(items.first().locator('.cm-content')).toHaveText('r1');
+        await expect(items).toHaveCount(2);
+    });
+
+    test("Shift+Backspace twice does not remove the line of new ingredients", async ({ page }) => {
+        await open(page, { recipe: [search('1'), search('2'), { id: 'x', operation: 'Interceptor', options: common }, search('4')] });
+        const items = page.locator('#recipe_ingredients > *');
+        await page.keyboard.press('2');
+        await expect_selected(page, 2);
+        await page.keyboard.press('Shift+Backspace');
+        await expect(items).toHaveCount(3);
+        await expect_selected(page, 3);
+        await page.keyboard.press('Shift+Backspace');
+        await expect(items).toHaveCount(2);
+        await expect_selected(page, 1);
+        await expect(page.getByTestId('Interceptor')).toHaveCount(1);
     });
 
     test("in an empty recipe, how to start", async ({ page }) => {

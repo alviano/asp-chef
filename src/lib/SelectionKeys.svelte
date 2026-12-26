@@ -1,13 +1,15 @@
 <script lang="ts">
-    // The keys that select an ingredient, when no field is in use: G, J, K, its number, + or - and how many, Enter and Esc.
-    import {current_index, edit_selected, ingredient_around, jump_is_complete, jump_target, select, select_next, selected_index,
+    // The keys that select an ingredient, when no field is in use: G, J, K, its number, + or - and how many, Enter, Shift+Backspace and Esc.
+    import {current_index, edit_selected, ingredient_around, jump_is_complete, jump_target, left_id, select, select_next, selected_index,
         selection, type_jump} from "$lib/selection.svelte";
+    import {INTERCEPTOR} from "$lib/insertion";
     import {is_phone} from "$lib/phone.svelte";
+    import {Recipe} from "$lib/recipe";
     import {release_shift} from "$lib/shift.svelte";
     import {ui} from "$lib/state.svelte";
     import {recipe} from "$lib/stores";
     import {keydown} from "dumbo-svelte";
-    import {onDestroy, onMount} from "svelte";
+    import {onDestroy, onMount, tick} from "svelte";
     import {v4 as uuidv4} from "uuid";
 
     const PAUSE = 1000;     // ms
@@ -46,6 +48,23 @@
         K: () => select_next(1),
     };
 
+    /** The selected ingredient, or the one used last (it has an outline too). Then the next one is selected, to go on: not the line of new ingredients. */
+    async function remove() {
+        const id = selection.id ?? left_id();
+        const index = $recipe.findIndex(ingredient => ingredient.id === id);
+        if (index === -1 || ui.readonly_ingredients) {
+            return;
+        }
+        if ($recipe[index].operation === INTERCEPTOR && index > 0) {    // if the recipe stops at the line, it still does
+            Recipe.move_stop($recipe[index].id, $recipe[index - 1].id);
+        }
+        Recipe.remove_operation(index);
+        await tick();
+        const is_ingredient = ({operation}: {operation: string}) => operation !== INTERCEPTOR;
+        const next = $recipe.findIndex((ingredient, i) => i >= index && is_ingredient(ingredient));
+        select(next !== -1 ? next : $recipe.findLastIndex(is_ingredient));
+    }
+
     const uuid = uuidv4();
     onMount(() => {
         $keydown.push([uuid, (event) => {
@@ -67,6 +86,10 @@
             }
             if (event.key === 'Enter' && selected_index() !== -1) {
                 edit_selected();
+                return true;
+            }
+            if (event.key === 'Backspace' && event.shiftKey && !event.repeat && !jumping) {
+                remove();
                 return true;
             }
             keys[event.uKey]?.();
