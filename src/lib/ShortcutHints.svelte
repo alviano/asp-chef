@@ -1,7 +1,7 @@
 <script lang="ts">
     // A few keys, those useful now: below the ingredient in use, or in the empty space below the recipe. All of them are in ShortcutsModal.svelte.
     import {interceptor_index} from "$lib/insertion";
-    import {left_id, selected_index, selection} from "$lib/selection.svelte";
+    import {next_index, outlined_index, selected_index, selection} from "$lib/selection.svelte";
     import {SHORTCUT, SHORTCUT_ABOVE} from "$lib/shortcut";
     import {recipe} from "$lib/stores";
 
@@ -13,7 +13,8 @@
     let {place = 'end', over = false}: Props = $props();
 
     const is_added = $derived($recipe.some(({id}) => id === selection.added));
-    const ALL: [string[], string] = [['?'], 'all shortcuts'];
+    const ALL: [string[], string] = [['?'], 'all shortcuts'];     // F is in the field to find an operation
+    const ESC: [string[], string] = [['Esc'], 'leave it'];
 
     const hints: [string[], string][] = $derived.by(() => {
         if (selection.focus === 'ingredient') {
@@ -23,17 +24,27 @@
         } else if (selection.focus === 'elsewhere') {
             return [[['Esc'], 'leave the field, to use the other keys'], [[SHORTCUT], 'add an ingredient']];
         } else if ($recipe.length === 0) {
-            return [[[SHORTCUT], 'add the first ingredient'], [['F'], 'look for it in the list'], [['I'], 'go to the input'], ALL];
-        } else if (selection.id !== undefined && selected_index() !== -1) {
-            return [[['J', 'K'], 'previous, next'], [['Enter'], 'edit'], [[SHORTCUT_ABOVE, SHORTCUT], 'add above, after it'], [['Esc'], 'deselect'], ALL];
+            return [[[SHORTCUT], 'add the first ingredient'], [['I'], 'go to the input'], ALL];
+        } else if (outlined_index() !== -1) {      // the same keys in the same places, selected or not
+            const is_selected = selected_index() !== -1;
+            return [is_selected ? [['Enter'], 'edit'] : [['G'], 'select it again'], [['J', 'K'], 'previous, next'],
+                [[SHORTCUT_ABOVE, SHORTCUT], 'add above, after it'], [['Shift ⌫'], 'remove'], ...is_selected ? [ESC] : [], ALL];
         }
-        return [[['G'], $recipe.some(({id}) => id === left_id()) ? 'select it again' : 'select an ingredient'], [[SHORTCUT], interceptor_index($recipe) === -1 ? 'add at the end' : 'add at the line'], [['F'], 'look for it in the list'], ALL];
+        return [[['G'], 'select an ingredient'], [[SHORTCUT], interceptor_index($recipe) === -1 ? 'add at the end' : 'add at the line'], ALL];
+    });
+
+    // on the first ingredient there is no previous one, on the last one no next one (an effect: the page is up to date)
+    let nowhere: string[] = $state.raw([]);
+    $effect(() => {
+        void $recipe;
+        const index = outlined_index();
+        nowhere = index === -1 ? [] : [...next_index(index, -1) === -1 ? ['J'] : [], ...next_index(index, 1) === -1 ? ['K'] : []];
     });
 </script>
 
 {#snippet list(some: typeof hints)}
     {#each some as [keys, what] (what)}
-        <span class="hint">{#each keys as key (key)}<kbd class="key">{key}</kbd>{/each} {what}</span>
+        <span class="hint">{#each keys as key (key)}<kbd class={['key', nowhere.includes(key) && 'nowhere']}>{key}</kbd>{/each} {what}</span>
     {/each}
 {/snippet}
 
@@ -43,7 +54,7 @@
     </div>
 {:else}
     <!-- one line, without the list of all: a half at each side of the number of models -->
-    {const half = $derived(Math.ceil((hints.length - (hints.at(-1) === ALL ? 1 : 0)) / 2))}
+    {const half = $derived(Math.floor((hints.length - (hints.at(-1) === ALL ? 1 : 0)) / 2))}
     <p class="beside beside-{place} d-print-none" data-testid="ShortcutHints-{place}">
         {@render list(place === 'left' ? hints.slice(0, half) : hints.slice(half).filter(hint => hint !== ALL))}
     </p>
@@ -69,6 +80,10 @@
         line-height: 1.625rem;
         font-size: 0.75rem;
         pointer-events: none;
+    }
+
+    .nowhere {
+        opacity: 0.4;
     }
 
     .beside .hint {

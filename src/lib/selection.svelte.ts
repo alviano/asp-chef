@@ -28,6 +28,9 @@ export const selected_index = () => index_of(selection.id);
 /** The ingredient used last, that G selects again, if nothing is selected or in use. */
 export const left_id = () => selection.focus === undefined && selection.id === undefined && selection.added === undefined ? selection.last : undefined;
 
+/** The index of the one with an outline, selected or used last: the keys work from it. Or -1. */
+export const outlined_index = () => selected_index() !== -1 ? selected_index() : index_of(left_id());
+
 /** What is typed after `text`, if `key` can be a part of it. */
 export function type_jump(text: string, key: string): string | undefined {
     if (key === '+' || key === '-') {
@@ -120,18 +123,25 @@ export async function show_added(id: string) {
     }
 }
 
-/** The next one, or the previous one: not those that show nothing. */
-export function select_next(step: 1 | -1) {
-    if (selected_index() === -1) {
-        select(current_index());
-        return;
-    }
+/** The next one, or the previous one, from there: not those that show nothing. Or -1. */
+export function next_index(from: number, step: 1 | -1): number {
     const items = elements();
-    let index = selected_index() + step;
+    let index = from + step;
     while (items[index] && !is_shown(items[index])) {
         index += step;
     }
-    select(items[index] ? index : selected_index());
+    return items[index] ? index : -1;
+}
+
+/** Selects the next one, or the previous one, also from the one used last: not those that show nothing. */
+export function select_next(step: 1 | -1) {
+    const from = outlined_index();
+    if (from === -1) {
+        select(current_index());
+        return;
+    }
+    const index = next_index(from, step);
+    select(index !== -1 ? index : from);
 }
 
 /** The focus goes to its first field (or button, without fields). */

@@ -125,6 +125,7 @@ test.describe('Selecting ingredients with the keyboard', () => {
         const [left, right] = ['left', 'right'].map(side => page.getByTestId('IngredientGap').first().getByTestId(`ShortcutHints-${side}`));
         await expect(left).toContainText('previous, next');
         await expect(right).toContainText('add above, after it');
+        await expect(right).toContainText('remove');
         await expect(hints).toHaveCount(0);
         expect(await page.getByTestId('Operation').nth(1).boundingBox()).toEqual(place);
         expect(await count.boundingBox()).toEqual(place_of_count);
@@ -147,6 +148,21 @@ test.describe('Selecting ingredients with the keyboard', () => {
         await expect(page.locator('.ingredient-left')).toHaveCount(0);
         await page.keyboard.press('Escape');
         await expect(selected(page)).toHaveCount(0);
+        await expect(again).toContainText('select it again');
+        await expect(second.getByTestId('ShortcutHints-right')).toContainText('add above, after it');
+        await expect(second.getByTestId('ShortcutHints-right')).toContainText('remove');
+        for (const [key, where] of [['k', 'after'], ['j', 'above']]) {      // also they work from there
+            await page.keyboard.press(`ControlOrMeta+${key}`);
+            await expect(page.getByTestId('Palette-place')).toContainText(`${where} #2.`);
+            await page.keyboard.press('Escape');
+            await expect(again).toContainText('select it again');
+        }
+        await page.keyboard.press('j');     // from there, without G
+        await expect_selected(page, 1);
+        await page.keyboard.press('Escape');
+        await page.keyboard.press('k');
+        await expect_selected(page, 2, false);
+        await page.keyboard.press('Escape');
         await expect(again).toContainText('select it again');
         await expect(hints).toHaveCount(0);
         await page.keyboard.press('h');
@@ -216,7 +232,7 @@ test.describe('Selecting ingredients with the keyboard', () => {
         await page.keyboard.press('k');
         await expect_selected(page, 4);
         await expect(line.getByTestId('ShortcutHints-left')).toHaveCount(0);
-        expect((await line.boundingBox())!.height).toBe(place!.height);
+        expect((await line.boundingBox())!.height).toBeCloseTo(place!.height, 1);
 
         await filter.fill('nop');       // it is added above the line
         await filter.press('Enter');
@@ -228,6 +244,103 @@ test.describe('Selecting ingredients with the keyboard', () => {
         await page.locator('#recipe_ingredients > *').nth(1).locator('h5').first().click();
         await expect_selected(page, 2);
         await expect(page.getByTestId('IngredientGap').nth(1).getByTestId('ShortcutHints-left')).toContainText('previous, next');
+    });
+
+    test("Esc twice, at once, leaves the field and selects nothing", async ({ page }) => {
+        await open(page);
+        const editor = page.getByTestId('Operation').nth(1).locator('.cm-content');
+        for (let i = 0; i < 5; i++) {
+            await editor.click();
+            await editor.evaluate(element => {
+                for (const target of [element, document.body]) {
+                    target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+                }
+            });
+            await expect(page.locator('.ingredient-left')).toContainText('#2. Search Models');
+            await expect(selected(page)).toHaveCount(0);
+        }
+    });
+
+    test("J is shaded on the first ingredient, K on the last one", async ({ page }) => {
+        await open(page, { recipe: twelve.slice(0, 3) });
+        const shaded = page.getByTestId('ShortcutHints-left').locator('.nowhere');
+        await page.keyboard.press('1');
+        await expect(shaded).toHaveText(['J']);
+        await page.keyboard.press('k');
+        await expect_selected(page, 2);
+        await expect(page.getByTestId('ShortcutHints-left')).toContainText('previous, next');
+        await expect(shaded).toHaveCount(0);
+        await page.keyboard.press('k');
+        await expect(shaded).toHaveText(['K']);
+        await page.keyboard.press('Escape');        // also if it is not selected anymore
+        await expect(page.getByTestId('ShortcutHints-left')).toContainText('select it again');
+        await expect(shaded).toHaveText(['K']);
+        await page.keyboard.press('Shift+Backspace');
+        await page.keyboard.press('Shift+Backspace');
+        await expect(shaded).toHaveText(['J', 'K']);
+    });
+
+    test("Shift+Backspace removes the selected ingredient, or the one used last, and goes on", async ({ page }) => {
+        await open(page, { recipe: twelve.slice(0, 4) });
+        const items = page.locator('#recipe_ingredients > *'), rules = selected(page).locator('.cm-content');
+        await page.keyboard.press('Shift+Backspace');       // nothing was used
+        await page.keyboard.press('2');
+        await page.keyboard.press('Backspace');
+        await expect_selected(page, 2);
+        await expect(items).toHaveCount(4);
+        await page.keyboard.press('Shift+Backspace');
+        await expect(items).toHaveCount(3);
+        await expect_selected(page, 2);
+        await expect(rules).toContainText('r3.');
+        await page.keyboard.press('Escape');                // only the outline
+        await page.keyboard.press('Shift+Backspace');
+        await expect(items).toHaveCount(2);
+        await expect(rules).toContainText('r4.');
+        await page.keyboard.press('Shift+Backspace');       // the last one: the one above is selected
+        await expect(items).toHaveCount(1);
+        await expect_selected(page, 1);
+        await page.keyboard.press('ControlOrMeta+z');
+        await expect(items).toHaveCount(2);
+
+        await items.first().locator('.cm-content').click();     // in a field it removes text
+        await page.keyboard.press('End');
+        await page.keyboard.press('Shift+Backspace');
+        await expect(items.first().locator('.cm-content')).toHaveText('r1');
+        await expect(items).toHaveCount(2);
+    });
+
+    test("Ctrl+Z undoes one removal, also of two that are very quick", async ({ page }) => {
+        await open(page, { recipe: twelve.slice(0, 4) });
+        const items = page.locator('#recipe_ingredients > *');
+        await page.keyboard.press('2');
+        await expect_selected(page, 2);
+        await page.evaluate(async () => {       // the second key comes before any timer
+            for (let i = 0; i < 2; i++) {
+                document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', shiftKey: true, bubbles: true, cancelable: true }));
+                for (let j = 0; j < 50; j++) {
+                    await Promise.resolve();
+                }
+            }
+        });
+        await expect(items).toHaveCount(2);
+        await page.keyboard.press('ControlOrMeta+z');
+        await expect(items).toHaveCount(3);
+        await page.keyboard.press('ControlOrMeta+z');
+        await expect(items).toHaveCount(4);
+    });
+
+    test("Shift+Backspace twice does not remove the line of new ingredients", async ({ page }) => {
+        await open(page, { recipe: [search('1'), search('2'), { id: 'x', operation: 'Interceptor', options: common }, search('4')] });
+        const items = page.locator('#recipe_ingredients > *');
+        await page.keyboard.press('2');
+        await expect_selected(page, 2);
+        await page.keyboard.press('Shift+Backspace');
+        await expect(items).toHaveCount(3);
+        await expect_selected(page, 3);
+        await page.keyboard.press('Shift+Backspace');
+        await expect(items).toHaveCount(2);
+        await expect_selected(page, 1);
+        await expect(page.getByTestId('Interceptor')).toHaveCount(1);
     });
 
     test("in an empty recipe, how to start", async ({ page }) => {

@@ -48,7 +48,8 @@
             ['7, 12', 'Select #7, #12'],
             ['+3, -3', 'Select 3 below, 3 above'],
             ['Enter', 'Edit the selected one'],
-            ['Esc', 'Select nothing'],
+            ['Shift+Backspace', 'Remove the selected one, or the last one in use'],
+            ['Esc', 'Leave the selected one: G selects it again'],
             ['Shift (hold)', 'Show the buttons to remove them'],
         ]},
     ];
