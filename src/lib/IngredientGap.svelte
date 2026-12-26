@@ -86,7 +86,7 @@
         min-height: 1.625rem;
     }
 
-    .ingredient-gap > :global(.model-count) {
+    .ingredient-gap > :global(.model-counts) {
         grid-column: 2;
     }
 
@@ -127,7 +127,7 @@
             padding: 0.125rem 0.75rem;
         }
 
-        .ingredient-gap > :global(.model-count) {
+        .ingredient-gap > :global(.model-counts) {
             grid-column: 1;
         }
 

@@ -118,13 +118,16 @@ test.describe('Selecting ingredients with the keyboard', () => {
         const hints = page.getByTestId('ShortcutHints');
         await expect(hints).toContainText('select an ingredient', { timeout: 15000 });
         const second = page.getByTestId('IngredientGap').nth(1);
-        const place = await page.getByTestId('Operation').nth(1).boundingBox();
+        const count = page.getByTestId('ModelCount').first();
+        await expect(count).toBeVisible();
+        const place = await page.getByTestId('Operation').nth(1).boundingBox(), place_of_count = await count.boundingBox();
         await page.keyboard.press('g');         // now below the ingredient, and nothing moves
         const [left, right] = ['left', 'right'].map(side => page.getByTestId('IngredientGap').first().getByTestId(`ShortcutHints-${side}`));
         await expect(left).toContainText('next, previous');
         await expect(right).toContainText('add after it');
         await expect(hints).toHaveCount(0);
         expect(await page.getByTestId('Operation').nth(1).boundingBox()).toEqual(place);
+        expect(await count.boundingBox()).toEqual(place_of_count);
         await page.getByTestId('IngredientGap').first().hover();        // the buttons are there
         await expect(right).toHaveCSS('opacity', '0');
         await page.keyboard.press('j');
