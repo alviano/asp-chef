@@ -45,7 +45,26 @@
         operation_to_add = null;
     }
 
+    /** The digit typed with Alt, or undefined. By physical key, as Alt can change the character (on a Mac, Option+1 is ¡). */
+    function alt_digit(event) {
+        if (!event.altKey || event.ctrlKey || event.metaKey) {
+            return undefined;
+        }
+        return /^Digit([0-9])$/.exec(event.code)?.[1];
+    }
+
+    function type_text(input, text) {
+        input.setRangeText(text, input.selectionStart, input.selectionEnd, 'end');
+        input.dispatchEvent(new Event('input', {bubbles: true}));  // update the bound value
+    }
+
     async function onkeydown(event) {
+        const digit = alt_digit(event);
+        if (digit !== undefined) {
+            event.preventDefault();  // also prevents the browser from switching tab
+            type_text(event.currentTarget, digit);
+            return;
+        }
         if (event.key === 'Enter') {
             await add_operation(0);
         } else if (event.key >= '1' && event.key <= '9') {
@@ -105,6 +124,7 @@
             {/if}
             <p>
                 When filtering, the keybinding shown in the buttons below can be used to add ingredients to the recipe.
+                To type a digit in the filter, use <code>Alt</code> (e.g., <code>Alt+1</code> for <code>1</code>).
             </p>
         </div>
     {/snippet}
