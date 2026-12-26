@@ -79,4 +79,32 @@ test.describe("Javascript", () => {
         await expect(page.getByTestId('OperationsPanel-list').getByRole('button', { name: '&js-user/Mine' })).toBeVisible({ timeout: 15000 });
         expect(authorizations).toEqual([undefined]);
     });
+
+    for (const [reason, status, headers] of [
+        ['too many requests', 403, { 'x-ratelimit-remaining': '0', 'access-control-expose-headers': 'X-RateLimit-Remaining' }],
+        ['a private file', 404, {}],
+    ] as const) {
+        test(`no question on the token of GitHub when the app starts: ${reason}`, async ({ page }) => {
+            const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
+            const requests: string[] = [];
+            await page.route(/^https:\/\/(api\.github\.com|raw\.githubusercontent\.com|cdn\.jsdelivr\.net\/gh)\//, route => {
+                requests.push(`${new URL(route.request().url()).host} ${route.request().headers()['authorization']}`);
+                return route.fulfill({ status, body: '{"message": "refused"}', headers: { ...cors, ...headers } });
+            });
+            await page.addInitScript(() => {
+                localStorage.setItem('privacy-policy', 'accepted');
+                localStorage.setItem('github-api-token', 'secret');
+                localStorage.setItem('registered-javascript', JSON.stringify({ '&js-user/Mine': {
+                    prefix: 'user', name: 'Mine', url: 'https://api.github.com/repos/user/repo/contents/mine.js',
+                    code: 'return input', doc: 'My doc', options: [],
+                } }));
+            });
+            await page.goto('/');
+            // the app starts, with the saved copy
+            await expect(page.getByTestId('OperationsPanel-list').getByRole('button', { name: '&js-user/Mine' })).toBeVisible({ timeout: 15000 });
+            await expect(page.getByText('Use your token to read this repository?')).toHaveCount(0);
+            expect(requests).toContain('api.github.com undefined');
+            expect(requests.filter(request => !request.endsWith(' undefined'))).toEqual([]);
+        });
+    }
 });
