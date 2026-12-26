@@ -413,7 +413,7 @@ export class Utils {
     private static readonly refused_repositories = new Set<string>();
 
     /** The token for the API of GitHub, if the user allows recipes to read the repository of `url` (asked once). */
-    static async ask_github_token(url: string): Promise<string | null> {
+    static async ask_github_token(url: string, limit_reached = false): Promise<string | null> {
         const token = settings.github_api_token;
         const repository = new URL(url).pathname.match(/^\/repos\/([^/]+\/[^/]+)\/contents\//)?.[1].toLowerCase();
         const public_repository = `${consts.SHORT_LINKS_DEFAULT_USERNAME}/${consts.SHORT_LINKS_DEFAULT_REPOSITORY}`;   // no need to ask
@@ -421,8 +421,10 @@ export class Utils {
             return null;
         }
         if (!this.github_permissions.has(repository)) {
-            this.github_permissions.set(repository, this.ask(`GitHub refuses to give a file of ${repository} without your token: ` +
-                'it may be private. Use your token to read this repository? The recipe can send its files elsewhere: ' +
+            this.github_permissions.set(repository, this.ask((limit_reached
+                ? `Too many requests to GitHub from your network: for up to one hour, it may refuse to read ${repository} without your token. `
+                : `GitHub refuses to read ${repository} without your token: it may be private. `) +
+                'Use your token to read this repository? The recipe can send its files elsewhere: ' +
                 'accept only if you trust the recipe.'));
         }
         if (await this.github_permissions.get(repository)) {
@@ -435,7 +437,7 @@ export class Utils {
     private static get github() {
         return {
             fetch: (url: string, init?: RequestInit) => fetch(url, {cache: Utils.browser_cache_policy, ...init}),
-            ask_github_token: (url: string) => this.ask_github_token(url),
+            ask_github_token: (url: string, limit_reached: boolean) => this.ask_github_token(url, limit_reached),
         };
     }
 
@@ -443,8 +445,10 @@ export class Utils {
         return fetch_github_api(this.github, url);
     }
 
-    static async fetch_github_content(url, predicate = null, url_is_public = false) {
-        const content = await this.remember(`file ${url}`, () => fetch_github_content(this.github, url, null, url_is_public));
+    /** With `may_ask` false, the user is not asked for the token: files that need it are not read. */
+    static async fetch_github_content(url, predicate = null, url_is_public = false, may_ask = true) {
+        const env = may_ask ? this.github : { fetch: this.github.fetch };
+        const content = await this.remember(`file ${url}`, () => fetch_github_content(env, url, null, url_is_public));
         return predicate ? parse_atom(`${predicate}("${content}")`) : content;
     }
 

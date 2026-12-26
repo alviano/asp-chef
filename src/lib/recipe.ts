@@ -168,7 +168,8 @@ export class Recipe {
             let err = null;
             let new_key = key;
             try {
-                new_key = await this.new_remote_javascript_operation(value.prefix, value.url, false);
+                // no question on the token of GitHub when the app starts: no recipe is asking for these files
+                new_key = await this.new_remote_javascript_operation(value.prefix, value.url, false, false);
                 if (new_key !== key) {
                     this._remote_javascript_operations.delete(key);
                 }
@@ -452,8 +453,8 @@ export class Recipe {
         settings.registered_recipes = Object.fromEntries(this._remote_recipe_operations.entries());
     }
 
-    static async new_remote_javascript_operation(prefix: string, url: string, update_store = true) {
-        const code = Base64.decode(await Utils.fetch_github_content(url, null, true));
+    static async new_remote_javascript_operation(prefix: string, url: string, update_store = true, may_ask = true) {
+        const code = Base64.decode(await Utils.fetch_github_content(url, null, true, may_ask));
 
         const operation = await this._new_remote_javascript_operation(prefix, url, code);
         if (update_store) {
