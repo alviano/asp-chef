@@ -9,6 +9,10 @@
     // name for screen readers
     const name = $derived(label ?? props.placeholder?.split('\n')[0] ?? 'Editor');
 
+    // svelte-codemirror-editor shows the value again at each update, also if it is the same: what is being typed (reported
+    // after 300 ms) would be lost when the recipe changes elsewhere, as an ingredient Timer does
+    const shown_value = $derived(value ?? '');
+
     let view = null;
     let textarea = $state();
 
@@ -38,5 +42,5 @@
     <!-- in tests, a plain textarea: like the editor, it reports changes (to save them in the recipe) -->
     <textarea class="w-100 vh-100" aria-label={name} bind:this={textarea} bind:value oninput={() => props.onchange?.(value)}></textarea>
 {:else}
-    <CodeMirror bind:value={() => value ?? '', (text) => value = text} onready={handle_ready} {...props} />
+    <CodeMirror bind:value={() => shown_value, (text) => value = text} onready={handle_ready} {...props} />
 {/if}

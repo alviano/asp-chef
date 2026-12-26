@@ -24,4 +24,20 @@ test.describe("Timer", () => {
             expect(await times(5000)).toBe(1);
         });
     });
+
+    test("changes above a timer are run, also if the recipe waits longer than its interval", async ({ page }) => {
+        await page.addInitScript(() => localStorage.setItem('baking-delay', '1500'));
+        const recipe = await TestRecipe.create(page);
+        await recipe.input('a.');
+        // slow: the recipe waits the whole delay before running
+        await recipe.ingredient('Javascript', async ingredient => {
+            await ingredient.getByRole('textbox').fill('await new Promise(done => setTimeout(done, 400)); return input;');
+        });
+        await recipe.ingredient('Timer', async ingredient => {
+            await ingredient.getByTitle('Seconds').fill('1');
+        });
+        await expect(page.getByTestId('OutputPanel-textarea')).toContainText('__timer__', { timeout: 15_000 });
+        await recipe.input('b.');
+        await expect(page.getByTestId('OutputPanel-textarea')).toContainText('b.', { timeout: 15_000 });
+    });
 });
