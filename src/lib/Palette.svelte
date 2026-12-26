@@ -4,6 +4,7 @@
     import AddOperation from "$lib/AddOperation.svelte";
     import {describe_place, insertion_index, other_side} from "$lib/insertion";
     import {first_sentence, search} from "$lib/palette";
+    import {find_operations} from "$lib/related_operations";
     import {Recipe} from "$lib/recipe";
     import {ui} from "$lib/state.svelte";
     import {SHORTCUT, is_shortcut} from "$lib/shortcut";
@@ -25,9 +26,11 @@
     const place = $derived(ui.palette?.above ? other_side(usual_place) : usual_place);
     const place_text = $derived(ui.palette?.above && usual_place > 0 ? `above #${usual_place}. ${$recipe[usual_place - 1].operation}`
         : describe_place($recipe, place));
-    const operations = $derived(ui.palette && !ui.readonly_ingredients ? search(Recipe.operations(''), name => name, text) : []);
     const found_commands = $derived(ui.palette?.commands
         ? search(commands, command => command.label, text) : []);
+    const found = $derived(ui.palette && !ui.readonly_ingredients ? find_operations(Recipe.operations(''), text) : {operations: [], related: false});
+    // a command with that name is what they want
+    const operations = $derived(found.related && found_commands.length > 0 ? [] : found.operations);
     const number_of_results = $derived(operations.length + found_commands.length);
 
     function open() {
@@ -175,6 +178,9 @@
                 </button>
             {/if}
         </div>
+    {/if}
+    {#if found.related && operations.length > 0}
+        <p class="palette-more" role="status" data-testid="Palette-related">No operation has this name. Maybe:</p>
     {/if}
     <div class="palette-results" id="palette-results" role="listbox" aria-label="Results" bind:this={list}>
         {#if operations.length > 0}

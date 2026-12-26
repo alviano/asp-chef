@@ -9,13 +9,14 @@ import { join, resolve } from 'node:path';
 const root = resolve(import.meta.dirname, '..');
 const target = join(root, 'src/lib/fonts');
 const LOGO = 'ASP Chef';
+const NO_ICONS = ['related_operations.ts'];     // common words, that are also names of icons
 
 /** The code points of the icons whose name is in a string or in a class of the sources (also a few that are other words). */
 export function icons_in_use() {
     const icons = JSON.parse(readFileSync(join(root, 'node_modules/bootstrap-icons/font/bootstrap-icons.json'), 'utf8'));
     const used = new Map();
     for (const file of readdirSync(join(root, 'src'), { recursive: true, withFileTypes: true })) {
-        if (file.isFile() && /\.(svelte|ts|js|css|html)$/.test(file.name) && !/\.test\.ts$/.test(file.name)) {
+        if (file.isFile() && /\.(svelte|ts|js|css|html)$/.test(file.name) && !/\.test\.ts$/.test(file.name) && !NO_ICONS.includes(file.name)) {
             for (const [, name] of readFileSync(join(file.parentPath, file.name), 'utf8').matchAll(/(?:["'`]|\bbi-)([a-z0-9]+(?:-[a-z0-9]+)*)(?=["'`\s])/g)) {
                 if (Object.hasOwn(icons, name)) {
                     used.set(name, icons[name]);

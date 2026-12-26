@@ -6,15 +6,17 @@
     import {Icon} from "$lib/ui";
     import {Utils} from "$lib/utils";
     import {Base64} from "js-base64";
+    import type {Snippet} from "svelte";
 
     interface Props {
         models: Model[];
         open_first?: number;    // so many models are open at first, if there are more than FEW (default: none)
         decode?: boolean;       // shows the content of __base64__ atoms
         text?: string;          // to copy (default: the models)
+        none?: Snippet;         // after NO MODELS
     }
 
-    let {models, open_first = 0, decode = false, text = undefined}: Props = $props();
+    let {models, open_first = 0, decode = false, text = undefined, none = undefined}: Props = $props();
 
     const FEW = 3;              // so many models are open at first
     const MODELS = 50;          // in the page, at each step
@@ -98,6 +100,7 @@
     </div>
     {:else}
         <div class="empty">NO MODELS</div>
+        {@render none?.()}
     {/if}
     {#each models.slice(0, number_of_models) as model, position (position)}
         {const open = $derived(is_open(position))}

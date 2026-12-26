@@ -23,6 +23,10 @@
             .join('\n')).join('\n' + consts.SYMBOLS.MODELS_SEPARATOR +'\n'));
     let errors = $derived(ui.errors_at_index.map((value, index) => value ? `#${index + 1}. ${value}` : value).filter(value => value));
 
+    // the ingredient that had models and gave none (or the input, that has none)
+    const emptied_by = $derived(value.length > 0 || errors.length > 0 || ui.input_error ? -1
+        : $recipe.findIndex((ingredient, index) => ingredient.options.apply && ui.outputs[index]?.models === 0));
+
     // where it is on the page, if it is not there in the editor
     const note = $derived(ui.output_place !== 'recipe' && !ui.readonly_ingredients ? position_of('output', $recipe) : undefined);
 </script>
@@ -63,7 +67,17 @@
     {/if}
     <CardBody class="p-0">
         <div data-testid="OutputPanel-textarea">
-            <ModelsView models={value} open_first={3} decode={ui.decode_output} text={text_value} />
+            <ModelsView models={value} open_first={3} decode={ui.decode_output} text={text_value}>
+                {#snippet none()}
+                    {#if emptied_by !== -1 && !ui.readonly_ingredients}
+                        <div class="px-3 pb-2" data-testid="OutputPanel-emptied-by">
+                            <p class="emptied-by">{$recipe[emptied_by].operation === 'Search Models' ? 'The rules of this ingredient have no stable model:'
+                                : 'There are no models from this ingredient on:'}</p>
+                            <Button size="sm" outline onclick={() => show_ingredient(emptied_by)}>Go to #{emptied_by + 1}. {$recipe[emptied_by].operation}</Button>
+                        </div>
+                    {/if}
+                {/snippet}
+            </ModelsView>
             <pre class="d-test">{text_value}</pre>
         </div>
         {#if ui.stopped_at !== undefined && !ui.readonly_ingredients}
@@ -78,3 +92,11 @@
         {/if}
     </CardBody>
 </Card>
+
+<style>
+    .emptied-by {
+        margin: 0 0 0.5rem;
+        font-size: 0.8125rem;
+        color: var(--color-secondary);
+    }
+</style>

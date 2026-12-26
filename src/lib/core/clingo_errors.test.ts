@@ -91,6 +91,8 @@ describe('hints', () => {
         const { message: unsafe } = message('a :- not p(_).', '<string>:3:1-15: error: unsafe variables in:\n  a :- not p(__A_0).\nnote: the following variables are unsafe:\n  __A_0\n*** ERROR: (clingo): rewriting failed');
         expect(unsafe).toContain('not p(_).\nnote');
         expect(unsafe).not.toContain('failed');
+        // after the variables, not between the lines of clingo
+        expect(unsafe).toMatch(/are unsafe:\n +_\nHint: each variable [^\n]*$/);
     });
 
     /** The hint for a line, where clingo stops at `column` (from-to) with this problem: line 3 of the program. */
