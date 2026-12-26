@@ -49,6 +49,24 @@ describe('files on GitHub when its API refuses', () => {
         expect(await response.json()).toEqual({ message: 'refused' });
     });
 
+    it('the user is asked for the token only if no public address has the file', async () => {
+        const asked: [string, boolean][] = [];
+        const ask_github_token = async (url: string, limit_reached: boolean) => { asked.push([url, limit_reached]); return null; };
+        const limited = (net: ReturnType<typeof network>) => ({
+            ask_github_token,
+            fetch: (async (url: string, init?: RequestInit) => url === API
+                ? new Response('{}', { status: 403, headers: { 'x-ratelimit-remaining': '0' } }) : net.fetch(url, init)) as typeof fetch,
+        });
+        expect(await (await fetch_github(limited(network({ [RAW]: 'raw' })), API)).text()).toBe('raw');
+        expect(await (await fetch_github(limited(network({ [CDN]: 'cdn' })), API)).text()).toBe('cdn');
+        expect(asked).toEqual([]);
+
+        expect((await fetch_github(limited(network({ [RAW]: 404, [CDN]: 404 })), API)).status).toBe(403);
+        await fetch_github({ ...network({ [API]: 403, [RAW]: 404, [CDN]: 404 }), ask_github_token }, API);     // not for the limit
+        await fetch_github({ ...network({ [API]: 404 }), ask_github_token }, API);
+        expect(asked).toEqual([[API, true], [API, false], [API, false]]);
+    });
+
     it('a missing file, a list of files and other sites are not searched elsewhere', async () => {
         for (const [url, status] of [[API, 404], ['https://api.github.com/repos/user/repo/contents/', 403], ['https://example.org/repos/user/repo/contents/x', 403]] as const) {
             const net = network({ [url]: status });

@@ -19,6 +19,16 @@ You can register code in three ways:
 2.  **Dynamic URLs**: Provide a predicate name (via the `url` option) that contains Base64-encoded URLs.
 3.  **Local Code**: Provide a predicate name (default: `__local__`) containing the Base64-encoded JavaScript source code itself.
 
+#### Updates
+
+The code is saved in your browser, and it changes only if you accept: the code of an operation reads your models.
+When ASP Chef starts, it looks for updates of the files on the web. If there is one, a notice asks what to do:
+- **Update**: the new code is saved and used, also in the open recipe.
+- **Skip this one**: you are asked again only if the file changes again.
+- **Keep this version**: no more checks. Register the operation again to have the last version, and the checks.
+
+If you allowed your GitHub token to read a private file when you registered it, the token is used also for these checks, and only for that file.
+
 #### The JavaScript Format
 
 The registered script must follow the same format as the **Javascript** operation. It should be a standalone function that handles an `input` (array of models) and `options`.
