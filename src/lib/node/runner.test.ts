@@ -157,13 +157,13 @@ describe('Node runner', () => {
         const minizinc = (model: string, options = {}) => ingredient('MiniZinc', {model, ...options});
 
         it('has decimals, in input and in output', async () => {
-            const model = 'float: d; float: e; int: n; var 0.0..9.0: x; constraint x = d * e; array[1..2] of var 0.0..9.0: a; constraint a[1] = d /\\ a[2] = 2.0; var 1..3: k; constraint k = n; solve satisfy;';
+            const model = 'float: d; float: e; int: n; var 0.0..9.0: x; constraint x = d * e; var 0.0..9.0: y; constraint y = 0.1 + 0.2; array[1..2] of var 0.0..9.0: a; constraint a[1] = d /\\ a[2] = 2.0; var 1..3: k; constraint k = n; solve satisfy;';
             for (const [d, e] of [['1.5', '2.0'], ['float("1.5")', '2'], ['real("1.5")', '2.0']]) {
                 const input = `__input__(d,value). __input__(d,${d}). __input__(e,value). __input__(e,${e}). __input__(n,value). __input__(n,3).`;
                 const { output, errors } = await run([minizinc(model)], input);
                 expect(errors).toEqual([]);
                 expect(output[0].map(atom => atom.str.replaceAll(' ', '')).filter(atom => !/value|array/.test(atom)).sort())
-                    .toEqual(['__output__("a",1,1.5)', '__output__("a",2,2.0)', '__output__("k",3)', '__output__("x",3.0)']);
+                    .toEqual(['__output__("a",1,1.5)', '__output__("a",2,2.0)', '__output__("k",3)', '__output__("x",3.0)', '__output__("y",0.3)']);
             }
         }, 30000);
 

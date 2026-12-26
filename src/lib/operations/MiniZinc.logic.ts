@@ -1,5 +1,5 @@
 import {ClingoFailure} from "$lib/core/clingo_errors";
-import {number2term} from "$lib/core/decimals";
+import {computed2term} from "$lib/core/decimals";
 import {Option, type OperationContext, type Options} from "$lib/core/operation";
 // the Model of minizinc is a MiniZinc model: models of atoms are AtomModel here
 import {decode_content, type Model as AtomModel, parse_atom, error_of} from "$lib/core/atoms";
@@ -51,7 +51,7 @@ async function float_variables(minizinc_model, program: string, timeout: number)
 }
 
 function process_output(output_predicate, variable, value, is_float) {
-    const process_output_value = value => typeof value === "number" ? number2term(value, is_float) :
+    const process_output_value = value => typeof value === "number" ? computed2term(value, is_float) :
         Array.isArray(value) ? value.map(process_output_value) : value;     // an interval of a set
     if (Array.isArray(value)) {
         if (value.length > 0 && Array.isArray(value[0])) {

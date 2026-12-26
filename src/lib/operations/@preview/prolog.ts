@@ -2,7 +2,7 @@
 // in the browser it must be a web worker (prolog.worker.ts), as the page can read the API keys and tokens. In Node,
 // JavaScript and commands are not available to them (tested in runner.test.ts).
 
-import { number2term } from '$lib/core/decimals';
+import { computed2term } from '$lib/core/decimals';
 
 /** The answers to a query, as the terms of an atom. */
 export async function answer(program: string, query: string): Promise<(string | number)[][]> {
@@ -35,7 +35,7 @@ export async function answer(program: string, query: string): Promise<(string | 
             const val = res[key];
 
             if (typeof val === 'number' || val instanceof Number) {
-                return number2term(Number(val), typeof val !== 'number');
+                return computed2term(Number(val), typeof val !== 'number');
             }
 
             return JSON.stringify(val);

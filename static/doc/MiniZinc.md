@@ -81,7 +81,7 @@ __output__("node_color", array).
 __output__("node_color", 1, 3).
 __output__("node_color", 2, 2).
 ```
-The values of `float` variables are decimals, also if they are integers: `3.0`. (In version 1 of ASP Chef they were `float("1.5")`, and `3`.) The `output` items of the model are not used: the values are taken from the solution.
+The values of `float` variables are decimals with up to 15 digits, also if they are integers: `3.0`. (In version 1 of ASP Chef they were `float("1.5")`, and `3`.) The `output` items of the model are not used: the values are taken from the solution.
 
 The atoms of the input model are kept in each solution, except the `__input__` atoms and the decoded MiniZinc code (both kept if **Keep the input** is on). You can then use subsequent **Search Models** or **Table** ingredients to process or visualize these results.
 

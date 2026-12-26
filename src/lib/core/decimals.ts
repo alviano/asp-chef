@@ -39,3 +39,9 @@ export function number2term(value: number, is_float = false): string {
     }
     return is_float && !text.includes('.') ? `${text}.0` : text;
 }
+
+/** A number computed by Prolog or MiniZinc as a term: 15 digits, as for @expr, so that 0.1+0.2 is 0.3. */
+export function computed2term(value: number, is_float = false): string {
+    return Number.isInteger(value) || !Number.isFinite(value) ? number2term(value, is_float) :
+        number2term(Number(value.toPrecision(15)), true);
+}
