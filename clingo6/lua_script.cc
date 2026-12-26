@@ -84,6 +84,31 @@ auto symbol_at(lua_State *L, int index) -> clingo_symbol_t {
     return *static_cast<clingo_symbol_t *>(luaL_checkudata(L, index, SYMBOL));
 }
 
+//! Whether the function being called has a decimal among its arguments, also inside of terms.
+bool decimal_arguments = false;
+
+auto has_decimal(lua_State *L, clingo_symbol_t symbol) -> bool {
+    auto type = clingo_symbol_type(symbol);
+    if (type == clingo_symbol_type_number) {
+        if (int32_t number = 0; clingo_symbol_number(symbol, &number)) {
+            return false;
+        }
+        clingo_clear_error();
+        return text_of(L, symbol).find('.') != std::string::npos;
+    }
+    if (type == clingo_symbol_type_function || type == clingo_symbol_type_tuple) {
+        clingo_symbol_t const *arguments = nullptr;
+        size_t size = 0;
+        check(L, clingo_symbol_arguments(symbol, &arguments, &size));
+        for (size_t i = 0; i < size; ++i) {
+            if (has_decimal(L, arguments[i])) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 //! The symbol for a value of Lua (a string, an integer, or a symbol), owned by the caller.
 auto to_symbol(lua_State *L, int index) -> clingo_symbol_t {
     clingo_symbol_t symbol = 0;
@@ -95,12 +120,18 @@ auto to_symbol(lua_State *L, int index) -> clingo_symbol_t {
             return symbol;
         }
         case LUA_TNUMBER: {
-            // a number that is not an integer is a decimal, as Lua prints it (or 0, as in clingo 5: 1e+30, inf, nan)
+            // a number that is not an integer is a decimal, as Lua prints it; 2.0 is a decimal only if the function has
+            // decimal arguments: programs for clingo 5 use X.number/2 as an integer
             auto text = std::to_string(static_cast<long long>(lua_tointeger(L, index)));
             if (auto number = lua_tonumber(L, index); lua_isinteger(L, index) == 0 && number != std::floor(number)) {
                 char buffer[64];
                 std::snprintf(buffer, sizeof(buffer), "%.*f", std::abs(number) < 1 ? 15 : 14 - static_cast<int>(std::log10(std::abs(number))), number);
                 text = buffer;
+            } else if (lua_isinteger(L, index) == 0) {
+                if (!(number >= -0x1p63 && number < 0x1p63)) {
+                    luaL_error(L, "the number %f is too large for a term", number);
+                }
+                text += decimal_arguments ? ".0" : "";
             }
             check(L, clingo_symbol_create_number_str(lib_of(L), text.data(), text.size(), &symbol));
             return symbol;
@@ -357,7 +388,9 @@ auto call_function(lua_State *L) -> int {
     lua_pushlstring(L, call.name.data(), call.name.size());
     lua_gettable(L, -2);
     luaL_checkstack(L, static_cast<int>(call.size) + 1, "too many arguments");
+    decimal_arguments = false;
     for (size_t i = 0; i < call.size; ++i) {
+        decimal_arguments = decimal_arguments || has_decimal(L, call.arguments[i]);
         clingo_symbol_acquire(call.arguments[i]);
         push_symbol(L, call.arguments[i]);
     }
@@ -399,6 +432,7 @@ auto succeeded(lua_State *L, int status, std::string_view what) -> bool {
 
 auto execute(char const *code, size_t size, void *data) -> bool {
     auto *L = script(data).L;
+    decimal_arguments = false;
     lua_settop(L, 0);
     lua_pushcfunction(L, add_traceback);
     if (!succeeded(L, luaL_loadbuffer(L, code, size, "=<lua>"), "parsing lua script failed") ||

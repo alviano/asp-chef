@@ -174,7 +174,7 @@ index 09cdd78..0e5f24b 100644
      virtual void do_fun(prg_id_t id, prg_id_t name, PrgIdSpan args) = 0;
      virtual void do_tup(prg_id_t id, TheoryTermTupleType type, PrgIdSpan args) = 0;
 diff --git a/lib/core/include/clingo/core/core.hh b/lib/core/include/clingo/core/core.hh
-index 02a616d..c1a0bb8 100644
+index 02a616d..6a236d9 100644
 --- a/lib/core/include/clingo/core/core.hh
 +++ b/lib/core/include/clingo/core/core.hh
 @@ -1,5 +1,7 @@
@@ -185,7 +185,7 @@ index 02a616d..c1a0bb8 100644
  #include <clingo/core/number.hh>
  #include <clingo/core/symbol.hh>
  
-@@ -58,21 +60,34 @@ auto evaluate(auto const &lhs, Relation rel, auto const &rhs) -> bool {
+@@ -58,21 +60,40 @@ auto evaluate(auto const &lhs, Relation rel, auto const &rhs) -> bool {
              return lhs != rhs;
          }
          case Relation::less: {
@@ -208,6 +208,12 @@ index 02a616d..c1a0bb8 100644
      Util::unreachable();
  }
  
++//! Refuse a decimal where only integers are defined, e.g., in `X\2`.
++[[noreturn]] inline void refuse_decimal(Symbol const &sym) {
++    throw std::runtime_error("integer expected (got " + sym.num().as_string() +
++                             "), @int(X) drops the digits after the point");
++}
++
 +//! Refuse to compare a sum of integers with a decimal and vice versa using `=` or `!=`.
 +//!
 +//! The result would not depend on the values: 1 and 1.0 are different terms.
@@ -224,7 +230,7 @@ index 02a616d..c1a0bb8 100644
  //! Output the given relation.
  auto operator<<(std::ostream &out, Relation rel) -> std::ostream &;
  //! Output the given relation.
-@@ -152,7 +167,7 @@ inline auto relevant_val(AggregateFunction fun, Symbol sym) -> bool {
+@@ -152,7 +173,7 @@ inline auto relevant_val(AggregateFunction fun, Symbol sym) -> bool {
              return sym.type() == SymbolType::number && sym.num() != 0;
          }
          case AggregateFunction::sump: {
@@ -974,6 +980,28 @@ index 217fab8..3a9572d 100644
  };
  
  //! The elements of an atom of a multi-pass body or head aggregate.
+diff --git a/lib/ground/include/clingo/ground/term.hh b/lib/ground/include/clingo/ground/term.hh
+index 4298ff0..5e4826c 100644
+--- a/lib/ground/include/clingo/ground/term.hh
++++ b/lib/ground/include/clingo/ground/term.hh
+@@ -456,6 +456,17 @@ class TermFunction : public Term {
+     std::vector<Symbol> mutable eval_;
+ };
+ 
++//! Check whether the symbol is a decimal, which is an error where only integers are defined.
++inline void check_integer(Location const &loc, Symbol const &sym) {
++    if (sym.type() == SymbolType::number && sym.num().is_decimal()) {
++        try {
++            refuse_decimal(sym);
++        } catch (...) {
++            rethrow_located(loc);
++        }
++    }
++}
++
+ //! Helper to report a message only once.
+ template <class... T>
+ inline auto expect(EvalContext const &ctx, Location const &loc, bool &logged, T &&...args) -> bool {
 diff --git a/lib/ground/src/aggregate.cc b/lib/ground/src/aggregate.cc
 index 213dc0a..f2fdf75 100644
 --- a/lib/ground/src/aggregate.cc
@@ -1186,7 +1214,7 @@ index 16ca336..07fa391 100644
  
  // definition of StmHdAggr
 diff --git a/lib/ground/src/literal.cc b/lib/ground/src/literal.cc
-index 7ab5ba8..f79828d 100644
+index 7ab5ba8..3ec3f33 100644
 --- a/lib/ground/src/literal.cc
 +++ b/lib/ground/src/literal.cc
 @@ -1,3 +1,4 @@
@@ -1204,7 +1232,7 @@ index 7ab5ba8..f79828d 100644
          return 0;
      }
      auto d = su.num() - sl.num();
-@@ -367,6 +369,26 @@ auto LitExternal::do_matcher([[maybe_unused]] std::pmr::monotonic_buffer_resourc
+@@ -367,6 +369,30 @@ auto LitExternal::do_matcher([[maybe_unused]] std::pmr::monotonic_buffer_resourc
                  }
              }
              lit_->ctx_->call(lit_->loc_, lit_->name_->view(), syms_, matches_);
@@ -1217,11 +1245,15 @@ index 7ab5ba8..f79828d 100644
 +                } else if (name == "__grid" && syms_.size() == 2) {
 +                    auto res = num * syms_.back().num();
 +                    auto cut = res.truncated();
-+                    auto logged = false;
-+                    if (compare_value(res, cut) == 0 ||
-+                        expect(ctx, lit_->loc_, logged, "bound ", num, " has more digits after the point than the range")) {
-+                        matches_.emplace_back(ctx.store().num_ref(cut));
++                    if (compare_value(res, cut) != 0) {
++                        try {
++                            throw std::runtime_error("bound " + num.as_string() +
++                                                     " has more digits after the point than the range, use @round(X,N)");
++                        } catch (...) {
++                            rethrow_located(lit_->loc_);
++                        }
 +                    }
++                    matches_.emplace_back(ctx.store().num_ref(cut));
 +                } else if (name == "round" && syms_.size() == 2 && syms_.back().type() == SymbolType::number) {
 +                    if (auto n = syms_.back().num().as_int(); n && *n >= 0) {
 +                        matches_.emplace_back(ctx.store().num_ref(num.rounded(static_cast<uint32_t>(*n))));
@@ -1231,7 +1263,7 @@ index 7ab5ba8..f79828d 100644
              cur_ = matches_.begin();
          }
          auto do_next(EvalContext const &ctx) -> bool override {
-@@ -887,6 +909,8 @@ auto LitSimpleAggr::do_matcher([[maybe_unused]] std::pmr::monotonic_buffer_resou
+@@ -887,6 +913,8 @@ auto LitSimpleAggr::do_matcher([[maybe_unused]] std::pmr::monotonic_buffer_resou
              }
              tuples_.clear();
              auto rhs_num = Number(0);
@@ -1240,7 +1272,7 @@ index 7ab5ba8..f79828d 100644
              auto rhs_sym = neutral_val(lit_->fun_);
              auto it = syms_.begin();
              auto jt = logged_.begin();
-@@ -924,6 +948,8 @@ auto LitSimpleAggr::do_matcher([[maybe_unused]] std::pmr::monotonic_buffer_resou
+@@ -924,6 +952,8 @@ auto LitSimpleAggr::do_matcher([[maybe_unused]] std::pmr::monotonic_buffer_resou
                          case AggregateFunction::sum: {
                              if (tuples_.emplace(&syms).second && weight.type() == SymbolType::number) {
                                  rhs_num += weight.num();
@@ -1249,7 +1281,7 @@ index 7ab5ba8..f79828d 100644
                              }
                              break;
                          }
-@@ -931,6 +957,8 @@ auto LitSimpleAggr::do_matcher([[maybe_unused]] std::pmr::monotonic_buffer_resou
+@@ -931,6 +961,8 @@ auto LitSimpleAggr::do_matcher([[maybe_unused]] std::pmr::monotonic_buffer_resou
                              if (tuples_.emplace(&syms).second && weight.type() == SymbolType::number &&
                                  weight.num() > 0) {
                                  rhs_num += weight.num();
@@ -1258,7 +1290,7 @@ index 7ab5ba8..f79828d 100644
                              }
                              break;
                          }
-@@ -943,10 +971,17 @@ auto LitSimpleAggr::do_matcher([[maybe_unused]] std::pmr::monotonic_buffer_resou
+@@ -943,10 +975,17 @@ auto LitSimpleAggr::do_matcher([[maybe_unused]] std::pmr::monotonic_buffer_resou
              if (lit_->fun_ != AggregateFunction::max && lit_->fun_ != AggregateFunction::min) {
                  rhs_sym = ctx.store().num_ref(rhs_num);
              }
@@ -1278,7 +1310,7 @@ index 7ab5ba8..f79828d 100644
              }
              return false;
 diff --git a/lib/ground/src/matcher.cc b/lib/ground/src/matcher.cc
-index 21eca01..fadf95c 100644
+index 21eca01..c71292c 100644
 --- a/lib/ground/src/matcher.cc
 +++ b/lib/ground/src/matcher.cc
 @@ -23,16 +23,16 @@ class CmpMatcher : public OnceMatcher {
@@ -1302,16 +1334,14 @@ index 21eca01..fadf95c 100644
              }
              case Relation::not_equal: {
                  return *lhs != *rhs;
-@@ -79,7 +79,8 @@ class IntervalMatcher : public Matcher {
+@@ -79,6 +79,7 @@ class IntervalMatcher : public Matcher {
          val_current_ = 1;
          val_upper_ = 0;
          auto number = [&](Symbol const &val, Location const &loc) {
--            return val.type() == SymbolType::number || expect(ctx, loc, *logged_, "number expected (got ", val, ")");
-+            return (val.type() == SymbolType::number && !val.num().is_decimal()) ||
-+                   expect(ctx, loc, *logged_, val.type() == SymbolType::number ? "integer expected (got " : "number expected (got ", val, ")");
++            check_integer(loc, val);
+             return val.type() == SymbolType::number || expect(ctx, loc, *logged_, "number expected (got ", val, ")");
          };
          // NOTE: failing terms have already been reported
-         if (auto lower = lower_->eval(ctx), upper = upper_->eval(ctx);
 @@ -90,7 +91,7 @@ class IntervalMatcher : public Matcher {
              }
              // Note: that the case free is empty could be handled a little more
@@ -1339,7 +1369,7 @@ index 22a59d3..616867d 100644
      return true;
  }
 diff --git a/lib/ground/src/term.cc b/lib/ground/src/term.cc
-index 0404bbe..76ffd96 100644
+index 0404bbe..6a22d3a 100644
 --- a/lib/ground/src/term.cc
 +++ b/lib/ground/src/term.cc
 @@ -1,3 +1,4 @@
@@ -1374,18 +1404,15 @@ index 0404bbe..76ffd96 100644
      if (auto rhs = rhs_->eval(ctx); rhs) {
          if (auto a = rhs->small_num(); a.has_value()) {
              if (auto res = small_unop(op_, *a); res.has_value()) {
-@@ -688,8 +691,8 @@ auto TermUnary::do_eval(EvalContext const &ctx) const -> std::optional<Symbol> {
+@@ -688,6 +691,7 @@ auto TermUnary::do_eval(EvalContext const &ctx) const -> std::optional<Symbol> {
                  break;
              }
              case UnaryOperator::negate: {
--                if (rhs->type() == SymbolType::number ||
--                    expect(ctx, rhs_->loc(), logged_, "number expected (got ", *rhs, ")")) {
-+                if ((rhs->type() == SymbolType::number && !rhs->num().is_decimal()) ||
-+                    expect(ctx, rhs_->loc(), logged_, rhs->type() == SymbolType::number ? "integer expected (got " : "number expected (got ", *rhs, ")")) {
++                check_integer(rhs_->loc(), *rhs);
+                 if (rhs->type() == SymbolType::number ||
+                     expect(ctx, rhs_->loc(), logged_, "number expected (got ", *rhs, ")")) {
                      return ctx.store().num_ref(~rhs->num());
-                 }
-                 break;
-@@ -704,6 +707,8 @@ auto TermUnary::do_eval(EvalContext const &ctx) const -> std::optional<Symbol> {
+@@ -704,6 +708,8 @@ auto TermUnary::do_eval(EvalContext const &ctx) const -> std::optional<Symbol> {
          }
      }
      return std::nullopt;
@@ -1394,7 +1421,7 @@ index 0404bbe..76ffd96 100644
  }
  
  auto TermUnary::do_rename(SymbolStore &store, RenameMode mode, String const *name, size_t *vars) const -> UTerm {
-@@ -839,7 +844,7 @@ void report_huge_pow(Logger &log, Location const &loc, Symbol lhs, Symbol rhs, b
+@@ -839,7 +845,7 @@ void report_huge_pow(Logger &log, Location const &loc, Symbol lhs, Symbol rhs, b
  
  } // namespace
  
@@ -1403,18 +1430,14 @@ index 0404bbe..76ffd96 100644
      if (auto lhs = lhs_->eval(ctx);
          lhs && (is_number(*lhs) || expect(ctx, lhs_->loc(), logged_, "number expected (got ", *lhs, ")"))) {
          if (auto rhs = rhs_->eval(ctx);
-@@ -850,12 +855,21 @@ auto TermBinary::do_eval(EvalContext const &ctx) const -> std::optional<Symbol>
+@@ -850,12 +856,17 @@ auto TermBinary::do_eval(EvalContext const &ctx) const -> std::optional<Symbol>
                  }
              }
              auto &store = ctx.store();
 +            if (op_ != BinaryOperator::plus && op_ != BinaryOperator::minus && op_ != BinaryOperator::times &&
 +                op_ != BinaryOperator::div) {
-+                if ((lhs->num().is_decimal() &&
-+                     !expect(ctx, lhs_->loc(), logged_, lhs->type() == SymbolType::number ? "integer expected (got " : "number expected (got ", *lhs, ")")) ||
-+                    (rhs->num().is_decimal() &&
-+                     !expect(ctx, rhs_->loc(), logged_, rhs->type() == SymbolType::number ? "integer expected (got " : "number expected (got ", *rhs, ")"))) {
-+                    return std::nullopt;
-+                }
++                check_integer(lhs_->loc(), *lhs);
++                check_integer(rhs_->loc(), *rhs);
 +            }
              switch (op_) {
                  case BinaryOperator::and_: {
@@ -1426,7 +1449,7 @@ index 0404bbe..76ffd96 100644
                          expect(ctx, rhs_->loc(), logged_, "non-zero number expected (got ", *rhs, ")")) {
                          return store.num_ref(lhs->num() / rhs->num());
                      }
-@@ -865,7 +879,7 @@ auto TermBinary::do_eval(EvalContext const &ctx) const -> std::optional<Symbol>
+@@ -865,7 +876,7 @@ auto TermBinary::do_eval(EvalContext const &ctx) const -> std::optional<Symbol>
                      return store.num_ref(lhs->num() - rhs->num());
                  }
                  case BinaryOperator::mod: {
@@ -1435,7 +1458,7 @@ index 0404bbe..76ffd96 100644
                          expect(ctx, rhs_->loc(), logged_, "non-zero number expected (got ", *rhs, ")")) {
                          return store.num_ref(lhs->num() % rhs->num());
                      }
-@@ -897,6 +911,8 @@ auto TermBinary::do_eval(EvalContext const &ctx) const -> std::optional<Symbol>
+@@ -897,6 +908,8 @@ auto TermBinary::do_eval(EvalContext const &ctx) const -> std::optional<Symbol>
          }
      }
      return std::nullopt;
@@ -1601,7 +1624,7 @@ index 4a8327a..c63ada4 100644
                          cont_expr(state);
                          continue;
 diff --git a/lib/input/src/rewrite/analyze.cc b/lib/input/src/rewrite/analyze.cc
-index 7603fa2..119a50e 100644
+index 7603fa2..5c1487f 100644
 --- a/lib/input/src/rewrite/analyze.cc
 +++ b/lib/input/src/rewrite/analyze.cc
 @@ -1,3 +1,4 @@
@@ -1609,7 +1632,20 @@ index 7603fa2..119a50e 100644
  #include <clingo/input/print.hh>
  
  #include <clingo/input/rewrite/analyze.hh>
-@@ -265,7 +266,11 @@ class IsFact {
+@@ -253,7 +254,11 @@ class IsFact {
+ 
+     auto operator()(TermUnary const &term) const -> std::optional<Symbol> {
+         if (auto rhs = (*this)(*term.rhs()); rhs) {
+-            return evaluate(*store_, term.op(), rhs.value());
++            try {
++                return evaluate(*store_, term.op(), rhs.value());
++            } catch (...) {
++                rethrow_located(location(term));
++            }
+         }
+         return std::nullopt;
+     }
+@@ -265,7 +270,11 @@ class IsFact {
          // NOTE: huge powers are left to the rewriting, which informs about them
          if (auto lhs = (*this)(*term.lhs()), rhs = (*this)(*term.rhs());
              lhs && rhs && !is_huge_pow(*lhs, term.op(), *rhs)) {
@@ -1622,7 +1658,7 @@ index 7603fa2..119a50e 100644
          }
          return std::nullopt;
      }
-@@ -443,11 +448,11 @@ auto is_signature(Term const &term) -> bool {
+@@ -443,11 +452,11 @@ auto is_signature(Term const &term) -> bool {
          return false;
      }
      auto const *n = std::get_if<TermSymbol>(&term.rhs().get());
@@ -1743,7 +1779,7 @@ index ee79599..f049e8f 100644
                          return c % l_b->m() == 0 && match_(store_->num_ref(c / l_b->m()), l_b->term_x());
                      }
 diff --git a/lib/input/src/rewrite/evaluate.cc b/lib/input/src/rewrite/evaluate.cc
-index 5e12ed6..b82db82 100644
+index 5e12ed6..289a21c 100644
 --- a/lib/input/src/rewrite/evaluate.cc
 +++ b/lib/input/src/rewrite/evaluate.cc
 @@ -1,3 +1,4 @@
@@ -1751,7 +1787,21 @@ index 5e12ed6..b82db82 100644
  #include <clingo/input/print.hh>
  
  #include <clingo/input/rewrite/analyze.hh>
-@@ -280,6 +281,25 @@ class Evaluate {
+@@ -219,7 +220,12 @@ class Evaluate {
+         if (!rhs.has_value()) {
+             return std::nullopt;
+         }
+-        auto res = evaluate(*store_, term.op(), rhs.value());
++        auto res = std::optional<Symbol>{};
++        try {
++            res = evaluate(*store_, term.op(), rhs.value());
++        } catch (...) {
++            rethrow_located(location(term));
++        }
+         if (!res.has_value()) {
+             auto const *lp = "";
+             auto const *rp = "";
+@@ -280,6 +286,25 @@ class Evaluate {
  
  } // namespace
  
@@ -1777,26 +1827,27 @@ index 5e12ed6..b82db82 100644
  auto evaluate(SymbolStore &store, UnaryOperator op, Symbol rhs) -> std::optional<Symbol> {
      if (op == UnaryOperator::minus) {
          if (rhs.type() == SymbolType::number) {
-@@ -287,7 +307,7 @@ auto evaluate(SymbolStore &store, UnaryOperator op, Symbol rhs) -> std::optional
-         }
+@@ -288,6 +313,9 @@ auto evaluate(SymbolStore &store, UnaryOperator op, Symbol rhs) -> std::optional
          return rhs.flip_classical_sign();
      }
--    if (rhs.type() == SymbolType::number) {
-+    if (rhs.type() == SymbolType::number && !rhs.num().is_decimal()) {
+     if (rhs.type() == SymbolType::number) {
++        if (rhs.num().is_decimal()) {
++            refuse_decimal(rhs);
++        }
          return store.num_ref(~rhs.num());
      }
      return std::nullopt;
-@@ -297,6 +317,9 @@ auto evaluate(SymbolStore &store, Symbol lhs, BinaryOperator op, Symbol rhs) ->
+@@ -297,6 +325,9 @@ auto evaluate(SymbolStore &store, Symbol lhs, BinaryOperator op, Symbol rhs) ->
      if (lhs.type() != SymbolType::number || rhs.type() != SymbolType::number) {
          return std::nullopt;
      }
 +    if (!defined_for(op, lhs.num(), rhs.num())) {
-+        return std::nullopt;
++        refuse_decimal(lhs.num().is_decimal() ? lhs : rhs);
 +    }
      switch (op) {
          case BinaryOperator::dots: {
              break;
-@@ -320,13 +343,13 @@ auto evaluate(SymbolStore &store, Symbol lhs, BinaryOperator op, Symbol rhs) ->
+@@ -320,13 +351,13 @@ auto evaluate(SymbolStore &store, Symbol lhs, BinaryOperator op, Symbol rhs) ->
              return store.num_ref(lhs.num() * rhs.num());
          }
          case BinaryOperator::div: {
@@ -1812,7 +1863,7 @@ index 5e12ed6..b82db82 100644
                  return std::nullopt;
              }
              return store.num_ref(lhs.num() % rhs.num());
-@@ -343,17 +366,20 @@ auto evaluate(SymbolStore &store, Symbol lhs, BinaryOperator op, Symbol rhs) ->
+@@ -343,17 +374,20 @@ auto evaluate(SymbolStore &store, Symbol lhs, BinaryOperator op, Symbol rhs) ->
  
  auto is_huge_pow(Symbol lhs, BinaryOperator op, Symbol rhs) -> bool {
      return op == BinaryOperator::pow && lhs.type() == SymbolType::number && rhs.type() == SymbolType::number &&
@@ -1835,7 +1886,7 @@ index 5e12ed6..b82db82 100644
  
  void evaluate_const(Logger &log, SymbolStore &store, std::vector<StmConst> const &stms, ConstMap &res) {
 diff --git a/lib/input/src/rewrite/simplify.cc b/lib/input/src/rewrite/simplify.cc
-index 0d911be..434b689 100644
+index 0d911be..5e1d8eb 100644
 --- a/lib/input/src/rewrite/simplify.cc
 +++ b/lib/input/src/rewrite/simplify.cc
 @@ -1,3 +1,4 @@
@@ -1843,7 +1894,21 @@ index 0d911be..434b689 100644
  #include <clingo/input/print.hh>
  
  #include <clingo/input/rewrite/analyze.hh>
-@@ -817,7 +818,11 @@ class SimplifyTerm {
+@@ -722,7 +723,12 @@ class SimplifyTerm {
+             // the argument evaluated to a symbol
+             if constexpr (std::is_same_v<T, TermResultSymbol>) {
+                 // we can always evaluate constants
+-                auto opt_sym = evaluate(ctx_->store(), term.op(), res);
++                auto opt_sym = std::optional<Symbol>{};
++                try {
++                    opt_sym = evaluate(ctx_->store(), term.op(), res);
++                } catch (...) {
++                    rethrow_located(location(term));
++                }
+                 if (opt_sym.has_value()) {
+                     return TermResultSymbol{opt_sym.value()};
+                 }
+@@ -817,7 +823,16 @@ class SimplifyTerm {
              }
              // NOTE: in keep mode, intervals that are empty or have
              // non-numeric bounds are kept like other intervals
@@ -1853,10 +1918,15 @@ index 0d911be..434b689 100644
 +                return sym != nullptr && sym->type() == SymbolType::number && sym->num().is_decimal();
 +            };
 +            auto numeric = is_numeric(res_lhs) && is_numeric(res_rhs) && !decimal(res_lhs) && !decimal(res_rhs);
++            for (auto const *res : {&res_lhs, &res_rhs}) {
++                if (decimal(*res) && !ctx_->keep_parts()) {
++                    try { refuse_decimal(std::get<TermResultSymbol>(*res)); } catch (...) { rethrow_located(term.loc()); }
++                }
++            }
              if (!numeric && !ctx_->keep_parts()) {
                  report_undefined(*ctx_, term.loc(), term);
                  return TermResultFail{};
-@@ -877,11 +882,11 @@ class SimplifyTerm {
+@@ -877,11 +892,11 @@ class SimplifyTerm {
          }
          // fold numbers into linear terms
          if (sym_lhs != nullptr && lin_rhs != nullptr) {
@@ -1870,7 +1940,7 @@ index 0d911be..434b689 100644
                  return std::move(*lin_lhs);
              }
          } else if (lin_lhs != nullptr && lin_rhs != nullptr) {
-@@ -1863,6 +1868,7 @@ template <bool head>
+@@ -1863,6 +1878,7 @@ template <bool head>
          } else {
              sign = lit.sign();
          }
@@ -1878,7 +1948,7 @@ index 0d911be..434b689 100644
          auto lhs = Term{TermSymbol{
              lit.loc(),
              std::visit(
-@@ -1888,6 +1894,20 @@ template <bool head>
+@@ -1888,6 +1904,20 @@ template <bool head>
                                                      return std::move(guard).second;
                                                  }).value_or(lit_rhs->second));
          }
@@ -2297,10 +2367,33 @@ index f2ef422..743440a 100644
          auto start = tupleData.size();
          auto dirty = not canonical;
 diff --git a/third_party/clasp/libpotassco/src/rule_utils.cpp b/third_party/clasp/libpotassco/src/rule_utils.cpp
-index 2f5661b..2d0bf74 100644
+index 2f5661b..ab4b10d 100644
 --- a/third_party/clasp/libpotassco/src/rule_utils.cpp
 +++ b/third_party/clasp/libpotassco/src/rule_utils.cpp
-@@ -167,15 +167,14 @@ auto RuleBuilder::weaken(BodyType to, bool resetWeights) -> RuleBuilder& {
+@@ -90,7 +90,12 @@ void RuleBuilder::start(Range& r, uint32_t type, const Weight_t* bound) {
+         clear();
+     }
+     if (bound) {
++        // weights have 8 bytes: the bound and the literals (after the type) start at multiples of 8
++        while (mem_.size() % alignof(WeightLit) != 0) {
++            append(uint32_t{0});
++        }
+         append(*bound);
++        append(uint32_t{0});
+     }
+     append(type);
+     r.start = r.end = mem_.size();
+@@ -122,7 +127,8 @@ bool RuleBuilder::isMinimize() const { return to_underlying(headType()) == enum_
+ // RuleBuilder - Body management
+ /////////////////////////////////////////////////////////////////////////////////////////
+ static constexpr auto boundPos(uint32_t start) -> uint32_t {
+-    return static_cast<uint32_t>(typePos(start) - sizeof(Weight_t));
++    static_assert((sizeof(Weight_t) + (2 * sizeof(uint32_t))) % alignof(WeightLit) == 0);
++    return static_cast<uint32_t>(typePos(start) - sizeof(uint32_t) - sizeof(Weight_t));
+ }
+ auto RuleBuilder::startBody() -> RuleBuilder& {
+     start(body_, to_underlying(BodyType::normal));
+@@ -167,15 +173,14 @@ auto RuleBuilder::weaken(BodyType to, bool resetWeights) -> RuleBuilder& {
          auto sLits  = sumLits();
          auto sBound = bound();
          if (to == BodyType::normal) { // drop bound and weights of literals

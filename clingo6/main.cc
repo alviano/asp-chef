@@ -1,4 +1,4 @@
-// clingo 6 for ASP Chef: the same function as in clingo-wasm (clingo 5), run(program, options), and Lua.
+// clingo 6 for ASP Chef: the function of clingo-wasm (clingo 5), run(program, options), and Lua.
 #include "lua_script.hh"
 
 #include <clingo/app.h>
@@ -8,14 +8,18 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <sstream>
 #include <string>
 #include <vector>
 
 extern "C" void clingo_reset_decimals();     // in decimals.patch
 
-extern "C" EMSCRIPTEN_KEEPALIVE auto run(char const *program, char const *options) -> int {
+//! Runs a program, that is released: it comes from stringToNewUTF8. As a string of ccall it would be in the stack, which a
+//! program of 1 MB (e.g., the facts of a table) fills: clingo crashed, or never ended.
+extern "C" EMSCRIPTEN_KEEPALIVE auto run(char *program, char const *options) -> int {
     std::string input = program;
+    std::free(program);
     std::vector<std::string> args;
     std::istringstream stream{options};
     for (std::string option; stream >> option;) {

@@ -26,13 +26,14 @@ git -C clingo/third_party/clasp checkout -q . && git -C clingo/third_party/clasp
 # decimals (1.5), and 64 bits for weights: see README.md
 git -C clingo checkout -q lib && git -C clingo/third_party/clasp/libpotassco checkout -q . && rm -f clingo/third_party/clasp/clasp/cost_scale.h
 patch -d clingo -p1 --batch --quiet < "$here/decimals.patch"
-cp "$here"/{CMakeLists.txt,main.cc,lua_script.cc,lua_script.hh} clingo/web/
+[ -z "${ONLY_SOURCES:-}" ] || exit 0     # for test.sh
+cp "$here"/{CMakeLists.txt,main.cc,output.js,lua_script.cc,lua_script.hh} clingo/web/
 mkdir -p "$here/../src/lib/clingo6"
 build() {   # name, flags, maximum memory
     local flags="$2 -ffile-prefix-map=$PWD/="     # no paths of this computer inside: the result is always the same
     emcmake cmake -S clingo -B "web-$1" -DCMAKE_BUILD_TYPE=Release -DCLINGO_BUILD_WEB=On -DCLINGO_BUILD_APP=Off \
         -DCLINGO_BUILD_EXAMPLES=Off -DLUA_DIR="$work/$LUA" -DWEB_OUTPUT_NAME="$1" -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags" \
-        -DWEB_LINK_OPTIONS="-sMAXIMUM_MEMORY=$3;-sSTACK_SIZE=1mb"
+        -DWEB_LINK_OPTIONS="-sMAXIMUM_MEMORY=$3;-sSTACK_SIZE=8mb"
     cmake --build "web-$1" --target clingo-web -j "$(nproc)"
     cp "web-$1"/bin/web/"$1".{js,wasm} "$here/../src/lib/clingo6/"
 }

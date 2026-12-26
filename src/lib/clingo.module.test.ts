@@ -47,6 +47,67 @@ describe.each([['clingo', clingo], ['clingo with 64-bit addresses', clingo64]])(
         expect((await calls[method]('1 {a; b} 1. c.')).sort()).toEqual(expected);
     });
 
+    it('gives the decimals of Lua as decimals, if there are decimals in the arguments', async () => {
+        const lua = `#script (lua)
+function half(x) return x.number/2 end
+function nested(x) return x.arguments[1].number*2 end
+function large(x) return x.number*1e19 end
+#end.
+`;
+        const model = async (program: string) => (await calls.search_model(lua + program)).sort();
+        expect(await model('a(@half(3.0),@half(4.0)). b(@nested(f(2.0)),@nested((1.5,1))).')).toEqual(['a(1.5,2.0)', 'b(4.0,3.0)']);
+        // as in clingo 5, also after a call with decimals
+        expect(await model('a(@half(4.0)). b(@half(4)). c(@half(3)). d(@nested(f(2))).')).toEqual(['a(2.0)', 'b(2)', 'c(1.5)', 'd(4)']);
+        // it was an error only for some data
+        expect(await model('p(1,4.0). p(2,8.0). ok :- #sum{@half(X),I : p(I,X)} = 6.0. #show ok/0.')).toEqual(['ok']);
+        await expect(model('a(@large(1.5)).')).rejects.toThrow('too large for a term');
+    });
+
+    it.each([
+        ['a(2.0**3).', 'integer expected (got 2.0)'],
+        ['p(2.5). a(X\\2) :- p(X).', '1:11-12: error: integer expected (got 2.5)'],
+        ['p(2). a(X&1.5) :- p(X).', 'integer expected (got 1.5)'],
+        ['p(1.5). a(~X) :- p(X).', 'integer expected (got 1.5)'],
+        ['p(2.5). a(X) :- p(Y), X = 1..Y.', 'integer expected (got 2.5)'],
+        ['p(2.55). a(X) :- p(Y), X = 1.0..Y.', 'bound 2.55 has more digits'],
+        ['#const k = 7.5\\2. a(k).', 'integer expected (got 7.5)'],
+    ])('refuses what is not defined for decimals: %s', async (program, message) => {
+        const result = await run(program, 1, []) as { Result: string, Error: string };
+        expect(result.Result).toBe('ERROR');
+        expect(result.Error).toContain(message);
+        expect((await calls.search_model('p(2;2.5). a(X\\2) :- p(X), X = @int(X). b(2**3,7\\2).')).sort())
+            .toEqual(['a(0)', 'b(8,1)', 'p(2)', 'p(2.5)']);
+    });
+
+    it('computes consequences of the optimal models', async () => {
+        const program = '1 {a; b; c} 1. d. #minimize{1 : a}.';
+        expect((await calls.brave_consequences(program)).sort()).toEqual(['b', 'c', 'd']);
+        expect(await calls.cautious_consequences(program)).toEqual(['d']);
+        expect((await calls.cautious_consequences(`${program} :- c.`)).sort()).toEqual(['b', 'd']);
+    });
+
+    it('runs programs larger than the stack', async () => {
+        // from 1 MB it crashed, or never ended
+        for (const size of [1020, 3000, 9000]) {
+            const facts = 'p(12345678). '.repeat(size * 1024 / 13);
+            expect(await calls.search_model(`${facts} q.`), `${size} KB`).toEqual(['p(12345678)', 'q']);
+        }
+    }, 20000);
+
+    it('goes on after a program that is too deep', async () => {
+        const result = await run(`a(${'1+'.repeat(50000)}1).`) as { Result: string, Error: string };
+        expect(result.Result).toBe('ERROR');
+        expect(await calls.search_model('b.')).toEqual(['b']);
+    });
+
+    it('writes the text as it is', async () => {
+        // long lines, in more pieces, with characters of 1-4 bytes at any position
+        const text = (i: number) => `"${'x'.repeat(i % 7)}è日😀\\n${i}"`;
+        const model = await calls.search_model(Array.from({ length: 3000 }, (_, i) => `a(${i},${text(i)}).`).join('\n'));
+        expect(model).toEqual(Array.from({ length: 3000 }, (_, i) => `a(${i},${text(i)})`));
+        expect((await calls.reify_program('{a(1..300)}.')).filter(atom => atom.startsWith('output(')).length).toBe(300);
+    });
+
     it('reports errors with a readable message, and goes on', async () => {
         for (const [program, options, message] of [
             ['syntax error', [], 'expected one of'],

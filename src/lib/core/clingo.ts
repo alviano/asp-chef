@@ -18,6 +18,12 @@ function only_models(result: ClingoOutput): ClingoOutput {
     return result;
 }
 
+/**
+ * Consequences are those of the optimal models, if the program has costs (by default clingo 6 ignores the costs, and
+ * clingo 5 gives one optimal model). Only the last answer matters: the others can be many and large.
+ */
+const consequences = (mode: 'cautious' | 'brave') => [`--enum-mode=${mode}`, '--opt-mode=optN', '--quiet=1'];
+
 export class ClingoCalls implements Clingo {
     private run: ClingoRun;
 
@@ -99,7 +105,7 @@ export class ClingoCalls implements Clingo {
     }
 
     async cautious_consequences(program: string) {
-        const result = await this.run(program, 0, ['--enum-mode=cautious']);
+        const result = await this.run(program, 0, consequences('cautious'));
         if (result.Result === 'ERROR') {
             throw new ClingoFailure(result.Error, program);
         } else if (result.Result === 'UNSATISFIABLE') {
@@ -110,7 +116,7 @@ export class ClingoCalls implements Clingo {
     }
 
     async brave_consequences(program: string) {
-        const result = await this.run(program, 0, ['--enum-mode=brave']);
+        const result = await this.run(program, 0, consequences('brave'));
         if (result.Result === 'ERROR') {
             throw new ClingoFailure(result.Error, program);
         } else if (result.Result === 'UNSATISFIABLE') {

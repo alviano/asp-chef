@@ -64,8 +64,8 @@ export async function init(factory: ClingoFactory, params: Record<string, unknow
 
         let status: number;
         try {
-            status = instance.ccall('run', 'number', ['string', 'string'],
-                [to_clingo_6(program), `--outf=${is_text ? 3 : 2} --sort-atoms=no ${options.join(' ')} ${models}`]);
+            status = instance.ccall('run', 'number', ['pointer', 'string'],
+                [instance.stringToNewUTF8(to_clingo_6(program)), `--outf=${is_text ? 3 : 2} --sort-atoms=no ${options.join(' ')} ${models}`]);
         } catch (exception) {
             // e.g., out of memory: the instance cannot be used any more
             clingo = load();
