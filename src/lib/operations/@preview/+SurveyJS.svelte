@@ -7,21 +7,32 @@
     import {onMount} from "svelte";
     import {Button} from "$lib/ui";
     import {view_errors} from "$lib/view_errors.svelte";
+    import {fingerprint} from "./SurveyJS.logic";
 
     let {
         part,
         index,
         configuration_atom,
         multistage,
-        data,
-        on_ok = (_data) => {},
-        on_clear = (_data) => {}
+        stored,     // the answers, and the fingerprint of the survey they were given to
+        on_ok = (_data, _survey) => {},
+        on_clear = () => {}
     } = $props();
 
     const report_error = view_errors(() => index);
 
     let survey_container = $state.raw();
-    let survey = $state();
+    let survey = $state.raw();
+    let survey_fingerprint;
+    let initial_data;
+
+    function clear() {
+        survey?.clear();
+        if (survey && initial_data) {
+            survey.data = initial_data;
+        }
+        on_clear();
+    }
 
     onMount(async () => {
         let atom = configuration_atom;
@@ -37,19 +48,21 @@
         }
 
         try {
-            const content = Base64.decode(atom.string);
-            const expanded_content = await Utils.expand_mustache_queries(part, content, index, multistage);
-            const configuration = await Utils.parse_relaxed_json(expanded_content);
+            const text = await Utils.expand_mustache_queries(part, Base64.decode(atom.string), index, multistage);
+            survey_fingerprint = fingerprint(text);
+            const configuration = await Utils.parse_relaxed_json(text);
             survey = new Model(configuration);
-            if (data) {
-                survey.data = data;
+            initial_data = configuration.data;
+            if (stored && (stored.survey === null || stored.survey === survey_fingerprint)) {
+                survey.data = stored.answers;
             }
-            else if (configuration.data) {
-                survey.data = configuration.data;
+            else if (initial_data) {
+                survey.data = initial_data;
             }
             if (configuration.showCompleteButton === undefined) {
                 survey.showCompleteButton = false;
             }
+            survey.onComplete.add(sender => on_ok(sender.data, survey_fingerprint));    // the button of the survey, if shown
             survey.render(survey_container);
 
             //survey.onValueChanged.add(sender => {
@@ -68,5 +81,5 @@
 </script>
 
 <div class="survey-container" bind:this={survey_container}></div>
-<Button class="inputButton" onclick={() => { if (survey.validate()) on_ok(survey.data) } }>OK</Button>
-<Button class="inputButton" onclick={() => { on_clear(); }}>Clear</Button>
+<Button class="inputButton" onclick={() => { if (survey?.validate()) on_ok(survey.data, survey_fingerprint); } }>OK</Button>
+<Button class="inputButton" onclick={clear}>Clear</Button>
