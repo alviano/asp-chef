@@ -123,19 +123,25 @@ export async function show_added(id: string) {
     }
 }
 
-/** The next one, or the previous one, also from the one used last: not those that show nothing. */
+/** The next one, or the previous one, from there: not those that show nothing. Or -1. */
+export function next_index(from: number, step: 1 | -1): number {
+    const items = elements();
+    let index = from + step;
+    while (items[index] && !is_shown(items[index])) {
+        index += step;
+    }
+    return items[index] ? index : -1;
+}
+
+/** Selects the next one, or the previous one, also from the one used last: not those that show nothing. */
 export function select_next(step: 1 | -1) {
     const from = outlined_index();
     if (from === -1) {
         select(current_index());
         return;
     }
-    const items = elements();
-    let index = from + step;
-    while (items[index] && !is_shown(items[index])) {
-        index += step;
-    }
-    select(items[index] ? index : from);
+    const index = next_index(from, step);
+    select(index !== -1 ? index : from);
 }
 
 /** The focus goes to its first field (or button, without fields). */

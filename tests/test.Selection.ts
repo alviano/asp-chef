@@ -261,6 +261,25 @@ test.describe('Selecting ingredients with the keyboard', () => {
         }
     });
 
+    test("J is shaded on the first ingredient, K on the last one", async ({ page }) => {
+        await open(page, { recipe: twelve.slice(0, 3) });
+        const shaded = page.getByTestId('ShortcutHints-left').locator('.nowhere');
+        await page.keyboard.press('1');
+        await expect(shaded).toHaveText(['J']);
+        await page.keyboard.press('k');
+        await expect_selected(page, 2);
+        await expect(page.getByTestId('ShortcutHints-left')).toContainText('previous, next');
+        await expect(shaded).toHaveCount(0);
+        await page.keyboard.press('k');
+        await expect(shaded).toHaveText(['K']);
+        await page.keyboard.press('Escape');        // also if it is not selected anymore
+        await expect(page.getByTestId('ShortcutHints-left')).toContainText('select it again');
+        await expect(shaded).toHaveText(['K']);
+        await page.keyboard.press('Shift+Backspace');
+        await page.keyboard.press('Shift+Backspace');
+        await expect(shaded).toHaveText(['J', 'K']);
+    });
+
     test("Shift+Backspace removes the selected ingredient, or the one used last, and goes on", async ({ page }) => {
         await open(page, { recipe: twelve.slice(0, 4) });
         const items = page.locator('#recipe_ingredients > *'), rules = selected(page).locator('.cm-content');
