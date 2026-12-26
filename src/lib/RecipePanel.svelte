@@ -143,7 +143,7 @@
                             <div class="floating-bar"><IngredientHeader operation={item.operation} {index} options={item.options} floating /></div>
                         {/if}
                     {/if}
-                    <div bind:offsetHeight={heights[item.id]}>
+                    <div class="ingredient-content" bind:offsetHeight={heights[item.id]}>
                     {#if item.operation === INTERCEPTOR}
                         {#if small_bars}<InterceptorLine {index} />{/if}
                     {:else if Recipe.is_remote_javascript_operation(item.operation)}

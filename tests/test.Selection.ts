@@ -16,10 +16,11 @@ test.describe('Selecting ingredients with the keyboard', () => {
     }
 
     const selected = (page) => page.locator('.ingredient-selected');
-    const expect_selected = async (page, number: number) => {
+    // Esc does not scroll: the title can be out of view
+    const expect_selected = async (page, number: number, title = true) => {
         await expect(selected(page)).toHaveCount(1);
         await expect(selected(page)).toContainText(`#${number}. `);
-        await expect(selected(page).locator('h5').first()).toBeInViewport();
+        await expect(title ? selected(page).locator('h5').first() : selected(page)).toBeInViewport();
     };
 
     test("next, previous, by number, above and below", async ({ page }) => {
@@ -67,14 +68,14 @@ test.describe('Selecting ingredients with the keyboard', () => {
         await expect(editor).toContainText('7j ');
         await expect(editor.locator('.cm-line')).toHaveCount(1);        // Enter is not in the text
         await page.keyboard.press('Escape');
-        await expect_selected(page, 2);
+        await expect_selected(page, 2, false);
         await page.keyboard.press('ArrowLeft');
         await expect(page.getByTestId('OperationsPanel-list')).toBeHidden();
-        await expect_selected(page, 2);
+        await expect_selected(page, 2, false);
         await page.getByTestId('Operation').nth(3).locator('.cm-content').click();
         await expect(selected(page)).toHaveCount(0);
         await page.keyboard.press('Escape');
-        await expect_selected(page, 4);
+        await expect_selected(page, 4, false);
     });
 
     test("Ctrl K adds after the selected ingredient, and goes on from the new one", async ({ page }) => {

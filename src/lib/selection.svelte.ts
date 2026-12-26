@@ -11,6 +11,8 @@ export const selection = $state({
     jump: '',       // what is typed to go to an ingredient: its number, or how many above (-) and below (+)
 });
 
+const SETTLED = 600;    // ms, also for the scroll
+
 const ingredients = () => get(recipe) as Ingredient[];
 const index_of = (id: string | undefined) => id === undefined ? -1 : ingredients().findIndex(ingredient => ingredient.id === id);
 
@@ -44,6 +46,10 @@ export function jump_is_complete(text: string, length: number): boolean {
 const elements = () => [...document.getElementById('recipe_ingredients')?.children ?? []] as HTMLElement[];
 const column = () => document.getElementById('recipe_panel_column').getBoundingClientRect();
 
+/** Whether there is something of it to select: not in a closed group of hidden ingredients (the first one has its row). */
+const is_shown = (item: HTMLElement) => [...item.children as HTMLCollectionOf<HTMLElement>].some(child =>
+    child.matches('.ingredient-content, .hidden-ingredients, .hidden-ingredient') && child.offsetHeight > 0);
+
 /** The ingredient that contains the element. */
 export function ingredient_around(element: Element | null): string | undefined {
     const index = element ? elements().findIndex(item => item.contains(element)) : -1;
@@ -57,7 +63,7 @@ export function current_index(): number {
         return index;
     }
     const top = column().top + 40;      // not one that is almost out
-    return Math.max(0, elements().findIndex(item => item.offsetHeight > 0 && item.getBoundingClientRect().bottom > top));
+    return Math.max(0, elements().findIndex(item => is_shown(item) && item.getBoundingClientRect().bottom > top));
 }
 
 export function select(index: number, block: ScrollLogicalPosition = 'nearest') {
@@ -68,7 +74,14 @@ export function select(index: number, block: ScrollLogicalPosition = 'nearest') 
     selection.id = selection.last = ingredient.id;
     const element = elements()[index];
     // of a long one, the start
-    element?.scrollIntoView({behavior: 'smooth', block: element.offsetHeight > column().height ? 'start' : block});
+    const scroll = () => element?.scrollIntoView({behavior: 'smooth', block: element.offsetHeight > column().height ? 'start' : block});
+    scroll();
+    setTimeout(() => {      // what is new was still taking its place
+        const {top, bottom} = column(), y = element?.getBoundingClientRect().top;
+        if (selection.id === ingredient.id && element?.isConnected && (y < top || y > bottom - 40)) {
+            scroll();
+        }
+    }, SETTLED);
 }
 
 /** The next one, or the previous one: not those that show nothing. */
@@ -79,7 +92,7 @@ export function select_next(step: 1 | -1) {
     }
     const items = elements();
     let index = selected_index() + step;
-    while (items[index]?.offsetHeight === 0) {
+    while (items[index] && !is_shown(items[index])) {
         index += step;
     }
     select(items[index] ? index : selected_index());
