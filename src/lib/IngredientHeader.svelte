@@ -23,11 +23,14 @@
 
     const add_interceptor = (where: number) => Recipe.add_operation('Interceptor', Recipe.common_default_options(), where);
 
+    let pointed = $state(false);    // only this one changes with Shift: every capital letter typed in a long recipe has it
+
     // the title bar is dragged from everywhere, but its buttons; on touch screens only from the grip (the rest scrolls)
     function over(event: PointerEvent) {
         // also if the key was pressed in another window; without it nothing is known, as Chromium does not tell the keys
         // in the events it sends when something changes under a still pointer
         shift.down ||= event.shiftKey;
+        pointed = true;
         const target = event.target as Element;
         ui.drag_disabled = event.pointerType === 'mouse' ? target.closest('.ingredient-actions, button, a') !== null
             : target.closest('.drag') === null;
@@ -98,8 +101,8 @@
     <IngredientHelp {operation} anchor={() => header} bind:open={help} />
 {/snippet}
 
-<div class={['ingredient-header', floating && 'ingredient-header-floating', shift.down && 'with-shift', shift.everywhere && 'with-shift-everywhere']} role="presentation" bind:this={header}
-     onpointerover={over} onpointerleave={() => { ui.drag_disabled = true; }}>
+<div class={['ingredient-header', floating && 'ingredient-header-floating', pointed && shift.down && 'with-shift', shift.everywhere && 'with-shift-everywhere']} role="presentation" bind:this={header}
+     onpointerover={over} onpointerleave={() => { ui.drag_disabled = true; pointed = false; }}>
     <span aria-hidden="true" class="drag">
         <Icon name="grip-vertical" />
     </span>
