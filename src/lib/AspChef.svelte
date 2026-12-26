@@ -13,7 +13,7 @@
     import {after, follow_recipe, PANELS, place_of} from "$lib/places.svelte";
     import PlaceWire from "$lib/PlaceWire.svelte";
     import {is_page} from "$lib/view";
-    import {is_phone, phone} from "$lib/phone.svelte";
+    import {columns, is_phone, is_tablet, phone} from "$lib/phone.svelte";
     import PhoneBar from "$lib/PhoneBar.svelte";
     import StopPill from "$lib/StopPill.svelte";
     import TopBar from "$lib/TopBar.svelte";
@@ -147,6 +147,16 @@
     const show_io_panel = $derived(ui.input_place === 'side' || ui.output_place === 'side');
     const page_view = $derived(is_page(ui));    // what readers see: no bars, no list of operations
     const on_phone = $derived(is_phone() && !page_view);    // one part at a time
+    // the choice in the link is for a wide screen
+    const operations_shown = $derived(is_tablet() ? columns.tablet_operations : show_operations);
+
+    function set_operations_shown(value) {
+        if (is_tablet()) {
+            columns.tablet_operations = value;
+        } else {
+            show_operations = value;
+        }
+    }
 
     /** Moves what is at the side out of it or, if nothing is there, what is hidden back to it. */
     function toggle_io_panel() {
@@ -237,8 +247,11 @@
         $keydown.push([keydown_uuid, (event) => {
             const recipe_panel = document.getElementById('recipe_panel_column');
             if (event.key === 'ArrowLeft') {
-                show_operations = !show_operations;
-                Utils.snackbar(show_operations ? "Operations panel shown..." : "Operations panel hidden...");
+                set_operations_shown(!operations_shown);
+                Utils.snackbar(operations_shown ? "Operations panel shown..." : "Operations panel hidden...");
+                return true;
+            } else if (event.uKey === 'F' && is_tablet() && !operations_shown && !ui.readonly_ingredients) {
+                ui.palette = {};    // the list has its own field
                 return true;
             } else if (event.key === 'ArrowRight') {
                 toggle_io_panel();
@@ -331,14 +344,14 @@
 {:then _}
     <div class={['app-page', page_view && 'app-page-view', on_phone && `app-phone app-phone-${phone.part}`]}>
     <TopBar activity={processing ? 'baking' : process_timeout !== null ? 'waiting' : 'ready'} {reload_recipe} {rerun_recipe}
-            {page_view} {show_io_panel} {toggle_io_panel} bind:show_operations />
+            {page_view} {show_io_panel} {toggle_io_panel} bind:show_operations={() => operations_shown, set_operations_shown} />
     <Row class="app-columns m-0">
-        {#if show_operations && !page_view && !on_phone}
-            <Col class="p-0 app-column operations-column" style="min-width: {settings.operations_panel_width}%; max-width: {settings.operations_panel_width}%; overflow: hidden;">
+        {#if operations_shown && !page_view && !on_phone}
+            <Col class="p-0 app-column operations-column" style="min-width: {columns.operations_width}%; max-width: {columns.operations_width}%; overflow: hidden;">
                 <Operations />
             </Col>
-            <ColumnGrip name="Operations" side="left" bind:width={settings.operations_panel_width} usual={consts.OPERATIONS_PANEL_DEFAULT_VALUE}
-                        min={consts.OPERATIONS_PANEL_MIN_VALUE} max={widest(consts.OPERATIONS_PANEL_MAX_VALUE, show_io_panel ? settings.io_panel_width : 0)} />
+            <ColumnGrip name="Operations" side="left" bind:width={columns.operations_width} usual={columns.usual_operations_width}
+                        min={consts.OPERATIONS_PANEL_MIN_VALUE} max={widest(consts.OPERATIONS_PANEL_MAX_VALUE, show_io_panel ? columns.io_width : 0)} />
         {/if}
         <Col id="recipe_panel_column" class={['p-0 app-column', !ui.show_ingredient_headers && 'recipe-page']} style="overflow-x: hidden; overflow-y: scroll;">
             <PausedNotice {page_view} />
@@ -347,10 +360,10 @@
         {#if show_io_panel}
             {const both = $derived(ui.input_place === ui.output_place)}
             {#if !page_view && !on_phone}
-                <ColumnGrip name="Input and output" side="right" bind:width={settings.io_panel_width} usual={consts.IO_PANEL_DEFAULT_VALUE}
-                            min={consts.IO_PANEL_MIN_VALUE} max={widest(consts.IO_PANEL_MAX_VALUE, show_operations ? settings.operations_panel_width : 0)} />
+                <ColumnGrip name="Input and output" side="right" bind:width={columns.io_width} usual={columns.usual_io_width}
+                            min={consts.IO_PANEL_MIN_VALUE} max={widest(consts.IO_PANEL_MAX_VALUE, operations_shown ? columns.operations_width : 0)} />
             {/if}
-            <Col class="p-0 app-column io-column" style="min-width: {settings.io_panel_width}%; max-width: {settings.io_panel_width}%; overflow: hidden;">
+            <Col class="p-0 app-column io-column" style="min-width: {columns.io_width}%; max-width: {columns.io_width}%; overflow: hidden;">
                 {#if ui.input_place === 'side'}
                     <div class="input-place" style="height: {both ? settings.input_height : 100}%; overflow-x: hidden; overflow-y: scroll;">
                         {@render input_panel()}
@@ -367,7 +380,7 @@
     {#if on_phone}<PhoneBar />{/if}
     {#if !page_view && !on_phone}<SelectionKeys />{/if}
     </div>
-    {#if show_operations && !on_phone && ui.show_ingredient_headers && !ui.readonly_ingredients && interceptor_index($recipe) !== -1}
+    {#if operations_shown && !on_phone && ui.show_ingredient_headers && !ui.readonly_ingredients && interceptor_index($recipe) !== -1}
         <InterceptorWire index={interceptor_index($recipe)} />
     {/if}
     {#if !on_phone && ui.show_ingredient_headers && !ui.readonly_ingredients}

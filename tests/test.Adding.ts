@@ -394,7 +394,7 @@ test.describe("Adding ingredients", () => {
     test("where the recipe stops is reported when it is out of view, at the top or at the bottom", async ({ page }) => {
         const fillers = [4, 5, 6, 7, 8].map(id => search(`${id}`, ''));
         const interceptor = { id: 'x', operation: 'Interceptor', options: common };
-        await page.setViewportSize({ width: 900, height: 700 });
+        await page.setViewportSize({ width: 1000, height: 700 });
         await open(page, { recipe: [...recipe, ...fillers, search('9', '', { stop: true }), interceptor, search('10', '', { stop: true }), ...fillers.map(({ options }, i) => search(`${20 + i}`, '', options))] });
         const line = page.getByTestId('RecipePanel-stop').first();
         const go = page.getByTestId('RecipePanel-stop-go');

@@ -5,7 +5,7 @@
     import {Button, portal} from "$lib/ui";
     import {Recipe} from "$lib/recipe";
     import {SHORTCUT} from "$lib/shortcut";
-    import {is_phone, show_part, type Part} from "$lib/phone.svelte";
+    import {is_phone, is_tablet, show_part, type Part} from "$lib/phone.svelte";
     import {ui} from "$lib/state.svelte";
 
     let {onclose}: {onclose: () => void} = $props();
@@ -51,12 +51,12 @@ __graph__(link(X,Y), undirected) :- border(X,Y).`;
         },
         {
             title: 'The operations',
-            text: is_phone() ? 'Add shows your ingredients, with a search field and what each of them does. '
+            text: is_phone() || is_tablet() ? 'Add shows your ingredients, with a search field and what each of them does. '
                 + 'We need Search Models, which runs an ASP program.'
                 : 'These are your ingredients: a click adds one to the recipe. There are many, so use the filter at the '
                 + 'top, and hover over a name to read what it does. We need Search Models, which runs an ASP program.',
             part: 'recipe',
-            target: () => by_id(is_phone() ? 'PhoneBar-add' : 'OperationsPanel-list'),
+            target: () => by_id(is_phone() ? 'PhoneBar-add' : is_tablet() ? 'TopBar-add' : 'OperationsPanel-list'),
         },
         {
             title: 'The recipe',

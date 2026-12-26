@@ -9,7 +9,7 @@
     import {ui} from "$lib/state.svelte";
     import {SHORTCUT, SHORTCUT_ABOVE, is_shortcut} from "$lib/shortcut";
     import {outlined_index, show_added} from "$lib/selection.svelte";
-    import {show_part} from "$lib/phone.svelte";
+    import {has_mouse, show_part} from "$lib/phone.svelte";
     import {recipe} from "$lib/stores";
     import {Icon, Modal} from "$lib/ui";
     import type {MenuEntry} from "$lib/ui/Menu.svelte";
@@ -49,7 +49,7 @@
 
     // after the dialog is moved to its place in the page (it would lose the focus)
     function focus(node: HTMLElement) {
-        if (!matchMedia('(pointer: coarse)').matches) {     // on a touch screen, the keyboard would cover the list
+        if (!matchMedia('(pointer: coarse)').matches || has_mouse()) {      // on a touch screen alone, the keyboard would cover the list
             tick().then(() => node.focus());
         }
     }
@@ -249,6 +249,17 @@
 
         .palette-result .palette-name, .palette-result .palette-help {
             flex: none;
+        }
+
+        .palette-key {
+            display: none;
+        }
+    }
+
+    /* on a tablet: rows for the fingers, and no keys */
+    @media (min-width: 48.01rem) and (pointer: coarse) {
+        .palette-result.palette-result {
+            padding-block: 0.875rem;
         }
 
         .palette-key {

@@ -19,7 +19,7 @@
     import {toggle_pause_baking} from "$lib/pause";
     import {Recipe} from "$lib/recipe";
     import {settings, ui} from "$lib/state.svelte";
-    import {is_phone, show_part} from "$lib/phone.svelte";
+    import {is_phone, is_tablet, show_part} from "$lib/phone.svelte";
     import {recipe} from "$lib/stores";
     import {address_in_v1} from "$lib/core/versions";
     import {is_dark, toggle_dark} from "$lib/theme.svelte";
@@ -357,6 +357,11 @@
 
     <div class="top-bar-end">
         {@render state()}
+        {#if is_tablet() && !ui.readonly_ingredients}
+            <Button color="secondary" class="top-bar-add" onclick={() => { ui.palette = {}; }} aria-label="Add an ingredient" data-testid="TopBar-add">
+                <Icon name="plus-lg" />Add
+            </Button>
+        {/if}
         <Popover title={ui.pause_baking ? 'Resume baking' : 'Pause baking'}>
             {#snippet value()}
                 <p>You may want to pause the baking of your recipe if it becomes too expensive.</p>
@@ -537,6 +542,10 @@
         color: var(--color-error);
         background-color: var(--color-error-soft);
         cursor: pointer;
+    }
+
+    .top-bar :global(.top-bar-add) {
+        color: var(--color-warning);
     }
 
     @media (max-width: 48rem) {
