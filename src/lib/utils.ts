@@ -1,9 +1,10 @@
 import { consts } from '$lib/consts';
+import { Base64 } from 'js-base64';
 import { BROWSER_CACHE_POLICY_VALUES, fetch_github_api, fetch_github_content, lua_lib, lua_lib_expression, lua_lib_string, parse_relaxed_json, public_url_github, public_url_github_from_jsDelivr, public_url_hack_md, split_with_limit } from '$lib/core/helpers';
 import { ClingoCalls } from '$lib/core/clingo';
 import type { ClingoFailure } from '$lib/core/clingo_errors';
 import { RecentDownloads } from '$lib/core/recent';
-import { MustacheEngine, expand_mustache_queries } from '$lib/core/mustache';
+import { expand_mustache_queries } from '$lib/core/mustache';
 import { type Atom, type Model, is_valid_predicate, parse_atom, parse_atoms, predicates, rename_predicate } from '$lib/core/atoms';
 // dumbo-svelte's helpers, from their modules: its `Utils` class would bundle all of them (Markdown included) at startup
 import { show_alert, show_confirm, snackbar } from 'dumbo-svelte/dialogs';
@@ -133,6 +134,30 @@ export class Utils {
         return options !== 'DESCRIBE'
             ? res.map((part) => part.map((atom) => Utils.parse_atom(atom.str)))
             : res;
+    }
+
+    /**
+     * What the code of an operation says of itself. In its own worker: the one of `worker_run` is stopped by the recipe,
+     * and stops it.
+     */
+    static async describe_code(code: string, timeout = 30): Promise<{ name: string, doc: string, options: string[] }> {
+        const worker = new JavascriptWorker();
+        let timeout_ref: ReturnType<typeof setTimeout>;
+        try {
+            const res = await new Promise<any>((resolve, reject) => {
+                worker.onmessage = ({ data }) => data.err ? reject(new Error(data.err)) : resolve(data.res);
+                worker.onerror = (event) => reject(new Error(event.message || 'the web worker failed'));
+                worker.postMessage({ code, input: [], options: 'DESCRIBE' });
+                timeout_ref = setTimeout(() => reject(new Error(`TIMEOUT ${timeout} seconds`)), timeout * 1000);
+            });
+            if (!res?.name) {
+                throw new Error('The code does not give its name (see the documentation of @config/Register Javascript)');
+            }
+            return res;
+        } finally {
+            clearTimeout(timeout_ref);
+            worker.terminate();
+        }
     }
 
     /** The answers of SWI Prolog, computed in a web worker (see prolog.ts). */
@@ -413,7 +438,7 @@ export class Utils {
     private static readonly refused_repositories = new Set<string>();
 
     /** The token for the API of GitHub, if the user allows recipes to read the repository of `url` (asked once). */
-    static async ask_github_token(url: string): Promise<string | null> {
+    static async ask_github_token(url: string, limit_reached = false): Promise<string | null> {
         const token = settings.github_api_token;
         const repository = new URL(url).pathname.match(/^\/repos\/([^/]+\/[^/]+)\/contents\//)?.[1].toLowerCase();
         const public_repository = `${consts.SHORT_LINKS_DEFAULT_USERNAME}/${consts.SHORT_LINKS_DEFAULT_REPOSITORY}`;   // no need to ask
@@ -421,8 +446,10 @@ export class Utils {
             return null;
         }
         if (!this.github_permissions.has(repository)) {
-            this.github_permissions.set(repository, this.ask(`GitHub refuses to give a file of ${repository} without your token: ` +
-                'it may be private. Use your token to read this repository? The recipe can send its files elsewhere: ' +
+            this.github_permissions.set(repository, this.ask((limit_reached
+                ? `Too many requests to GitHub from your network: for up to one hour, it may refuse to give a file of ${repository} without your token. `
+                : `GitHub refuses to give a file of ${repository} without your token: it may be private. `) +
+                'Use your token to read this repository? The recipe can send its files elsewhere: ' +
                 'accept only if you trust the recipe.'));
         }
         if (await this.github_permissions.get(repository)) {
@@ -435,7 +462,7 @@ export class Utils {
     private static get github() {
         return {
             fetch: (url: string, init?: RequestInit) => fetch(url, {cache: Utils.browser_cache_policy, ...init}),
-            ask_github_token: (url: string) => this.ask_github_token(url),
+            ask_github_token: (url: string, limit_reached: boolean) => this.ask_github_token(url, limit_reached),
         };
     }
 
@@ -446,6 +473,32 @@ export class Utils {
     static async fetch_github_content(url, predicate = null, url_is_public = false) {
         const content = await this.remember(`file ${url}`, () => fetch_github_content(this.github, url, null, url_is_public));
         return predicate ? parse_atom(`${predicate}("${content}")`) : content;
+    }
+
+    /**
+     * The code at a (public) address, given by the user to register an operation. The token, if GitHub refuses without it:
+     * 'ask' the user, 'use' it (the user allowed it for this address), or 'no'.
+     * `refused`: it may be a private file. Failures are in `error`.
+     */
+    static async fetch_registered_code(url: string, token: 'ask' | 'use' | 'no'):
+        Promise<{ code?: string, with_token: boolean, refused: boolean, error?: Error }> {
+        let with_token = false;
+        let refused = false;
+        const env = {
+            fetch: this.github.fetch,
+            ask_github_token: async (address: string, limit_reached: boolean) => {
+                const allowed = token === 'ask' ? await this.ask_github_token(address, limit_reached) :
+                    token === 'use' ? settings.github_api_token || null : null;
+                with_token ||= allowed !== null;
+                refused ||= !limit_reached;
+                return allowed;
+            },
+        };
+        try {
+            return { code: Base64.decode(await fetch_github_content(env, url, null, true)), with_token, refused };
+        } catch (error) {
+            return { with_token, refused, error };
+        }
     }
 
     static public_url_github(url, use_jsDelivr = false) {
@@ -478,10 +531,6 @@ export class Utils {
         }));
     }
 
-    static check_one_term_string(atom, index) {
-        return new MustacheEngine(Utils, (message) => Utils.snackbar(message, {color: 'warning'})).check_one_term_string(atom, index);
-    }
-
     static compare_jsons(a, b) {
         if (a === b) return true;
         if (typeof a !== typeof b) return false;
@@ -501,14 +550,6 @@ export class Utils {
     static async expand_mustache_queries(part, message, index, multistage = false) {
         const clingo = new ClingoCalls((...args) => Utils.clingo_run(...args), warnings => Utils.clingo_warn(index, warnings));
         return expand_mustache_queries(clingo, (message) => Utils.snackbar(message, {color: 'warning'}), part, message, index, multistage);
-    }
-
-    static markdown_process_match(part, query_answer, index) {
-        return new MustacheEngine(Utils, (message) => Utils.snackbar(message, {color: 'warning'})).markdown_process_match(part, query_answer, index);
-    }
-
-    static replace_escaped_chars(str: string) {
-        return new MustacheEngine(Utils, () => {}).replace_escaped_chars(str);
     }
 
     static uuid() {

@@ -42,18 +42,18 @@ test.describe('@DTDL/Instances', () => {
         expect(requests).toEqual(['login', 'Bearer TOKEN']);
     });
 
-    test('compares decimals in rules with @expr, and warns about rules without it', async ({ page }) => {
+    test('compares decimals in rules, also with @expr', async ({ page }) => {
         await open(page, AZURE);
         await page.getByText('Rules', { exact: true }).click();
         const rules = page.getByPlaceholder('Write ASP rules here');
-        const warning = page.getByText('Some values are decimals');
-        await rules.fill('alert(T) :- dtdl_property_value(T, "temp", V), V > 25.');
-        await expect(warning).toBeVisible();
-        await rules.fill('warm(T) :- dtdl_property_value(T, "temp", V), @expr(V, " > 21") = true. hot(T) :- dtdl_property_value(T, "temp", V), @expr(V, " > 25") = true.');
-        await expect(warning).toBeHidden();
+        const alerts = (condition: (limit: number) => string) => [['warm', 21], ['hot', 25]].map(([name, limit]) =>
+            `${name}(T) :- dtdl_property_value(T, "temp", V), ${condition(limit as number)}.`).join(' ');
+        await rules.fill(`${alerts(limit => `V > ${limit}`)} ${alerts(limit => `@expr(V, " > ${limit}") = true`).replaceAll('(T) :-', '_expr(T) :-')}`);
         await page.getByRole('button', { name: 'Run Rules' }).click();
-        await expect(page.getByText('1 derived fact', { exact: false })).toBeVisible({ timeout: 15000 });
-        await expect(page.getByText('warm("my-twin")').first()).toBeAttached();
+        await expect(page.getByText('2 derived facts')).toBeVisible({ timeout: 15000 });
+        for (const alert of ['warm', 'warm_expr']) {
+            await expect(page.getByText(`${alert}("my-twin")`).first()).toBeAttached();
+        }
 
         // the derived facts are a model of the output, and the rules are in the recipe
         await expect(page.getByTestId('OutputPanel-textarea')).toContainText('warm("my-twin").', { timeout: 15000 });

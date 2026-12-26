@@ -12,6 +12,18 @@ async function evaluate(rules: string) {
     return result.Result === 'ERROR' ? result.Error : result.Call[0].Witnesses[0].Value.join(' ');
 }
 
+describe('@string', () => {
+    it.each([
+        ['@string_concat(0.1234567890123456789, "a", 2.0)', '"0.1234567890123456789a2.0"'], ['@string_join(", ", 1234567890123456.5, -1, x)', '"1234567890123456.5, -1, x"'],
+        ['@string_concat(12345678901234567890)', '"12345678901234567890"'], ['@string_concat("a", real("1.50"))', '"a1.5"'],
+        ['@string_format("%s %% %.2f %5d|%-4s|", 0.1234567890123456789, 1.5, 7, b)', '"0.1234567890123456789 % 1.50     7|b   |"'],
+        ['@string_format("%s %s", "x", real("1.50"))', '"x 1.5"'], ['@exprf("%s == 0.5", 0.5)', 'true'], ['@exprf_string("%s", 0.1234567890123456789)', '"0.1234567890123456789"'],
+        ['@string_format("%x %q", 255, "a")', '"ff \\"a\\""'],
+    ])('%s is %s', async (term, value) => expect(await evaluate(`a(${term}).`)).toBe(`a(${value})`));
+
+    it('reports a missing argument', async () => expect(await evaluate('a(@string_format("%d")).')).toContain('no value'));
+});
+
 describe('@expr', () => {
     it.each([
         // no decimal in the arguments: integers are integers, the others are decimals

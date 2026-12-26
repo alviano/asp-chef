@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { Base64 } from 'js-base64';
 import { get_defaults } from '$lib/core/operation';
 import { type LoadedOperations, load_operations, node_clingo_run, type NodeClingoRun, run_recipe_in_node } from '$lib/node/runner';
-import { text2number } from './ParseCSV.logic';
+import { text2number } from '$lib/core/decimals';
 
 let loaded: LoadedOperations;
 let clingo_run: NodeClingoRun;

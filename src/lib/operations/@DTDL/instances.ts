@@ -1,5 +1,6 @@
 // The data of @DTDL/Instances: configuration read from the input, facts for the rules, and program of the rules
 import type { Model } from '$lib/core/atoms';
+import { number2term } from '$lib/core/decimals';
 import { lua_lib } from '$lib/core/helpers';
 import { DTDL } from './dtdl';
 
@@ -21,10 +22,10 @@ export function is_scalar(value: unknown) {
     return ['string', 'number', 'boolean'].includes(typeof value);
 }
 
-/** A scalar as an ASP term: numbers that are not integers of clingo (32 bits) are real("..."), read by @expr and @exprf. */
+/** A scalar as an ASP term. */
 export function scalar_to_term(value: unknown) {
-    if (typeof value === 'number' && (value | 0) !== value) {
-        return `real("${value}")`;
+    if (typeof value === 'number') {
+        return number2term(value);
     }
     return typeof value === 'string' ? `"${DTDL.escapeString(value)}"` : String(value);
 }
@@ -32,11 +33,6 @@ export function scalar_to_term(value: unknown) {
 /** The program of the rules on the facts of twins, with the Lua functions of @expr and @exprf if there are @-terms. */
 export function rules_program(facts: string, rules: string) {
     return [...(rules.includes('@') ? [lua_lib()] : []), facts, rules].join('\n');
-}
-
-/** Whether rules may compare decimals without @expr: V > 25 is true for every real("..."), as terms are compared. */
-export function ignores_decimals(facts: string, rules: string) {
-    return rules.trim() !== '' && /, real\("[^"]*"\)\)\.$/m.test(facts) && !rules.includes('@expr');
 }
 
 /** The ASP facts of twins and relationships. */
