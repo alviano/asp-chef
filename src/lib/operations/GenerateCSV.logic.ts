@@ -51,6 +51,15 @@ function facts2csv(aoa, options) {
     return separator === consts.SYMBOLS.MODELS_SEPARATOR ? res.replaceAll(separator, '') : res;
 }
 
+// Numbers are texts for xlsx, that would round them and write 2.0 as 2. Decimals given as real("1.5"), as in version 1
+// and by @expr, are written as numbers.
+function term2text(term) {
+    if (term.functor === 'real' && term.terms.length === 1 && term.terms[0].string !== undefined) {
+        return term.terms[0].string;
+    }
+    return term.string ?? term.str;
+}
+
 export async function apply(input: Model[], options: Options<typeof default_extra_options>, context: OperationContext): Promise<Model[]> {
     await load_xlsx();
     const mapper = atom => atom.str + '.';
@@ -69,7 +78,7 @@ export async function apply(input: Model[], options: Options<typeof default_extr
                     if (terms.length !== 3) {
                         throw Error('Error: expecting 3 arguments, found ' + terms.length);
                     }
-                    aoa.set([atom.terms[0].number, atom.terms[1].number], atom.terms[2].number || atom.terms[2].string || atom.terms[2].str);
+                    aoa.set([atom.terms[0].number, atom.terms[1].number], term2text(atom.terms[2]));
                     return options.echo_input ? mapper(atom) : '';
                 }
                 return mapper(atom);

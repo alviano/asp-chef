@@ -42,18 +42,43 @@ function csv2facts(content, options) {
     }).join('\n');
 }
 
-// a number, possibly a percentage (xlsx reads 50% as 0.5)
-const NUMBER = /^[-+]?(\d+(\.\d*)?|\.\d+)([eE][-+]?\d+)?%?$/;
+// a number, possibly a percentage: sign, digits before and after the point, exponent, %
+const NUMBER = /^([-+]?)(?=\.?\d)(\d*)(?:\.(\d*))?(?:[eE]([-+]?\d{1,3}))?(%?)$/;
+const MAX_DECIMALS = 30;    // of clingo 6 with decimals.patch
 
-// Numbers written as numbers (or percentages) are mapped to integers or real("...") (50% is real("0.5")); anything
-// else is a string as written (xlsx also reads booleans, errors like #N/A, and dates, which would be turned into
-// serial numbers).
+// The number of clingo that is written in the text, with all its digits (they would be lost in a number of Javascript).
+// It is a decimal if there are digits after the point, or for the exponent or the percentage, also if its value is an integer:
+// 341.0 is 341.0, 100% is 1.0. Undefined if the text is not a number.
+export function text2number(text: string): string | undefined {
+    const match = NUMBER.exec(text.trim());
+    if (match === null) {
+        return undefined;
+    }
+    const [, sign, before, after = '', exponent = '0', percentage] = match;
+    let digits = BigInt(before + after);
+    let decimals = after.length - Number(exponent) + (percentage ? 2 : 0);      // the number is digits / 10^decimals
+    if (decimals < 0) {
+        digits *= 10n ** BigInt(-decimals);
+        decimals = 0;
+    }
+    if (decimals > MAX_DECIMALS) {
+        const unit = 10n ** BigInt(decimals - MAX_DECIMALS);
+        digits = (digits + unit / 2n) / unit;       // half away from zero, as @round
+        decimals = MAX_DECIMALS;
+    }
+    const all = digits.toString().padStart(decimals + 1, '0');
+    const integer = all.slice(0, all.length - decimals);
+    const fraction = all.slice(all.length - decimals).replace(/0+$/, '');
+    const is_decimal = after !== '' || percentage !== '' || decimals > 0;
+    return (sign === '-' && digits !== 0n ? '-' : '') + integer + (is_decimal ? '.' + (fraction || '0') : '');
+}
+
+// Anything that is not written as a number is a string as written (xlsx also reads booleans, errors like #N/A, and
+// dates, which would be turned into serial numbers).
 function cell2term(value) {
     const text = value.t === 's' ? value.v : (value.w ?? String(value.v));
-    if (value.t === 'n' && NUMBER.test(text.trim())) {
-        return Number.isInteger(value.v) ? value.v : `real("${value.v}")`;
-    }
-    return '"' + text.replaceAll('\\', '\\\\').replaceAll('"', '\\"').replaceAll('\n', '\\n') + '"';
+    return (value.t === 'n' ? text2number(text) : undefined) ??
+        '"' + text.replaceAll('\\', '\\\\').replaceAll('"', '\\"').replaceAll('\n', '\\n') + '"';
 }
 
 export async function apply(input: Model[], options: Options<typeof default_extra_options>, context: OperationContext): Promise<Model[]> {

@@ -13,7 +13,7 @@ This operation is useful when you want to output data in a structured tabular fo
 The operation takes all facts matching the `input_predicate` (default: `__cell__`).
 Each fact must be of arity 3: `__cell__(row, col, value)`.
 - `row` and `col` must be integers (1-based).
-- `value` is any term.
+- `value` is any term. Numbers are written with all their digits, also decimals (`2.0` is written as `2.0`), and `real("1.5")` as `1.5`.
 
 It then organizes these values into a grid and generates a CSV string.
 
