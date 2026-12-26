@@ -1,4 +1,4 @@
-The **@preview/SurveyJS** operation renders interactive surveys using the Survey.js library.
+The **SurveyJS** operation renders interactive surveys using the Survey.js library.
 
 Surveys are configured by means of Base64-encoded JSON strings in the input model.
 

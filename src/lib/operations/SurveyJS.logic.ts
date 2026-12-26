@@ -2,7 +2,7 @@ import {Option, type OperationContext, type Options} from "$lib/core/operation";
 import {type Model, parse_atom} from "$lib/core/atoms";
 import {Base64} from "js-base64";
 
-export const operation = "@preview/SurveyJS";
+export const operation = "SurveyJS";
 export const default_extra_options = {
     predicate: Option("__survey__", "Predicate containing the Survey.js configuration", "predicate_name"),
     output_predicate: Option("__output__", "Predicate to wrap the survey answers in", "predicate_name"),
