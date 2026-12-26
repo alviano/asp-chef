@@ -7,6 +7,7 @@
     import OutputPanel from "$lib/OutputPanel.svelte";
     import {recipe} from "$lib/stores";
     import {settings, ui} from "$lib/state.svelte";
+    import PausedNotice from "$lib/PausedNotice.svelte";
     import RecipePanel from "$lib/RecipePanel.svelte";
     import Tour from "$lib/Tour.svelte";
     import UpdatedNotice from "$lib/UpdatedNotice.svelte";
@@ -281,6 +282,7 @@
             </Col>
         {/if}
         <Col id="recipe_panel_column" class="p-0 vh-100" style="background-color: lightgray; overflow-x: hidden; overflow-y: scroll;">
+            <PausedNotice />
             <RecipePanel
                     reload_recipe={reload_recipe}
                     rerun_recipe={rerun_recipe}
@@ -299,8 +301,8 @@
                         <Progress label="Baking" bar animated color={processing ? "danger" : "warning"} value={process_timeout !== null ? 100 : 0}>
                             <span style="color: white;">{processing ? "Baking..." : "Heating the oven..."}</span>
                         </Progress>
-                        <Progress label="Ready" bar color="success" value={process_timeout !== null ? 0 : 100}>
-                            <span style="color: white;">Ready!</span>
+                        <Progress label={ui.pause_baking ? "Paused" : "Ready"} bar color={ui.pause_baking ? "warning" : "success"} value={process_timeout !== null ? 0 : 100}>
+                            <span style="color: white;">{ui.pause_baking ? "Paused" : "Ready!"}</span>
                         </Progress>
                     </Progress>
                 </div>
