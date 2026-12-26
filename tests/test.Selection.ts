@@ -148,6 +148,13 @@ test.describe('Selecting ingredients with the keyboard', () => {
         await page.keyboard.press('Escape');
         await expect(selected(page)).toHaveCount(0);
         await expect(again).toContainText('select it again');
+        await page.keyboard.press('j');     // from there, without G
+        await expect_selected(page, 1);
+        await page.keyboard.press('Escape');
+        await page.keyboard.press('k');
+        await expect_selected(page, 2, false);
+        await page.keyboard.press('Escape');
+        await expect(again).toContainText('select it again');
         await expect(hints).toHaveCount(0);
         await page.keyboard.press('h');
         await expect(again).toHaveCount(0);
@@ -228,6 +235,21 @@ test.describe('Selecting ingredients with the keyboard', () => {
         await page.locator('#recipe_ingredients > *').nth(1).locator('h5').first().click();
         await expect_selected(page, 2);
         await expect(page.getByTestId('IngredientGap').nth(1).getByTestId('ShortcutHints-left')).toContainText('previous, next');
+    });
+
+    test("Esc twice, at once, leaves the field and selects nothing", async ({ page }) => {
+        await open(page);
+        const editor = page.getByTestId('Operation').nth(1).locator('.cm-content');
+        for (let i = 0; i < 5; i++) {
+            await editor.click();
+            await editor.evaluate(element => {
+                for (const target of [element, document.body]) {
+                    target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+                }
+            });
+            await expect(page.locator('.ingredient-left')).toContainText('#2. Search Models');
+            await expect(selected(page)).toHaveCount(0);
+        }
     });
 
     test("in an empty recipe, how to start", async ({ page }) => {

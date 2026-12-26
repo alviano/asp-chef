@@ -95,11 +95,14 @@
         read_focus();
     });
 
+    let leaving: ReturnType<typeof setTimeout> | undefined;
+
     // Esc leaves the field in use (dumbo-svelte): its ingredient is then selected. Again: nothing is.
     function escape(event: KeyboardEvent) {
         if (event.key !== 'Escape' || document.querySelector('dialog[open]')) {
             return;
         }
+        clearTimeout(leaving);      // a quick second Esc: nothing is selected
         if (selection.jump !== '') {
             end_jump(false);
             event.stopPropagation();
@@ -107,7 +110,8 @@
             selection.id = undefined;
         } else {
             const id = ingredient_around(document.activeElement);
-            setTimeout(() => {
+            leaving = setTimeout(() => {
+                selection.last = id ?? selection.last;
                 if (id !== undefined && nothing_in_use()) {
                     selection.id = selection.last = id;
                 }

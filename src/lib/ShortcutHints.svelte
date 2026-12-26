@@ -23,11 +23,14 @@
         } else if (selection.focus === 'elsewhere') {
             return [[['Esc'], 'leave the field, to use the other keys'], [[SHORTCUT], 'add an ingredient']];
         } else if ($recipe.length === 0) {
-            return [[[SHORTCUT], 'add the first ingredient'], [['F'], 'look for it in the list'], [['I'], 'go to the input'], ALL];
+            return [[[SHORTCUT], 'add the first ingredient'], [['F'], 'find an operation'], [['I'], 'go to the input'], ALL];
         } else if (selection.id !== undefined && selected_index() !== -1) {
             return [[['J', 'K'], 'previous, next'], [['Enter'], 'edit'], [[SHORTCUT_ABOVE, SHORTCUT], 'add above, after it'], [['Esc'], 'deselect'], ALL];
         }
-        return [[['G'], $recipe.some(({id}) => id === left_id()) ? 'select it again' : 'select an ingredient'], [[SHORTCUT], interceptor_index($recipe) === -1 ? 'add at the end' : 'add at the line'], [['F'], 'look for it in the list'], ALL];
+        const add: [string[], string] = [[SHORTCUT], interceptor_index($recipe) === -1 ? 'add at the end' : 'add at the line'];
+        return $recipe.some(({id}) => id === left_id())
+            ? [[['G'], 'select it again'], [['J', 'K'], 'previous, next'], add, [['F'], 'find an operation'], ALL]
+            : [[['G'], 'select an ingredient'], add, [['F'], 'find an operation'], ALL];
     });
 </script>
 

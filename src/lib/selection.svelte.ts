@@ -120,18 +120,19 @@ export async function show_added(id: string) {
     }
 }
 
-/** The next one, or the previous one: not those that show nothing. */
+/** The next one, or the previous one, also from the one used last: not those that show nothing. */
 export function select_next(step: 1 | -1) {
-    if (selected_index() === -1) {
+    const from = selected_index() !== -1 ? selected_index() : index_of(left_id());
+    if (from === -1) {
         select(current_index());
         return;
     }
     const items = elements();
-    let index = selected_index() + step;
+    let index = from + step;
     while (items[index] && !is_shown(items[index])) {
         index += step;
     }
-    select(items[index] ? index : selected_index());
+    select(items[index] ? index : from);
 }
 
 /** The focus goes to its first field (or button, without fields). */
