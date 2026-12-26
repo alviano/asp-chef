@@ -6,9 +6,9 @@ const survey = (configuration: object) => `__survey__("${Base64.encode(JSON.stri
 const ADA = `__output__("${Base64.encode('{"q":"Ada"}')}")`;
 const ask = (title: string, more = {}) => survey({ elements: [{ type: 'text', name: 'q', title }], ...more });
 
-async function open(page, input: string[], options = {}) {
+async function open(page, input: string[], options = {}, operation = 'SurveyJS') {
     await page.addInitScript(() => localStorage.setItem('privacy-policy', 'accepted'));
-    const recipe = [{ id: 'id-0', operation: '@preview/SurveyJS', options: {
+    const recipe = [{ id: 'id-0', operation, options: {
         stop: false, apply: true, show: true, readonly: false, predicate: '__survey__', output_predicate: '__output__',
         multistage: false, echo: false, show_model_index: false, data: [], ...options } }];
     await page.goto(`/#${compress({ version: 1, input, recipe })}%21`);
@@ -50,7 +50,7 @@ test.describe('SurveyJS', () => {
 
     test('answers are not given to another survey', async ({ page }) => {
         const options = { data: [[{ q: 'Ada' }]] };
-        await open(page, [ask('Old recipe')], options);    // without fingerprint
+        await open(page, [ask('Old recipe')], options, '@preview/SurveyJS');    // its name before, and no fingerprint
         await expect(form(page, 'Old recipe')).toHaveValue('Ada', { timeout: 15000 });
         await press(page, 'OK');
         await expect(output(page)).toContainText(ADA);

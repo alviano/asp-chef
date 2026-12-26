@@ -109,7 +109,7 @@ test.describe("Libraries", () => {
     });
 
     test("SurveyJS", async ({ page }) => {
-        await show('@preview/SurveyJS', '__survey__', `{pages: [{elements: [{type: "text", name: "who", title: "Your name", isRequired: true},
+        await show('SurveyJS', '__survey__', `{pages: [{elements: [{type: "text", name: "who", title: "Your name", isRequired: true},
             {type: "radiogroup", name: "color", title: "Color", choices: ["red", "blue"]}]}]}`);
         const survey = page.locator('.survey-container');
         await expect(survey.getByText('Your name')).toBeVisible({ timeout: 15000 });

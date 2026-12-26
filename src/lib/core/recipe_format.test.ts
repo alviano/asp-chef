@@ -24,9 +24,9 @@ describe('recipe format', () => {
     });
 
     it('knows the old names of operations', () => {
-        const recipe = ['ApexCharts', '@deprecated/ApexCharts', 'constructor'].map(operation => ({...ingredient, operation}));
+        const recipe = ['ApexCharts', '@deprecated/ApexCharts', '@preview/SurveyJS', 'constructor'].map(operation => ({...ingredient, operation}));
         expect(decode_recipe_json(dumbo_compress({recipe}) + '!').recipe.map(({operation}) => operation))
-            .toEqual(['@deprecated/Apex Charts', '@deprecated/Apex Charts', 'constructor']);
+            .toEqual(['@deprecated/Apex Charts', '@deprecated/Apex Charts', 'SurveyJS', 'constructor']);
     });
 
     it('writes the version', () => {
