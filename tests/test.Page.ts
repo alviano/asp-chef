@@ -33,7 +33,7 @@ test.describe("Pages", () => {
         await expect(page.getByTestId('InputPanel')).toHaveCount(0);
 
         await page.getByRole('button', { name: 'Menu of the page' }).click();
-        await expect(page.getByRole('menuitem')).toHaveText([/Edit this recipe/, /Copy link/, /Reload recipe/, /What is ASP Chef/]);
+        await expect(page.getByRole('menuitem')).toHaveText([/Edit this recipe/, /Copy link/, /Reload recipe/, /Report or suggest/, /What is ASP Chef/]);
         await page.getByRole('menuitem', { name: 'Edit this recipe' }).click();
         await expect(page.getByTestId('TopBar')).toBeVisible();
         await expect(page.getByTestId('PageBar')).toHaveCount(0);
