@@ -2,6 +2,7 @@
     // Changes to the recipe suggested by an assistant: what they are, and a button to accept them.
     import {Button, Icon} from "$lib/ui";
     import {include_contents} from "$lib/history.svelte";
+    import {interceptor_index} from "$lib/insertion";
     import {Recipe} from "$lib/recipe";
     import {ui} from "$lib/state.svelte";
     import {recipe} from "$lib/stores";
@@ -56,7 +57,8 @@
     const one_place = $derived(additions.length > 0 && additions.slice(1).every(({after}) => after === undefined));
     const above = $derived($recipe.slice(0, Math.max(ids.indexOf(assistant), 0)));
     let chosen = $state.raw<string>();      // the id of the ingredient before them, '' for the start
-    const place = (after: number | undefined) => place_of(after, seen_ids, ids, assistant);
+    const interceptor = $derived($recipe[interceptor_index($recipe)]?.id);
+    const place = (after: number | undefined) => place_of(after, seen_ids, ids, assistant, interceptor);
     const at = $derived(chosen === '' ? 0 : ids.includes(chosen) ? ids.indexOf(chosen) + 1 : place(additions[0]?.after));
 
     // undone, if all is as before: it can be accepted again
@@ -85,7 +87,7 @@
         const new_ids: string[] = [];
         for (const {operation, options, after} of additions) {
             const now = $recipe.map(({id}) => id);
-            const index = new_ids.length === 0 ? at : after === undefined ? now.indexOf(new_ids.at(-1)) + 1 : place_of(after, seen_ids, now, assistant);
+            const index = new_ids.length === 0 ? at : after === undefined ? now.indexOf(new_ids.at(-1)) + 1 : place_of(after, seen_ids, now, assistant, interceptor);
             new_ids.push(await Recipe.add_operation(operation, {...Recipe.operation_default_options(operation), ...options}, index));
             if (index > 0) {
                 Recipe.move_stop(now[index - 1], new_ids.at(-1));     // the recipe stops below what is added, as in IngredientGap.svelte

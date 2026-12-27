@@ -92,6 +92,7 @@
 
 :root, [data-theme='chef'] {
   --color-field: #cfcdc4;             /* the border of what can be edited */
+  --color-control: #f3f1ea;           /* and its background, not the one of the panels */
   --color-link: #4c6b20;
   --color-link-hover: #2f4512;
   --color-code: #a3195b;
@@ -111,6 +112,7 @@
 
 [data-theme='chef-dark'] {
   --color-field: #55574e;
+  --color-control: #10110e;
   --color-link: #a9c873;
   --color-link-hover: #c9e09f;
   --color-code: #f08cb8;
@@ -1229,7 +1231,7 @@ kbd.key {
   gap: 0.25rem;
   margin: 0.25rem 1rem 0.5rem;
   padding: 0.25rem;
-  background-color: var(--color-base-100);
+  background-color: var(--color-control);
   border: 1px solid var(--color-field);
   border-radius: var(--radius-field);
   scroll-margin-bottom: 1rem;
@@ -1240,7 +1242,7 @@ kbd.key {
   outline: 1px solid var(--color-primary);
 }
 
-.chat-composer-disabled { background-color: var(--color-base-200); }
+.chat-composer-disabled { background-color: transparent; }
 
 .chat-composer > textarea {
   flex: 1;
@@ -1333,6 +1335,39 @@ kbd.key {
   background-color: color-mix(in oklab, var(--color-base-content) 5%, transparent);
 }
 
+/* as high as its box, also with a short text: a click below the text goes to its end */
+.editor {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 100%;
+  background-color: var(--color-control);
+}
+
+.editor > *, .editor .cm-editor {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.editor .cm-scroller { flex: 1 0 auto; }
+.editor-readonly { background-color: transparent; }
+
+/* the input, down to its editor */
+.io-column > .input-place > .card { min-height: 100%; }
+.io-column > .input-place > .card > .card-body {
+  display: grid;            /* the heights in % of what is inside refer to it */
+  flex: 1 0 auto;
+  grid-template-columns: minmax(0, 1fr);
+}
+.io-column > .input-place > .card > .card-body *:has(> .editor) {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+.io-column > .input-place .editor { flex: 1 0 auto; }
+
 .cm-editor {
   font-size: 0.875rem;
 }
@@ -1419,6 +1454,8 @@ kbd.key {
   background-color: var(--color-warning-soft);
 }
 
+.checkbox:not(:checked, :disabled) { background-color: var(--color-control); }
+
 .operations-shortcut {
   position: absolute;
   top: 0.9375rem;
@@ -1426,7 +1463,7 @@ kbd.key {
   font-size: 0.75rem;
   line-height: 1.375rem;
   color: var(--color-secondary);
-  background-color: var(--color-base-100);
+  background-color: var(--color-control);
   cursor: pointer;
 }
 

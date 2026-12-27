@@ -20,6 +20,7 @@
     import AssistantStatus from "./+AssistantStatus.svelte";
     import SystemPrompt from "./+SystemPrompt.svelte";
     import ServerModelInput from "$lib/operations/@LLMs/+ServerModelInput.svelte";
+    import UnlistedModel from "$lib/operations/@LLMs/+UnlistedModel.svelte";
     import {has_read_input} from "./input_text";
     import {calls_text, tools_for} from "./tools";
     import AIAssistantChat from "./+AIAssistant.svelte";
@@ -68,6 +69,14 @@
         await show_added(added);
     }
 
+    let model_field;
+    let other_models = $state.raw();     // those of the server, if the model in use is not there
+
+    function choose_model(model) {
+        options.model = model;
+        edit();
+    }
+
     let messages = $state([]);
     let userInput = $state.raw("");
     let isGenerating = $state.raw(false);
@@ -114,6 +123,7 @@
         if (result) {
             messages = result.messages;
             userInput = draft;
+            model_field.check();
             await generate_response();
         }
     }
@@ -382,8 +392,8 @@
 <Operation {id} {operation} {options} {index} {default_extra_options} {add_to_recipe} {keybinding}>
     <AssistantStatus state={missing_key ? 'off' : 'on'} testid="RemoteAIAssistant-status">
         {#snippet text()}{missing_key ? 'No API key for' : 'Questions go to'} {host_of(options.server)}{/snippet}
-        <ServerModelInput value={options.model} server={options.server} endpoint={options.endpoint} disabled={isGenerating} placeholder="Model"
-                          onchoose={model => { options.model = model; edit(); }} />
+        <ServerModelInput bind:this={model_field} bind:unlisted={other_models} value={options.model} server={options.server} endpoint={options.endpoint} disabled={isGenerating} placeholder="Model"
+                          onchoose={choose_model} />
     </AssistantStatus>
     {#if missing_key}
         <div class="alert alert-warning assistant-alert" role="alert">
@@ -394,6 +404,9 @@
         </div>
     {/if}
 
+    {#if other_models}
+        <UnlistedModel model={options.model} server={options.server} models={other_models} onchoose={choose_model} ongo={() => model_field.go()} />
+    {/if}
     {#if right_type !== options.server_type}
         <div class="alert alert-warning assistant-alert" role="alert" data-testid="RemoteAIAssistant-type">
             <span>{host_of(options.server)} is not a server of type {options.server_type}: it is used as {right_type}.</span>

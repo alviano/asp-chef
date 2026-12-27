@@ -1,5 +1,5 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
-import {is_open, list_models, models_url, names_of} from './server_models';
+import {is_listed, is_open, list_models, models_url, names_of} from './server_models';
 
 afterEach(() => { vi.unstubAllGlobals(); });
 
@@ -25,6 +25,12 @@ describe('the models of a server', () => {
         expect(names_of({data: [{id: 'b'}, {id: 'a'}, {id: 'b'}, {}]})).toEqual(['a', 'b']);
         expect(names_of({models: [{name: 'qwen:4b'}]})).toEqual(['qwen:4b']);
         expect(() => names_of({})).toThrow('no list');
+    });
+
+    it('are recognized, also if their name can be written in another way', () => {
+        const models = ['qwen:latest', 'llama:8b', 'models/gemini', 'openai/gpt', 'free/one:free'];
+        expect(['qwen', 'qwen:latest', 'llama:8b', 'gemini', 'OpenAI/gpt', 'openai/gpt:online', 'free/one:free'].filter(name => !is_listed(name, models))).toEqual([]);
+        expect(['openrouter/free', 'llama', 'llama:70b', 'free/one', ''].filter(name => is_listed(name, models))).toEqual([]);
     });
 
     it('are given without a key only by some servers', () => {
