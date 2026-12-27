@@ -9,7 +9,7 @@ const problem = (message: string, status: number) => ({ status, body: JSON.strin
 type Answer = string | { status: number, body: string };
 
 /** The assistant with a server that gives `answers`, one for each request; the requests are returned. */
-async function open(page, answers: Answer[], { options = {}, rules = 'a. {b}.', key = true } = {}) {
+async function open(page, answers: Answer[], { options = {}, rules = 'a. {b}.', key = true, input = 'from_the_input.' } = {}) {
     const sent: any[] = [];
     const server = (options as any).server ?? SERVER;
     await page.route(`${server}/**`, route => {
@@ -24,7 +24,7 @@ async function open(page, answers: Answer[], { options = {}, rules = 'a. {b}.', 
         { id: 'S', operation: 'Search Models', options: { ...COMMON_OPTIONS, rules, number: 0, raises: false, input_as_constraints: false, decode_predicate: '__base64__', echo_encoded_content: false, height: 100 } },
         { id: 'AI', operation: '@preview/@LLMs/Remote AI Assistant', options: { ...COMMON_OPTIONS, system_prompt: 'You help.', server_type: 'OpenRouter', server, endpoint: 'chat/completions', model: 'm', height: 300, temperature: 20, max_tokens: 1024, context_ingredients: 0, ...options } },
     ];
-    await page.goto(`/#${compress({ version: 2, input: ['from_the_input.'], recipe })}%21`);
+    await page.goto(`/#${compress({ version: 2, input: [input], recipe })}%21`);
     await expect(page.getByTestId('RemoteAIAssistant-status')).toBeVisible({ timeout: 20000 });
     return sent;
 }
@@ -36,8 +36,8 @@ const ask = async (page, question: string) => {
 const last = (request) => request.messages.at(-1).content;
 
 test.describe('@LLMs/Remote AI Assistant', () => {
-    test('sends the operations and the recipe, not the input', async ({ page }) => {
-        const sent = await open(page, [`: OPENROUTER PROCESSING\n\n${say('Use **Graph**.', 'stop')}data: [DONE]\n\n`]);
+    test('sends the operations and the recipe, not the input but its predicates', async ({ page }) => {
+        const sent = await open(page, [`: OPENROUTER PROCESSING\n\n${say('Use **Graph**.', 'stop')}data: [DONE]\n\n`], { input: 'from_the_names(the_value). other.' });
         await expect(page.getByTestId('RemoteAIAssistant-status')).toHaveText('Questions go to llm.test');
         await ask(page, 'Show a graph');
         await expect(page.getByText('Use Graph.')).toBeVisible();
@@ -51,6 +51,8 @@ test.describe('@LLMs/Remote AI Assistant', () => {
         expect(JSON.stringify(sent[0])).not.toContain('from_the_input');
         expect(JSON.stringify(sent[0])).not.toContain('models arrive');
         expect(last(sent[0])).toContain('There are facts in input, not shown to you');     // or it invents some
+        expect(JSON.stringify(sent[0])).not.toContain('the_value');
+        expect(last(sent[0])).toMatch(/Input: from_the_names\/1, other\/0\nAfter #1: [^\n]*b\/0/);
     });
 
     test('sends the input and the models if the user wants', async ({ page }) => {
@@ -70,7 +72,7 @@ test.describe('@LLMs/Remote AI Assistant', () => {
         await expect(page.getByText('Send them to llm.test?')).toBeVisible();
         await page.getByRole('button', { name: 'Cancel' }).click();
         await expect(page.getByText('I cannot see it.')).toBeVisible();
-        expect(JSON.stringify(sent)).not.toContain('from_the_input');
+        expect(JSON.stringify(sent)).not.toContain('from_the_input.');
     });
 
     test('asks once for the same lines of the input', async ({ page }) => {
@@ -124,7 +126,7 @@ test.describe('@LLMs/Remote AI Assistant', () => {
         await ask(page, 'How?');
         await page.getByRole('button', { name: 'Cancel' }).click();
         await expect(page.getByText('Fine', { exact: true })).toBeVisible();
-        expect(JSON.stringify(sent)).not.toContain('from_the_input');
+        expect(JSON.stringify(sent)).not.toContain('from_the_input.');      // its predicates are sent
     });
 
     test('loads no image of an answer', async ({ page }) => {
@@ -342,10 +344,14 @@ test.describe('@LLMs/Remote AI Assistant', () => {
 
     test('says that the server of the templates does not reply', async ({ page }) => {
         await page.route('http://localhost:8000/**', route => route.abort());
-        const sent = await open(page, [say('{"system_call":{"type":"templates","search":"grid"}}', 'stop'), say('Start it.', 'stop')]);
+        const sent = await open(page, [say('{"system_call":{"type":"templates","search":"grid"}}', 'stop'),
+            say('```run\n__apply_template__("@dumbo/grid").\n```', 'stop'), say('```run\na.\n```', 'stop'), say('```run\na.\n```', 'stop'), say('Start it.', 'stop')]);
         await ask(page, 'Find a template');
         await expect(page.getByText('Start it.', { exact: true })).toBeVisible();
         expect(last(sent[1])).toContain('start the server of asp-chef-cli');
+        expect(last(sent[2])).toContain('still not available: do not request them again');
+        expect(last(sent[3])).toContain('It has 1 answer set');        // a program without templates needs no server
+        expect(last(sent[4])).toContain('do not repeat it');
     });
 
     test('corrects wrong rules before the user sees them', async ({ page }) => {

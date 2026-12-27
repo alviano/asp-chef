@@ -12,7 +12,7 @@ import {recipe} from "$lib/stores";
 import {Utils} from "$lib/utils";
 import {AIAssistantUtils} from "./ai_assistant";
 import {SeenRecipe, check_request, read_suggestions, split_suggestions, type Suggestions} from "./suggested_ingredients";
-import {known_operation, relevant_operations, shorten, shorten_texts, similar_operations, type ToolCall} from "./local_assistant_prompt";
+import {known_operation, predicates_of, relevant_operations, shorten, shorten_texts, similar_operations, type ToolCall} from "./local_assistant_prompt";
 import {outcome_text, refusal, rules_text, template_text, templates_text} from "./trial";
 
 /** The operations, each with a sentence. */
@@ -95,6 +95,11 @@ export function recipe_context(index: number, context_ingredients: number, arriv
         recipe: async (max_text: number) => how_many === 0 ? '' :
             numbered(await Recipe.ingredients_to_yaml(index - how_many, how_many, value => shorten_texts(value, max_text)), index - how_many + 1),
         input: ui.recipe_input,
+        // what arrives to the first ingredient that is sent, and what each one gives; those that did not run are left out
+        predicates: Array.from({length: how_many + 1}, (_, i) => index - how_many - 1 + i)
+            .map(i => [i === -1 ? 'Input' : `After #${i + 1}`, i === index - 1 && arrived ? arrived : Recipe.models_after(i)] as const)
+            .filter(([, models]) => models.length > 0 && !models.some(model => error_of(model)))
+            .map(([step, models]): [string, string[]] => [step, predicates_of(models)]),
         // the first 3 are sent
         models: reached ? arrived?.map((model, i) => i < 3 ? model.map(atom => atom.str) : []) ?? null : undefined,
         errors: errors_of(ingredients),
@@ -140,10 +145,25 @@ async function run(program: string): Promise<string> {
         outcome_text(result, warnings_of(result.Warnings ?? [], expanded).map(({message}) => message))}`;
 }
 
-async function answer_trial(call: Exclude<ToolCall, {type: 'doc'} | {type: 'input'} | {type: 'operations_list'}>): Promise<string> {
+const NO_SERVER = 'no server';
+/** Then the model is told to answer. */
+const MAX_TRIES = 4;
+
+/** `asked`: the requests of this question, that are not answered twice. */
+async function answer_trial(call: Exclude<ToolCall, {type: 'doc'} | {type: 'input'} | {type: 'operations_list'}>, asked: Set<string>): Promise<string> {
+    const needs_server = call.type !== 'run' || APPLIES_TEMPLATES.test(call.program);
+    if (needs_server && asked.has(NO_SERVER)) {
+        return 'The templates are still not available: do not request them again, and do not use `__apply_template__`. Answer now, and tell the user so.';
+    }
+    const key = JSON.stringify(call);
+    if (asked.has(key)) {
+        return 'The answer to this request is above, and it does not change: do not repeat it, go on with the answer for the user.';
+    }
+    asked.add(key);
     try {
         if (call.type === 'run') {
-            return `Result of the program:\n${await run(call.program)}`;
+            const tries = [...asked].filter(key => key.startsWith('{"type":"run"')).length;
+            return `Result of the program:\n${await run(call.program)}${tries >= MAX_TRIES ? '\nYou have tried enough programs: answer the user now.' : ''}`;
         }
         if (call.type === 'expand') {
             return refusal(call.program) ?? `The expanded program:\n${rules_text(shorten(await expand(call.program), 12000))}`;
@@ -153,7 +173,11 @@ async function answer_trial(call: Exclude<ToolCall, {type: 'doc'} | {type: 'inpu
             : 'search' in call ? templates_text(call.search, templates) : '';
     } catch (error) {
         const message = error instanceof Error ? error.message : `${error}`;
-        return /^Cannot reach the server/.test(message)
+        const unreachable = /^Cannot reach the server/.test(message);
+        if (unreachable) {
+            asked.add(NO_SERVER);
+        }
+        return unreachable
             ? `The templates are not available: ${settings.server_url} does not reply. Tell the user to start the server of asp-chef-cli, or, if it is running, to check that the browser and the server allow this page (${location.origin}) to reach it, and to ask again. Do not present rules of yours as a template.`
             : /TIMEOUT/.test(message) ? `The program did not end in ${SECONDS} seconds: try it with a smaller example.` : `It failed: ${shorten(message, 2000)}`;
     }
@@ -173,25 +197,25 @@ async function errors_in_rules({ingredients}: Suggestions): Promise<string[]> {
     return found.flat();
 }
 
-/** The answer of ASP Chef to all the requests of a model that knows the list of the operations, and the documentation of some; `lines`: those asked before. */
-export async function answer_requests(calls: ToolCall[], known: Set<string>, lines_asked: Set<string>, can_read_input: (start: number, end: number) => Promise<boolean>): Promise<string> {
+/** The answer of ASP Chef to all the requests of a model that knows the list of the operations, and the documentation of some; `asked_before`: in this question. */
+export async function answer_requests(calls: ToolCall[], known: Set<string>, asked_before: Set<string>, can_read_input: (start: number, end: number) => Promise<boolean>): Promise<string> {
     const parts: string[] = [];
     for (const call of calls) {
         if (call.type === 'operations_list') {
             parts.push('The list of the operations is in your instructions.');
         } else if (call.type === 'input') {
             const key = `${call.start}-${call.end}`;
-            if (lines_asked.has(key)) {
+            if (asked_before.has(key)) {
                 parts.push(`The answer about the lines ${key} of the input is above: do not repeat it.`);
                 continue;
             }
-            lines_asked.add(key);
+            asked_before.add(key);
             const lines = ui.recipe_input.split('\n').slice(call.start - 1, call.end);
             parts.push(await can_read_input(call.start, call.end)
                 ? `Input lines ${call.start} to ${call.start + Math.max(lines.length, 1) - 1}:\n\n${lines.join('\n')}`
                 : 'The user does not send the input: answer without it.');
         } else if (call.type !== 'doc') {
-            parts.push(await answer_trial(call));
+            parts.push(await answer_trial(call, asked_before));
         } else {
             const names = [...new Set(call.operations.map(name => known_operation(name, Recipe.operations(''))))];
             const above = names.filter(name => known.has(name));

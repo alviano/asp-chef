@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {explain, f32_version} from './local_model_errors';
-import {clean_answer, compact_options, models_text, operations_list, relevant_operations, request_messages, shorten, similar_operations, system_message, tool_call, type ChatMessage} from './local_assistant_prompt';
+import {clean_answer, compact_options, models_text, operations_list, relevant_operations, request_messages, shorten, similar_operations, system_message, tool_call, type ChatMessage, predicates_of} from './local_assistant_prompt';
 
 describe('errors of the local model', () => {
     it('are explained also when they are text, as those of the service worker', () => {
@@ -122,4 +122,11 @@ describe('what the model is told', () => {
         expect(compact_options(`Text\n\n\`\`\`json\n${json}\n\`\`\``)).toBe('Text\n\n- number (default 1): How many\n- at.pred (default "@x"): Name');
         expect(compact_options('Text\n\n```json\nundefined\n```')).toBe('Text\n\n```json\nundefined\n```');
     });
+});
+
+it('the predicates of the models have no values', () => {
+    const atom = (predicate: string, ...terms: string[]) => ({str: '', predicate, terms});
+    expect(predicates_of([[atom('link', 'secret', 'b'), atom('link', 'b', 'c')], [atom('a'), {...atom('n', 'x'), strongly_negated: true}, {}]])).toEqual(['link/2', 'a/0', '-n/1']);
+    expect(predicates_of([Array.from({length: 45}, (_, i) => atom(`p${i}`))])).toHaveLength(41);
+    expect(predicates_of([])).toEqual([]);
 });
