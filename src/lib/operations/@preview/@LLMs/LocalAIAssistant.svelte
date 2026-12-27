@@ -52,7 +52,7 @@
     let problem = $state.raw();     // why the model cannot be used: {message, instead}
 
     // the models that arrive, for the questions about them
-    let arrived = [];
+    let arrived;    // undefined: not known
     $effect(() => Recipe.show_in_view(id, models => { arrived = models; }));
 
     function editMessage(index) {
@@ -88,13 +88,16 @@
         }
     });
 
-    // before the download of a model that cannot run
+    // before the download of a model that cannot run; not at every change of the recipe, which gives new options
+    const wanted_model = $derived(options?.model);
+    let checked_model;
     $effect(() => {
-        const model = options?.model;
+        const model = wanted_model;
         engine.check_gpu(model).then(found => {
-            if (model === options?.model) {
+            if (model === wanted_model && (found || checked_model !== undefined)) {     // at the start, keep what the worker said
                 problem = found;
             }
+            checked_model = model;
         });
     });
 
@@ -223,7 +226,7 @@
             history: messages.slice(0, -1),
             recipe: async max_text => how_many === 0 ? '' : await Recipe.ingredients_to_yaml(index - how_many, how_many, value => shorten_texts(value, max_text)),
             input: ui.recipe_input,
-            models: reached ? arrived.map(model => model.map(atom => atom.str)) : undefined,
+            models: reached ? arrived?.map((model, i) => i < 3 ? model.map(atom => atom.str) : []) ?? null : undefined,     // the first 3 are sent
             errors: $recipe.flatMap(({operation}, i) => ui.errors_at_index[i] ? [`Ingredient #${i + 1} (${operation}): ${ui.errors_at_index[i]}`] : []),
             help,
             context_size: $kitchenState.contextSize ?? contextSize,

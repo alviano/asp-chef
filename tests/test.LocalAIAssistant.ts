@@ -175,6 +175,11 @@ test.describe('@LLMs/Local AI Assistant', () => {
         await ask(page, 'Second?');
         await expect(page.getByTestId('LocalAIAssistant-problem')).toContainText('The model was closed');
         await expect(page.getByText('Kitchen Closed')).toBeVisible();
+        // a change of the recipe does not remove the message
+        await page.getByTestId('SearchModels-rules').locator('.cm-content').click();
+        await page.keyboard.type('% ');
+        await page.waitForTimeout(500);
+        await expect(page.getByTestId('LocalAIAssistant-problem')).toContainText('The model was closed');
         await load(page);
         await expect(page.getByTestId('LocalAIAssistant-problem')).toBeHidden();
         await ask(page, 'Again?');

@@ -104,8 +104,8 @@ export interface Request {
     recipe: (max_text: number) => Promise<string>;
     /** The input of the recipe. */
     input: string;
-    /** The models that arrive to the assistant; undefined if it was not reached. */
-    models: string[][] | undefined;
+    /** The models that arrive to the assistant (the first 3 with their atoms); undefined if it was not reached, null if unknown. */
+    models: string[][] | undefined | null;
     errors: string[];
     /** Documentation of operations that can help with the question. */
     help?: string[];
@@ -155,7 +155,7 @@ export async function request_messages({system, history, recipe, input, models, 
 
     const parts = [`--- INPUT OF THE RECIPE ---\n${shorten(input.trim(), room * 0.1) || '(empty)'}`,
         `--- RECIPE ABOVE THE ASSISTANT (YAML) ---\n${yaml.trim() || '(no ingredients)'}`,
-        models ? `--- MODELS ---\n${models_text(models, room * 0.1)}` : '--- MODELS ---\nThe recipe stopped before the assistant.'];
+        ...(models === null ? [] : [models ? `--- MODELS ---\n${models_text(models, room * 0.1)}` : '--- MODELS ---\nThe recipe stopped before the assistant.'])];
     if (errors.length > 0) {
         parts.push(`--- ERRORS ---\n${shorten(errors.join('\n'), room * 0.1)}`);
     }
