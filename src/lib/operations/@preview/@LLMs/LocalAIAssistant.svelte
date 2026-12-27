@@ -24,7 +24,7 @@
     import SystemPrompt from "./+SystemPrompt.svelte";
     import { Utils } from "$lib/utils";
     import {paced} from "./chat_view";
-    import {HOW_TO_CHANGE, HOW_TO_SUGGEST, can_suggest} from "./suggested_ingredients";
+    import {HOW_TO_SUGGEST, can_suggest} from "./suggested_ingredients";
     import ModelInput from "$lib/operations/@LLMs/+ModelInput.svelte";
     import AIAssistantChat from "./+AIAssistant.svelte";
 
@@ -140,7 +140,7 @@
         const {seen, ...context} = recipe_context(index, options.context_ingredients, arrived);
         const request = await request_messages({
             ...context,
-            system: `${system_message(prompt, operations_list(await operations_described()))}${can_suggest(options.model) ? `\n\n${HOW_TO_SUGGEST}\n\n${HOW_TO_CHANGE}` : ''}`,
+            system: `${system_message(prompt, operations_list(await operations_described()))}${can_suggest(options.model) ? `\n\n${HOW_TO_SUGGEST}` : ''}`,
             history: messages.slice(0, -1),
             help,
             context_size: $kitchenState.contextSize ?? contextSize,

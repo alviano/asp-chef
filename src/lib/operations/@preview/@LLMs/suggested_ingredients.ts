@@ -15,6 +15,7 @@ export const HOW_TO_SUGGEST = `When the answer is to add ingredients to the reci
 Write in it all the new ingredients, in order, and none of the others; only the options to change, with their exact names; texts always after "|". No other block with ingredients, no drafts.
 The first one says where they go: \`after\` is the number of the ingredient just before them, usually the last one of the recipe; 0 to put them at the start, 1 to put them between the ingredients 1 and 2.`;
 
+/** Not for local models: Qwen 3.5 4B did what was asked in 4 questions of 10, and changed another ingredient than the one to fix. */
 export const HOW_TO_CHANGE = `The same block can also change and remove the ingredients that are there, by their numbers:
 \`\`\`recipe
 - change: 1
