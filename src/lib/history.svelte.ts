@@ -194,12 +194,14 @@ export function go_back(invalidate: (index: number) => void, again = false) {
     recipe_history.notice = `${again ? 'Done again' : 'Undone'}: ${step.label}`;
 }
 
-/** Whether the keys to undo are for the recipe: not in a field, that has its own undo, nor in a window. */
+/** Whether the keys to undo are for the recipe: not in a field, that has its own undo, nor in a window. The question of
+ * an assistant is a field with the focus after its changes to the recipe: if it is empty, there is nothing else to undo. */
 export function undo_is_for_recipe(): boolean {
     const element = document.activeElement as HTMLElement | null;
     const in_field = element?.isContentEditable || element?.matches('textarea, select, iframe, ' +
         'input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"])');
-    return !in_field && !ui.readonly_ingredients && !document.querySelector('dialog[open]') && !document.body.classList.contains('dragging');
+    const nothing_written = element?.matches('textarea[data-undo-recipe]') && (element as HTMLTextAreaElement).value === '';
+    return (!in_field || nothing_written) && !ui.readonly_ingredients && !document.querySelector('dialog[open]') && !document.body.classList.contains('dragging');
 }
 
 // before the page, that moves the panels of the ingredients that are removed

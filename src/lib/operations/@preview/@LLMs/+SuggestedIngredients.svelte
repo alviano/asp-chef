@@ -15,11 +15,12 @@
         accepted?: Accepted;        // if the user accepted it
         disabled?: boolean;
         main?: boolean;             // the last one of the answer: those before it are often drafts
+        onaccepting?: () => void;   // the recipe is going to change
         onaccept: (accepted: Accepted) => void;
         onask: (question: string) => void;
     }
 
-    let {code, assistant, seen, accepted, disabled = false, main = true, onaccept, onask}: Props = $props();
+    let {code, assistant, seen, accepted, disabled = false, main = true, onaccepting, onaccept, onask}: Props = $props();
 
     const common = COMMON_OPTIONS();
 
@@ -80,6 +81,7 @@
     ].join(' · '));
 
     async function accept() {
+        onaccepting?.();
         const new_ids: string[] = [];
         for (const {operation, options, after} of additions) {
             const now = $recipe.map(({id}) => id);
