@@ -108,6 +108,11 @@ describe('what the model is told', () => {
         expect(list).not.toMatch(/dumbo|mine/);
         expect(list.length).toBeLessThan(200);
         expect(system_message('You are.', list)).toContain(list);
+        const long_list = operations_list({'Select Model': 'Selects one model', '@dumbo/X': 'x', '@deprecated/Y': 'y', '&r/mine': 'm'}, () => []);
+        expect(long_list).toMatch(/There are also these.*: @dumbo\/X$/);
+        const descriptions = {Graph: 'Shows a graph', '@LLMs/Register API Key': 'Registers a key', '@LLMs/Config': 'c'};
+        expect(relevant_operations('add "register api key" to the graph', descriptions)).toEqual(['@LLMs/Register API Key', 'Graph']);
+        expect(relevant_operations('add a key', descriptions)).toEqual([]);
     });
 
     it('models: the first ones', () => {

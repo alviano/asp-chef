@@ -81,3 +81,60 @@ export function rows_of(messages: {role: string, content: string, step?: string}
     }
     return rows;
 }
+
+/**
+ * Where a text starts to repeat itself, if its end is the same piece again and again: some models do so until the longest
+ * answer, above all when they think. Undefined if it does not.
+ */
+export function loop_start(text: string): number | undefined {
+    const SEED = 30, TIMES = 5, LENGTH = 600;
+    const seed = text.slice(-SEED);
+    let found = text.length - SEED;
+    for (let tries = 0; tries < 50; tries++) {
+        found = found > 0 ? text.lastIndexOf(seed, found - 1) : -1;
+        const period = text.length - SEED - found;
+        const length = Math.max(TIMES * period, LENGTH);
+        if (found === -1 || length > text.length) {
+            return undefined;
+        }
+        if (text.slice(-length + period) === text.slice(-length, -period)) {
+            let start = text.length - length;
+            while (start > 0 && text[start - 1] === text[start - 1 + period]) {
+                start--;
+            }
+            return start + period;      // once is not a repetition
+        }
+    }
+    return undefined;
+}
+
+/**
+ * Whether the thoughts come back to the same sentence many times, with other words in between ("Wait..."): the model has its
+ * answer, and does not write it. Only for thoughts: an answer can have the same line in many places.
+ */
+export function goes_round(thoughts: string, times = 10): boolean {
+    const seen = new Map<string, number>();
+    return thoughts.split('\n').some(line => {
+        const text = line.trim();
+        seen.set(text, (seen.get(text) ?? 0) + 1);
+        return text.length >= 25 && seen.get(text) >= times;
+    });
+}
+
+/** The last thought that is complete, on one line. */
+export function last_thought(thoughts: string): string {
+    const lines = thoughts.split('\n').slice(0, -1).map(line => line.replace(/[*`#>]+/g, '').trim()).filter(line => /[a-z]{2}/i.test(line));
+    return lines.at(-1)?.slice(0, 200) ?? '';
+}
+
+/** `loop_start` for a text that grows: it looks at it only now and then. */
+export function loop_watcher(every = 200) {
+    let looked = 0;
+    return (text: string, are_thoughts = false): number | undefined => {
+        if (text.length - looked < every) {
+            return undefined;
+        }
+        looked = text.length;
+        return loop_start(text) ?? (are_thoughts && goes_round(text) ? text.length : undefined);
+    };
+}

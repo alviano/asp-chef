@@ -23,7 +23,7 @@ export const HOW_TO_CHANGE = `The same block can also change and remove the ingr
     number: 0
 - remove: 3
 \`\`\`
-\`change\` has only the options that become different, each with its whole new value; the others stay as they are. With also another \`operation\`, it replaces the ingredient. All the numbers are those of the recipe that you see. To fix or modify an ingredient, change it: do not add a corrected copy. For something new, such as showing or computing something else, add ingredients: those that are there are the work of the user, and are replaced or removed only if the user wants it.`;
+\`change\` has only the options that become different, each with its whole new value; the others stay as they are. With also another \`operation\`, it replaces the ingredient. All the numbers are those of the recipe that you see. To fix or modify an ingredient, change it: do not add a corrected copy. For something new, such as showing or computing something else, add ingredients: those that are there are the work of the user, and are replaced or removed only if the user wants it. If it is not clear which ingredient the user means, ask, without a block.`;
 
 /**
  * Whether a local model is told how to write them, by the size in its name. Measured with 12 questions: Qwen 3.5 4B wrote

@@ -33,6 +33,8 @@ const ask = async (page, question: string) => {
     await page.getByPlaceholder('Ask your Remote Sous-Chef...').fill(question);
     await page.getByRole('button', { name: 'Send', exact: true }).click();
 };
+/** The chat has followed the answer to its end: before, a click so quick can miss a button that is moving. */
+const settled = (page) => expect.poll(() => page.locator('.chat-box').evaluate(box => Math.round(box.scrollHeight - box.scrollTop - box.clientHeight))).toBeLessThan(2);
 const last = (request) => request.messages.at(-1).content;
 
 test.describe('@LLMs/Remote AI Assistant', () => {
@@ -149,6 +151,33 @@ test.describe('@LLMs/Remote AI Assistant', () => {
         await expect(page.getByRole('button', { name: 'Explain this recipe' })).toBeVisible();
         await expect(page.getByText('Global Error')).toHaveCount(0);
         expect(errors).toEqual([]);
+    });
+
+    test('stops a model that repeats itself', async ({ page }) => {
+        const think = (reasoning_content: string) => `data: ${JSON.stringify({ choices: [{ delta: { reasoning_content } }] })}\n\n`;
+        const loop = think('I will follow the instructions. ').repeat(100);
+        const sent = await open(page, [loop, say('Fine', 'stop'), loop, say('The same again. '.repeat(100))], { options: { thinking: true, server_type: 'OpenAI' } });
+        await ask(page, 'Remove the ingredient');
+        await expect(page.getByText('Fine', { exact: true })).toBeVisible();
+        await expect(page.getByText('it answered again, without thinking first')).toBeVisible();
+        expect(sent.map(({ chat_template_kwargs, reasoning_effort }) => Boolean(chat_template_kwargs || reasoning_effort))).toEqual([false, true]);
+        await ask(page, 'Again');
+        await expect(page.getByText('started to repeat itself, and it was stopped')).toBeVisible();
+        expect(sent).toHaveLength(4);
+        await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeVisible();
+    });
+
+    test('shows the thoughts on one line, and all of them with a click', async ({ page }) => {
+        const think = (reasoning_content: string, finish_reason: string | null = null) => `data: ${JSON.stringify({ choices: [{ delta: { reasoning_content }, finish_reason }] })}\n\n`;
+        // the first answer is only thoughts, to the end of the tokens
+        const sent = await open(page, [think('First thought.\nSecond one.\n', 'length'), think('Another thought.\nThe last one.\n') + say('Fine', 'stop')], { options: { thinking: true } });
+        await ask(page, 'Hi');
+        await expect(page.getByText('Fine', { exact: true })).toBeVisible();
+        expect(sent).toHaveLength(2);
+        await expect(page.getByText('it answered again, without thinking first')).toBeVisible();
+        await expect(page.getByText('Another thought.')).toHaveCount(0);
+        await page.getByRole('button', { name: 'Thoughts' }).click();
+        await expect(page.getByText('Another thought.')).toBeVisible();
     });
 
     test('loads no image of an answer', async ({ page }) => {
@@ -440,6 +469,7 @@ test.describe('@LLMs/Remote AI Assistant', () => {
 
         await ask(page, 'Unique, and nothing');
         await expect(card.nth(1)).toContainText('Replace #1. Search Models with Unique');
+        await settled(page);
         await card.nth(1).getByRole('button', { name: 'Apply these changes' }).click();
         await expect(card.nth(1)).toContainText('Added as #2 · Replaced #1');
         await expect(first).toContainText('Unique');
@@ -452,6 +482,7 @@ test.describe('@LLMs/Remote AI Assistant', () => {
         await expect(first).toContainText('Search Models');
 
         await ask(page, 'Remove it');
+        await settled(page);
         await card.nth(2).getByRole('button', { name: 'Remove #1' }).click();
         await expect(operations).toHaveCount(1);
         await expect(card.nth(2)).toContainText('Removed Search Models');

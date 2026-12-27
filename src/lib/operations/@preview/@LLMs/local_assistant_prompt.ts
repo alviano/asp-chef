@@ -23,8 +23,10 @@ export interface ChatMessage {
 export const TOOL = '@@ASP_CHEF_TOOL';
 
 /** The operations that the model can suggest, one for each line. Those with a prefix (@dumbo/...) are left out: many, and special.
- * With `options_of`, for the models with a large context, also the names of their options, or they invent some; and what expands templates. */
+ * With `options_of`, for the models with a large context, also the names of their options, or they invent some; what
+ * expands templates; and the names of those with a prefix, or they say that these do not exist. */
 export function operations_list(descriptions: Record<string, string>, options_of?: (operation: string) => string[]): string {
+    const others = options_of ? Object.keys(descriptions).filter(operation => /^@(?!deprecated)/.test(operation) && operation !== '@dumbo/Expand Templates') : [];
     return Object.entries(descriptions)
         .filter(([operation]) => !/^[@&]/.test(operation) || (options_of && operation === '@dumbo/Expand Templates'))
         .map(([operation, description]) => {
@@ -32,6 +34,7 @@ export function operations_list(descriptions: Record<string, string>, options_of
             return `- ${operation}: ${description.length > 110 ? `${description.slice(0, 109)}…` : description}`
                 + (options.length > 0 ? ` (options: ${options.join(', ')})` : '');
         })
+        .concat(others.length > 0 ? [`\nThere are also these, for special cases or if the user names them, with or without the prefix; request their documentation before you use them: ${others.join(', ')}`] : [])
         .join('\n');
 }
 
@@ -112,7 +115,10 @@ const words_of = (text: string) => (text.toLowerCase().match(/[a-z][a-z0-9.]{2,}
 /** The operations that share words with the question, best first: those of the name count more. */
 export function relevant_operations(question: string, descriptions: Record<string, string>, max = 3): string[] {
     const words = new Set(words_of(question).filter(word => !COMMON_WORDS.has(word)));
-    return Object.entries(descriptions)
+    // those with a prefix only if they are named: "Register API Key"
+    const named = Object.keys(descriptions).filter(operation => /^@(?!deprecated)/.test(operation)
+        && ` ${question.toLowerCase().replace(/[^a-z0-9.&]+/g, ' ')} `.includes(` ${operation.split('/').at(-1).toLowerCase()} `));
+    return [...named, ...Object.entries(descriptions)
         .filter(([operation]) => !/^[@&]/.test(operation))
         .map(([operation, description], position) => {
             const name = words_of(operation);
@@ -121,8 +127,7 @@ export function relevant_operations(question: string, descriptions: Record<strin
         })
         .filter(({score}) => score > 0)
         .sort((a, b) => b.score - a.score || a.position - b.position)
-        .slice(0, max)
-        .map(({operation}) => operation);
+        .map(({operation}) => operation)].slice(0, max);
 }
 
 export interface Request {

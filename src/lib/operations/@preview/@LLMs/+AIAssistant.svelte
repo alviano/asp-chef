@@ -3,7 +3,7 @@
     import {tick, untrack} from "svelte";
     import { Utils } from "$lib/utils";
     import { AIAssistantUtils } from "./ai_assistant";
-    import { render_message, rows_of } from "./chat_view";
+    import { last_thought, render_message, rows_of } from "./chat_view";
     import { recipe } from "$lib/stores";
     import { ui } from "$lib/state.svelte";
     import { split_suggestions } from "./suggested_ingredients";
@@ -125,23 +125,20 @@
         if (!list || !chat_box) return;
         let bottom = chat_box.offsetHeight;
         let frame;
-        const look = () => {
-            const grown = chat_box.offsetHeight - bottom;
-            bottom = chat_box.offsetHeight;
-            is_full ||= chat_box.scrollHeight > chat_box.clientHeight + 1;
-            if (!following) return;
-            if (!isUserScrolling) {
+        const observer = new ResizeObserver(() => {
+            // before the page is painted: nothing moves under the pointer
+            if (following && !isUserScrolling) {
                 chat_box.scrollTop = chat_box.scrollHeight;
             }
+            const grown = chat_box.offsetHeight - bottom;
+            bottom = chat_box.offsetHeight;
             const end = composer?.getBoundingClientRect().bottom;
-            if (grown > 0 && end > innerHeight && end - grown <= innerHeight) {
+            if (following && grown > 0 && end > innerHeight && end - grown <= innerHeight) {
                 composer.scrollIntoView({block: 'nearest'});        // the chat has just pushed it out of the page
             }
-        };
-        // later: what it changes would be a loop for the observer, that is, an error
-        const observer = new ResizeObserver(() => {
+            // later: the handle that is added would be a loop for the observer, that is, an error
             cancelAnimationFrame(frame);
-            frame = requestAnimationFrame(look);
+            frame = requestAnimationFrame(() => { is_full ||= chat_box.scrollHeight > chat_box.clientHeight + 1; });
         });
         observer.observe(list);
         return () => {
@@ -241,11 +238,12 @@
                 {:else}
                     {#each AIAssistantUtils.parseMessage(msg.content) as part, item_index (item_index)}
                         {#if part.type === 'thought'}
-                            {const shown = $derived(msg.showThinking || (isGenerating && i === messages.length - 1 && part.isOpen))}
+                            {const shown = $derived(msg.showThinking)}
                             <div class="chat-thoughts">
                                 <button type="button" class="chat-toggle" aria-expanded={!!shown}
                                         onclick={() => { msg.showThinking = !msg.showThinking; messages = [...messages]; }}>
-                                    <Icon name={shown ? 'chevron-down' : 'chevron-right'} aria-hidden="true" /> {part.isOpen ? 'Thinking...' : 'Thoughts'}
+                                    <Icon name={shown ? 'chevron-down' : 'chevron-right'} aria-hidden="true" />
+                                    <span>{part.isOpen && isGenerating && i === messages.length - 1 ? `Thinking... ${shown ? '' : last_thought(part.content)}` : 'Thoughts'}</span>
                                 </button>
                                 {#if shown}
                                     <div class="chat-content">{@html render_message(part.content)}</div>

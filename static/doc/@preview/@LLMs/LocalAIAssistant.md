@@ -28,12 +28,12 @@ Drag the handle under the chat to change its height; a double click gives the us
 
 #### 👨‍🍳 Features & Interaction
 
-* **Smart Thought Parsing:** Many modern small models generate a reasoning process before answering. If the model outputs reasoning within `<think>` tags, the interface neatly tucks it away in a **Thoughts** section, which you can open, so your main response stays clean.
+* **Smart Thought Parsing:** Many modern small models generate a reasoning process before answering. If the model outputs reasoning within `<think>` tags, the interface neatly tucks it away in a **Thoughts** section, which you can open, so your main response stays clean. While the model thinks, only its last thought is shown.
 
 * **Add to recipe:** When the answer is to add ingredients, a box shows them: read them, choose their place, and click **Add to recipe** (`Ctrl+Z` takes all of it back). To have the ingredients that are there changed or removed, use the Remote AI Assistant with a larger model: small ones often change the wrong one. What cannot be done is reported, for example an option that does not exist: **Ask to correct it** tells the model. Only models of about 4B or more are asked to write these boxes: smaller ones invent too many options. Nothing is done without your click.
 
 * **Edit History (Update & Reheat):** Made a typo, or want to branch the conversation? Click the pencil (**Edit**) of a message. Saving the edit will automatically trim the conversation history back to that point, letting you type a new prompt or regenerate from a clean slate.
-* **Interruptible Generation:** If the AI is going off-script, hit the **Stop** button to immediately halt the stream.
+* **Interruptible Generation:** If the AI is going off-script, hit the **Stop** button to immediately halt the stream. If the model repeats the same words again and again, it is stopped.
 * **Message Management:** Use the icons on a message to copy its Markdown or to delete it from the chat.
 * **Clear:** The bin next to **Send** resets the conversation.
 * **What the model knows:** The name and a short description of each operation (not of those with a prefix, as `@dumbo/`), the documentation of those that share words with your question, the input, the ingredients above the assistant, the first models that arrive to it, and the errors of the recipe. If they do not fit in the context, long texts are shortened, and the assistant says so under the answer.
