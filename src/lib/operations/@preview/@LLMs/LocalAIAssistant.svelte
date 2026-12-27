@@ -21,6 +21,7 @@
     import { Button, Input, InputGroup, InputGroupText, Progress, Collapse } from "$lib/ui";
     import Operation from "$lib/Operation.svelte";
     import { Utils } from "$lib/utils";
+    import {paced} from "./chat_view";
     import AIAssistantChat from "./+AIAssistant.svelte";
 
     let {
@@ -69,6 +70,7 @@
     }
 
     async function saveEdit() {
+        if (isGeneratingLocally) return;
         ({ messages, editingIndex, editingContent } = cl.saveEdit(editingIndex, editingContent));
     }
 
@@ -273,6 +275,7 @@
 
     async function clear_messages() {
         messages = [];
+        cancelEdit();
         pendingClear = true;
 
         if (isGeneratingLocally) {
@@ -302,6 +305,7 @@
         pendingClear = false;
         let lost = false;
         const names = Recipe.operations('');
+        let stop_showing;       // what is still to be shown, before the error under it
 
         try {
             for (let go_on = true; go_on;) {
@@ -312,17 +316,25 @@
 
                 let answer = "";
                 let reason;
+                const shown = paced(content => {
+                    if (messages.length === 0) return;      // cleared
+                    last_message({content});
+                    tick().then(() => {
+                        if (chatContainer && !isUserScrolling) {
+                            chatContainer.scrollTop = chatContainer.scrollHeight;
+                        }
+                    });
+                });
+                stop_showing = shown.flush;
                 for (let {value, done} = first; !done && !pendingClear; {value, done} = await chunks.next()) {
                     reason = value.choices[0]?.finish_reason ?? reason;
                     const text = value.choices[0]?.delta?.content;
                     if (text && messages.length > 0) {
                         answer += text;
-                        last_message({content: answer});
-                        if (chatContainer && !isUserScrolling) {
-                            chatContainer.scrollTop = chatContainer.scrollHeight;
-                        }
+                        shown.set(answer);
                     }
                 }
+                shown.flush();
                 if (pendingClear) {
                     await chunks.return?.();
                     break;
@@ -351,6 +363,7 @@
                 });
             }
         } catch (error) {
+            stop_showing?.();
             console.warn("The assistant could not answer:", error);
             const {message, lost: is_lost} = explain(error);
             lost = is_lost === true;

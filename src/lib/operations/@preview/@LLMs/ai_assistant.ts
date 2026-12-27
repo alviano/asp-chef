@@ -111,6 +111,12 @@ export const AIAssistantUtils = {
             .trim();
     },
 
+    /** The request in JSON of an answer, also in a code block or with a few words around it. */
+    find_json_request(content: string): string {
+        const found = /\{\s*"system_call"\s*:\s*\{[^{}]*\}\s*\}/.exec(content);
+        return found && content.length - found[0].length <= 300 ? found[0] : content;
+    },
+
     parseOperationNames(operationNames: string) {
         return operationNames
             .split(',')
@@ -123,7 +129,7 @@ export const AIAssistantUtils = {
         const cleanedContent = this.cleanAssistantToolContent(content);
 
         try {
-            const parsed = JSON.parse(cleanedContent);
+            const parsed = JSON.parse(this.find_json_request(cleanedContent));
             const call = parsed?.system_call;
 
             if (!call || typeof call !== 'object') return null;
@@ -149,7 +155,7 @@ export const AIAssistantUtils = {
 
                 if (operations.length === 0) return null;
 
-                return { type: 'doc', operations };
+                return { type: 'doc', operations: operations.slice(0, 3) };
             }
         } catch { /* not JSON: it can be in the other format */ }
 

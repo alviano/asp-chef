@@ -17,6 +17,8 @@ export interface Piece {
     text?: string;
     thought?: string;
     reason?: string;
+    /** The server said that there is nothing more. */
+    ended?: boolean;
 }
 
 export class RemoteError extends Error {
@@ -113,6 +115,7 @@ function pieces_of(json: any): Piece {
     return {
         text: message.content || undefined,
         thought: message.reasoning_content || message.reasoning || message.thinking || undefined,
+        ...(json.done === true || choice?.message ? {ended: true} : {}),
         reason: choice?.finish_reason ?? json.done_reason ?? undefined,
     };
 }
@@ -132,6 +135,7 @@ export async function* read_answer(response: Response): AsyncGenerator<Piece> {
         }
         const data = line.replace(/^data:\s*/, '');
         if (data === '[DONE]') {
+            yield {ended: true};
             return;
         }
         let json;

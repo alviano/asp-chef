@@ -21,7 +21,7 @@ To get your Remote Sous-Chef online, configure the following settings:
     * **Max Tokens:** The maximum number of tokens in the generated response (default 4096), with those of the reasoning: a low value can cut the answer.
     * **Context Ingredients:** Specify how many previous operations in your recipe should be sent to the AI as context (default 0, that is, all).
     * **Think Before Answering:** Off by default: the server is asked for as little reasoning as it allows. Turn it on for hard questions, with a higher Max Tokens.
-    * **Send also the input and the models that arrive:** Off by default. The recipe above the assistant and its errors are always sent; the input and the models only if you turn this on.
+    * **Send also the input and the models that arrive:** Off by default. The recipe above the assistant and its errors are always sent; the input and the models only if you turn this on. If a recipe comes with it on, you are asked once.
     * **Height:** The height of the chat container (default 600 pixels).
     * **System Prompt:** The instructions given to the model (a default prompt describing ASP Chef and the protocol below is provided).
 
@@ -31,6 +31,7 @@ Remote services require an API key to be registered first.
 2. API keys are stored in your browser's **Local Storage** or **Session Storage**.
 3. **Ollama** on this computer (`localhost`) needs no API key: choose the server type Ollama, and start it with the environment variable `OLLAMA_ORIGINS` set to the address of ASP Chef.
 4. Before sending, ASP Chef looks for keys and tokens in the recipe, and asks you if it finds something.
+5. Images in the answers are shown as links: loading them could send your data to another server.
 
 #### Features & Technical Support
 

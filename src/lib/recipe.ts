@@ -399,6 +399,11 @@ export class Recipe {
         return markdown ? res : await Utils.render_markdown_async(res);
     }
 
+    /** The names of the options of an operation, without those of all the ingredients. */
+    static operation_options(operation: string): string[] {
+        return Object.keys(this._operation_default_extra_options.get(this.operation_type_filename(operation)) ?? {});
+    }
+
     static operation_type_filename(operation: string) : string {
         return operation.replace(/ /g, '');
     }

@@ -16,11 +16,12 @@
     import { Button, Input, InputGroup, InputGroupText, Collapse } from "$lib/ui";
     import Operation from "$lib/Operation.svelte";
     import AIAssistantChat from "./+AIAssistant.svelte";
-    import {onDestroy} from "svelte";
+    import {onDestroy, tick} from "svelte";
     import {recipe} from "$lib/stores";
     import {secrets_of} from "$lib/core/secrets";
     import {describe_operations, find_help, recipe_context} from "./assistant_context";
     import {operations_list, request_messages, without_thoughts} from "./local_assistant_prompt";
+    import {paced} from "./chat_view";
     import {RemoteError, host_of, needs_key, read_answer, send} from "./remote_llm";
 
     let {
@@ -67,6 +68,7 @@
         editingContent = "";
     }
     async function saveEdit() {
+        if (isGenerating) return;
         ({ messages, editingIndex, editingContent } = cl.saveEdit(editingIndex, editingContent));
     }
 
@@ -76,6 +78,7 @@
         abortController?.abort();
         abortController = null;
         messages = [];
+        cancelEdit();
         isGenerating = false;
         isSystemWorking = false;
     }
@@ -91,24 +94,39 @@
     }
 
     let descriptions;
+    let data_to;        // the server that can have the input and the models, and whether the user wants (the option can come with a recipe)
+
+    async function can_send_data() {
+        if (!options.send_data) {
+            return false;
+        }
+        if (data_to?.server !== options.server) {
+            const {server} = options;
+            data_to = {server, wanted: await Utils.ask(`This recipe sends also its input, and the models that arrive to the assistant, to ${host_of(server)}. Press OK to send them, or Cancel to ask without them.`)};
+        }
+        return data_to.wanted;
+    }
+
     let accepted_secrets = '';      // the user sends them anyway: not asked at every question
 
     /** Whether the user accepts to send what looks like a key to the server. */
-    async function check_secrets(how_many) {
+    async function check_secrets(how_many, send_data, errors) {
         /** @type {[string, unknown][]} */
         const parts = [
             ['the chat', messages.map(({content}) => content)],
-            ...(options.send_data ? Object.entries({'the input': ui.recipe_input, 'the models': arrived?.slice(0, 3)}) : []),
+            ['the errors', errors],
+            ...(send_data ? Object.entries({'the input': ui.recipe_input, 'the models': arrived?.slice(0, 3)}) : []),
             ...Object.entries(Object.fromEntries($recipe.slice(index - how_many, index).map((ingredient, i) =>
                 [`#${index - how_many + i + 1}. ${ingredient.operation}`, ingredient.options]))),
         ];
         const found = secrets_of(parts, Utils.saved_keys());
         const list = found.map(({what, where}) => `${what} in ${where}`).join(', ');
-        if (list === '' || list === accepted_secrets) {
+        const accepted = `${options.server} ${list}`;
+        if (list === '' || accepted === accepted_secrets) {
             return true;
         }
         if (await Utils.ask(`There seems to be ${list}. Press OK to send it to ${host_of(options.server)} with the recipe, or Cancel to take it out first.`)) {
-            accepted_secrets = list;
+            accepted_secrets = accepted;
             return true;
         }
         return false;
@@ -119,7 +137,8 @@
         descriptions ??= await describe_operations();
         const help = await find_help(messages.at(-2)?.content ?? '', descriptions);
         const {how_many, input, models, ...context} = recipe_context(index, options.context_ingredients, arrived);
-        if (!await check_secrets(how_many)) {
+        const send_data = await can_send_data();
+        if (!await check_secrets(how_many, send_data, context.errors)) {
             throw new RemoteError('Nothing was sent.');
         }
         let last_length = Infinity;
@@ -127,8 +146,8 @@
         for (let scale = 1; ; scale /= 2) {
             const {messages: request, shortened} = await request_messages({
                 ...context,
-                ...(options.send_data ? {input, models} : {models: null}),
-                system: `${options.system_prompt}\n\n### AVAILABLE OPERATIONS\n\nThis is the operation list: it is available, do not request it.\n\n${operations_list(descriptions)}`,
+                ...(send_data ? {input, models} : {models: null}),
+                system: `${options.system_prompt}\n\n### AVAILABLE OPERATIONS\n\nThis is the operation list: it is available, do not request it. Use only the options that are listed, with their exact names.\n\n${operations_list(descriptions, operation => Recipe.operation_options(operation))}`,
                 history: messages.slice(0, -1),
                 help,
                 context_size: 100000,       // the servers do not tell it
@@ -166,6 +185,7 @@
             }
         };
 
+        let stop_showing;       // what is still to be shown, before the error under it
         try {
             const asked = new Set();        // by the model, for this question
             for (let go_on = true; go_on && !signal.aborted;) {
@@ -180,24 +200,33 @@
                 let thoughts = "";
                 let answer = "";
                 let reason;
-                for await (const piece of read_answer(response)) {
-                    reason = piece.reason ?? reason;
-                    thoughts += piece.thought ?? "";
-                    answer += piece.text ?? "";
-                    if (piece.text || piece.thought) {
-                        change({content: (thoughts ? `<think>${thoughts}${answer.trim() ? "</think>" : ""}` : "") + answer});
+                let ended = false;
+                const shown = paced(content => {
+                    change({content});
+                    tick().then(() => {
                         if (chatContainer && !isUserScrolling) {
                             chatContainer.scrollTop = chatContainer.scrollHeight;
                         }
+                    });
+                });
+                stop_showing = shown.flush;
+                for await (const piece of read_answer(response)) {
+                    reason = piece.reason ?? reason;
+                    ended ||= piece.ended === true;
+                    thoughts += piece.thought ?? "";
+                    answer += piece.text ?? "";
+                    if (piece.text || piece.thought) {
+                        shown.set((thoughts ? `<think>${thoughts}${answer.trim() ? "</think>" : ""}` : "") + answer);
                     }
                 }
+                shown.flush();
                 if (signal.aborted) break;
 
                 const toolCall = AIAssistantUtils.parseAssistantToolCall(answer);
                 if (toolCall) {
                     const again = asked.has(JSON.stringify(toolCall));
                     asked.add(JSON.stringify(toolCall));
-                    const allowed = again || toolCall.type !== 'input' || options.send_data
+                    const allowed = again || toolCall.type !== 'input' || await can_send_data()
                         || await Utils.ask(`The assistant asks for the lines ${toolCall.start}-${toolCall.end} of the input. Send them to ${host_of(options.server)}?`);
                     const result = again
                         ? {...await AIAssistantUtils.confirmToolStep(interactionCount), systemMessage: {role: 'user', content: 'SYSTEM: The answer to this request is above: do not repeat it.', collapsed: true}}
@@ -215,6 +244,8 @@
                 }
                 const notes = [
                     /length|max_tokens/.test(reason) && 'The answer is not complete: it reached “Max output”, which includes the reasoning.',
+                    !reason && !ended && 'The connection was closed before the server said that the answer is complete.',
+                    /content_filter/.test(reason) && 'The server stopped the answer with its content filter.',
                     shortened && 'Not everything fits in one request to the server: long texts of the recipe, or the first messages, were left out.',
                 ].filter(Boolean);
                 change({
@@ -223,6 +254,7 @@
                 });
             }
         } catch (error) {
+            stop_showing?.();
             if (!signal.aborted) {
                 console.warn("The assistant could not answer:", error);
                 change({error: error instanceof RemoteError ? error.message : `The answer was interrupted: ${error?.message ?? error}`});
@@ -342,7 +374,7 @@
                     </div>
                     <div class="col-12 mt-2">
                         <label class="small fw-bold text-muted d-flex align-items-center gap-2 mb-1">
-                            <input type="checkbox" class="form-check-input" checked={options.send_data === true} onchange={(event) => { options.send_data = event.currentTarget.checked; edit(); }} />
+                            <input type="checkbox" class="form-check-input" checked={options.send_data === true} onchange={(event) => { options.send_data = event.currentTarget.checked; data_to = {server: options.server, wanted: true}; edit(); }} />
                             <span>SEND ALSO THE INPUT AND THE MODELS THAT ARRIVE (the recipe is always sent)</span>
                         </label>
                     </div>

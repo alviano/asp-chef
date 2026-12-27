@@ -7,7 +7,7 @@ const read = async (...chunks: string[]) => {
     const body = new ReadableStream({start(controller) { chunks.forEach(chunk => controller.enqueue(encoder.encode(chunk))); controller.close(); }});
     const pieces: Piece[] = [];
     for await (const piece of read_answer(new Response(body))) pieces.push(piece);
-    return {text: pieces.map(({text}) => text ?? '').join(''), thought: pieces.map(({thought}) => thought ?? '').join(''), reason: pieces.at(-1)?.reason};
+    return {text: pieces.map(({text}) => text ?? '').join(''), thought: pieces.map(({thought}) => thought ?? '').join(''), reason: pieces.findLast(({reason}) => reason)?.reason, ended: pieces.some(({ended}) => ended)};
 };
 const say = (content: string, more = {}) => `data: ${JSON.stringify({choices: [{delta: {content}, ...more}]})}\n\n`;
 
@@ -15,7 +15,7 @@ describe('the answer of a server', () => {
     it('is read from events, also with comments, without spaces and split anywhere', async () => {
         const stream = `: OPENROUTER PROCESSING\n\nevent: x\n${say('Hel')}${say('lo è', {finish_reason: 'stop'}).replace('data: ', 'data:')}data: [DONE]\n\n`;
         const bytes = [...new TextEncoder().encode(stream)];
-        expect(await read(stream)).toEqual({text: 'Hello è', thought: '', reason: 'stop'});
+        expect(await read(stream)).toEqual({text: 'Hello è', thought: '', reason: 'stop', ended: true});
         const split = new ReadableStream({start(c) { bytes.forEach(byte => c.enqueue(new Uint8Array([byte]))); c.close(); }});
         let text = '';
         for await (const piece of read_answer(new Response(split))) text += piece.text ?? '';
@@ -27,11 +27,15 @@ describe('the answer of a server', () => {
     });
 
     it('is read from Ollama, also without a last new line', async () => {
-        expect(await read('{"message":{"content":"a"}}\n', '{"message":{"content":"b"},"done":true,"done_reason":"length"}')).toEqual({text: 'ab', thought: '', reason: 'length'});
+        expect(await read('{"message":{"content":"a"}}\n', '{"message":{"content":"b"},"done":true,"done_reason":"length"}')).toEqual({text: 'ab', thought: '', reason: 'length', ended: true});
+    });
+
+    it('that stops without a word on its end is not taken for complete', async () => {
+        expect(await read(say('Half'))).toEqual({text: 'Half', thought: '', reason: undefined, ended: false});
     });
 
     it('is read from servers that do not stream', async () => {
-        expect(await read(JSON.stringify({choices: [{message: {content: 'all'}, finish_reason: 'stop'}]}, null, 2))).toEqual({text: 'all', thought: '', reason: 'stop'});
+        expect(await read(JSON.stringify({choices: [{message: {content: 'all'}, finish_reason: 'stop'}]}, null, 2))).toEqual({text: 'all', thought: '', reason: 'stop', ended: true});
     });
 
     it('with an error in the middle, or that is not an answer, fails', async () => {

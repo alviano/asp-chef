@@ -14,11 +14,16 @@ export interface ChatMessage {
 
 export const TOOL = '@@ASP_CHEF_TOOL';
 
-/** The operations that the model can suggest, one for each line. Those with a prefix (@dumbo/...) are left out: many, and special. */
-export function operations_list(descriptions: Record<string, string>): string {
+/** The operations that the model can suggest, one for each line. Those with a prefix (@dumbo/...) are left out: many, and special.
+ * With `options_of` also the names of their options, or a model invents some: for those with a large context. */
+export function operations_list(descriptions: Record<string, string>, options_of?: (operation: string) => string[]): string {
     return Object.entries(descriptions)
         .filter(([operation]) => !/^[@&]/.test(operation))
-        .map(([operation, description]) => `- ${operation}: ${description.length > 110 ? `${description.slice(0, 109)}…` : description}`)
+        .map(([operation, description]) => {
+            const options = options_of?.(operation) ?? [];
+            return `- ${operation}: ${description.length > 110 ? `${description.slice(0, 109)}…` : description}`
+                + (options.length > 0 ? ` (options: ${options.join(', ')})` : '');
+        })
         .join('\n');
 }
 
