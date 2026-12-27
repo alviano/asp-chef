@@ -212,7 +212,7 @@
 
         let stop_showing;       // what is still to be shown, before the error under it
         try {
-            const lines_asked = new Set();
+            const asked_before = new Set();
             let steps = 0;                  // the requests of the model, for this question
             let checked = false;            // what it suggests
             for (let go_on = true; go_on && !signal.aborted;) {
@@ -259,7 +259,7 @@
                     }
                     const content = steps > MAX_STEPS
                         ? 'SYSTEM: No more requests for this question: answer it now with what you have, and say what is missing.'
-                        : await answer_requests(calls, shortened ? new Set() : documented, lines_asked, async (start, end) => await can_send_data()
+                        : await answer_requests(calls, shortened ? new Set() : documented, asked_before, async (start, end) => await can_send_data()
                             || await Utils.ask(`The assistant asks for the lines ${start}-${end} of the input. Send them to ${host_of(options.server)}?`));
                     if (signal.aborted) break;
                     change({step: requests_text(calls), collapsed: true});
@@ -318,7 +318,7 @@
         {key: 'context_ingredients', label: 'Ingredients to send', help: "How many above this one; 0 for all", min: 0, max: index},
         {key: 'thinking', label: 'Think before answering', help: "Slower; otherwise as little as the server allows"},
         // turned on here by the user: the assistant does not ask again (see `can_send_data`)
-        {key: 'send_data', label: 'Send also the data', help: "The input, and the models that arrive here; the recipe is always sent",
+        {key: 'send_data', label: 'Send also the data', help: "The input, and the models that arrive here; the recipe and the names of the predicates (as link/2) are always sent",
             onset: () => { data_to = {server: options.server, wanted: true}; }},
     ]);
 </script>

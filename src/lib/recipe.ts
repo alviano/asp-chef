@@ -79,6 +79,7 @@ export class Recipe {
     private static _remote_recipe_operations = new Map<string, RegisteredRecipe>();
     private static last_serialization = null;
     private static cached_output = [];
+    private static input_models: Model[] = [];      // what the first ingredient received
     // the smallest index invalidated since the current run started (e.g., an ingredient was edited): from there on, the
     // run computes outputs of the old recipe, which must not be cached
     private static stale_from = Infinity;
@@ -890,9 +891,9 @@ export class Recipe {
         }
     }
 
-    /** The output of the ingredient at `index` in the last run: it changes with `ui.outputs[index]`. */
+    /** The output of the ingredient at `index` (-1 for the input) in the last run: it changes with `ui.outputs[index]`. */
     static models_after(index: number): Model[] {
-        return this.cached_output[index] ?? [];
+        return index === -1 ? this.input_models : this.cached_output[index] ?? [];
     }
 
     static async process(input: string, encode_input: boolean): Promise<Model[]> {
@@ -913,7 +914,12 @@ export class Recipe {
         try {
             return await run_recipe(this.recipe, input, encode_input, {
                 clingo: Utils,
-                apply: (index, ingredient, models) => this.apply_operation_type(index, ingredient, models),
+                apply: (index, ingredient, models) => {
+                    if (index === 0) {
+                        this.input_models = models;
+                    }
+                    return this.apply_operation_type(index, ingredient, models);
+                },
                 take_errors: (index) => this.take_errors(index),
                 hooks: {
                     aborted: () => this.aborted,

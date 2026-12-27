@@ -21,7 +21,7 @@ To get your Remote Sous-Chef online, configure the following settings:
     * **Longest answer:** The maximum number of tokens in the generated response (default 4096), with those of the reasoning: a low value can cut the answer.
     * **Ingredients to send:** How many previous operations in your recipe should be sent to the AI as context (default 0, that is, all).
     * **Think before answering:** Off by default: the server is asked for as little reasoning as it allows. Turn it on for hard questions, with a higher **Longest answer**.
-    * **Send also the data:** Off by default. The recipe above the assistant and its errors are always sent; the input and the models only if you turn this on. If a recipe comes with it on, you are asked once.
+    * **Send also the data:** Off by default. The recipe above the assistant, its errors, and the names of the predicates of the models at each step (as `link/2`, without their values) are always sent; the input and the models only if you turn this on. If a recipe comes with it on, you are asked once.
     * **Instructions:** The instructions given to the model (a default prompt describing ASP Chef and the protocol below is provided).
 
 ###### API Key Management
