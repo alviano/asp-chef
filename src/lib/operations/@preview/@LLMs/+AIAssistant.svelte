@@ -154,9 +154,17 @@
         if (messages.length === 0) is_full = false;
     });
 
+    // only if it goes up: the event of a scroll to the end can come when there is already more text below
+    let last_top = 0;
     function handleScroll() {
         if (chatContainer) {
-            isUserScrolling = (chatContainer.scrollHeight - chatContainer.scrollTop - chatContainer.clientHeight) > 30;
+            const {scrollTop, scrollHeight, clientHeight} = chatContainer;
+            if (scrollHeight - scrollTop - clientHeight <= 30) {
+                isUserScrolling = false;
+            } else if (scrollTop < last_top) {
+                isUserScrolling = true;
+            }
+            last_top = scrollTop;
         }
     }
 </script>
