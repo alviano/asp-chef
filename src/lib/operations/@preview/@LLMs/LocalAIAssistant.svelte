@@ -8,20 +8,20 @@
 <script>
     import {track} from "$lib/track";
     import {ui} from "$lib/state.svelte";
-    import {recipe} from "$lib/stores";
     import {Recipe} from "$lib/recipe";
-    import {first_sentence} from "$lib/palette";
     import {AIAssistantUtils} from "./ai_assistant";
+    import {describe_operations, find_help, recipe_context} from "./assistant_context";
     import {LOCAL_SYSTEM_PROMPT, OLD_LOCAL_SYSTEM_PROMPT} from "./ai_assistant_options";
     import * as engine from "./local_engine";
     import {available_models as availableModels, kitchenState} from "./local_engine";
     import {explain} from "./local_model_errors";
-    import {operations_list, relevant_operations, request_messages, shorten_texts, system_message, tool_call, clean_answer} from "./local_assistant_prompt";
+    import {operations_list, request_messages, system_message, tool_call, clean_answer} from "./local_assistant_prompt";
 
     import { onMount, onDestroy, tick, untrack } from "svelte";
     import { Button, Input, InputGroup, InputGroupText, Progress, Collapse } from "$lib/ui";
     import Operation from "$lib/Operation.svelte";
     import { Utils } from "$lib/utils";
+    import {paced} from "./chat_view";
     import AIAssistantChat from "./+AIAssistant.svelte";
 
     let {
@@ -70,6 +70,7 @@
     }
 
     async function saveEdit() {
+        if (isGeneratingLocally) return;
         ({ messages, editingIndex, editingContent } = cl.saveEdit(editingIndex, editingContent));
     }
 
@@ -185,7 +186,7 @@
         if (!options?.model || $kitchenState.isLoading) return;
 
         const model = options.model;
-        describe_operations().catch(() => { descriptions = undefined; });      // meanwhile
+        operations_described().catch(() => { descriptions = undefined; });      // meanwhile
         try {
             await engine.load(model, contextSize);
             problem = undefined;
@@ -202,32 +203,15 @@
         isGeneratingLocally = false;
     }
 
-    // the operations, each with a sentence, for the model
     let descriptions;
-    function describe_operations() {
-        descriptions ??= Promise.all(Recipe.operations('').map(async name =>
-            [name, await Recipe.operation_doc(name, true, true).then(first_sentence, () => '')]
-        )).then(Object.fromEntries);
-        return descriptions;
-    }
-
-    /** What can help the model with a question: a small one rarely asks for it. */
-    async function find_help(question) {
-        const found = await AIAssistantUtils.fetchDocumentation(relevant_operations(question, await describe_operations()), true);
-        return found.flatMap(({name, documentation}) => documentation ? [`${name}\n${documentation}`] : []);
-    }
+    const operations_described = () => descriptions ??= describe_operations();
 
     async function prepare_request(scale, help) {
         const prompt = !options.system_prompt || options.system_prompt === OLD_LOCAL_SYSTEM_PROMPT ? LOCAL_SYSTEM_PROMPT : options.system_prompt;
-        const how_many = options.context_ingredients === 0 ? index : Math.min(options.context_ingredients, index);
-        const reached = !(ui.stopped_at < index) && !$recipe.slice(0, index).some(ingredient => ingredient.options.apply && ingredient.options.stop);
         return await request_messages({
-            system: system_message(prompt, operations_list(await describe_operations())),
+            ...recipe_context(index, options.context_ingredients, arrived),
+            system: system_message(prompt, operations_list(await operations_described())),
             history: messages.slice(0, -1),
-            recipe: async max_text => how_many === 0 ? '' : await Recipe.ingredients_to_yaml(index - how_many, how_many, value => shorten_texts(value, max_text)),
-            input: ui.recipe_input,
-            models: reached ? arrived?.map((model, i) => i < 3 ? model.map(atom => atom.str) : []) ?? null : undefined,     // the first 3 are sent
-            errors: $recipe.flatMap(({operation}, i) => ui.errors_at_index[i] ? [`Ingredient #${i + 1} (${operation}): ${ui.errors_at_index[i]}`] : []),
             help,
             context_size: $kitchenState.contextSize ?? contextSize,
             max_tokens: options.max_tokens,
@@ -237,8 +221,7 @@
 
     /** The answer to the messages, with less of the recipe if they do not fit (only the model can count its tokens). */
     async function start_stream() {
-        const question = messages.at(-2)?.content ?? '';
-        const help = question.startsWith('SYSTEM:') ? [] : await find_help(question);
+        const help = await find_help(messages.at(-2)?.content ?? '', await operations_described());
         for (let scale = 1; ; scale /= 2) {
             const {messages: request, shortened} = await prepare_request(scale, help);
             try {
@@ -292,6 +275,7 @@
 
     async function clear_messages() {
         messages = [];
+        cancelEdit();
         pendingClear = true;
 
         if (isGeneratingLocally) {
@@ -321,6 +305,7 @@
         pendingClear = false;
         let lost = false;
         const names = Recipe.operations('');
+        let stop_showing;       // what is still to be shown, before the error under it
 
         try {
             for (let go_on = true; go_on;) {
@@ -331,17 +316,25 @@
 
                 let answer = "";
                 let reason;
+                const shown = paced(content => {
+                    if (messages.length === 0) return;      // cleared
+                    last_message({content});
+                    tick().then(() => {
+                        if (chatContainer && !isUserScrolling) {
+                            chatContainer.scrollTop = chatContainer.scrollHeight;
+                        }
+                    });
+                });
+                stop_showing = shown.flush;
                 for (let {value, done} = first; !done && !pendingClear; {value, done} = await chunks.next()) {
                     reason = value.choices[0]?.finish_reason ?? reason;
                     const text = value.choices[0]?.delta?.content;
                     if (text && messages.length > 0) {
                         answer += text;
-                        last_message({content: answer});
-                        if (chatContainer && !isUserScrolling) {
-                            chatContainer.scrollTop = chatContainer.scrollHeight;
-                        }
+                        shown.set(answer);
                     }
                 }
+                shown.flush();
                 if (pendingClear) {
                     await chunks.return?.();
                     break;
@@ -370,6 +363,7 @@
                 });
             }
         } catch (error) {
+            stop_showing?.();
             console.warn("The assistant could not answer:", error);
             const {message, lost: is_lost} = explain(error);
             lost = is_lost === true;

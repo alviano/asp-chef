@@ -67,12 +67,17 @@ export function find_secrets(link: string, saved: string[] = []): FoundSecret[] 
     } catch {
         return [];      // e.g., it is already a short link
     }
-    const long_enough = saved.filter(secret => typeof secret === 'string' && secret.length >= SHORTEST_SAVED);
     const { recipe, ...rest } = json;
     const parts: [string, unknown][] = [
         ['the input', rest],
         ...recipe.map(({ operation, options }, index): [string, unknown] => [`#${index + 1}. ${operation}`, options]),
     ];
+    return secrets_of(parts, saved);
+}
+
+/** The keys in some values, each with the name of its place. */
+export function secrets_of(parts: [string, unknown][], saved: string[] = []): FoundSecret[] {
+    const long_enough = saved.filter(secret => typeof secret === 'string' && secret.length >= SHORTEST_SAVED);
     return parts.flatMap(([where, value]) => secrets_in(strings_of(value), long_enough).map(what => ({ what, where })));
 }
 

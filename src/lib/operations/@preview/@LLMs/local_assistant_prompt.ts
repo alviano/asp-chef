@@ -14,11 +14,16 @@ export interface ChatMessage {
 
 export const TOOL = '@@ASP_CHEF_TOOL';
 
-/** The operations that the model can suggest, one for each line. Those with a prefix (@dumbo/...) are left out: many, and special. */
-export function operations_list(descriptions: Record<string, string>): string {
+/** The operations that the model can suggest, one for each line. Those with a prefix (@dumbo/...) are left out: many, and special.
+ * With `options_of` also the names of their options, or a model invents some: for those with a large context. */
+export function operations_list(descriptions: Record<string, string>, options_of?: (operation: string) => string[]): string {
     return Object.entries(descriptions)
         .filter(([operation]) => !/^[@&]/.test(operation))
-        .map(([operation, description]) => `- ${operation}: ${description.length > 110 ? `${description.slice(0, 109)}…` : description}`)
+        .map(([operation, description]) => {
+            const options = options_of?.(operation) ?? [];
+            return `- ${operation}: ${description.length > 110 ? `${description.slice(0, 109)}…` : description}`
+                + (options.length > 0 ? ` (options: ${options.join(', ')})` : '');
+        })
         .join('\n');
 }
 
@@ -102,8 +107,8 @@ export interface Request {
     history: ChatMessage[];
     /** The recipe in YAML, with texts of at most `max_text` characters. */
     recipe: (max_text: number) => Promise<string>;
-    /** The input of the recipe. */
-    input: string;
+    /** The input of the recipe; undefined to leave it out. */
+    input?: string;
     /** The models that arrive to the assistant (the first 3 with their atoms); undefined if it was not reached, null if unknown. */
     models: string[][] | undefined | null;
     errors: string[];
@@ -153,7 +158,7 @@ export async function request_messages({system, history, recipe, input, models, 
     }
     yaml = shorten(yaml, room * 0.4);
 
-    const parts = [`--- INPUT OF THE RECIPE ---\n${shorten(input.trim(), room * 0.1) || '(empty)'}`,
+    const parts = [...(input === undefined ? [] : [`--- INPUT OF THE RECIPE ---\n${shorten(input.trim(), room * 0.1) || '(empty)'}`]),
         `--- RECIPE ABOVE THE ASSISTANT (YAML) ---\n${yaml.trim() || '(no ingredients)'}`,
         ...(models === null ? [] : [models ? `--- MODELS ---\n${models_text(models, room * 0.1)}` : '--- MODELS ---\nThe recipe stopped before the assistant.'])];
     if (errors.length > 0) {
@@ -162,12 +167,17 @@ export async function request_messages({system, history, recipe, input, models, 
     if (help.length > 0) {
         parts.push(`--- OPERATIONS THAT MAY HELP ---\n${help.map(text => shorten(text.trim(), room * 0.35 / help.length)).join('\n\n')}`);
     }
+    // what ASP Chef gives to the model is not a question: the one of the user is repeated after it
+    const question = last?.content.startsWith('SYSTEM:') ? sent.findLast(({role, content}) => role === 'user' && !content.startsWith('SYSTEM:'))?.content : undefined;
+    const ending = !last ? '' : question === undefined
+        ? `--- QUESTION ---\n${shorten(last.content, available * PROSE / 2)}`
+        : `--- WHAT YOU ASKED TO ASP CHEF ---\n${shorten(last.content, available * PROSE / 2)}\n\n--- QUESTION, TO ANSWER NOW ---\n${shorten(question, available * PROSE / 4)}`;
     return {
         shortened,
         messages: [
             {role: 'system' as const, content: system},
             ...kept.slice(0, -1).map(({role, content}) => ({role, content: without_thoughts(content)})),
-            ...(last ? [{role: last.role, content: `${parts.join('\n\n')}\n\n--- QUESTION ---\n${shorten(last.content, available * PROSE / 2)}`}] : []),
+            ...(last ? [{role: last.role, content: `${parts.join('\n\n')}\n\n${ending}`}] : []),
         ],
     };
 }

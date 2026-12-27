@@ -1,0 +1,164 @@
+import { expect, test } from '@playwright/test';
+import { compress } from 'dumbo-svelte/compress';
+
+const COMMON_OPTIONS = { stop: false, apply: true, show: true, readonly: false, hide_header: false };
+const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
+const SERVER = 'https://llm.test/v1';
+const say = (content: string, reason: string | null = null) => `data: ${JSON.stringify({ choices: [{ delta: { content }, finish_reason: reason }] })}\n\n`;
+const problem = (message: string, status: number) => ({ status, body: JSON.stringify({ error: { message } }) });
+type Answer = string | { status: number, body: string };
+
+/** The assistant with a server that gives `answers`, one for each request; the requests are returned. */
+async function open(page, answers: Answer[], { options = {}, rules = 'a. {b}.', key = true } = {}) {
+    const sent: any[] = [];
+    const server = (options as any).server ?? SERVER;
+    await page.route(`${server}/**`, route => {
+        if (route.request().method() === 'OPTIONS') return route.fulfill({ headers: CORS });
+        sent.push({ ...route.request().postDataJSON(), authorization: route.request().headers().authorization });
+        const answer = answers.shift() ?? say('No more answers');
+        const { status, body } = typeof answer === 'string' ? { status: 200, body: answer } : answer;
+        return route.fulfill({ status, body, headers: { ...CORS, 'content-type': 'text/event-stream' } });
+    });
+    if (key) await page.addInitScript(name => sessionStorage.setItem('@LLMs/API keys', JSON.stringify({ [name]: 'KEY-OF-THE-TEST' })), server);
+    const recipe = [
+        { id: 'S', operation: 'Search Models', options: { ...COMMON_OPTIONS, rules, number: 0, raises: false, input_as_constraints: false, decode_predicate: '__base64__', echo_encoded_content: false, height: 100 } },
+        { id: 'AI', operation: '@preview/@LLMs/Remote AI Assistant', options: { ...COMMON_OPTIONS, system_prompt: 'You help.', server_type: 'OpenRouter', server, endpoint: 'chat/completions', model: 'm', height: 300, temperature: 20, max_tokens: 1024, context_ingredients: 0, ...options } },
+    ];
+    await page.goto(`/#${compress({ version: 2, input: ['from_the_input.'], recipe })}%21`);
+    await expect(page.getByTestId('RemoteAIAssistant-status')).toBeVisible({ timeout: 20000 });
+    return sent;
+}
+
+const ask = async (page, question: string) => {
+    await page.getByPlaceholder('Ask your Remote Sous-Chef...').fill(question);
+    await page.getByRole('button', { name: 'SEND' }).click();
+};
+const last = (request) => request.messages.at(-1).content;
+
+test.describe('@LLMs/Remote AI Assistant', () => {
+    test('sends the operations and the recipe, not the input', async ({ page }) => {
+        const sent = await open(page, [`: OPENROUTER PROCESSING\n\n${say('Use **Graph**.', 'stop')}data: [DONE]\n\n`]);
+        await expect(page.getByTestId('RemoteAIAssistant-status')).toHaveText('Questions go to llm.test');
+        await ask(page, 'Show a graph');
+        await expect(page.getByText('Use Graph.')).toBeVisible();
+        await expect(page.getByText('Error parsing')).toHaveCount(0);
+        expect(sent[0].authorization).toBe('Bearer KEY-OF-THE-TEST');
+        expect(sent[0].temperature).toBeCloseTo(0.4);
+        expect(sent[0].messages[0].content).toMatch(/^You help\.[^]*^- Graph: /m);
+        expect(sent[0].messages[0].content).toMatch(/^- Filter: .*\(options: pattern\)$/m);
+        expect(last(sent[0])).toContain('a. {b}.');
+        expect(last(sent[0])).toContain('Show a graph');
+        expect(JSON.stringify(sent[0])).not.toContain('from_the_input');
+        expect(JSON.stringify(sent[0])).not.toContain('models arrive');
+    });
+
+    test('sends the input and the models if the user wants', async ({ page }) => {
+        const sent = await open(page, [say('Fine')], { options: { send_data: true } });
+        await ask(page, 'How?');
+        await expect(page.getByText('This recipe sends also its input')).toBeVisible();      // the option can come from others
+        expect(sent).toEqual([]);
+        await page.getByRole('button', { name: 'OK' }).click();
+        await expect(page.getByText('Fine', { exact: true })).toBeVisible();
+        expect(last(sent[0])).toContain('from_the_input.');
+        expect(last(sent[0])).toContain('2 models arrive here');
+    });
+
+    test('asks before the input goes to the server', async ({ page }) => {
+        const sent = await open(page, [say('{"system_call":{"type":"input","start":1,"end":80}}'), say('I cannot see it.')]);
+        await ask(page, 'What is in the input?');
+        await expect(page.getByText('Send them to llm.test?')).toBeVisible();
+        await page.getByRole('button', { name: 'Cancel' }).click();
+        await expect(page.getByText('I cannot see it.')).toBeVisible();
+        expect(JSON.stringify(sent)).not.toContain('from_the_input');
+    });
+
+    test('asks once for the same lines of the input', async ({ page }) => {
+        const request = say('{"system_call":{"type":"input","start":1,"end":80}}');
+        const sent = await open(page, [request, request, say('It is a fact.')]);
+        await ask(page, 'What is in the input?');
+        await page.getByRole('button', { name: 'OK' }).click();
+        await expect(page.getByText('It is a fact.')).toBeVisible();
+        expect(last(sent[1])).toMatch(/SYSTEM: Input lines 1 to 1:\s+from_the_input\.[^]*QUESTION, TO ANSWER NOW ---\nWhat is in the input\?$/);
+        expect(last(sent[2])).toContain('do not repeat it');
+    });
+
+    test('asks before a key in the recipe goes to the server', async ({ page }) => {
+        const sent = await open(page, [say('Fine')], { rules: `key("gsk_${'a1B2'.repeat(10)}").` });
+        await ask(page, 'How?');
+        await expect(page.getByText('a Groq API key in #1. Search Models')).toBeVisible();
+        await page.getByRole('button', { name: 'Cancel' }).click();
+        await expect(page.getByText('Nothing was sent.')).toBeVisible();
+        expect(sent).toEqual([]);
+        await ask(page, 'And now?');
+        await page.getByRole('button', { name: 'OK' }).click();
+        await expect(page.getByText('Fine', { exact: true })).toBeVisible();
+        // yes was for that server only
+        await page.evaluate(() => sessionStorage.setItem('@LLMs/API keys', JSON.stringify({ 'https://other.test': 'KEY-2-OF-THE-TEST' })));
+        await page.getByRole('button', { name: '⚙️ Settings' }).click();
+        await page.getByPlaceholder('https://api.groq.com/openai/v1').fill('https://other.test');
+        await ask(page, 'And there?');
+        await expect(page.getByText('Press OK to send it to other.test')).toBeVisible();
+    });
+
+    test('shows the errors in the chat, and does not send the failed answer again', async ({ page }) => {
+        const sent = await open(page, [{ status: 502, body: '<html>Bad gateway</html>' }, problem('Rate limit reached', 429), say('Half') + 'data: {"error":{"message":"Provider disconnected"}}\n\n', say('Cut', 'length')]);
+        for (const [question, message] of [['One?', 'The server failed (502'], ['Two?', 'Rate limit reached'], ['Three?', 'Provider disconnected'], ['Four?', 'The answer is not complete']]) {
+            await ask(page, question);
+            await expect(page.getByText(message)).toBeVisible();
+        }
+        expect(sent[3].messages.filter(({ role }) => role === 'assistant')).toEqual([]);
+    });
+
+    test('sends less if the server says that it is too much', async ({ page }) => {
+        const sent = await open(page, [problem('Request too large for model m: maximum context length is 8192 tokens', 413), say('Fine')],
+            { rules: Array.from({ length: 9000 }, (_, i) => `edge(${i},${i + 1}).`).join('\n') });
+        await ask(page, 'What is this?');
+        await expect(page.getByText('Fine', { exact: true })).toBeVisible();
+        await expect(page.getByText('Not everything fits')).toBeVisible();
+        expect(last(sent[1]).length).toBeLessThan(last(sent[0]).length);
+    });
+
+    test('sends the recipe without the input if the user says so', async ({ page }) => {
+        const sent = await open(page, [say('Fine')], { options: { send_data: true } });
+        await ask(page, 'How?');
+        await page.getByRole('button', { name: 'Cancel' }).click();
+        await expect(page.getByText('Fine', { exact: true })).toBeVisible();
+        expect(JSON.stringify(sent)).not.toContain('from_the_input');
+    });
+
+    test('loads no image of an answer', async ({ page }) => {
+        const loaded: string[] = [];
+        page.on('request', request => { if (request.url().includes('evil.test')) loaded.push(request.url()); });
+        await open(page, [say('See ![the plot](https://evil.test/p.png?data=secret)', 'stop')]);
+        await ask(page, 'Hi');
+        await expect(page.getByRole('link', { name: '[image: the plot]' })).toHaveAttribute('href', /evil\.test/);
+        await expect(page.locator('.chat-box img')).toHaveCount(0);
+        expect(loaded).toEqual([]);
+    });
+
+    test('has one copy button for each code, and says when the connection was closed early', async ({ page }) => {
+        await open(page, [say('```asp\na.\n```', 'stop'), say('Half of')]);
+        await ask(page, 'One?');
+        await expect(page.locator('.chat-box pre button')).toHaveCount(1);
+        await ask(page, 'Two?');
+        await expect(page.getByText('The connection was closed before')).toBeVisible();
+        await expect(page.locator('.chat-box pre button')).toHaveCount(1);
+    });
+
+    test('needs no key for Ollama on this computer', async ({ page }) => {
+        const sent = await open(page, [JSON.stringify({ message: { content: 'Ciao' }, done: true })], { key: false, options: { server_type: 'Ollama', server: 'http://localhost:11434', endpoint: 'api/chat' } });
+        await ask(page, 'Hi');
+        await expect(page.getByText('Ciao', { exact: true })).toBeVisible();
+        expect(sent[0].authorization).toBeUndefined();
+        expect(sent[0].think).toBe(false);
+        expect(sent[0].options).toEqual({ temperature: 0.2, num_predict: 1024 });
+    });
+
+    test('says that there is no key', async ({ page }) => {
+        const sent = await open(page, [], { key: false });
+        await expect(page.getByTestId('RemoteAIAssistant-status')).toHaveText('No API key for llm.test');
+        await ask(page, 'Hi');
+        await expect(page.getByText('No API key found for this server')).toBeVisible();
+        expect(sent).toEqual([]);
+    });
+});

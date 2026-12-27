@@ -541,7 +541,7 @@ export class Utils {
     }
 
     /** The keys that the user saved in this browser (@LLMs/Register API Key, @DTDL/Register Azure Key, the GitHub token). */
-    private static saved_keys(): string[] {
+    static saved_keys(): string[] {
         const read = (storage: Storage, name: string) => {
             try {
                 return JSON.parse(storage.getItem(name) ?? 'null') ?? {};

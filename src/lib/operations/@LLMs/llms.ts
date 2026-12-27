@@ -46,6 +46,11 @@ export class LLMs {
         sessionStorage.setItem(LLMs.STORAGE_API_KEYS_KEY(), JSON.stringify(keys));
     }
 
+    /** Whether a key for the server is saved in the browser. */
+    public static has_api_key(server: string): boolean {
+        return Boolean(LLMs.api_keys_in_session_storage()[server] ?? LLMs.api_keys_in_local_storage()[server]);
+    }
+
     public static access_api_key(server, confirm: (message: string) => Promise<boolean>): Promise<string> {
         return new Promise((resolve, reject) => {
             const enabled_api_keys = this.api_keys_in_session_storage();
