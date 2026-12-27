@@ -11,11 +11,12 @@
     import {Recipe} from "$lib/recipe";
     import { Button, Input, InputGroup, InputGroupText, Collapse } from '$lib/ui';
     import Operation from '$lib/Operation.svelte';
-    import { onDestroy, untrack } from 'svelte';
+    import { onDestroy, tick, untrack } from 'svelte';
     import { recipe as recipeStore } from '$lib/stores';
     import { ui } from '$lib/state.svelte';
     import { Utils } from '$lib/utils';
-    import { in_context, insertion_index, is_local_server, removal_count } from './mcp_context';
+    import { secrets_of } from '$lib/core/secrets';
+    import { context_start, in_context, insertion_index, is_local_server, options_problem, removal_count, similar_operations } from './mcp_context';
 
     let {
         id,
@@ -47,10 +48,16 @@
         }
     };
 
-    let start_index =
-        $derived(!options || options.context_ingredients === 0
-            ? 0
-            : Math.max(0, index - options.context_ingredients));
+    // the ingredients before the context, when the connection starts: counted again after each command, the context would
+    // take one of them for each ingredient that is removed
+    let outside: Set<string> | undefined = $state.raw();
+    const counted_start = () => !options || !options.context_ingredients ? 0 : Math.max(0, index - options.context_ingredients);
+    let start_index = $derived(outside ? context_start($recipeStore.map(({id}) => id), index, outside) : counted_start());
+
+    function set_context() {
+        outside = new Set($recipeStore.slice(0, counted_start()).map(({id}) => id));
+    }
+
     let num_ingredients = $derived(index - start_index);
 
     const RECONNECT_DELAY_MS = 3000;
@@ -68,30 +75,72 @@
         log = [{ ts, msg, ok }, ...log].slice(0, 50);
     }
 
-    async function syncRecipe() {
-        if (status !== 'Connected') return;
+    /** What is wrong in the context, for the model: the server gives it as the result of a command. */
+    const errors = $derived([
+        ...$recipeStore.slice(start_index, index).flatMap(({operation}, i) =>
+            ui.errors_at_index[start_index + i] ? [`Ingredient at index ${i} (${operation}): ${ui.errors_at_index[start_index + i]}`] : []),
+    ]);
+
+    let accepted_secrets = '';      // the user sends them anyway
+    let asking = false;
+
+    /** Whether what looks like a key can go to the server, and from there to a language model. */
+    async function check_secrets(recipe: {operation: string, options: unknown}[]) {
+        const found = secrets_of([
+            ['the input', ui.recipe_input],
+            ...recipe.map(({operation, options}, i): [string, unknown] => [`#${start_index + i + 1}. ${operation}`, options]),
+        ], Utils.saved_keys());
+        const list = found.map(({what, where}) => `${what} in ${where}`).join(', ');
+        if (list === '' || list === accepted_secrets) return true;
+        asking = true;
+        const accepted = await Utils.ask(`There seems to be ${list}. The MCP server, and the language model that uses it, would read it. Press OK to send it, or Cancel to disconnect.`);
+        asking = false;
+        if (accepted) {
+            accepted_secrets = list;
+            sync_soon();    // what changed meanwhile
+        }
+        return accepted;
+    }
+
+    async function post(path: string, body: object) {
+        const response = await fetch(`${connected_url}/${path}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body)
+        });
+        if (!response.ok) {
+            throw new Error(`the server answered ${response.status}`);
+        }
+    }
+
+    /** Send the recipe, with its errors; `refused`: the commands that were not executed. */
+    async function syncRecipe(refused: string[] = []) {
+        if (status !== 'Connected' || asking) return;
 
         try {
             const recipe = JSON.parse(
                 Recipe.ingredients_to_json_string(start_index, num_ingredients + 1)
             );
+            if (!await check_secrets(recipe)) {
+                addLog('disconnected: there is a key in the recipe', false);
+                disconnect();
+                return;
+            }
+            if (status !== 'Connected') return;
 
-            await fetch(`${connected_url}/sync`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    recipe,
-                    input: ui.recipe_input,
-                    connector_index: num_ingredients,
-                    connector_id: id,
-                    global_options: {
-                        pause_baking: ui.pause_baking,
-                        readonly_ingredients: ui.readonly_ingredients,
-                        show_ingredient_headers: ui.show_ingredient_headers,
-                        show_ingredient_details: ui.show_ingredient_details,
-                        show_help: ui.show_help
-                    }
-                })
+            await post('sync', {
+                recipe,
+                input: ui.recipe_input,
+                connector_index: num_ingredients,
+                connector_id: id,
+                errors: [...refused, ...errors],
+                global_options: {
+                    pause_baking: ui.pause_baking,
+                    readonly_ingredients: ui.readonly_ingredients,
+                    show_ingredient_headers: ui.show_ingredient_headers,
+                    show_ingredient_details: ui.show_ingredient_details,
+                    show_help: ui.show_help
+                }
             });
         } catch (err) {
             addLog(`sync failed: ${err}`, false);
@@ -101,41 +150,62 @@
     async function syncDocs() {
         if (status !== 'Connected') return;
         try {
-            const ops = Recipe.operations('.*');
-            const docs: Record<string, string> = {};
-            for (const op of ops) {
-                docs[op] = await Recipe.operation_doc(op, false, true, true);
-            }
-            await fetch(`${connected_url}/docs`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ docs })
-            });
+            const docs = await Promise.all(Recipe.operations('').map(operation =>
+                Recipe.operation_doc(operation, false, true, true).then(doc => [operation, doc], () => [operation, '(no documentation)'])));
+            if (status !== 'Connected') return;
+            await post('docs', { docs: Object.fromEntries(docs) });
         } catch (err) {
             addLog(`docs sync failed: ${err}`, false);
         }
     }
 
+    function sync_soon() {
+        if (syncTimer) clearTimeout(syncTimer);
+        // the end of a command is told by the command: another message would be taken for its result
+        syncTimer = setTimeout(() => { if (!executing) syncRecipe(); }, 300);
+    }
+
     $effect.pre(() => {
-        track(status, $recipeStore, ui.recipe_input);  // dependencies of the legacy `$:` statement
+        track(status, $recipeStore, ui.recipe_input, errors.join());  // dependencies of the legacy `$:` statement
         untrack(() => {
             if (status === 'Connected' && ($recipeStore || ui.recipe_input !== undefined)) {
-                if (syncTimer) clearTimeout(syncTimer);
-                syncTimer = setTimeout(syncRecipe, 300);
+                sync_soon();
             }
         });
     });
 
     type ActionHandler = (data: any) => Promise<void>;
 
+    /** A command that is not executed: the model is told why. */
+    function refuse(message: string): never {
+        throw new Error(message);
+    }
+
+    function check_operation(operation: unknown) {
+        const exists = (name: string) => Recipe.has_operation_type(name) || Recipe.has_operation_type(`@deprecated/${name}`);
+        if (typeof operation !== 'string' || !exists(operation)) {
+            const similar = similar_operations(String(operation), Recipe.operations(''));
+            refuse(`there is no operation "${operation}"${similar.length > 0 ? `; similar ones: ${similar.join(', ')}` : ''}`);
+        }
+    }
+
+    function check_options(operation: string, options: unknown, current = {}) {
+        const problem = options_problem(operation, options, Recipe.operation_default_options(operation), current);
+        if (problem) {
+            refuse(problem);
+        }
+    }
+
     const ACTION_HANDLERS: Record<string, ActionHandler> = {
         get_recipe: async () => {
-            await syncRecipe();
-            addLog('get_recipe → synced');
+            addLog('get_recipe → synced');     // sent after each command
         },
 
         set_input: async (data) => {
-            ui.recipe_input = data.input || '';
+            if (typeof (data.input ?? '') !== 'string') {
+                refuse('set_input failed: the input must be a text');
+            }
+            ui.recipe_input = data.input ?? '';
             if (data.encode !== undefined) {
                 ui.encode_input = !!data.encode;
             }
@@ -163,17 +233,17 @@
                     ui.show_help = val;
                     break;
                 default:
-                    addLog(`unknown global option "${data.option}"`, false);
-                    return;
+                    refuse(`unknown global option "${data.option}"`);
             }
             addLog(`set_global_option ${data.option}=${val}`);
         },
 
         add_operation: async (data) => {
+            check_operation(data.operation);
+            check_options(data.operation, data.options);
             const position = insertion_index(data.at_index, num_ingredients);
             if (position === null) {
-                addLog('add_operation failed: invalid at_index', false);
-                return;
+                refuse('add_operation failed: invalid at_index');
             }
             const at = start_index + position;
             const mergedOptions = {
@@ -195,8 +265,7 @@
             const at_index = data.at_index ?? 0;
             const count = removal_count(at_index, data.how_many, num_ingredients);
             if (count === null) {
-                addLog('remove_operations failed: invalid at_index or how_many', false);
-                return;
+                refuse('remove_operations failed: invalid at_index or how_many');
             }
 
             const start = start_index + at_index;
@@ -213,16 +282,15 @@
                     : null);
 
             if (!ingredient) {
-                addLog('edit_operation failed: ingredient not found or out of context', false);
-                return;
+                refuse('edit_operation failed: ingredient not found or out of context');
             }
 
             const target_index = recipe.indexOf(ingredient);
             if (!in_context(target_index - start_index, num_ingredients)) {
-                addLog('edit_operation ignored: ingredient out of context', false);
-                return;
+                refuse('edit_operation ignored: ingredient out of context');
             }
 
+            check_options(ingredient.operation, data.options, ingredient.options);
             Recipe.edit_operation(ingredient.id, target_index, {
                 ...ingredient.options,
                 ...(data.options || {})
@@ -239,24 +307,22 @@
                     : null);
 
             if (!ingredient) {
-                addLog('fix_operation failed: ingredient not found or out of context', false);
-                return;
+                refuse('fix_operation failed: ingredient not found or out of context');
             }
 
             const target_index = recipe.indexOf(ingredient);
             if (!in_context(target_index - start_index, num_ingredients)) {
-                addLog('fix_operation ignored: ingredient out of context', false);
-                return;
+                refuse('fix_operation ignored: ingredient out of context');
             }
 
+            check_operation(data.operation);
             Recipe.fix_operation(ingredient.id, target_index, data.operation);
             addLog(`fix_operation id=${ingredient.id} → "${data.operation}"`);
         },
 
         swap_operations: async (data) => {
             if (!in_context(data.index_1, num_ingredients) || !in_context(data.index_2, num_ingredients)) {
-                addLog('swap_operations ignored: index out of context', false);
-                return;
+                refuse('swap_operations ignored: index out of context');
             }
             Recipe.swap_operations(start_index + data.index_1, start_index + data.index_2);
             addLog(`swap_operations ${data.index_1} ↔ ${data.index_2}`);
@@ -264,8 +330,7 @@
 
         duplicate_operation: async (data) => {
             if (!in_context(data.at_index, num_ingredients)) {
-                addLog('duplicate_operation failed: invalid at_index', false);
-                return;
+                refuse('duplicate_operation failed: invalid at_index');
             }
             Recipe.duplicate_operation(start_index + data.at_index);
             addLog(`duplicate_operation at ${data.at_index}`);
@@ -273,41 +338,45 @@
 
         toggle_apply_operation: async (data) => {
             if (!in_context(data.at_index, num_ingredients))
-                return;
+                refuse('toggle_apply_operation failed: invalid at_index');
             Recipe.toggle_apply_operation(start_index + data.at_index);
             addLog(`toggle_apply at ${data.at_index}`);
         },
 
         toggle_stop_at_operation: async (data) => {
             if (!in_context(data.at_index, num_ingredients))
-                return;
+                refuse('toggle_stop_at_operation failed: invalid at_index');
             Recipe.toggle_stop_at_operation(start_index + data.at_index);
             addLog(`toggle_stop at ${data.at_index}`);
         },
 
         toggle_show_operation: async (data) => {
             if (!in_context(data.at_index, num_ingredients))
-                return;
+                refuse('toggle_show_operation failed: invalid at_index');
             Recipe.toggle_show_operation(start_index + data.at_index);
             addLog(`toggle_show at ${data.at_index}`);
         },
 
         toggle_readonly_operation: async (data) => {
             if (!in_context(data.at_index, num_ingredients))
-                return;
+                refuse('toggle_readonly_operation failed: invalid at_index');
             Recipe.toggle_readonly_operation(start_index + data.at_index);
             addLog(`toggle_readonly at ${data.at_index}`);
         },
 
         toggle_hide_header_operation: async (data) => {
             if (!in_context(data.at_index, num_ingredients))
-                return;
+                refuse('toggle_hide_header_operation failed: invalid at_index');
             Recipe.toggle_hide_header_operation(start_index + data.at_index);
             addLog(`toggle_hide_header at ${data.at_index}`);
         }
     };
 
-    async function dispatch(raw: string) {
+    let commands: any[] = [];
+    let executing = false;
+    const RESULT_MS = 2500;     // the server waits 3 seconds for the result of a command
+
+    function dispatch(raw: string) {
         let data: any;
         try {
             data = JSON.parse(raw);
@@ -315,17 +384,44 @@
             return;
         }
         if (!data?.action) return;
+        commands.push(data);
+        if (!executing) execute();
+    }
 
-        const handler = ACTION_HANDLERS[data.action];
-        if (!handler) {
-            addLog(`unknown action "${data.action}"`, false);
-            return;
-        }
+    /** Execute the commands that arrived, one after the other, and send the recipe with what went wrong. */
+    async function execute() {
+        executing = true;
+        const refused: string[] = [];
+        const start = performance.now();
         try {
-            await handler(data);
-        } catch (err) {
-            addLog(`error in "${data.action}": ${err}`, false);
+            for (;;) {
+                while (commands.length > 0) {
+                    const data = commands.shift();
+                    try {
+                        await (Object.hasOwn(ACTION_HANDLERS, data.action) ? ACTION_HANDLERS[data.action](data) : refuse(`unknown action "${data.action}"`));
+                    } catch (err) {
+                        const message = err instanceof Error ? err.message : String(err);
+                        addLog(message.startsWith(data.action) ? message : `${data.action} failed: ${message}`, false);
+                        refused.push(`${data.action} was not executed: ${message}`);
+                    }
+                    await tick();       // the position of this ingredient, for the next command
+                }
+                await Utils.delay(50);
+                if (destroyed || (commands.length === 0 && !Recipe.run_pending)) break;
+                if (commands.length === 0 && performance.now() - start > RESULT_MS) {
+                    if (refused.length === 0) {
+                        await Utils.delay(700);     // it is not known if it works: the server says so
+                    }
+                    break;
+                }
+            }
+        } finally {
+            executing = false;
         }
+        if (commands.length > 0) {
+            execute();
+        }
+        await syncRecipe(refused);
     }
 
     async function connect() {
@@ -341,6 +437,9 @@
             allowed_url = server;
             // meanwhile, the ingredient can be removed, connected or changed
             if (destroyed || eventSource || base_url() !== server) return;
+        }
+        if (status === 'Disconnected') {     // not when it connects again by itself
+            set_context();
         }
         connected_url = server;
         if (reconnectTimer) {
@@ -401,6 +500,8 @@
         eventSource?.close();
         eventSource = null;
         status = 'Disconnected';
+        outside = undefined;
+        commands = [];
         consecutiveErrors = 0;
         Recipe.set_errors_at_index(index, undefined);
     }
@@ -457,7 +558,7 @@
                                 <span>CONTEXT INGREDIENTS</span>
                                 <span>{options.context_ingredients === 0 ? 'ALL' : options.context_ingredients}</span>
                             </label>
-                            <input type="range" class="form-range" min="0" max={index} step="1" bind:value={options.context_ingredients} onchange={edit} />
+                            <input type="range" class="form-range" min="0" max={index} step="1" bind:value={options.context_ingredients} onchange={() => { edit(); set_context(); }} />
                         </div>
                     </div>
                 </div>

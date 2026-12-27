@@ -49,6 +49,7 @@ Whenever the recipe or input changes, the operation POSTs the current state to `
 - **recipe**: A JSON array of the ingredients within the context.
 - **input**: The current raw text entering the first ingredient in context.
 - **connector_index**: The 0-based index of the MCP AI Assistant within the synchronized slice.
+- **errors**: What went wrong, as texts: the commands that were not executed (e.g., an operation or an option that does not exist), and the errors of the ingredients within the context. After a command it is sent when the recipe has run, so that the server can give it to the model as the result.
 - **global_options**: Current UI state (Baking status, visibility settings).
 
 This allows the remote server to maintain a "Mirror" of the ASP Chef state, which is essential for providing LLMs with accurate context.
@@ -57,7 +58,8 @@ This allows the remote server to maintain a "Mirror" of the ASP Chef state, whic
 
 The position of the **MCP AI Assistant** ingredient is critical for security and stability:
 
-- **Context Boundary**: The remote server only "sees" the portion of the recipe defined by the **Context Ingredients** setting (counting backwards from the **MCP AI Assistant**'s position).
+- **Context Boundary**: The remote server only "sees" the portion of the recipe defined by the **Context Ingredients** setting (counting backwards from the **MCP AI Assistant**'s position when it connects: the ingredients before them stay out also if the server removes some).
+- **Keys**: You are asked before a recipe or an input that seems to contain an API key is sent.
 - **Self-Protection**: To maintain a stable connection, the remote server is strictly prohibited from modifying or removing the **MCP AI Assistant** ingredient itself or any operations following it. A `remove_all_operations` command will only clear the recipe *within the exposed context*.
 
 #### Exclusive Connection Management

@@ -15,6 +15,7 @@
 <script>
     import { Button, Input, InputGroup, InputGroupText, Collapse } from "$lib/ui";
     import Operation from "$lib/Operation.svelte";
+    import { secrets_of } from "$lib/core/secrets";
     import AIAssistantChat from "./+AIAssistant.svelte";
 
     let {
@@ -73,6 +74,37 @@
         }
     }
 
+    function host() {
+        try {
+            return new URL(options.server).host;
+        } catch {
+            return options.server;
+        }
+    }
+
+    let accepted_secrets = "";      // the user sends them anyway, to that server
+
+    /** Whether the user accepts to send what looks like a key. */
+    async function check_secrets(context_prompt) {
+        const found = secrets_of([["the recipe", context_prompt], ["the chat", messages.map(({ content }) => content)]], Utils.saved_keys());
+        const list = found.map(({ what, where }) => `${what} in ${where}`).join(", ");
+        if (list === "" || accepted_secrets === `${options.server} ${list}`) return true;
+        const accepted = await Utils.ask(`There seems to be ${list}. Press OK to send it to ${host()} with the recipe, or Cancel to take it out first.`);
+        if (accepted) {
+            accepted_secrets = `${options.server} ${list}`;
+        }
+        return accepted;
+    }
+
+    let input_to = "";      // the server that can read the input of the recipe
+
+    async function can_send_input(start, end) {
+        if (input_to !== options.server && await Utils.ask(`The assistant asks for the lines ${start}-${end} of the input. Send them to ${host()}? It can then ask for others.`)) {
+            input_to = options.server;
+        }
+        return input_to === options.server;
+    }
+
     async function generate_response() {
         if (isGenerating) return;
 
@@ -94,6 +126,11 @@
 
             while (continue_interaction) {
                 isSystemWorking = false;
+                if (!await check_secrets(context_prompt)) {
+                    messages = messages.slice(0, -1);
+                    Utils.snackbar("Nothing was sent.");
+                    break;
+                }
                 const payload = {
                     model: options.model,
                     messages: [
@@ -177,7 +214,9 @@
 
                 const toolCall = AIAssistantUtils.parseAssistantToolCall(current_assistant_content);
                 const protocolResult = toolCall
-                    ? await AIAssistantUtils.handleAssistantToolCall(toolCall, interactionCount, ui.recipe_input, false)
+                    ? toolCall.type !== "input" || await can_send_input(toolCall.start, toolCall.end)
+                        ? await AIAssistantUtils.handleAssistantToolCall(toolCall, interactionCount, ui.recipe_input, false)
+                        : { stop: true }
                     : null;
 
                 if (protocolResult) {

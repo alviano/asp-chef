@@ -3,6 +3,7 @@
     import {untrack} from "svelte";
     import { Utils } from "$lib/utils";
     import { AIAssistantUtils } from "./ai_assistant";
+    import { render_message } from "./chat_view";
 
 
 
@@ -147,7 +148,7 @@
                     </div>
                     {#if !msg.collapsed}
                         <div class="mt-2 pt-2 border-top border-info border-opacity-25 markdown-body">
-                            {@html Utils.render_markdown(msg.content.replace(/^SYSTEM:\s*/, ''))}
+                            {@html render_message(msg.content.replace(/^SYSTEM:\s*/, ''))}
                         </div>
                     {/if}
                 </div>
@@ -180,12 +181,12 @@
                                         MISE EN PLACE {part.isOpen ? '(THINKING...)' : ''}
                                     </button>
                                     {#if msg.showThinking || (isGenerating && i === messages.length - 1 && part.isOpen)}
-                                        <div class="small text-muted mt-2 fst-italic border-top pt-2 opacity-75">{@html Utils.render_markdown(part.content)}</div>
+                                        <div class="small text-muted mt-2 fst-italic border-top pt-2 opacity-75">{@html render_message(part.content)}</div>
                                     {/if}
                                 </div>
                             {:else}
                                 <div class="markdown-body text-dark">
-                                    {@html Utils.render_markdown(part.content || (isGenerating && i === messages.length - 1 && msg.role === 'assistant' ? "..." : ""))}
+                                    {@html render_message(part.content || (isGenerating && i === messages.length - 1 && msg.role === 'assistant' ? "..." : ""))}
                                 </div>
                             {/if}
                         {/each}
