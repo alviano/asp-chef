@@ -1,9 +1,12 @@
-// Undo for the recipe: ingredients added, removed, moved, skipped and so on. What is written in them has the undo of its field,
-// and is not touched here: it can be edited between a change and its undo.
+// Undo for the recipe: ingredients added, removed, moved, skipped and so on, and what the user writes in them or in the input.
 //
 // Nobody has to say what changes: the recipe is compared before and after. What happens in one go is one step.
+//
+// While the user is in a field, the keys are for the undo of that field. All that was written there is one step when the user
+// leaves it (a visit), none if it is as before. What changes while a recipe is used (USED), or by itself, is never a step.
 import type {Ingredient} from "$lib/core/recipe_format";
 import {INTERCEPTOR} from "$lib/insertion";
+import {ingredient_around} from "$lib/selection.svelte";
 import {ui} from "$lib/state.svelte";
 import {recipe} from "$lib/stores";
 import {get} from "svelte/store";
@@ -11,11 +14,19 @@ import {get} from "svelte/store";
 const MAX = 50;
 // the options in the menu of every ingredient; the last three do not change the results
 const COMMON = ['apply', 'stop', 'on_error', 'show', 'readonly', 'hide_header'];
-const ONLY_SHOWN = new Set(['show', 'readonly', 'hide_header']);
+const ONLY_SHOWN = new Set(['show', 'readonly', 'hide_header', 'height']);
+// options that are not edited: they change while the recipe is used, by operation, or say how it is shown
+const USED: Record<string, string[]> = {Slider: ['value'], Table: ['search'], Timer: ['active']};
+const LAYOUT = 'height';
 
 interface Places {
     input_after: string | undefined;
     output_after: string | undefined;
+}
+
+interface Input {
+    text: string;
+    encode: boolean;
 }
 
 interface Step {
@@ -27,6 +38,8 @@ interface Step {
     places: {before: Places, after: Places};
     /** Also what is written in the ingredients is of this step: it was not the user in a field, that has its own undo. */
     contents: boolean;
+    /** The step is of the input, and only of it. */
+    input?: {before: Input, after: Input};
 }
 
 // raw: options are sent to web workers, and cannot be proxies
@@ -43,11 +56,17 @@ export const recipe_history = new History();
 const copy = (the_recipe: Ingredient[]) => the_recipe.map(({id, operation, options}) => ({id, operation, options}) as Ingredient);
 const places = (): Places => ({input_after: ui.input_after, output_after: ui.output_after});
 const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
+const input_now = (): Input => ({text: ui.recipe_input, encode: ui.encode_input});
 const ids_of = (the_recipe: Ingredient[]) => the_recipe.map(({id}) => id);
 const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
 
 let known: Ingredient[] = [];
-let pending: {before: Ingredient[], places: Places, contents?: boolean, timeout: ReturnType<typeof setTimeout>} | undefined;
+
+/** The field in use, or used last, and its ingredient. */
+let used: {field: Element, id: string | undefined} | undefined;
+/** What the user is writing: `options` are those of the ingredient before it, `input` is the input before it. */
+let visit: {field: Element | undefined, id?: string, options?: Ingredient['options'], keys: Set<string>, input?: Input} | undefined;
+let pending: {before: Ingredient[], places: Places, used: typeof used, contents?: boolean, timeout: ReturnType<typeof setTimeout>} | undefined;
 
 function describe(before: Ingredient[], after: Ingredient[], changed: Step['changed']): string {
     const name = (the_recipe: Ingredient[], id: string) => {
@@ -91,6 +110,116 @@ function compare(before: Ingredient[], after: Ingredient[], places_before: Place
         places: {before: places_before, after: places()}, contents} : undefined;
 }
 
+const push = (step: Step) => {
+    recipe_history.undo = [...recipe_history.undo, step].slice(-MAX);
+    recipe_history.redo = [];
+};
+
+/** The options of an ingredient that the user can edit, and are not the same. */
+function edited_keys(before: Ingredient, after: Ingredient): string[] {
+    const not_edited = [...COMMON, LAYOUT, ...USED[after.operation] ?? []];
+    return [...new Set([...Object.keys(before.options), ...Object.keys(after.options)])]
+        .filter(key => !not_edited.includes(key) && !same(before.options[key], after.options[key]));
+}
+
+/** What was written goes on, or begins, if the user did it. */
+function go_on_writing(before: Ingredient[], by: typeof used) {
+    const was = before.find(({id}) => id === by?.id), is = known.find(({id}) => id === by?.id);
+    const keys = was && is && was.options !== is.options && !ui.readonly_ingredients ? edited_keys(was, is) : [];
+    if (keys.length === 0) {
+        return;
+    }
+    if (visit?.id !== by.id || visit.field !== by.field) {
+        end_visit();
+        visit = {field: by.field, id: by.id, options: was.options, keys: new Set()};
+        recipe_history.redo = [];
+    }
+    keys.forEach(key => visit.keys.add(key));
+}
+
+/** What was written is a step, if it is not as before. */
+function end_visit() {
+    if (visit === undefined) {
+        return;
+    }
+    const {id, options, keys, input} = visit;
+    visit = undefined;
+    const ids = ids_of(known), here = {before: places(), after: places()};
+    if (input) {
+        const after = input_now();
+        if (!same(input, after)) {
+            push({label: 'edited Input', before: ids, after: ids, changed: new Map(), places: here, contents: true, input: {before: input, after}});
+        }
+        return;
+    }
+    const index = ids.indexOf(id), after = known[index];
+    if (after === undefined) {
+        return;
+    }
+    const before = {...after, options: {...after.options} as Record<string, unknown>};
+    for (const key of keys) {
+        if (key in options) {
+            before.options[key] = options[key];
+        } else {
+            delete before.options[key];
+        }
+    }
+    if (edited_keys(before as Ingredient, after).length > 0) {
+        push({label: `edited #${index + 1}. ${after.operation}`, before: ids, after: ids,
+            changed: new Map([[id, {before: before as Ingredient, after}]]), places: here, contents: true});
+    }
+}
+
+/** What the user does in the page: every change of the recipe is of the field in use. */
+export function watch_field(event: Event) {
+    const target = event.target instanceof Element ? event.target : undefined;
+    const field = target?.closest('.cm-editor, input, textarea, select, button, [contenteditable="true"]') ?? target;
+    if (field !== used?.field) {
+        used = field && {field, id: ingredient_around(field)};
+    }
+    if (event.type === 'focusout') {
+        setTimeout(leave_field);    // the editor gives what was just typed
+    } else if (visit && visit.field !== field) {
+        leave_field();
+    }
+}
+
+function leave_field() {
+    if (!visit?.field?.contains(document.activeElement)) {      // it still has the focus if the window has lost it
+        end_step();
+        if (!visit?.field?.contains(document.activeElement)) {
+            end_visit();
+        }
+    }
+}
+
+/** For a change of the input that is made by the user. */
+export function edit_input(change: () => void) {
+    end_step();
+    const before = input_now();
+    change();
+    if (ui.readonly_ingredients || same(before, input_now())) {
+        return;
+    }
+    if (visit?.input === undefined || visit.field !== used?.field) {
+        end_visit_before(before);
+        visit = {field: used?.field, keys: new Set(), input: before};
+        recipe_history.redo = [];
+    }
+}
+
+/** The input has already changed again. */
+function end_visit_before(input: Input) {
+    if (visit?.input) {
+        const now = input_now();
+        [ui.recipe_input, ui.encode_input] = [input.text, input.encode];
+        end_visit();
+        [ui.recipe_input, ui.encode_input] = [now.text, now.encode];
+    } else {
+        end_visit();
+    }
+}
+
 function take_step(contents = false): Step | undefined {
     if (pending === undefined) {
         return undefined;
@@ -105,10 +234,19 @@ function take_step(contents = false): Step | undefined {
 
 /** Ends the step, if something changed. */
 export function end_step() {
+    if (pending === undefined) {
+        return;
+    }
+    const {before, used: by} = pending;
     const step = take_step();
-    if (step) {
-        recipe_history.undo = [...recipe_history.undo, step].slice(-MAX);
-        recipe_history.redo = [];
+    if (step === undefined) {
+        go_on_writing(before, by);
+    } else {
+        const now = known;
+        known = before;     // what was written comes first
+        end_visit();
+        known = now;
+        push(step);
         recipe_history.notice = step.after.length < step.before.length || step.contents ? capital(step.label) : undefined;
     }
 }
@@ -123,6 +261,7 @@ export function include_contents() {
 /** The recipe is another one. */
 export function forget_history() {
     take_step();
+    visit = used = undefined;
     known = copy(get(recipe) as Ingredient[]);
     recipe_history.undo = recipe_history.redo = [];
     recipe_history.notice = undefined;
@@ -162,9 +301,11 @@ function revert(step: Step, the_recipe: Ingredient[]): {recipe: Ingredient[], fi
     return {recipe: result, first};
 }
 
-/** Undoes the last step, or does it again. `invalidate` is called with the first ingredient to run. */
-export function go_back(invalidate: (index: number) => void, again = false) {
+/** Undoes the last step, or does it again. `invalidate` is called with the first ingredient to run. Returns the ingredient that
+ * changed, if it is one and still there, or the input. */
+export function go_back(invalidate: (index: number) => void, again = false): string | undefined {
     end_step();
+    end_visit();
     const [from, to] = again ? ['redo', 'undo'] as const : ['undo', 'redo'] as const;
     const step = recipe_history[from].at(-1);
     const the_recipe = get(recipe) as Ingredient[];
@@ -174,6 +315,14 @@ export function go_back(invalidate: (index: number) => void, again = false) {
     if (!same(step.after, ids_of(the_recipe))) {    // never seen: every change is a step
         forget_history();
         return;
+    }
+    if (step.input) {
+        const {text, encode} = again ? step.input.after : step.input.before;
+        [ui.recipe_input, ui.encode_input] = [text, encode];
+        recipe_history[from] = recipe_history[from].slice(0, -1);
+        recipe_history[to] = [...recipe_history[to], step];
+        recipe_history.notice = `${again ? 'Done again' : 'Undone'}: ${step.label}`;
+        return 'input';
     }
     const {recipe: result, first} = revert(step, the_recipe);
     if (first !== Infinity) {
@@ -192,13 +341,15 @@ export function go_back(invalidate: (index: number) => void, again = false) {
         recipe_history[to] = [...recipe_history[to], {...opposite, label: step.label}];
     }
     recipe_history.notice = `${again ? 'Done again' : 'Undone'}: ${step.label}`;
+    const [id] = step.changed.size === 1 ? step.changed.keys() : [];
+    return result.some(ingredient => ingredient.id === id) ? id : undefined;
 }
 
 /** Whether the keys to undo are for the recipe: not in a field, that has its own undo, nor in a window. The question of
  * an assistant is a field with the focus after its changes to the recipe: if it is empty, there is nothing else to undo. */
 export function undo_is_for_recipe(): boolean {
     const element = document.activeElement as HTMLElement | null;
-    const in_field = element?.isContentEditable || element?.matches('textarea, select, iframe, ' +
+    const in_field = element?.isContentEditable || element?.matches('textarea, iframe, ' +
         'input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"])');
     const nothing_written = element?.matches('textarea[data-undo-recipe]') && (element as HTMLTextAreaElement).value === '';
     return (!in_field || nothing_written) && !ui.readonly_ingredients && !document.querySelector('dialog[open]') && !document.body.classList.contains('dragging');
@@ -206,6 +357,6 @@ export function undo_is_for_recipe(): boolean {
 
 // before the page, that moves the panels of the ingredients that are removed
 recipe.subscribe(() => {
-    pending ??= {before: known, places: places(), timeout: setTimeout(end_step)};
+    pending ??= {before: known, places: places(), used, timeout: setTimeout(end_step)};
 });
 forget_history();

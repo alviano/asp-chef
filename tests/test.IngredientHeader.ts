@@ -116,7 +116,7 @@ test.describe("Ingredient header", () => {
         await expect_ingredients('Select Predicates', 'Search Models');
     });
 
-    test("Ctrl+Z in a field is for its text, elsewhere it does not touch the text", async () => {
+    test("Ctrl+Z in a field is for its text, elsewhere what was written there is one step", async () => {
         await click(2, 'skip');
         await expect_output(`a.`);
         const rules = ingredient(2).getByRole('textbox').first();
@@ -126,11 +126,21 @@ test.describe("Ingredient header", () => {
         await expect(page.getByTestId('UndoNotice')).toHaveCount(0);
         await rules.fill('e :- a.');
         await expect(rules).toHaveValue('e :- a.');
-        await page.waitForTimeout(500);
+        await rules.press('End');
+        await rules.pressSequentially(' f :- a.');
         await page.keyboard.press('Escape');
         await page.keyboard.press('ControlOrMeta+z');
+        await expect(page.getByTestId('UndoNotice')).toContainText('Undone: edited #2. Search Models');
+        await expect(rules).not.toHaveValue(/[ef] :- a/);
+        await page.keyboard.press('ControlOrMeta+z');
         await expect(page.getByTestId('UndoNotice')).toContainText('Undone: skipped #2. Search Models');
-        await recipe.output(`a. e.`);
+        await page.keyboard.press('ControlOrMeta+Shift+z');
+        await page.keyboard.press('ControlOrMeta+Shift+z');
+        await page.keyboard.press('ControlOrMeta+z');
+        await page.keyboard.press('ControlOrMeta+z');
+        await page.keyboard.press('ControlOrMeta+Shift+z');
+        await page.keyboard.press('ControlOrMeta+Shift+z');
+        await expect(rules).toHaveValue('e :- a. f :- a.');
     });
 
     test("all ingredients are removed at once, and can be back", async () => {

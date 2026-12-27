@@ -1,9 +1,9 @@
-import { beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { get } from 'svelte/store';
 import type { Ingredient } from '$lib/core/recipe_format';
 import { ui } from '$lib/state.svelte';
 import { recipe } from '$lib/stores';
-import { end_step, forget_history, go_back, include_contents, recipe_history } from './history.svelte';
+import { edit_input, end_step, forget_history, go_back, include_contents, recipe_history, watch_field } from './history.svelte';
 
 const nop = (id: string, options = {}) => ({ id, operation: 'Nop', options: { apply: true, stop: false, text: id, ...options } }) as Ingredient;
 const now = () => get(recipe) as Ingredient[];
@@ -136,4 +136,101 @@ it('takes back only what is written', () => {
     expect(invalidate).toHaveBeenLastCalledWith(1);
     redo();
     expect(now()[1].options).toMatchObject({ text: 'mine' });
+});
+
+// the elements of the page, as far as the history needs them
+const page = (() => {
+    const element = (index: number) => {
+        const field = { closest: () => field, contains: (other: unknown) => other === field, index };
+        return Object.setPrototypeOf(field, Element.prototype);
+    };
+    return { element };
+})();
+
+const labels = () => recipe_history.undo.map(({ label }) => label);
+
+/** The user goes to the field. */
+function enter(field: Element) {
+    vi.stubGlobal('document', { activeElement: field, getElementById: () => ({ children: now().map((_, index) => ({ contains: (other: any) => other?.index === index })) }) });
+    watch_field({ type: 'focusin', target: field } as unknown as Event);
+}
+
+afterEach(() => vi.unstubAllGlobals());
+
+it('all that is written in a field is a step, when the user leaves it', () => {
+    const first = page.element(0), second = page.element(1), outside = page.element(-1);
+    step(value => [...value, nop('d')]);
+    enter(first);
+    edit(0, { text: 'o' });
+    edit(0, { text: 'on' });
+    edit(0, { text: 'one' });
+    expect(labels()).toEqual(['added #4. Nop']);
+    enter(second);
+    expect(labels()).toEqual(['added #4. Nop', 'edited #1. Nop']);
+    expect(recipe_history.notice).toBeUndefined();
+    edit(1, { text: 'two' });
+    edit(1, { text: 'b' });     // as it was
+    enter(outside);
+    expect(labels()).toHaveLength(2);
+    undo();
+    expect(now()[0].options).toMatchObject({ text: 'a' });
+    expect(invalidate).toHaveBeenLastCalledWith(0);
+    expect(ids()).toBe('abcd');
+    redo();
+    expect(now()[0].options).toMatchObject({ text: 'one' });
+    undo();
+    undo();
+    expect(ids()).toBe('abc');
+});
+
+it('what was written comes before a change of the ingredients, and what is being written before its undo', () => {
+    enter(page.element(0));
+    edit(0, { text: 'one' });
+    step(value => value.toSpliced(0, 1));
+    expect(labels()).toEqual(['edited #1. Nop', 'removed #1. Nop']);
+    undo();
+    expect(now()[0].options).toMatchObject({ text: 'one' });
+    undo();
+    expect(now()[0].options).toMatchObject({ text: 'a' });
+    enter(page.element(1));
+    edit(1, { text: 'two' });
+    undo();
+    expect(now()[1].options).toMatchObject({ text: 'b' });
+});
+
+it('no step for what changes by itself, nor while the recipe is used', () => {
+    recipe.set([{ ...nop('a', { value: 1, label: '' }), operation: 'Slider' }, nop('b', { value: 1, height: 100 })] as any);
+    forget_history();
+    enter(page.element(0));
+    edit(0, { value: 2 });      // the slider
+    edit(1, { text: 'by itself' });
+    enter(page.element(1));
+    edit(1, { height: 200 });
+    enter(page.element(-1));
+    expect(labels()).toEqual([]);
+    enter(page.element(0));
+    edit(0, { label: 'mine' });
+    edit(0, { value: 3 });
+    undo();
+    expect(now()[0].options).toMatchObject({ label: '', value: 3 });
+    expect(now()[1].options).toMatchObject({ text: 'by itself', height: 200 });
+});
+
+it('the input has its steps', () => {
+    ui.recipe_input = 'a.';
+    ui.encode_input = false;
+    const editor = page.element(-1);
+    enter(editor);
+    edit_input(() => { ui.recipe_input = 'a. b.'; });
+    edit_input(() => { ui.recipe_input = 'a. b. c.'; });
+    enter(page.element(-1));
+    edit_input(() => { ui.encode_input = true; });
+    undo();
+    expect([ui.recipe_input, ui.encode_input]).toEqual(['a. b. c.', false]);
+    expect(recipe_history.notice).toBe('Undone: edited Input');
+    undo();
+    expect(ui.recipe_input).toBe('a.');
+    redo();
+    redo();
+    expect([ui.recipe_input, ui.encode_input]).toEqual(['a. b. c.', true]);
 });

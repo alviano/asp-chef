@@ -351,6 +351,22 @@ test.describe("Adding ingredients", () => {
         await expect(names(page)).toHaveText([/#1. Search Models/, /#2. Unique/, /#3. Nop/, /#4/, /#5/]);
     });
 
+    test("who uses an ingredient without title bar adds at the end, unless it is selected", async ({ page }) => {
+        const text = { ...common, hide_header: true, content: 'read me', predicate: 'text' };
+        await open(page, { recipe: [{ id: 'text', operation: 'Encode', options: text }, ...recipe] });
+        const place = page.getByTestId('Palette-place'), editor = page.locator('.cm-content', { hasText: 'read me' });
+        await editor.click();
+        await page.keyboard.press('ControlOrMeta+k');
+        await expect(place).toHaveText('The new ingredient goes after #4. Search Models');
+        await page.keyboard.press('Escape');
+        await expect(place).toHaveCount(0);
+        await editor.click();
+        await page.keyboard.press('Escape');
+        await expect(page.locator('.ingredient-selected')).toHaveCount(1);
+        await page.keyboard.press('ControlOrMeta+k');
+        await expect(place).toHaveText('The new ingredient goes after #1. Encode');
+    });
+
     test("Esc F goes to the field that finds an operation", async ({ page }) => {
         await page.setViewportSize({ width: 1440, height: 800 });   // in a narrow list, the key is not shown
         await open(page);

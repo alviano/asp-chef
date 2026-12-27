@@ -15,7 +15,8 @@ import {ClingoFailure, type ErrorPlace, explained, sources_of} from "$lib/core/c
 import {decode_recipe_json, encode_recipe_json, expand_short_link, type Ingredient, input_of, RECIPE_FORMAT_VERSION} from "$lib/core/recipe_format";
 import {LLMs} from "$lib/operations/@LLMs/llms";
 import {type DefaultExtraOptions, get_defaults, Option, type OperationContext, type OperationLogic} from "$lib/core/operation";
-import {selection} from "$lib/selection.svelte";
+import {show_part} from "$lib/phone.svelte";
+import {selection, show_changed} from "$lib/selection.svelte";
 import {remember_operation} from "$lib/recent_operations";
 import {forget_history, go_back} from "$lib/history.svelte";
 import {RESTORE, restore_problem, store_above} from "$lib/stored";
@@ -1162,7 +1163,12 @@ export class Recipe {
 
     /** Undoes the last change of the ingredients, or does it again: see history.svelte.ts. */
     static undo(again = false) {
-        go_back(index => this.invalidate_cached_output(index), again);
+        const changed = go_back(index => this.invalidate_cached_output(index), again);
+        if (changed === 'input') {
+            void show_part('input');
+        } else if (changed !== undefined) {
+            void show_changed(changed);
+        }
     }
 
     static remove_operations(index: number, how_many = 0) {

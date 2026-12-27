@@ -21,6 +21,7 @@
     import RecipePanel from "$lib/RecipePanel.svelte";
     import Tour from "$lib/Tour.svelte";
     import UndoNotice from "$lib/UndoNotice.svelte";
+    import {edit_input} from "$lib/history.svelte";
     import SelectionKeys from "$lib/SelectionKeys.svelte";
     import ColumnGrip from "$lib/ColumnGrip.svelte";
     import {look_for_updates} from "$lib/registered.svelte";
@@ -329,7 +330,7 @@
     <InputPanel bind:value={ui.recipe_input} plain={page_view && ui.input_place === 'recipe'} />
 {/snippet}
 {#snippet output_panel()}
-    <OutputPanel value={output_value} waiting={!baked && !ui.pause_baking} change_input={(value) => ui.recipe_input = value} plain={page_view && ui.output_place === 'recipe'} />
+    <OutputPanel value={output_value} waiting={!baked && !ui.pause_baking} change_input={(value) => edit_input(() => { ui.recipe_input = value; })} plain={page_view && ui.output_place === 'recipe'} />
 {/snippet}
 
 {#await loading}
