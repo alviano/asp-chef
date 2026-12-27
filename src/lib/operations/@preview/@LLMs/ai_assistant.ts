@@ -245,16 +245,6 @@ export const AIAssistantUtils = {
                     userInput: '',
                     interactionCount: 0
                 };
-            },
-
-            async prepareContext(options, index) {
-                const numIngredients =
-                    options.context_ingredients === 0
-                        ? index
-                        : Math.min(options.context_ingredients, index);
-                return numIngredients > 0
-                    ? Recipe.ingredients_to_yaml(index - numIngredients, numIngredients)
-                    : '';
             }
         };
     },

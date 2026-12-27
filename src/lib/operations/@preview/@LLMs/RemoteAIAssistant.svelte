@@ -16,6 +16,12 @@
     import { Button, Input, InputGroup, InputGroupText, Collapse } from "$lib/ui";
     import Operation from "$lib/Operation.svelte";
     import AIAssistantChat from "./+AIAssistant.svelte";
+    import {onDestroy} from "svelte";
+    import {recipe} from "$lib/stores";
+    import {secrets_of} from "$lib/core/secrets";
+    import {describe_operations, find_help, recipe_context} from "./assistant_context";
+    import {operations_list, request_messages, without_thoughts} from "./local_assistant_prompt";
+    import {RemoteError, host_of, needs_key, read_answer, send} from "./remote_llm";
 
     let {
         id,
@@ -25,8 +31,17 @@
         keybinding
     } = $props();
 
-    // the view does not use the input shown by the logic, but registers (otherwise the input is kept for it)
-    $effect(() => Recipe.show_in_view(id, () => {}));
+    // the models that arrive: sent only if the user wants
+    let arrived;
+    $effect(() => Recipe.show_in_view(id, models => { arrived = models; }));
+
+    // a key is registered by another ingredient, or in another tab
+    let looked = $state.raw(0);
+    const missing_key = $derived.by(() => {
+        void looked;
+        void $recipe;
+        return needs_key(options) && !LLMs.has_api_key(options.server);
+    });
 
     let isTuningOpen = $state.raw(false);
     let messages = $state([]);
@@ -57,13 +72,15 @@
 
     function edit() { Recipe.edit_operation(id, index, options); }
 
-    async function clear_messages() {
-        if (isGenerating && abortController) {
-            abortController.abort();
-        }
+    function clear_messages() {
+        abortController?.abort();
+        abortController = null;
         messages = [];
         isGenerating = false;
+        isSystemWorking = false;
     }
+
+    onDestroy(() => abortController?.abort());
 
     async function send_message() {
         const result = await cl.send_message();
@@ -73,137 +90,153 @@
         }
     }
 
+    let descriptions;
+    let accepted_secrets = '';      // the user sends them anyway: not asked at every question
+
+    /** Whether the user accepts to send what looks like a key to the server. */
+    async function check_secrets(how_many) {
+        /** @type {[string, unknown][]} */
+        const parts = [
+            ['the chat', messages.map(({content}) => content)],
+            ...(options.send_data ? Object.entries({'the input': ui.recipe_input, 'the models': arrived?.slice(0, 3)}) : []),
+            ...Object.entries(Object.fromEntries($recipe.slice(index - how_many, index).map((ingredient, i) =>
+                [`#${index - how_many + i + 1}. ${ingredient.operation}`, ingredient.options]))),
+        ];
+        const found = secrets_of(parts, Utils.saved_keys());
+        const list = found.map(({what, where}) => `${what} in ${where}`).join(', ');
+        if (list === '' || list === accepted_secrets) {
+            return true;
+        }
+        if (await Utils.ask(`There seems to be ${list}. Press OK to send it to ${host_of(options.server)} with the recipe, or Cancel to take it out first.`)) {
+            accepted_secrets = list;
+            return true;
+        }
+        return false;
+    }
+
+    /** The answer to the messages, with less of the recipe if the server says that they are too many. */
+    async function start_answer(api_key, signal) {
+        descriptions ??= await describe_operations();
+        const help = await find_help(messages.at(-2)?.content ?? '', descriptions);
+        const {how_many, input, models, ...context} = recipe_context(index, options.context_ingredients, arrived);
+        if (!await check_secrets(how_many)) {
+            throw new RemoteError('Nothing was sent.');
+        }
+        let last_length = Infinity;
+        let refusal;
+        for (let scale = 1; ; scale /= 2) {
+            const {messages: request, shortened} = await request_messages({
+                ...context,
+                ...(options.send_data ? {input, models} : {models: null}),
+                system: `${options.system_prompt}\n\n### AVAILABLE OPERATIONS\n\nThis is the operation list: it is available, do not request it.\n\n${operations_list(descriptions)}`,
+                history: messages.slice(0, -1),
+                help,
+                context_size: 100000,       // the servers do not tell it
+                max_tokens: options.max_tokens,
+                scale,
+            });
+            const length = JSON.stringify(request).length;
+            if (length === last_length && scale > 0.02) {
+                continue;       // the same request would be refused again
+            }
+            if (scale <= 0.02) {
+                throw refusal;
+            }
+            last_length = length;
+            try {
+                return {response: await send(options, api_key, request, signal), shortened};
+            } catch (error) {
+                refusal = error;
+                if (!error.too_long) {
+                    throw error;
+                }
+            }
+        }
+    }
+
     async function generate_response() {
         if (isGenerating) return;
 
         isGenerating = true;
-        abortController = new AbortController();
-
-        const context_prompt = await cl.prepareContext(options, index);
-
-        messages = [...messages, { role: "assistant", content: "", showThinking: false }];
+        const controller = abortController = new AbortController();
+        const {signal} = controller;
+        const change = changes => {
+            if (!signal.aborted && messages.length > 0) {
+                messages = [...messages.slice(0, -1), {...messages.at(-1), ...changes}];
+            }
+        };
 
         try {
-            const api_key = await LLMs.access_api_key(options.server, Utils.ask);
-
-            const props = {};
-            LLMs.add_temperature(options.server_type, options.temperature, props);
-
-            let continue_interaction = true;
-            let current_assistant_content = "";
-
-            while (continue_interaction) {
+            const asked = new Set();        // by the model, for this question
+            for (let go_on = true; go_on && !signal.aborted;) {
+                go_on = false;
+                messages = [...messages, { role: "assistant", content: "", showThinking: false }];
+                const api_key = needs_key(options) || LLMs.has_api_key(options.server)
+                    ? await LLMs.access_api_key(options.server, Utils.ask).catch(reason => { throw new RemoteError(String(reason)); })
+                    : undefined;
+                const {response, shortened} = await start_answer(api_key, signal);
                 isSystemWorking = false;
-                const payload = {
-                    model: options.model,
-                    messages: [
-                        { role: "system", content: options.system_prompt },
-                        ...messages.slice(0, messages.length - 1).map((m, i) => {
-                            const isLastUserContextTrigger = context_prompt && m.role === 'user' && i === messages.length - 2;
-                            return {
-                                role: m.role,
-                                content: isLastUserContextTrigger
-                                    ? m.content + `\n\n--- RECIPE CONTEXT (YAML) ---\n${context_prompt}\n---`
-                                    : m.content
-                            };
-                        })
-                    ],
-                    max_tokens: options.max_tokens,
-                    stream: true,
-                    ...props
-                };
 
-                const response = await fetch(`${options.server}${options.endpoint.startsWith("/") ? "" : "/"}${options.endpoint}`, {
-                    method: "POST",
-                    headers: {
-                        "Authorization": `Bearer ${api_key}`,
-                        "Content-Type": "application/json"
-                    },
-                    body: JSON.stringify(payload),
-                    signal: abortController.signal
-                });
-
-                if (!response.ok) {
-                    const errorData = await response.json();
-                    throw new Error(errorData.error?.message || response.statusText);
-                }
-
-                const reader = response.body.getReader();
-                const decoder = new TextDecoder();
-                let buffer = "";
-                current_assistant_content = "";
-
-                while (true) {
-                    const { done, value } = await reader.read();
-                    if (done) break;
-
-                    buffer += decoder.decode(value, { stream: true });
-                    const lines = buffer.split("\n");
-                    buffer = lines.pop();
-
-                    for (const line of lines) {
-                        const message = line.replace(/^data: /, "").trim();
-                        if (message === "" || message === "[DONE]") continue;
-
-                        try {
-                            const parsed = JSON.parse(message);
-                            const content = parsed.choices?.[0]?.delta?.content ?? parsed.message?.content ?? "";
-                            const reasoning = parsed.choices?.[0]?.delta?.reasoning ?? parsed.choices?.[0]?.delta?.reasoning_content ?? parsed.message?.reasoning ?? parsed.message?.reasoning_content ?? "";
-
-                            if (reasoning || content) {
-                                if (reasoning) {
-                                    if (!messages[messages.length - 1].content.includes("<think>")) {
-                                        messages[messages.length - 1].content += "<think>";
-                                    }
-                                    messages[messages.length - 1].content += reasoning;
-                                } else {
-                                    if (messages[messages.length - 1].content.includes("<think>") && !messages[messages.length - 1].content.includes("</think>")) {
-                                        messages[messages.length - 1].content += "</think>";
-                                    }
-                                    messages[messages.length - 1].content += content;
-                                }
-
-                                current_assistant_content = messages[messages.length - 1].content;
-                                messages = [...messages];
-                                if (chatContainer && !isUserScrolling) {
-                                    chatContainer.scrollTop = chatContainer.scrollHeight;
-                                }
-                            }
-                        } catch (e) {
-                            console.error("Error parsing stream line", e);
+                let thoughts = "";
+                let answer = "";
+                let reason;
+                for await (const piece of read_answer(response)) {
+                    reason = piece.reason ?? reason;
+                    thoughts += piece.thought ?? "";
+                    answer += piece.text ?? "";
+                    if (piece.text || piece.thought) {
+                        change({content: (thoughts ? `<think>${thoughts}${answer.trim() ? "</think>" : ""}` : "") + answer});
+                        if (chatContainer && !isUserScrolling) {
+                            chatContainer.scrollTop = chatContainer.scrollHeight;
                         }
                     }
                 }
+                if (signal.aborted) break;
 
-                const toolCall = AIAssistantUtils.parseAssistantToolCall(current_assistant_content);
-                const protocolResult = toolCall
-                    ? await AIAssistantUtils.handleAssistantToolCall(toolCall, interactionCount, ui.recipe_input, false)
-                    : null;
-
-                if (protocolResult) {
-                    if (protocolResult.stop) {
-                        continue_interaction = false;
-                    } else {
-                        interactionCount = protocolResult.interactionCount;
+                const toolCall = AIAssistantUtils.parseAssistantToolCall(answer);
+                if (toolCall) {
+                    const again = asked.has(JSON.stringify(toolCall));
+                    asked.add(JSON.stringify(toolCall));
+                    const allowed = again || toolCall.type !== 'input' || options.send_data
+                        || await Utils.ask(`The assistant asks for the lines ${toolCall.start}-${toolCall.end} of the input. Send them to ${host_of(options.server)}?`);
+                    const result = again
+                        ? {...await AIAssistantUtils.confirmToolStep(interactionCount), systemMessage: {role: 'user', content: 'SYSTEM: The answer to this request is above: do not repeat it.', collapsed: true}}
+                        : allowed
+                        ? await AIAssistantUtils.handleAssistantToolCall(toolCall, interactionCount, ui.recipe_input, false)
+                        : {interactionCount, systemMessage: {role: 'user', content: 'SYSTEM: The user does not send the input: answer without it.', collapsed: true}};
+                    if (signal.aborted) break;
+                    if (result && !result.stop) {
+                        interactionCount = result.interactionCount;
                         isSystemWorking = true;
-                        messages = [...messages, protocolResult.systemMessage, {
-                            role: "assistant",
-                            content: "",
-                            showThinking: false
-                        }];
+                        messages = [...messages, result.systemMessage];
+                        go_on = true;
                     }
-                } else {
-                    continue_interaction = false;
+                    continue;
                 }
+                const notes = [
+                    /length|max_tokens/.test(reason) && 'The answer is not complete: it reached “Max output”, which includes the reasoning.',
+                    shortened && 'Not everything fits in one request to the server: long texts of the recipe, or the first messages, were left out.',
+                ].filter(Boolean);
+                change({
+                    ...(notes.length > 0 ? {note: notes.join(' ')} : {}),
+                    ...(without_thoughts(answer) === '' ? {error: notes[0] ?? 'The model gave no answer: try again, or with other words.'} : {}),
+                });
             }
-        } catch (e) {
-            if (e.name !== "AbortError") {
-                console.error("Generation Error: " + e);
+        } catch (error) {
+            if (!signal.aborted) {
+                console.warn("The assistant could not answer:", error);
+                change({error: error instanceof RemoteError ? error.message : `The answer was interrupted: ${error?.message ?? error}`});
             }
         } finally {
-            isGenerating = false;
-            isSystemWorking = false;
-            abortController = null;
+            looked++;
+            if (abortController === controller) {       // otherwise the chat was cleared, and maybe another answer started
+                if (messages.at(-1)?.role === 'assistant' && messages.at(-1).content === '' && !messages.at(-1).error) {
+                    messages = messages.slice(0, -1);       // stopped before the first word
+                }
+                isGenerating = false;
+                isSystemWorking = false;
+                abortController = null;
+            }
         }
     }
     let cl = $derived(AIAssistantUtils.common_logic(messages, userInput, isGenerating, interactionCount, generate_response));
@@ -224,13 +257,15 @@
     }
 </style>
 
+<svelte:window onfocus={() => looked++} />
+
 <Operation {id} {operation} {options} {index} {default_extra_options} {add_to_recipe} {keybinding}>
     <div data-theme="chef" class="paper p-3 border-0 rounded-3 bg-white shadow-sm overflow-hidden" style="border: 1px solid #e2e8f0 !important;">
 
         <div class="mb-3 p-2 bg-light border rounded-pill d-flex justify-content-between align-items-center px-3">
             <div class="d-flex align-items-center gap-2">
-                <div class="rounded-circle bg-success" style="width: 8px; height: 8px; box-shadow: 0 0 5px #198754"></div>
-                <span class="small fw-bold text-muted status-pill">Remote Station Online</span>
+                <div class="rounded-circle {missing_key ? 'bg-secondary' : 'bg-success'}" style="width: 8px; height: 8px"></div>
+                <span class="small fw-bold text-muted status-pill" data-testid="RemoteAIAssistant-status">{missing_key ? 'No API key for' : 'Questions go to'} {host_of(options.server)}</span>
             </div>
             <span class="badge rounded-pill bg-white text-dark border shadow-sm px-3" style="font-size: 0.75rem;">
                 {options.model}
@@ -244,6 +279,10 @@
                 <Button color="outline-secondary" size="sm" class="rounded-end shadow-sm" onclick={() => isTuningOpen = !isTuningOpen}>⚙️ Settings</Button>
             </InputGroup>
         </div>
+
+        {#if missing_key}
+            <div class="alert alert-warning small mb-3" role="alert">Add the key of {options.server} with <strong>@LLMs/Register API Key</strong>.</div>
+        {/if}
 
         <Collapse isOpen={isTuningOpen}>
             <div class="p-3 mb-3 border rounded-3 bg-white shadow-inner" style="border-style: dashed !important; border-color: #cbd5e0 !important;">
@@ -285,7 +324,7 @@
                             <span>MAX OUTPUT</span>
                             <span>{options.max_tokens}</span>
                         </label>
-                        <input type="range" class="form-range" min="64" max="8192" step="64" bind:value={options.max_tokens} onchange={edit} />
+                        <input type="range" class="form-range" min="64" max="16384" step="64" bind:value={options.max_tokens} onchange={edit} />
                     </div>
                     <div class="col-12 mt-2">
                         <!-- svelte-ignore a11y_label_has_associated_control -->
@@ -294,6 +333,18 @@
                             <span>{options.context_ingredients}</span>
                         </label>
                         <input type="range" class="form-range" min="0" max={index} step="1" bind:value={options.context_ingredients} onchange={edit} />
+                    </div>
+                    <div class="col-12 mt-2">
+                        <label class="small fw-bold text-muted d-flex align-items-center gap-2 mb-1">
+                            <input type="checkbox" class="form-check-input" checked={options.thinking === true} onchange={(event) => { options.thinking = event.currentTarget.checked; edit(); }} />
+                            <span>THINK BEFORE ANSWERING (slower; otherwise as little as the server allows)</span>
+                        </label>
+                    </div>
+                    <div class="col-12 mt-2">
+                        <label class="small fw-bold text-muted d-flex align-items-center gap-2 mb-1">
+                            <input type="checkbox" class="form-check-input" checked={options.send_data === true} onchange={(event) => { options.send_data = event.currentTarget.checked; edit(); }} />
+                            <span>SEND ALSO THE INPUT AND THE MODELS THAT ARRIVE (the recipe is always sent)</span>
+                        </label>
                     </div>
                     <div class="col-12 mt-2">
                         <!-- svelte-ignore a11y_label_has_associated_control -->
@@ -348,7 +399,7 @@
 
                 <div class="d-flex flex-column gap-1 justify-content-between">
                     {#if isGenerating}
-                        <Button color="danger" class="rounded-3 shadow-sm fw-bold w-100" style="height: 50px;" onclick={() => abortController.abort()}>STOP</Button>
+                        <Button color="danger" class="rounded-3 shadow-sm fw-bold w-100" style="height: 50px;" onclick={() => abortController?.abort()}>STOP</Button>
                     {:else}
                         <Button color="success" class="rounded-3 shadow-sm fw-bold w-100" style="height: 50px;" onclick={send_message} disabled={!userInput.trim() || isGenerating}>
                             SEND

@@ -327,6 +327,9 @@ median of 5. Earlier measures used `vite preview`, which serves other HTML (see 
   `local_assistant_prompt.ts` (what the model is told, within its context; no imports, so it can be measured outside the
   app). A model lost with the GPU needs a new engine in the worker (`KITCHEN_NEW_ENGINE`): web-llm cannot unload it. `tests/test.LocalAIAssistant.ts` has a
   service worker made for the test, which speaks the protocol of web-llm.
+- Remote AI Assistant: `remote_llm.ts` (requests, streams and errors of the servers), `assistant_context.ts` (the recipe, for
+  both assistants). The input and the models go to the server only if the user turns it on, or accepts at each request;
+  what looks like a key is sent only after a question (`secrets_of`).
 - `frame-ancestors` is a header in `netlify.toml`: in the `<meta>` written by the static adapter, browsers ignore it.
   Missing files under `/_app/` are a 404. `scripts/serve-build.mjs` does the same: keep them aligned.
 - Tests: `tests/test.Failures.ts`, `tests/test.Javascript.ts`.
