@@ -83,7 +83,7 @@ test.describe('@LLMs/Remote AI Assistant', () => {
         await ask(page, 'What is in the input?');
         await page.getByRole('button', { name: 'OK' }).click();
         await expect(page.getByText('It is a fact.')).toBeVisible();
-        expect(last(sent[1])).toMatch(/SYSTEM: Input lines 1 to 1:\s+from_the_input\.[^]*QUESTION, TO ANSWER NOW ---\nWhat is in the input\?$/);
+        expect(last(sent[1])).toMatch(/SYSTEM: Input lines 1 to 1 \(the whole input\):\s+from_the_input\.[^]*QUESTION, TO ANSWER NOW ---\nWhat is in the input\?$/);
         expect(last(sent[2])).toContain('do not repeat it');
     });
 
@@ -178,6 +178,20 @@ test.describe('@LLMs/Remote AI Assistant', () => {
         await expect(page.getByText('Another thought.')).toHaveCount(0);
         await page.getByRole('button', { name: 'Thoughts' }).click();
         await expect(page.getByText('Another thought.')).toBeVisible();
+    });
+
+    test('asks only once to send the same lines of the input, with their texts decoded', async ({ page }) => {
+        const request = say('{"system_call":{"type":"input","start":1,"end":80}}', 'stop');
+        const sent = await open(page, [request, say('First', 'stop'), request, say('Second', 'stop')], { input: `__base64__("${btoa('name;age')}").` });
+        await ask(page, 'read the input');
+        await page.getByRole('button', { name: 'OK' }).click();
+        await expect(page.getByText('First', { exact: true })).toBeVisible();
+        expect(last(sent[0])).toContain('not shown to you');
+        expect(last(sent[1])).toContain('name;age');
+        expect(last(sent[1])).not.toContain('not shown to you');
+        await ask(page, 'read the input again');
+        await expect(page.getByText('Second', { exact: true })).toBeVisible();
+        expect(sent).toHaveLength(4);
     });
 
     test('keeps the focus in the question, and gives it with Enter and with a click', async ({ page }) => {

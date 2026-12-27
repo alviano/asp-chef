@@ -1,6 +1,7 @@
 // What the local assistant tells its model: the operations of ASP Chef, the recipe, the models that arrive and the
 // errors, within the size of the context. No imports but types: it can be measured outside the app.
 
+import {readable_input} from "./input_text";
 import type {Accepted, SeenRecipe} from "./suggested_ingredients";
 
 export interface ChatMessage {
@@ -141,6 +142,8 @@ export interface Request {
     predicates?: [string, string[]][];
     /** There is an input, that the user does not send. */
     has_hidden_input?: boolean;
+    /** Some lines of it are in the chat. */
+    has_read?: boolean;
     /** The models that arrive to the assistant (the first 3 with their atoms); undefined if it was not reached, null if unknown. */
     models: string[][] | undefined | null;
     errors: string[];
@@ -158,7 +161,7 @@ const PROSE = 3.5;
 const CODE = 1.8;
 
 /** The messages for the model. `shortened`: something of the recipe or of the chat was left out. */
-export async function request_messages({system, history, recipe, input, has_hidden_input = false, predicates = [], models, errors, help = [], context_size, max_tokens, scale = 1}: Request) {
+export async function request_messages({system, history, recipe, input, has_hidden_input = false, has_read = false, predicates = [], models, errors, help = [], context_size, max_tokens, scale = 1}: Request) {
     const available = Math.max((context_size - Math.min(max_tokens, context_size / 2)) * scale - system.length / PROSE, 300);
     let shortened = false;
 
@@ -192,7 +195,7 @@ export async function request_messages({system, history, recipe, input, has_hidd
     }
     yaml = shorten(yaml, room * 0.4);
 
-    const parts = [...(input === undefined ? has_hidden_input ? [`--- INPUT OF THE RECIPE ---\n(There are facts in input, not shown to you: the first ingredient receives them. The names of the predicates are below: use them, do not guess others. Never write facts in the recipe in their place, not even as an example. Only if you cannot answer without them, request the lines of the input.)`] : [] : [`--- INPUT OF THE RECIPE ---\n${shorten(input.trim(), room * 0.1) || '(empty)'}`]),
+    const parts = [...(input === undefined ? has_hidden_input ? [has_read ? '--- INPUT OF THE RECIPE ---\n(You have already read the lines that you asked: they are in this chat.)' : `--- INPUT OF THE RECIPE ---\n(There are facts in input, not shown to you: the first ingredient receives them. The names of the predicates are below: use them, do not guess others. Never write facts in the recipe in their place, not even as an example. Only if you cannot answer without them, request the lines of the input.)`] : [] : [`--- INPUT OF THE RECIPE ---\n${shorten(readable_input(input.trim()), room * 0.1) || '(empty)'}`]),
         `--- RECIPE ABOVE THE ASSISTANT (YAML) ---\n${yaml.trim() || '(no ingredients)'}`,
         ...(models === null ? [] : [models ? `--- MODELS ---\n${models_text(models, room * 0.1)}` : '--- MODELS ---\nThe recipe stopped before the assistant.'])];
     if (predicates.length > 0) {
@@ -208,7 +211,7 @@ export async function request_messages({system, history, recipe, input, has_hidd
     const question = last?.content.startsWith('SYSTEM:') ? sent.findLast(({role, content}) => role === 'user' && !content.startsWith('SYSTEM:'))?.content : undefined;
     const ending = !last ? '' : question === undefined
         ? `--- QUESTION ---\n${shorten(last.content, available * PROSE / 2)}`
-        : `--- WHAT YOU ASKED TO ASP CHEF ---\n${shorten(last.content, available * PROSE / 2)}\n\n--- QUESTION, TO ANSWER NOW ---\n${shorten(question, available * PROSE / 4)}`;
+        : `--- WHAT YOU ASKED TO ASP CHEF ---\n${shorten(last.content, available * PROSE / 2)}\n\n--- THE SAME QUESTION, TO ANSWER NOW ---\n${shorten(question, available * PROSE / 4)}`;
     return {
         shortened,
         /** The longest text of the recipe that was surely given as it is. */

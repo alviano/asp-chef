@@ -20,6 +20,7 @@
     import AssistantStatus from "./+AssistantStatus.svelte";
     import SystemPrompt from "./+SystemPrompt.svelte";
     import ServerModelInput from "$lib/operations/@LLMs/+ServerModelInput.svelte";
+    import {has_read_input} from "./input_text";
     import AIAssistantChat from "./+AIAssistant.svelte";
     import {onDestroy, tick} from "svelte";
     import {recipe} from "$lib/stores";
@@ -95,6 +96,7 @@
     function edit() { Recipe.edit_operation(id, index, options); }
 
     function clear_messages() {
+        accepted_input = undefined;
         abortController?.abort();
         abortController = null;
         messages = [];
@@ -128,6 +130,18 @@
             data_to = {server, wanted: await Utils.ask(`This recipe sends also its input, and the models that arrive to the assistant, to ${host_of(server)}. Press OK to send them, or Cancel to ask without them.`)};
         }
         return data_to.wanted;
+    }
+
+    let accepted_input;         // what the user has sent already: not asked again
+
+    async function can_read_input(start, end) {
+        const asked = JSON.stringify([options.server, start, end, ui.recipe_input]);
+        if (accepted_input === asked || await can_send_data()
+            || await Utils.ask(`The assistant asks for the lines ${start}-${end} of the input. Send them to ${host_of(options.server)}?`)) {
+            accepted_input = asked;
+            return true;
+        }
+        return false;
     }
 
     let accepted_secrets = '';      // the user sends them anyway: not asked at every question
@@ -173,7 +187,8 @@
         for (let scale = 1; ; scale /= 2) {
             const {messages: request, shortened, text_limit} = await request_messages({
                 ...context,
-                ...(send_data ? {input, models} : {models: null, has_hidden_input: input.trim() !== ''}),
+                ...(send_data ? {input, models} : input.trim() === '' ? {input, models: null}
+                    : {models: null, has_hidden_input: true, has_read: has_read_input(input, messages.map(({content}) => content))}),
                 system: `${options.system_prompt}\n\n### AVAILABLE OPERATIONS\n\nThis is the operation list: it is available, do not request it. Use only the options that are listed, with their exact names.\n\n${operations_list(descriptions, operation => Recipe.operation_options(operation))}\n\n### REQUESTS\n\nAsk for the documentation of all the operations that you need in one request, up to 8; not for those whose documentation you have. Then answer.\n\n### PROGRAMS AND TEMPLATES\n\n${HOW_TO_TRY}\n\n### NEW INGREDIENTS\n\n${HOW_TO_SUGGEST}\n\n${HOW_TO_CHANGE}`,
                 history: messages.slice(0, -1),
                 help,
@@ -224,7 +239,7 @@
                 const api_key = needs_key(options) || LLMs.has_api_key(options.server)
                     ? await LLMs.access_api_key(options.server, Utils.ask).catch(reason => { throw new RemoteError(String(reason)); })
                     : undefined;
-                const {response, shortened, documented, seen} = await start_answer(api_key, signal, looped ? {...options, thinking: false} : options);
+                const {response, shortened, documented, seen} = await start_answer(api_key, signal, looped || checked ? {...options, thinking: false} : options);
                 change({seen});
                 isSystemWorking = false;
 
@@ -241,7 +256,7 @@
                     });
                 });
                 stop_showing = shown.flush;
-                const watch = {thoughts: loop_watcher(), answer: loop_watcher()};
+                const watch = {thoughts: loop_watcher(200, options.max_tokens / 2 * 3.5), answer: loop_watcher()}      // half for the answer;
                 let loop;
                 for await (const piece of read_answer(response)) {
                     reason = piece.reason ?? reason;
@@ -277,8 +292,7 @@
                     }
                     const content = steps > MAX_STEPS
                         ? 'SYSTEM: No more requests for this question: answer it now with what you have, and say what is missing.'
-                        : await answer_requests(calls, shortened ? new Set() : documented, asked_before, async (start, end) => await can_send_data()
-                            || await Utils.ask(`The assistant asks for the lines ${start}-${end} of the input. Send them to ${host_of(options.server)}?`));
+                        : await answer_requests(calls, shortened ? new Set() : documented, asked_before, can_read_input);
                     if (signal.aborted) break;
                     change({step: requests_text(calls), collapsed: true});
                     isSystemWorking = true;

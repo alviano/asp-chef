@@ -64,7 +64,7 @@ ASP Chef answers with a message starting with `SYSTEM:` (shown in a collapsible 
 * After 8 replies with requests, it is told to answer with what it has. **Stop** ends it at any time.
 
 ##### Thought & Reasoning
-Models that support internal reasoning (like those providing `reasoning_content` or using `<think>` tags) will have their thought process neatly displayed in a **Thoughts** section, which you can open, keeping the main chat clean. While the model thinks, only its last thought is shown.
+Models that support internal reasoning (like those providing `reasoning_content` or using `<think>` tags) will have their thought process neatly displayed in a **Thoughts** section, which you can open, keeping the main chat clean. While the model thinks, only its last thought is shown. The thoughts can take half of **Longest answer**: then, or if they go round in circles, the model is asked to answer without them.
 
 #### Changing the Recipe
 When the answer is to add, change, replace or remove ingredients, a box shows what would be done: read it, and accept it with its button (**Add to recipe**, **Change #2**, **Remove #3**, or **Apply these changes** for several at once).

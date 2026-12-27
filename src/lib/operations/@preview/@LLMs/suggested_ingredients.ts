@@ -4,7 +4,7 @@
 import {options_problem} from "$lib/operations/@LLMs/mcp_context";
 import {similar_operations} from "./local_assistant_prompt";
 
-export const HOW_TO_SUGGEST = `When the answer is to add ingredients to the recipe, always end it with one block as this, that the user can add with a click:
+export const HOW_TO_SUGGEST = `A question about what is there (read the input, explain the recipe) needs only its answer, in a few sentences, with no block. When the answer is to add ingredients to the recipe, always end it with one block as this, that the user can add with a click:
 \`\`\`recipe
 - operation: Search Models
   after: 2
