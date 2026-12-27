@@ -25,6 +25,15 @@ async function open(page, operation: string, server: string, endpoint: string, c
     return requests;
 }
 
+test('@LLMs/Config lists the models of its server', async ({ page }) => {
+    await open(page, 'Nop', 'https://llm.test/v1', '/chat/completions', '');
+    await page.route('https://llm.test/v1/models', route => route.fulfill({ headers: CORS, json: { data: [{ id: 'one' }, { id: 'two' }] } }));
+    await page.getByTestId('@LLMs/Config-model').click({ timeout: 20000 });
+    await page.getByRole('option', { name: 'two' }).click();
+    await expect(page.getByTestId('@LLMs/Config-model')).toHaveValue('two');
+    await expect(page.getByText('__llms_config__(model,"two")').first()).toBeVisible();
+});
+
 test.describe('The API key of the configured server', () => {
     test('is sent by @DTDL/Generate to that server only', async ({ page }) => {
         const dtdl = { '@context': 'dtmi:dtdl:context;4', '@id': 'dtmi:ex:A;1', '@type': 'Interface', interfaces: [] };

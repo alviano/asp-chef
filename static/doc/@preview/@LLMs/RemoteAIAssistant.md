@@ -12,22 +12,21 @@ The **Remote AI Assistant** provides a sophisticated chat interface that communi
 
 To get your Remote Sous-Chef online, configure the following settings:
 
-* **Model ID:** Specify the exact model identifier (e.g., `openai/gpt-oss-120b`, the default, for Groq or `gpt-4o` for OpenAI).
-* **Settings ⚙️ Panel:**
-    * **Server Type:** Choose from supported providers: **Groq** (default), **OpenAI**, **Ollama**, or **OpenRouter**.
+* **Model:** Specify the exact model identifier (e.g., `openai/gpt-oss-120b`, the default, for Groq or `gpt-4o` for OpenAI). Click the field to see the models of the server: they are asked with your key, and you can always write another name.
+* **Options**, under the chat:
+    * **Server type:** Choose from supported providers: **Groq** (default), **OpenAI**, **Ollama**, or **OpenRouter**.
     * **Server URL:** The base API URL (default: `https://api.groq.com/openai/v1`).
     * **Endpoint:** The specific API path (default: `chat/completions`).
     * **Temperature:** Controls response randomness (0-100% of the range of the server, default 20). Higher values are more creative.
-    * **Max Tokens:** The maximum number of tokens in the generated response (default 4096), with those of the reasoning: a low value can cut the answer.
-    * **Context Ingredients:** Specify how many previous operations in your recipe should be sent to the AI as context (default 0, that is, all).
-    * **Think Before Answering:** Off by default: the server is asked for as little reasoning as it allows. Turn it on for hard questions, with a higher Max Tokens.
-    * **Send also the input and the models that arrive:** Off by default. The recipe above the assistant and its errors are always sent; the input and the models only if you turn this on. If a recipe comes with it on, you are asked once.
-    * **Height:** The height of the chat container (default 600 pixels).
-    * **System Prompt:** The instructions given to the model (a default prompt describing ASP Chef and the protocol below is provided).
+    * **Longest answer:** The maximum number of tokens in the generated response (default 4096), with those of the reasoning: a low value can cut the answer.
+    * **Ingredients to send:** How many previous operations in your recipe should be sent to the AI as context (default 0, that is, all).
+    * **Think before answering:** Off by default: the server is asked for as little reasoning as it allows. Turn it on for hard questions, with a higher **Longest answer**.
+    * **Send also the data:** Off by default. The recipe above the assistant and its errors are always sent; the input and the models only if you turn this on. If a recipe comes with it on, you are asked once.
+    * **Instructions:** The instructions given to the model (a default prompt describing ASP Chef and the protocol below is provided).
 
 ###### API Key Management
 Remote services require an API key to be registered first.
-1. Use the **@LLMs/Register API Key** operation to add your API key for the corresponding server URL.
+1. Use the **@LLMs/Register API Key** operation to add your API key for the corresponding server URL: if the key is missing, **Add it above** adds this ingredient for the server of the assistant.
 2. API keys are stored in your browser's **Local Storage** or **Session Storage**.
 3. **Ollama** on this computer (`localhost`) needs no API key: choose the server type Ollama, and start it with the environment variable `OLLAMA_ORIGINS` set to the address of ASP Chef.
 4. Before sending, ASP Chef looks for keys and tokens in the recipe, and asks you if it finds something.
@@ -37,7 +36,7 @@ Remote services require an API key to be registered first.
 
 ##### Contextual Awareness
 The assistant can "see" the ingredients (operations) higher up in your recipe.
-* **Context Ingredients:**
+* **Ingredients to send:**
     * If set to **0**, the assistant receives **all** preceding operations as context.
     * If greater than 0, it receives exactly that many previous steps.
 * This allows it to:
@@ -47,7 +46,7 @@ The assistant can "see" the ingredients (operations) higher up in your recipe.
 
 The assistant also receives the list of the operations, and the documentation of those that share words with your question.
 
-The input of the recipe is not included, unless you turn it on in the settings.
+The input of the recipe is not included, unless you turn it on in the options.
 If your request mentions the input, the assistant can request a snippet of it (lines `from` to `to`) with a tool call (see below): you are asked before it is sent.
 
 ##### Autonomous Documentation (Internal Tools)
@@ -63,10 +62,11 @@ ASP Chef answers with a message starting with `SYSTEM:` (shown in a collapsible 
 * To prevent infinite loops, the assistant will ask for confirmation after 3 consecutive autonomous research steps.
 
 ##### Thought & Reasoning
-Models that support internal reasoning (like those providing `reasoning_content` or using `<think>` tags) will have their thought process neatly displayed in a toggleable **"MISE EN PLACE"** section, keeping the main chat clean.
+Models that support internal reasoning (like those providing `reasoning_content` or using `<think>` tags) will have their thought process neatly displayed in a **Thoughts** section, which you can open, keeping the main chat clean.
 
 #### Interaction Controls
-* **Edit/Delete Messages:** Refine your prompts or prune the conversation history using the action icons (✏️, 🗑️).
-* **Copy to Clipboard:** Quickly extract code snippets or full responses using the (📋) icon.
+* **Edit/Delete Messages:** Refine your prompts or prune the conversation history using the icons on them.
+* **Height:** Drag the handle under the chat; a double click gives the usual height.
+* **Copy to Clipboard:** Quickly extract code snippets or full responses using the copy icon.
 * **Stop Generation:** Immediately halt a streaming response if the AI is veering off-track.
 * **Clear Chat:** Reset the entire conversation to start a new culinary experiment.

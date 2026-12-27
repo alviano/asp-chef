@@ -18,6 +18,8 @@ const recipe = [
     { id: '5', operation: 'Set Configuration', options: { ...common, value: 'auto' } },
     { id: '6', operation: 'Select Model', options: { ...common, model_index: 1 } },
     { id: '3', operation: '@preview/@LLMs/Local AI Assistant', options: common },
+    { id: '7', operation: '@preview/@LLMs/Remote AI Assistant', options: { ...common, server: 'https://llm.test', server_type: 'OpenAI', model: 'm' } },
+    { id: '8', operation: '@LLMs/MCP AI Assistant', options: common },
 ];
 
 for (const colorScheme of ['light', 'dark'] as const) {

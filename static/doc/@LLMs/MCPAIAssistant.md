@@ -5,7 +5,7 @@ When active, it establishes a persistent connection using Server-Sent Events (SS
 The following options are available:
 
 - **Server URL**: the base URL of the MCP-compatible server (default: `http://localhost:8100`). A server that is not on your computer is used only after a confirmation, because it can read and change the recipe and its input.
-- **Auto-reconnect**: if enabled, the operation automatically attempts to restore the connection if it is lost.
+- **Automatic reconnection**: if enabled, the operation automatically attempts to restore the connection if it is lost.
 - **Context Ingredients**: limits the number of preceding operations sent to the server as context. Set to `0` to include the entire preceding recipe.
 
 The input models are passed through unchanged.

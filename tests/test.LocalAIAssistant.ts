@@ -72,7 +72,7 @@ const load = async (page) => {
 };
 const ask = async (page, question: string) => {
     await page.getByPlaceholder('Ask your Sous-Chef...').fill(question);
-    await page.getByRole('button', { name: 'SEND' }).click();
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
 };
 const requests = (page) => page.evaluate(() => (window as any).sent.filter(({ kind }) => kind === 'chatCompletionStreamInit').map(({ content }) => content.request));
 
@@ -102,7 +102,7 @@ test.describe('@LLMs/Local AI Assistant', () => {
 
     test('proposes the version of the model that the GPU can run', async ({ page }) => {
         await open(page, { gpu: 'no f16' });
-        await expect(page.getByRole('button', { name: 'Load Chef' })).toBeHidden();
+        await expect(page.getByRole('button', { name: 'Load Chef' })).toBeDisabled();
         await page.getByRole('button', { name: 'Use Qwen3.5-2B-q4f32_1-MLC' }).click();
         await expect(page.getByTestId('LocalAIAssistant-problem')).toBeHidden();
         await load(page);

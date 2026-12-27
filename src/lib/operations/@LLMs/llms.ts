@@ -2,6 +2,9 @@
 // no UI: the confirmation to use a stored API key is asked by the caller (e.g., with a dialog)
 
 export class LLMs {
+    /** Event of the window: a key was added or removed in this tab. */
+    public static readonly API_KEYS_CHANGED = 'asp-chef-api-keys';
+
     public static STORAGE_API_KEYS_KEY() {
         return '@LLMs/API keys';
     }
@@ -26,24 +29,28 @@ export class LLMs {
         const keys = LLMs.api_keys_in_local_storage();
         keys[server] = api_key;
         localStorage.setItem(LLMs.STORAGE_API_KEYS_KEY(), JSON.stringify(keys));
+        window.dispatchEvent(new Event(LLMs.API_KEYS_CHANGED));
     }
 
     public static add_api_key_in_session_storage(server, api_key) {
         const keys = LLMs.api_keys_in_session_storage();
         keys[server] = api_key;
         sessionStorage.setItem(LLMs.STORAGE_API_KEYS_KEY(), JSON.stringify(keys));
+        window.dispatchEvent(new Event(LLMs.API_KEYS_CHANGED));
     }
 
     public static remove_api_key_from_local_storage(server) {
         const keys = LLMs.api_keys_in_local_storage();
         keys[server] = undefined;
         localStorage.setItem(LLMs.STORAGE_API_KEYS_KEY(), JSON.stringify(keys));
+        window.dispatchEvent(new Event(LLMs.API_KEYS_CHANGED));
     }
 
     public static remove_api_key_from_session_storage(server) {
         const keys = LLMs.api_keys_in_session_storage();
         keys[server] = undefined;
         sessionStorage.setItem(LLMs.STORAGE_API_KEYS_KEY(), JSON.stringify(keys));
+        window.dispatchEvent(new Event(LLMs.API_KEYS_CHANGED));
     }
 
     /** Whether a key for the server is saved in the browser. */

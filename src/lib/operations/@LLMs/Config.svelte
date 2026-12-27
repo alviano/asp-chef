@@ -11,6 +11,7 @@
     import {Recipe} from "$lib/recipe";
     import { Input, InputGroup, InputGroupText } from '$lib/ui';
     import Operation from '$lib/Operation.svelte';
+    import ServerModelInput from './+ServerModelInput.svelte';
 
     let {
         id,
@@ -59,13 +60,8 @@
     </InputGroup>
     <InputGroup>
         <InputGroupText style="width: 7em;">Model</InputGroupText>
-        <Input
-            type="text"
-            bind:value={options.model}
-            placeholder="llamaX.Y:70b"
-            oninput={edit}
-            data-testid="@LLMs/Config-model"
-        />
+        <ServerModelInput value={options.model} server={options.server} endpoint={options.endpoint} placeholder="llamaX.Y:70b"
+                          onchoose={model => { options.model = model; edit(); }} testid="@LLMs/Config-model" />
     </InputGroup>
     <InputGroup>
         <InputGroupText style="width: 7em;">Temperature</InputGroupText>

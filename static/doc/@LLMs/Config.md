@@ -24,7 +24,7 @@ This operation centralizes the setup for all subsequent LLM calls in your recipe
 
 - **Server**: The base URL of the LLM provider (e.g., `https://api.openai.com/v1`).
 - **Endpoint**: The specific API path (default: `/chat/completions`).
-- **Model**: The specific model identifier (default: `openai/gpt-oss-120b`; e.g., `gpt-4o`, `llama-3.1-8b-instant`).
+- **Model**: The specific model identifier (default: `openai/gpt-oss-120b`; e.g., `gpt-4o`, `llama-3.1-8b-instant`); click the field to see the models of the server: they are asked with the key registered for it, and you can always write another name.
 - **Temperature**: A value between 0 and 100 (default: 20) that controls deterministic (0) versus creative (100) output. It is rescaled to the range accepted by the server type (e.g., 20 is sent as 0.4 to Groq, and as 0.2 to OpenAI).
 
 #### Resulting Facts

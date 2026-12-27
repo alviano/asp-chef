@@ -31,7 +31,7 @@ async function open(page, answers: Answer[], { options = {}, rules = 'a. {b}.', 
 
 const ask = async (page, question: string) => {
     await page.getByPlaceholder('Ask your Remote Sous-Chef...').fill(question);
-    await page.getByRole('button', { name: 'SEND' }).click();
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
 };
 const last = (request) => request.messages.at(-1).content;
 
@@ -94,7 +94,7 @@ test.describe('@LLMs/Remote AI Assistant', () => {
         await expect(page.getByText('Fine', { exact: true })).toBeVisible();
         // yes was for that server only
         await page.evaluate(() => sessionStorage.setItem('@LLMs/API keys', JSON.stringify({ 'https://other.test': 'KEY-2-OF-THE-TEST' })));
-        await page.getByRole('button', { name: '⚙️ Settings' }).click();
+        await page.getByTestId('Options-toggle').last().click();
         await page.getByPlaceholder('https://api.groq.com/openai/v1').fill('https://other.test');
         await ask(page, 'And there?');
         await expect(page.getByText('Press OK to send it to other.test')).toBeVisible();
@@ -152,6 +152,94 @@ test.describe('@LLMs/Remote AI Assistant', () => {
         expect(sent[0].authorization).toBeUndefined();
         expect(sent[0].think).toBe(false);
         expect(sent[0].options).toEqual({ temperature: 0.2, num_predict: 1024 });
+    });
+
+    test('does not ask about the data if the user turned them on here', async ({ page }) => {
+        const sent = await open(page, [say('Fine')]);
+        await page.getByTestId('Options-toggle').last().click();
+        await page.getByLabel('Send also the data').check();
+        await ask(page, 'How?');
+        await expect(page.getByText('Fine', { exact: true })).toBeVisible();
+        expect(last(sent[0])).toContain('from_the_input');
+    });
+
+    test('has the colors of the theme', async ({ page }) => {
+        await page.emulateMedia({ colorScheme: 'dark' });
+        await open(page, [say('Look:\n\n| x | y |\n|---|---|\n| 1 | 2 |', 'stop')]);
+        await ask(page, 'A table?');
+        await expect(page.locator('.chat-content td').first()).toHaveCSS('border-top-width', '1px');
+        await page.getByTestId('Options-toggle').last().click();
+        const light = await page.getByTestId('Operation').last().evaluate(ingredient => [...ingredient.querySelectorAll('*')].filter(element => {
+            const context = document.createElement('canvas').getContext('2d')!;
+            context.fillStyle = getComputedStyle(element).backgroundColor;
+            context.fillRect(0, 0, 1, 1);
+            const [r, g, b, a] = context.getImageData(0, 0, 1, 1).data;
+            return a > 128 && Math.min(r, g, b) > 200;
+        }).map(element => element.outerHTML.slice(0, 120)));
+        expect(light).toEqual([]);
+    });
+
+    test('adds the ingredient for the key, and sees the key as soon as it is registered', async ({ page }) => {
+        const sent = await open(page, [say('Fine')], { key: false });
+        await expect(page.getByTestId('RemoteAIAssistant-status')).toHaveText('No API key for llm.test');
+        await page.getByRole('button', { name: 'Add it above' }).click();
+        await expect(page.getByText('@LLMs/Register API Key, in #2.')).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Add it above' })).toHaveCount(0);
+        await page.getByPlaceholder('gsk_').fill('KEY-REGISTERED');
+        await page.getByRole('button', { name: 'Enable for this session only' }).click();
+        await expect(page.getByTestId('RemoteAIAssistant-status')).toHaveText('Questions go to llm.test');
+        await ask(page, 'Hi');
+        await expect(page.getByText('Fine', { exact: true })).toBeVisible();
+        expect(sent[0].authorization).toBe('Bearer KEY-REGISTERED');
+    });
+
+    test('lists the models of the server, when asked', async ({ page }) => {
+        const asked: string[] = [];
+        const sent = await open(page, [say('Fine')]);
+        await page.route(`${SERVER}/models`, route => {
+            if (route.request().method() !== 'OPTIONS') asked.push(route.request().headers().authorization);
+            return route.fulfill({ headers: CORS, body: JSON.stringify({ data: [{ id: 'small' }, { id: 'large-1' }, { id: 'large-2' }] }) });
+        });
+        await page.waitForTimeout(500);
+        expect(asked).toEqual([]);      // not because a recipe was opened
+        const model = page.getByRole('combobox', { name: 'Model', exact: true });
+        await model.click();
+        await expect(page.getByRole('option')).toHaveText(['large-1', 'large-2', 'small']);
+        expect(asked).toEqual(['Bearer KEY-OF-THE-TEST']);
+        await model.fill('larg');
+        await expect(page.getByRole('option')).toHaveText(['large-1', 'large-2']);
+        await model.press('ArrowDown');
+        await model.press('ArrowDown');
+        await model.press('Enter');
+        await expect(model).toHaveValue('large-2');
+        await expect(page.getByRole('option')).toHaveCount(0);
+        await ask(page, 'Hi');
+        await expect(page.getByText('Fine', { exact: true })).toBeVisible();
+        expect(sent[0].model).toBe('large-2');
+        // also a name that is not in the list
+        await model.fill('mine');
+        await expect(page.getByText('No other model has this name')).toBeVisible();
+        await model.press('Enter');
+        await model.press('Escape');
+        await expect(model).toHaveValue('mine');
+    });
+
+    test('asks before a saved key is used for the list of models', async ({ page }) => {
+        await page.addInitScript(server => localStorage.setItem('@LLMs/API keys', JSON.stringify({ [server]: 'SAVED' })), SERVER);
+        const asked: string[] = [];
+        await open(page, [], { key: false });
+        await page.route(`${SERVER}/models`, route => {
+            if (route.request().method() !== 'OPTIONS') asked.push(route.request().headers().authorization);
+            return route.fulfill({ headers: CORS, body: '{"data":[{"id":"only"}]}' });
+        });
+        const model = page.getByRole('combobox', { name: 'Model', exact: true });
+        await model.click();
+        await page.getByRole('button', { name: 'Show the models, with the saved key' }).click();
+        await expect(page.getByText('Enable API key for')).toBeVisible();
+        expect(asked).toEqual([]);
+        await page.getByRole('button', { name: 'OK' }).click();
+        await expect(page.getByRole('option')).toHaveText(['only']);
+        expect(asked).toEqual(['Bearer SAVED']);
     });
 
     test('says that there is no key', async ({ page }) => {
