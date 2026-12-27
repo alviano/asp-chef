@@ -26,7 +26,7 @@ To get your Remote Sous-Chef online, configure the following settings:
 
 ###### API Key Management
 Remote services require an API key to be registered first.
-1. Use the **@LLMs/Register API Key** operation to add your API key for the corresponding server URL.
+1. Use the **@LLMs/Register API Key** operation to add your API key for the corresponding server URL: if the key is missing, **Add it above** adds this ingredient for the server of the assistant.
 2. API keys are stored in your browser's **Local Storage** or **Session Storage**.
 3. **Ollama** on this computer (`localhost`) needs no API key: choose the server type Ollama, and start it with the environment variable `OLLAMA_ORIGINS` set to the address of ASP Chef.
 4. Before sending, ASP Chef looks for keys and tokens in the recipe, and asks you if it finds something.

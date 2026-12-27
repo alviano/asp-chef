@@ -13,6 +13,8 @@
 </script>
 
 <script>
+    import {Button} from "$lib/ui";
+    import {show_added} from "$lib/selection.svelte";
     import Operation from "$lib/Operation.svelte";
     import Options from "$lib/Options.svelte";
     import AssistantStatus from "./+AssistantStatus.svelte";
@@ -25,6 +27,8 @@
     import {operations_list, request_messages, without_thoughts} from "./local_assistant_prompt";
     import {paced} from "./chat_view";
     import {RemoteError, host_of, needs_key, read_answer, send} from "./remote_llm";
+
+    const REGISTER = '@LLMs/Register API Key';
 
     let {
         id,
@@ -50,6 +54,14 @@
         void $recipe;
         return needs_key(options) && !LLMs.has_api_key(options.server);
     });
+
+    // the ingredient where the key can be written, if any (counted from 1, as in the headers)
+    const registering = $derived($recipe.findIndex(ingredient => ingredient.operation === REGISTER && ingredient.options.server === options.server) + 1);
+
+    async function add_register() {
+        const added = await Recipe.add_operation(REGISTER, {...Recipe.operation_default_options(REGISTER), server: options.server}, index);
+        await show_added(added);
+    }
 
     let messages = $state([]);
     let userInput = $state.raw("");
@@ -301,7 +313,12 @@
         {#snippet text()}{missing_key ? 'No API key for' : 'Questions go to'} {host_of(options.server)}{/snippet}
     </AssistantStatus>
     {#if missing_key}
-        <div class="alert alert-warning" role="alert">Add the key of {options.server} with <strong>@LLMs/Register API Key</strong>.</div>
+        <div class="alert alert-warning" role="alert">
+            {registering ? 'Write' : 'Add'} the key of {options.server} with <strong>@LLMs/Register API Key</strong>{registering ? `, in #${registering}` : ''}.
+            {#if !registering}
+                <Button color="primary" size="sm" class="mt-2 d-block" onclick={add_register}>Add it above</Button>
+            {/if}
+        </div>
     {/if}
 
     <AIAssistantChat

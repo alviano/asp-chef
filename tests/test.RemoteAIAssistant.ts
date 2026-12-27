@@ -9,7 +9,7 @@ const problem = (message: string, status: number) => ({ status, body: JSON.strin
 type Answer = string | { status: number, body: string };
 
 /** The assistant with a server that gives `answers`, one for each request; the requests are returned. */
-async function open(page, answers: Answer[], { options = {}, rules = 'a. {b}.', key = true, register = false } = {}) {
+async function open(page, answers: Answer[], { options = {}, rules = 'a. {b}.', key = true } = {}) {
     const sent: any[] = [];
     const server = (options as any).server ?? SERVER;
     await page.route(`${server}/**`, route => {
@@ -22,7 +22,6 @@ async function open(page, answers: Answer[], { options = {}, rules = 'a. {b}.', 
     if (key) await page.addInitScript(name => sessionStorage.setItem('@LLMs/API keys', JSON.stringify({ [name]: 'KEY-OF-THE-TEST' })), server);
     const recipe = [
         { id: 'S', operation: 'Search Models', options: { ...COMMON_OPTIONS, rules, number: 0, raises: false, input_as_constraints: false, decode_predicate: '__base64__', echo_encoded_content: false, height: 100 } },
-        ...(register ? [{ id: 'K', operation: '@LLMs/Register API Key', options: { ...COMMON_OPTIONS, server } }] : []),
         { id: 'AI', operation: '@preview/@LLMs/Remote AI Assistant', options: { ...COMMON_OPTIONS, system_prompt: 'You help.', server_type: 'OpenRouter', server, endpoint: 'chat/completions', model: 'm', height: 300, temperature: 20, max_tokens: 1024, context_ingredients: 0, ...options } },
     ];
     await page.goto(`/#${compress({ version: 2, input: ['from_the_input.'], recipe })}%21`);
@@ -180,9 +179,12 @@ test.describe('@LLMs/Remote AI Assistant', () => {
         expect(light).toEqual([]);
     });
 
-    test('sees the key as soon as it is registered', async ({ page }) => {
-        const sent = await open(page, [say('Fine')], { key: false, register: true });
+    test('adds the ingredient for the key, and sees the key as soon as it is registered', async ({ page }) => {
+        const sent = await open(page, [say('Fine')], { key: false });
         await expect(page.getByTestId('RemoteAIAssistant-status')).toHaveText('No API key for llm.test');
+        await page.getByRole('button', { name: 'Add it above' }).click();
+        await expect(page.getByText('@LLMs/Register API Key, in #2.')).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Add it above' })).toHaveCount(0);
         await page.getByPlaceholder('gsk_').fill('KEY-REGISTERED');
         await page.getByRole('button', { name: 'Enable for this session only' }).click();
         await expect(page.getByTestId('RemoteAIAssistant-status')).toHaveText('Questions go to llm.test');
