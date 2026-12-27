@@ -80,8 +80,17 @@ describe('a text that repeats itself', () => {
         expect(goes_round(round(9))).toBe(false);
         expect(goes_round(round(10))).toBe(true);
         expect(goes_round('Ok.\n'.repeat(50))).toBe(false);
+        const same = (how_many: number) => Array.from({length: how_many}, (_, i) => `I will ensure the answer is x${i}.\n`).join('');
+        expect(goes_round(same(14))).toBe(false);
+        expect(goes_round(same(16))).toBe(true);
+        expect(goes_round(Array.from({length: 40}, (_, i) => `n${i} -> n${i + 7}: an edge\nreach(a,b) :- link(a, c${i}), d.\n`).join(''))).toBe(false);
         expect(loop_watcher()(round(10))).toBeUndefined();      // of an answer
         expect(loop_watcher()(round(10), true)).toBeDefined();
+        const ready = (how_many: number) => Array.from({length: how_many}, (_, i) => `Fact ${i} is there.\n${['Ready.', 'I will write the response.', 'Proceeds.', '[Output Generation]'][i % 4]}\n`).join('');
+        expect(goes_round(ready(14))).toBe(false);
+        expect(goes_round(ready(15))).toBe(true);
+        expect(loop_watcher(200, 1000)('Some thoughts. '.repeat(60) + 'x', true)).toBeUndefined();
+        expect(loop_watcher(200, 1000)(Array.from({length: 300}, (_, i) => `t${i}`).join(' '), true)).toBeDefined();
         expect(last_thought('First.\n**Second** one.\n\n```\nThi')).toBe('Second one.');
         expect(last_thought('Fir')).toBe('');
     });

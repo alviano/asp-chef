@@ -1,4 +1,5 @@
 // What the assistants know of ASP Chef and of the recipe, in the browser (what is told to the model: local_assistant_prompt.ts).
+import {input_lines} from "./input_text";
 import {get} from "svelte/store";
 import {error_of, type Model} from "$lib/core/atoms";
 import {ClingoFailure, warnings_of} from "$lib/core/clingo_errors";
@@ -217,10 +218,9 @@ export async function answer_requests(calls: ToolCall[], known: Set<string>, ask
                 continue;
             }
             asked_before.add(key);
-            const lines = ui.recipe_input.split('\n').slice(call.start - 1, call.end);
-            parts.push(await can_read_input(call.start, call.end)
-                ? `Input lines ${call.start} to ${call.start + Math.max(lines.length, 1) - 1}:\n\n${lines.join('\n')}`
-                : 'The user does not send the input: answer without it.');
+            const text = input_lines(ui.recipe_input, call.start, call.end);
+            // nothing of it is in the other answers: no need to ask the user
+            parts.push(!text.startsWith('Input lines') || await can_read_input(call.start, call.end) ? text : 'The user does not send the input: answer without it.');
         } else if (call.type !== 'doc') {
             parts.push(await answer_trial(call, asked_before));
         } else {

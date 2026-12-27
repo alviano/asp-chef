@@ -118,7 +118,27 @@ export function goes_round(thoughts: string, times = 10): boolean {
         const text = line.trim();
         seen.set(text, (seen.get(text) ?? 0) + 1);
         return text.length >= 25 && seen.get(text) >= times;
-    });
+    }) || goes_on_the_same(thoughts) || is_ready(thoughts);
+}
+
+const ANNOUNCES = /^\W*(ready|done|proceeds?|all (good|set)|output (generation|matches)|final (check|answer|decision|polish)|(i will|i'll|let's|let me) (now )?(write|generate|formulate|provide|output|answer|respond|state|present|structure|produce|ensure|proceed)|(the|my) (response|answer|output) (is|will|should))\b/i;
+
+/** It says many times that it is going to answer, as qwen3.6 does, and it goes on thinking. */
+function is_ready(thoughts: string, times = 15): boolean {
+    return thoughts.split('\n').filter(line => ANNOUNCES.test(line.trim())).length >= times;
+}
+
+/** "I will ensure the answer is right. I will ensure the answer is valid...": the last lines begin with the same words. */
+function goes_on_the_same(thoughts: string, last = 20, words = 4): boolean {
+    const lines = thoughts.split('\n').slice(0, -1).map(line => line.trim().split(/\s+/)).filter(line => line[0] !== '').slice(-last);
+    const starts = new Map<string, number>();
+    for (const line of lines) {
+        const start = line.slice(0, words).join(' ');
+        if (line.length > words && line.slice(0, words).every(word => /^[a-z']+$/i.test(word))) {        // sentences: not data or rules
+            starts.set(start, (starts.get(start) ?? 0) + 1);
+        }
+    }
+    return Math.max(0, ...starts.values()) >= last * 0.75;
 }
 
 /** The last thought that is complete, on one line. */
@@ -127,14 +147,14 @@ export function last_thought(thoughts: string): string {
     return lines.at(-1)?.slice(0, 200) ?? '';
 }
 
-/** `loop_start` for a text that grows: it looks at it only now and then. */
-export function loop_watcher(every = 200) {
+/** `loop_start` for a text that grows: it looks at it only now and then. `max_thoughts`: in characters. */
+export function loop_watcher(every = 200, max_thoughts = Infinity) {
     let looked = 0;
     return (text: string, are_thoughts = false): number | undefined => {
         if (text.length - looked < every) {
             return undefined;
         }
         looked = text.length;
-        return loop_start(text) ?? (are_thoughts && goes_round(text) ? text.length : undefined);
+        return loop_start(text) ?? (are_thoughts && (text.length > max_thoughts || goes_round(text)) ? text.length : undefined);
     };
 }
