@@ -12,10 +12,11 @@ export async function apply(input: Model[], options: Options<typeof default_extr
     }
     try {
         const program = input.flatMap((part, index) => {
-            return part.map(atom => `#show ${atom.str} : __model__(${index + 1}).`)
-        }).join('\n') + '\n#show.\n{__model__(1..' + input.length + ')} = 1.';
+            return part.map(atom => `__shown__(${atom.str}) :- __model__(${index + 1}).`)
+        }).join('\n') + '\n#show __shown__/1.\n{__model__(1..' + input.length + ')} = 1.';
         const consequences = await context.clingo.cautious_consequences(program);
-        return [parse_atoms(consequences)];
+        // not `#show X : __shown__(X)`: clingo 6 has a condition for each rule, and none of them is a consequence
+        return [parse_atoms(consequences.map(atom => atom.slice('__shown__('.length, -1)))];
     } catch (error) {
         const res = [];
         context.error(error, res);

@@ -1,4 +1,5 @@
 <script>
+    import {resolve} from "$app/paths";
     import {Button, FormGroup, Input, Label, Modal, ModalBody, ModalFooter, ModalHeader} from "$lib/ui";
     import {Utils} from "$lib/utils";
     import {Recipe} from "$lib/recipe";
@@ -26,7 +27,7 @@
         }
         try {
             const hash = new URL(recipe_url).hash;
-            return `/safe-open${hash}`;
+            return `${resolve('/safe-open')}${hash}`;
         } catch {
             Utils.snackbar("Invalid URL", {color: 'warning'});
         }

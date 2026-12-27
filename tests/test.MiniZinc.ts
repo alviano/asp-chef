@@ -78,14 +78,14 @@ __output__("x",8).
     test("an input atom of an undeclared variable is reported", async () => {
         await recipe.input(`__input__(n, type, int).`);
         await recipe.minizinc(`int: n; solve satisfy;`);
-        await output(`unexpected __input__(n,type,int): the type of variable n is not declared (declare each variable with __input__("name", value), __input__("name", array), __input__("name", array2d) or __input__("name", set), then give its values: __input__("name", 10); __input__("name", index, 10); __input__("name", row, column, 10); __input__("name", element) or __input__("name", from, to)).`);
+        await output(`Stopped at #1. MiniZinc. unexpected __input__(n,type,int): the type of variable n is not declared (declare each variable with __input__("name", value), __input__("name", array), __input__("name", array2d) or __input__("name", set), then give its values: __input__("name", 10); __input__("name", index, 10); __input__("name", row, column, 10); __input__("name", element) or __input__("name", from, to)).`);
     });
 
     test("the solver is stopped after the timeout", async () => {
         await recipe.input(`__input__("n", value). __input__("n", 12).`);
         // 13 pigeons in 12 holes, with no global constraint: the search takes long
         await recipe.minizinc(`int: n; array[1..n+1] of var 1..n: p; constraint forall(i, j in 1..n+1 where i < j)(p[i] != p[j]); solve satisfy;`);
-        const message = 'TIMEOUT 5 seconds (it can be increased with a Set Timeout ingredient).';
+        const message = 'Stopped at #1. MiniZinc. TIMEOUT 5 seconds (it can be increased with a Set Timeout ingredient).';
         // the output is shown after the timeout of 5 seconds (and the time to load MiniZinc)
         await with_d_test_elements(recipe.page.getByTestId("OutputPanel-textarea"), async location => {
             await expect(location.locator('.d-test')).toHaveText(message, { timeout: 30000 });

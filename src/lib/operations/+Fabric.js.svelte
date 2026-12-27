@@ -43,7 +43,7 @@
     });
 </script>
 
-<div style="height: {height}px;">
+<div class="paper" data-theme="chef" style="height: {height}px;">
     <canvas bind:this={chart} style={style}></canvas>
 </div>
 

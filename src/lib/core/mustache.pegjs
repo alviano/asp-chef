@@ -9,7 +9,7 @@
     // pegjs counts the braces of this code, also in strings: they must be balanced
     const OPEN = '\x7b\x7b', CLOSE = '\x7d\x7d';
     const NESTED = `a query cannot be directly inside another query: close the first one with ${CLOSE}, or put the inner ` +
-        'one in {{f"..."}} and enable Multi-Stage';
+        'one in {{f"..."}} and enable "Expand queries again"';
 
     /** Join the texts next to each other. */
     function join(parts) {

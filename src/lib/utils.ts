@@ -4,6 +4,7 @@ import { BROWSER_CACHE_POLICY_VALUES, fetch_github_api, fetch_github_content, lu
 import type { GitHubEnvironment } from '$lib/core/helpers';
 import { expand_short_link } from '$lib/core/recipe_format';
 import { ClingoCalls } from '$lib/core/clingo';
+import type { ClingoFailure } from '$lib/core/clingo_errors';
 import { RecentDownloads } from '$lib/core/recent';
 import { secrets_warning } from '$lib/core/secrets';
 import { expand_mustache_queries } from '$lib/core/mustache';
@@ -15,6 +16,8 @@ import { uncompress } from 'dumbo-svelte/compress';
 import { dom_purify, render_inline_markdown, render_markdown, render_markdown_async } from '$lib/markdown.svelte';
 import AsyncLock from 'async-lock';
 import ClingoWorker from '$lib/clingo.worker?worker';
+import Clingo64Worker from '$lib/clingo64.worker?worker';
+import { supports_64_bits } from '$lib/core/clingo6';
 import JavascriptWorker from '$lib/javascript.worker?worker';
 import {settings, ui} from "$lib/state.svelte";
 import { v4 as uuidv4 } from 'uuid';
@@ -40,6 +43,7 @@ export class Utils {
     private static _clingo_lock = new AsyncLock();
     private static _clingo_options = new Map();
     private static _clingo_worker: Worker | null = null;
+    private static _clingo_worker_64 = false;
     private static _clingo_ready: Promise<void> | null = null;
     private static _browser_cache_policy: RequestCache = 'default';
     private static _worker: Worker | null = null;
@@ -218,8 +222,13 @@ export class Utils {
 
     /** The worker of clingo, with clingo loaded (by the first run, or by the first one after a termination). */
     private static async _clingo_loaded_worker(): Promise<Worker> {
+        const use_64_bits = settings.clingo_64 && supports_64_bits();
+        if (this._clingo_worker !== null && this._clingo_worker_64 !== use_64_bits) {
+            this._clingo_discard_worker();      // the setting changed
+        }
         if (this._clingo_worker === null) {
-            const worker = new ClingoWorker();
+            const worker = use_64_bits ? new Clingo64Worker() : new ClingoWorker();
+            this._clingo_worker_64 = use_64_bits;
             this._clingo_worker = worker;
             this._clingo_ready = new Promise<void>((resolve, reject) => {
                 worker.onmessage = ({ data }) => data.type === 'ready' ? resolve() : reject(data.error);
@@ -306,7 +315,7 @@ export class Utils {
         } catch (error) {
             throw new Error(`The remote clingo server ${settings.server_url} failed (${error}). ` +
                 'Is it running, and did you allow this site to access it? It needs clingo and bubblewrap (bwrap) installed. ' +
-                'Remote clingo can be disabled in the header of the recipe.', { cause: error });
+                'Remote clingo can be disabled in the options of ASP Chef.', { cause: error });
         } finally {
             clearTimeout(timeout_ref);
         }
@@ -317,7 +326,7 @@ export class Utils {
         // the timeout starts when clingo is loaded
         const timeout_ref = this._start_clingo_timeout(timeout);
         try {
-            return await new Promise((resolve, reject) => {
+            const result: any = await new Promise((resolve, reject) => {
                 worker.onmessage = ({ data }) => data.type === 'result' ? resolve(data.result) :
                     reject(new Error(`clingo failed (${data.error})`));
                 worker.onerror = (event) => {
@@ -326,6 +335,13 @@ export class Utils {
                 };
                 worker.postMessage({ type: 'run', args: [program, number, options] });
             });
+            if (result.Result === 'ERROR' && /bad_alloc|out of memory/i.test(result.Error)) {
+                // clingo keeps the memory it has: a new one is loaded
+                this._clingo_discard_worker();
+                result.Error = 'clingo is out of memory' + (this._clingo_worker_64 || !supports_64_bits() ? '' :
+                    ': more than 4 GB can be allowed in the options of ASP Chef (More memory for clingo)');
+            }
+            return result;
         } finally {
             clearTimeout(timeout_ref);
         }
@@ -560,9 +576,13 @@ export class Utils {
         return keysA.every((key) => this.compare_jsons(a[key], b[key]));
     }
 
+    /** Shows the warnings of clingo on the ingredient at `index` (set by Recipe, which knows the ingredients). */
+    static clingo_warn: (index: number, warnings: ClingoFailure[]) => void = () => { /* no recipe */ };
+
     // the Mustache engine lives in $lib/core/mustache (no UI)
     static async expand_mustache_queries(part, message, index, multistage = false) {
-        return expand_mustache_queries(Utils, (message) => Utils.snackbar(message, {color: 'warning'}), part, message, index, multistage);
+        const clingo = new ClingoCalls((...args) => Utils.clingo_run(...args), warnings => Utils.clingo_warn(index, warnings));
+        return expand_mustache_queries(clingo, (message) => Utils.snackbar(message, {color: 'warning'}), part, message, index, multistage);
     }
 
     static uuid() {

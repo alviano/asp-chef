@@ -5,7 +5,6 @@
 import child_process from 'node:child_process';
 import { parentPort, workerData } from 'node:worker_threads';
 import { readFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { init } from '../clingo.module';
 
@@ -15,9 +14,9 @@ const { wasm_path } = workerData as { wasm_path: string };
 // with the rights of the user. Replaced in this thread only (each thread has its own modules): every command fails.
 child_process.spawnSync = (() => ({ status: 126, signal: null })) as unknown as typeof child_process.spawnSync;
 
-// the Emscripten module is next to clingo.wasm in the package, which does not export it: loaded by path, not bundled
+// the Emscripten module is next to clingo.wasm: loaded by path, not bundled
 const run = Promise.all([
-    import(/* @vite-ignore */ pathToFileURL(join(dirname(wasm_path), 'clingo.js')).href),
+    import(/* @vite-ignore */ pathToFileURL(wasm_path.replace(/wasm$/, 'js')).href),
     readFile(wasm_path),
 ]).then(([{ default: clingo }, wasmBinary]) => init(clingo, { wasmBinary }));
 

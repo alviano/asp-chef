@@ -1,7 +1,6 @@
 import {Option, type OperationContext, type Options} from "$lib/core/operation";
-import {type Model} from "$lib/core/atoms";
+import {decode_content, type Model} from "$lib/core/atoms";
 import {parse_relaxed_json} from "$lib/core/helpers";
-import {Base64} from "js-base64";
 
 export const operation = "Confetti.js";
 export const default_extra_options = {
@@ -31,7 +30,7 @@ export async function apply(input: Model[], options: Options<typeof default_extr
                 context.notify(`Unexpected predicate ${atom.predicate}/${atom.terms.length} in #${index}. ${operation}`);
                 continue;
             }
-            const content = Base64.decode(atom.terms[0].string);
+            const content = decode_content(atom);
             const expanded_content = await context.expand_mustache_queries(model, content, options.multistage);
             const configuration = await parse_relaxed_json(expanded_content);
             await confetti(configuration);

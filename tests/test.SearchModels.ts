@@ -17,7 +17,7 @@ test.describe("Search Model operation", () => {
     test("search for a single model but unsat raises error", async () => {
         await recipe.input("hello.");
         await recipe.search_models('-hello.');
-        await recipe.output("Error: Expecting 1 models, found 0.");
+        await recipe.output("Stopped at #1. Search Models. Error: Expecting 1 models, found 0.");
     });
 
     test("unsat without raise error produces no models", async () => {
@@ -35,7 +35,7 @@ test.describe("Search Model operation", () => {
     test("requiring 0 models with raise error active produces an error on sat programs", async () => {
         await recipe.input("");
         await recipe.search_models('{a}.', { number: 0 });
-        await recipe.output("Error: Expecting 0 models, found 2.");
+        await recipe.output("Stopped at #1. Search Models. Error: Expecting 0 models, found 2.");
     });
 
     test("use constraints can be used to reconstruct a projected model", async () => {
@@ -45,11 +45,11 @@ test.describe("Search Model operation", () => {
 b(X) :- a(X,Y).
         `, { number: 0, click_raise_error: true, click_use_constraints: true });
         await recipe.output(`
-b(1).
 a(1,3).
-§
 b(1).
+§
 a(1,2).
+b(1).
         `);
     });
 
@@ -62,7 +62,7 @@ a(1,2).
     test("each model in input is processed individually", async () => {
         await recipe.input("hello.§world.");
         await recipe.search_models('hello :- world. world :- hello.');
-        await recipe.output("world.\nhello.\n§\nworld.\nhello.");
+        await recipe.output("hello.\nworld.\n§\nworld.\nhello.");
     });
 
     test("search models after search models", async () => {

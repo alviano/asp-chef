@@ -40,7 +40,7 @@ b(2,c,"ddd").
 
     // f(a b) looks like an atom, but it can't be parsed
     const WITH_ERROR = `See f(a b) and g(1).`;
-    const PARSE_ERROR = 'SyntaxError: Expected "(", ")", ",", or [ \\t\\n] but "b" found.';
+    const PARSE_ERROR = 'Error: This is not an atom: f(a b) (Expected "(", ")", ",", or [ \\t\\n] but "b" found.)';
 
     test("errors are skipped by default", async () => {
         await recipe.input(``);
@@ -54,9 +54,8 @@ b(2,c,"ddd").
         await recipe.encode(WITH_ERROR);
         await recipe.extract_facts({ raise_error: true });
         await recipe.output(`
+Stopped at #2. Extract Facts.
 ${PARSE_ERROR}.
-§
-g(1).
         `);
     });
 
@@ -71,6 +70,6 @@ g(1).
         await recipe.input(``);
         await recipe.encode(WITH_ERROR);
         await recipe.extract_facts({ block_process: true, raise_error: true });
-        await recipe.output(`${PARSE_ERROR}.`);
+        await recipe.output(`Stopped at #2. Extract Facts. ${PARSE_ERROR}.`);
     });
 });

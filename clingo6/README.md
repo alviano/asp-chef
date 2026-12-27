@@ -1,0 +1,94 @@
+# clingo 6 in ASP Chef
+
+`build.sh` builds clingo 6 for the web with Lua 5.4, and writes `src/lib/clingo6/` (which is in the repository):
+
+- `clingo.js`, `clingo.wasm`: up to 4 GB of memory;
+- `clingo64.js`, `clingo64.wasm`: 64-bit addresses, up to 16 GB, the limit of browsers. About 5-20% slower.
+
+It needs Emscripten (7.0.5 was used), cmake and re2c, and takes a few minutes. To update clingo, change `CLINGO_COMMIT`.
+
+clingo 6 has no Lua: `lua_script.cc` adds it through `clingo_script_register`, with the part of the `clingo` module of
+clingo 5 used by `@name(...)`. The function `main(prg)` is not supported.
+
+## Tests
+
+`src/lib/clingo.module.test.ts` and `src/lib/clingo.decimals.test.ts` run in CI, on the engines in the repository. After a
+change of the patches or of `CLINGO_COMMIT`, run also `test.sh`: it builds clingo for this computer, with and without the
+patches and with sanitizers, and runs the tests of clingo and clasp and many random programs (`fuzz.py`).
+
+## Input and output
+
+- `run` takes the program from the heap. As a string of `ccall` it was in the stack: from 1 MB clingo crashed or never ended.
+- The stack has 8 MB: a recursion that is too deep stops with an exception of JavaScript, and does not write in other memory.
+- `output.js` gives the output to `print` by lines. Emscripten calls a function for each byte: up to 3 times slower with
+  many models.
+
+## Optimization with a profile
+
+`build.sh` compiles for speed the code that is executed the most, and for size the rest, according to `clingo.profdata`.
+If a source, a patch, `train.mjs`, `build.sh` or the version of Emscripten changed since the last build, `build.sh` first
+makes that file again: it builds an engine that counts, and runs the programs of `train.mjs` on it (one more minute).
+`clingo.sha256` has the checksums of the last build. A unit test (`src/lib/clingo.build.test.ts`) fails if they are not
+those of the repository: then run `build.sh`, and commit all that it writes. Training twice gives a slightly different
+file; from the same file, the engines are always the same.
+
+Measured on the programs of the short links, which are not in `train.mjs`: 1% less time when a program is executed for the
+first time, 19% less the second, 23% less from the third (JavaScript engines compile WebAssembly again while it is in use,
+and the worker of clingo stays alive between the bakes). `clingo.wasm` has 1047 KB instead of 896, compressed with Brotli.
+Many models with few atoms take 3-5% more.
+
+## The patch for 64 bits
+
+`clasp-64.patch`: `SboEdgeVec` of clasp marks its pointers with the bits 2 and 3, so blocks of memory must start at multiples
+of 16. `malloc` of Emscripten guarantees 8: bit 3 was lost, and clasp crashed, e.g., on
+`a :- not b. b :- not a. c :- a. c :- b.` The patch asks for the alignment. 32-bit clasp does not have the problem.
+
+## Compared with clingo 5.8.1 (clingo-wasm 0.6.0), 2026-12-25
+
+- The 2724 programs of the 208 short links: the same models, or models of the same cost, but for 2 programs of `cluedo`,
+  which are refused, and those with random numbers. 32 and 64 bits give the same answers, in the same order.
+- Size: 3.1 MB (0.84 MB with brotli); it was 2.5 MB (0.64). Total time of the programs: about 10% less.
+- Memory: a program that needs 5.4 GB is solved with 64 bits (Node, Chromium); clingo 5 stopped at 2 GB.
+
+## What changes for programs
+
+- `not p(_)` is an error, now `not p(*)`: `to_clingo_6` in `src/lib/core/clingo6.ts` changes it. Not the `_` of conditional
+  literals in heads.
+- Atoms are sorted by default: `--sort-atoms=no` keeps the order of the program, which can still differ from clingo 5.
+- `#show b : c1. #show b : c2.`: with cautious consequences, `b` is not a consequence of `c1 | c2`.
+- `--output=reify` is `--convert=reify`, with `outputAtom(symbol, atom)` instead of `output(symbol, tuple)`: converted.
+- Consequences with `#minimize`: by default clingo 6 ignores the costs, with a warning, and clingo 5 gave one optimal
+  model. `ClingoCalls` asks for the consequences of all the optimal models (`--opt-mode=optN`).
+- `{a}. d :- a. d : a :- a. a : d :- not c. c.` has the answer set `{a, c, d}`: clingo 5 did not find it.
+- Integer divisions round down: `-7/2` is -4, it was -3 (as in C++ and Java).
+- Errors have other texts; those of Lua name the function and the line, and do not crash clingo.
+
+## Decimals
+
+`decimals.patch` changes clingo and clasp; nothing of it is in Potassco's repositories: it is ours to maintain, and recipes
+with decimals need the clingo of ASP Chef (not a remote clingo, nor the one of a terminal).
+
+- `1.5`, `-0.25`: exact decimals, up to 30 digits after the point. `1.50` is `1.5`, but `1.0` and `1` are different terms:
+  `1 = 1.0` is false; `<=`, `<`, `>=`, `>` compare the values.
+- `+ - * |X|` are exact; a decimal operand gives a decimal (`3.5+3.5` is `7.0`). `7/2` is 3, `7.0/2` is 3.5; divisions are
+  rounded to 10 digits. `@round(X,N)` rounds half away from zero, `@int(X)` drops the digits after the point.
+- `X = 1.0..3.0`: the step is the last digit written, here 0.1 (`1.00..3.00`: 0.01). At least one end is a written decimal;
+  the other can be an expression (`0.0..N*0.3`), and it is an error if it has more digits than the step.
+- `#sum` and `#minimize`: weights are multiplied by a power of 10, so they are exact. A sum of integers compared with a
+  decimal by `=` or `!=`, or vice versa, is an error. Weights have 64 bits, and their sum has to be below 4.6e18 once the
+  point is dropped (4.6e12 with 6 digits), and each of them below 2^60, 1.15e18; otherwise there is an error, never a wrong result.
+- `**`, `\`, `&`, `?`, `^`, `~` and the ranges of integers (`1..X`) are not defined for decimals: they are errors, not
+  messages as other undefined operations. `X = @int(X)` in the body keeps only the integers.
+- Lua: a function with a decimal among its arguments, also inside of terms, gives `2.0` for the number 2.0; otherwise it
+  gives `2`, as with clingo 5 (`X.number/2`). Numbers from 2^63 are errors (they were 0).
+- Not supported: decimals in theory atoms; `--convert=reify` writes the weights without the point.
+- Without decimals nothing changes: the 2724 programs above give the same output.
+- Errors about decimals have a position, as syntax errors; `src/lib/core/clingo_errors.ts` changes it to the line of the
+  ingredient.
+
+The build has no paths of the computer inside: from the same sources, in any folder, the files are the same.
+
+Weights of 64 bits need addresses that are multiples of 8: `RuleBuilder` of clasp puts the bound and the literals of sums
+there. WebAssembly works also without, but C++ does not allow it.
+
+What clingo remembers of decimals is global: `run` calls `clingo_reset_decimals()` first.

@@ -1,6 +1,7 @@
 <script lang="ts">
     // Registered JavaScript operations and recipes that changed: nothing changes until the user accepts (see registered.svelte.ts)
     import {updated} from "$app/state";
+    import {is_phone} from "$lib/phone.svelte";
     import {accept, changes_url, check_with_token, is_recipe, keep, registered, type RegisteredUpdate, skip} from "$lib/registered.svelte";
     import {Button} from "$lib/ui";
     import {Utils} from "$lib/utils";
@@ -30,7 +31,7 @@
 <!-- always there, as screen readers announce what is added to it -->
 <div role="status">
     {#if registered.updates.length > 0 && !hidden}
-        <div class={['registered-updates d-print-none', updated.current && 'above-notice']} data-testid="RegisteredUpdates">
+        <div class={['registered-updates d-print-none', is_phone() && 'above-phone-bar', updated.current && 'above-notice']} data-testid="RegisteredUpdates">
             <button type="button" class="close" aria-label="Ask me again the next time" title="Ask me again the next time" onclick={() => { hidden = true; }}>&times;</button>
             {#each registered.updates as update (update.operation)}
                 <div class="update">
@@ -81,9 +82,17 @@
         box-shadow: 0 0.25rem 1rem rgb(0 0 0 / 25%);
     }
 
+    .above-phone-bar {
+        bottom: 4.5rem;
+    }
+
     /* UpdatedNotice is below */
     .above-notice {
         bottom: 10rem;
+    }
+
+    .above-phone-bar.above-notice {
+        bottom: 13.5rem;
     }
 
     .update {

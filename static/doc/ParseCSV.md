@@ -12,17 +12,26 @@ This operation is used to transform comma-separated data into a format that ASP 
 #### How it works
 
 The operation processes each model in the input separately.
-Every atom of the **Decode** predicate (default `__base64__`) is expected to contain the CSV text, Base64-encoded (as produced by **Encode Input** or **GitHub**).
+Every atom of the **Decode predicate** (default `__base64__`) is expected to contain the CSV text, Base64-encoded (as produced by **Encode Input** or **GitHub**).
 1. The content is decoded and parsed as a CSV (quoting supported).
-2. For each cell, it generates a fact of the **Output predicate** (default `__cell__`):
+2. For each cell, it generates a fact of the **Predicate for the cells** (default `__cell__`):
    - **Row Index**: The 1-based index of the row.
    - **Column Index**: The 1-based index of the column.
    - **Value**: The content of the cell.
 
-Other atoms in the model are kept; the encoded atom is removed, unless **Echo** is enabled.
+Other atoms in the model are kept; the encoded atom is removed, unless **Keep encoded content** is enabled.
 
-Integers are represented as integers.
-Values that are not integers are represented either as `real("Value")` (non-integral numbers, e.g., `real("3.14")`; percentages are also mapped to reals, e.g., `50%` gives `real("0.5")`) or as quoted strings.
+Integers are represented as integers, and numbers with digits after the point as decimals, with all their digits: `3.14` gives `3.14`, and `341.0` gives `341.0`.
+Percentages are decimals too: `50%` gives `0.5`, and `100%` gives `1.0`.
+Everything else is a quoted string.
+
+Decimals can be used in rules as any other number, also in `#sum` and `#minimize`:
+```asp
+hot(Row) :- __cell__(Row, 2, T), T > 21.5.
+total(S) :- S = #sum{V,Row : __cell__(Row, 3, V)}.
+```
+`341.0` and `341` are different terms, even if none is greater than the other: use `@int(V)` to join a decimal with an integer.
+(In version 1 of ASP Chef, decimals were given as `real("3.14")`.)
 
 #### Separator
 
@@ -46,5 +55,5 @@ value(Row, Name, V) :- column_name(C, Name), __cell__(Row, C, V), Row > 1.
 
 #### Predicate Customization
 
-You can change the name of the ternary predicate (option **Output predicate**, default: `__cell__`) if you want to distinguish between multiple CSV files parsed within the same model.
+You can change the name of the ternary predicate (option **Predicate for the cells**, default: `__cell__`) if you want to distinguish between multiple CSV files parsed within the same model.
 

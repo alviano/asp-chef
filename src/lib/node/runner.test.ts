@@ -50,14 +50,132 @@ describe('Node runner', () => {
         expect(format_models(report.output).split('\n§\n').sort()).toEqual(['a.\nb.', 'a.\nb.\nc.', 'a.\nc.']);
     });
 
+    describe('errors tell where they are', () => {
+        const encode = (content: string) => ingredient('Encode', {predicate: '__base64__', content});
+        const search = (rules: string) => ingredient('Search Models', {rules, number: 1, raises: true});
+        const first_error = async (recipe: Parameters<typeof run>[0], input = 'n(1).') => (await run(recipe, input)).errors[0];
+
+        it('in a program encoded above', async () => {
+            expect(await first_error([encode('a(1).\nb(X) :- a(X)\nc(1).'), search('d.')]))
+                .toContain('#2. Search Models: #1. Encode, line 3, column 1:\n    c(1).\n');
+        });
+
+        it('in Lua', async () => {
+            expect(await first_error([search('q.\n#script (lua)\nfunction f(x)\n  return nil + 1\nend\n#end.\np(@f(1)).')]))
+                .toContain('Line 4, column 3:\n    return nil + 1\n');
+        });
+
+        it('in a query without the end', async () => {
+            const error = await first_error([encode('# Title\n\nHello {{ #show X : n(X).'), ingredient('Expand Mustache Queries')]);
+            expect(error).toContain('#1. Encode, line 3, column 7:');
+            expect(error).toContain('this query is not closed');
+        });
+
+        it('in a query without models', async () => {
+            expect(await first_error([encode('Hello {{ :- n(1). }}'), ingredient('Expand Mustache Queries')]))
+                .toContain('Expecting 1 models, found 0, for the query {{ :- n(1). }}');
+        });
+
+        it('the last rule of Union and Intersection is not lost after a comment', async () => {
+            for (const operation of ['Union', 'Intersection']) {
+                const report = await run([encode('a. % comment'), ingredient(operation, {rules: 'b.'})], 'n(1).');
+                expect(report.errors).toEqual([]);
+                expect(report.output[0].map(atom => atom.str)).toContain('b');
+            }
+        });
+
+        it('an atom without a text, and a wrong predicate', async () => {
+            expect(await first_error([search('a.')], '__base64__(1).')).toContain('__base64__(1) has no encoded text');
+            expect(await first_error([ingredient('Encode', {predicate: 'Foo', content: 'x'})])).toContain('"Foo" cannot be the name of a predicate');
+        });
+    });
+
+    describe('warnings of clingo', () => {
+        const warnings = async (rules: string, input = 'n(1). n(2).') => {
+            const report = await run([ingredient('Search Models', {rules, number: 1, raises: true})], input);
+            expect(report.errors).toEqual([]);
+            return report.warnings;
+        };
+
+        it('are told once, with their place', async () => {
+            expect(await warnings('a.\nb(X, @f(X)) :- n(X).', 'n(1).\n§\nn(2).')).toEqual([
+                '#1. Search Models: Line 2, column 6:\n    b(X, @f(X)) :- n(X).\n         ^^^^^\ninfo: function not found `@f/1`\n' +
+                'Hint: functions are defined in `#script (lua)`, here or in an ingredient above, such as Lua @-terms.']);
+            const [warning] = await warnings('b(X + c) :- n(X).');
+            expect(warning).toContain('info: operation undefined: X+c');
+        });
+
+        it('are not for predicates that are missing', async () => {
+            expect(await warnings('a :- missing(X), not other.')).toEqual([]);
+        });
+
+        it('are also those of queries', async () => {
+            const report = await run([ingredient('Encode', {predicate: '__base64__', content: 'Hello {{ #show X + c : n(X). }}'}),
+                ingredient('Expand Mustache Queries')], 'n(1).');
+            expect(report.warnings).toHaveLength(1);
+            expect(report.warnings[0]).toContain('operation undefined');
+        });
+    });
+
+    it('decimals go through the ingredients', async () => {
+        const report = await run([
+            ingredient('Search Models', {rules: 'grid(X) :- X = 0.0..0.3. half(N/2.0) :- n(N). lua(@double(0.25)).\n' +
+                '#script (lua) function double(x) return x.number * 2 end #end.', number: 1, raises: true}),
+            ingredient('Search Models', {rules: 'ok :- half(3.5), grid(X), X = 0.1+0.2, lua(0.5). same :- half(3.5), n(3.5).', number: 1, raises: true}),
+            ingredient('Optimize', {rules: '1 {take(X) : grid(X)} 1. #maximize{X*10 : take(X)}. #minimize{2.5@2}.', number: 1, raises: true}),
+        ], 'n(7).');
+        expect(report.errors).toEqual([]);
+        expect(format_models(report.output).split('\n').sort()).toEqual([
+            '__costs__((2.5,-3.0)).', 'grid(0.0).', 'grid(0.1).', 'grid(0.2).', 'grid(0.3).', 'half(3.5).', 'lua(0.5).', 'n(7).', 'ok.', 'take(0.3).',
+        ]);
+    });
+
+    it('integers after decimals, in the same clingo', async () => {
+        const report = await run([ingredient('Optimize', {rules: '{a}. :- not a. #minimize{3@2 : a}.', number: 1, raises: true})]);
+        expect(format_models(report.output).split('\n').sort()).toEqual(['__costs__((3,)).', 'a.']);
+    });
+
+    it('refuses a sum of integers compared with a decimal', async () => {
+        const report = await run([ingredient('Search Models', {rules: '{a; b}.\n:- #sum{1 : a; 2 : b} = 1.0.', number: 1, raises: true})], 'n(1). n(2). n(3).');
+        // the line of the rules, not of the program with the input
+        expect(report.errors[0]).toContain('#1. Search Models: Line 2, column 25:\n    :- #sum{1 : a; 2 : b} = 1.0.\n');
+        expect(report.errors[0]).toContain('\nerror: mixed integers and decimals');
+    });
+
     it('MiniZinc has the same version in Node and in the browser (CDN)', async () => {
         const { readFileSync } = await import('node:fs');
         const { version } = JSON.parse(readFileSync('node_modules/minizinc/package.json', 'utf8'));
         expect(readFileSync('src/lib/operations/MiniZinc.logic.ts', 'utf8')).toContain(`npm/minizinc@${version}/dist/`);
     });
 
+    it('JSON Path tells where the JSON is wrong', async () => {
+        const report = await run([ingredient('Encode', {predicate: '__base64__', content: '{\n  "a": [1, 2}\n}'}), ingredient('JSON Path', {query: '$.a'})]);
+        expect(report.errors).toEqual(['#2. JSON Path: #1. Encode, line 2, column 13:\n    "a": [1, 2}\n              ^\nerror: expected `,` or `]` but got `}`']);
+    });
+
     describe('MiniZinc', () => {
         const minizinc = (model: string, options = {}) => ingredient('MiniZinc', {model, ...options});
+
+        it('has decimals, in input and in output', async () => {
+            const model = 'float: d; float: e; int: n; var 0.0..9.0: x; constraint x = d * e; var 0.0..9.0: y; constraint y = 0.1 + 0.2; array[1..2] of var 0.0..9.0: a; constraint a[1] = d /\\ a[2] = 2.0; var 1..3: k; constraint k = n; solve satisfy;';
+            for (const [d, e] of [['1.5', '2.0'], ['float("1.5")', '2'], ['real("1.5")', '2.0']]) {
+                const input = `__input__(d,value). __input__(d,${d}). __input__(e,value). __input__(e,${e}). __input__(n,value). __input__(n,3).`;
+                const { output, errors } = await run([minizinc(model)], input);
+                expect(errors).toEqual([]);
+                expect(output[0].map(atom => atom.str.replaceAll(' ', '')).filter(atom => !/value|array/.test(atom)).sort())
+                    .toEqual(['__output__("a",1,1.5)', '__output__("a",2,2.0)', '__output__("k",3)', '__output__("x",3.0)', '__output__("y",0.3)']);
+            }
+        }, 30000);
+
+        it('tells where the error is, also in a model encoded above', async () => {
+            const model = 'var 1..3: x;\nconstraint y > 1;';
+            const encoded = await run([ingredient('Encode', {predicate: '__base64__', content: model}), minizinc('solve satisfy;')]);
+            expect(encoded.errors[0]).toMatch(/^#2\. MiniZinc: #1\. Encode, line 2, column 12:\n {4}constraint y > 1;\n {15}\^\n.*undefined identifier/);
+            // no position of its own, but that of the call
+            expect((await run([minizinc('var 1..3: x;\nconstraint assert(false, "bad data");')], 'a.')).errors[0]).toMatch(/Line 2, column 12:\n.*\n.*\nerror: bad data/);
+            // the data have no position
+            expect((await run([minizinc('int: n;')], '__input__(n, array). __input__(n, 1, 2).')).errors[0]).toMatch(/^#1\. MiniZinc: initialisation value for `n'/);
+        }, 30000);
 
         it('computes solutions from the input', async () => {
             const report = await run([minizinc('int: n; var 1..n: x; constraint x * 2 > n; solve satisfy;', {number: 0})],
@@ -67,7 +185,7 @@ describe('Node runner', () => {
         }, 30000);
 
         it('reports errors, and runs again', async () => {
-            expect((await run([minizinc('bad bad;')], 'a.')).errors[0]).toMatch(/^#1\. MiniZinc: syntax error/);
+            expect((await run([minizinc('bad bad;')], 'a.')).errors[0]).toBe("#1. MiniZinc: Line 1, column 5:\n    bad bad;\n        ^^^\nerror: syntax error, unexpected identifier, expecting ++ or ':'");
             expect(format_models((await run([minizinc('var {4}: x;')], 'a.')).output)).toContain('__output__("x",4)');
         }, 30000);
 
@@ -178,8 +296,9 @@ describe('Node runner', () => {
     });
 
     it('fails on unknown operations', async () => {
-        await expect(run([{id: 'x', operation: 'No Such Operation', options: {apply: true}}])).rejects
-            .toThrow('Unknown operation: No Such Operation');
+        const report = await run([{id: 'x', operation: 'No Such Operation', options: {apply: true}}]);
+        expect(report.errors).toEqual(['#1. No Such Operation: Unknown operation: No Such Operation']);
+        expect(format_models(report.output)).toBe('Stopped at #1. No Such Operation.\nError: Unknown operation: No Such Operation.');
     });
 
     it('runs nested recipes, with renamed predicates', async () => {
@@ -191,14 +310,57 @@ describe('Node runner', () => {
         expect(format_models(report.output)).toBe('out(1).\nout(2).');
     });
 
-    it('stops a nested recipe at its errors, keeping the output so far', async () => {
+    it('stops a nested recipe at its errors, and the recipe', async () => {
         const nested = 'https://asp-chef.alviano.net/#' + encode_recipe_json({
             recipe: [ingredient('Search Models', {rules: 'b :- a.'}), {id: 'x', operation: 'No Such Operation', options: {apply: true}}],
         });
         const report = await run([ingredient('Recipe', {url: nested})], 'a.');
-        expect(report.errors).toEqual(['#1. Recipe: Unknown operation: No Such Operation']);
-        // as in the browser: the output so far, and the error as a model
-        expect(format_models(report.output)).toBe('a.\nb.\n§\nError: Unknown operation: No Such Operation.');
+        expect(report.errors).toEqual(['#1. No Such Operation: Unknown operation: No Such Operation']);
+        expect(format_models(report.output)).toBe('Stopped at #1. Recipe.\nError: Unknown operation: No Such Operation.');
+    });
+
+    describe('an error of an ingredient', () => {
+        const search = (rules: string, options = {}) => ingredient('Search Models', {rules, number: 1, raises: true, ...options});
+        const go_on = {on_error: 'continue'};
+        const output = async (recipe: Ingredient[], input = 'a. § b.') => {
+            const report = await run(recipe, input);
+            return [format_models(report.output), report.errors.length];
+        };
+
+        it('stops the recipe', async () => {
+            expect(await output([search('c.'), search(':- a.'), search('d.')]))
+                .toEqual(['Stopped at #2. Search Models.\nError: Expecting 1 models, found 0.', 1]);
+        });
+
+        it('leaves the other models, if the ingredient goes on', async () => {
+            expect(await output([search(':- a.', go_on), search('d.')])).toEqual(['b.\nd.', 1]);
+            expect(await output([search(':- a. :- b.', go_on), search('d.')])).toEqual(['', 2]);
+        });
+
+        it('leaves no models if the operation throws, and the ingredient goes on', async () => {
+            const unknown = {id: 'x', operation: 'No Such Operation', options: {apply: true, ...go_on}};
+            expect(await output([unknown, search('d.')])).toEqual(['', 1]);
+        });
+
+        it('leaves the input, if the operation gives it back', async () => {
+            expect(await output([ingredient('GitHub', {url: 'https://example.com/x', ...go_on})], 'a.')).toEqual(['a.', 1]);
+            expect((await output([ingredient('GitHub', {url: 'https://example.com/x'})], 'a.'))[0]).toContain('Stopped at #1. GitHub');
+        });
+
+        it('is ignored in recipes with Remove Errors below, but not after a stop, or for other errors', async () => {
+            const remove = (filter = '', options = {}) => ({...ingredient('@deprecated/Remove Errors', {filter, ...options}), operation: 'Remove Errors'});
+            expect(await output([search(':- a.'), search('d.'), remove()])).toEqual(['b.\nd.', 1]);
+            expect(await output([search(':- a.'), remove('expecting')])).toEqual(['b.', 1]);
+            for (const recipe of [[search(':- a.'), remove('timeout')], [search(':- a.', {stop: true}), remove()],
+                [search(':- a.'), remove('', {apply: false})], [remove(), search(':- a.')]]) {
+                expect((await output(recipe))[0]).toMatch(/^Stopped at/);
+            }
+        });
+
+        it('in a nested recipe that goes on does not stop the recipe', async () => {
+            const nested = 'https://asp-chef.alviano.net/#' + encode_recipe_json({recipe: [search(':- a.', go_on), search('c.')]});
+            expect(await output([ingredient('Recipe', {url: nested}), search('d.')])).toEqual(['b.\nc.\nd.', 1]);
+        });
     });
 
     it('runs a recipe from a link', async () => {

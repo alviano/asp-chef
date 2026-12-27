@@ -1,9 +1,10 @@
 /*
- * clingo (the single-threaded build of clingo-wasm), run synchronously: used by the web worker of the browser and by the
- * worker thread of Node. The runner of the package is not used, because it does not support --output=reify, and does not
- * recover from a crash. The Emscripten module is given by the caller: the package does not export it.
+ * clingo 6 (built by clingo6/build.sh), run synchronously: used by the web worker of the browser and by the worker thread
+ * of Node. Programs, options and reified programs are those of clingo 5, which a remote server may have: what is different
+ * in clingo 6 is changed here. The Emscripten module is given by the caller.
  */
-import type clingo_factory from '../../node_modules/clingo-wasm/dist/clingo.js';
+import { costs_as_text, options_of_clingo_6, reified_as_in_clingo_5, to_clingo_6 } from './core/clingo6';
+import type clingo_factory from './clingo6/clingo.js';
 
 type ClingoFactory = typeof clingo_factory;
 type ClingoModule = Awaited<ReturnType<ClingoFactory>>;
@@ -13,9 +14,9 @@ export interface ClingoResult {
     Calls: number;
     Call: {
         /** Also bounds of the cost, without a Value (while optimizing with some strategies). */
-        Witnesses?: { Value?: string[], Costs?: number[], Consequences?: any, Lower?: number[] }[];
+        Witnesses?: { Value?: string[], Costs?: (number | string)[], Consequences?: any, Lower?: number[] }[];
     }[];
-    Models: { More: 'yes' | 'no', Number: number, Optimal?: number, Costs?: number[], Brave?: 'yes' | 'no', Consequences?: any };
+    Models: { More: 'yes' | 'no', Number: number, Optimal?: number, Costs?: (number | string)[], Brave?: 'yes' | 'no', Consequences?: any };
     Result: 'SATISFIABLE' | 'UNSATISFIABLE' | 'UNKNOWN' | 'OPTIMUM FOUND';
     Time: { CPU: number, Model: number, Solve: number, Total: number, Unsat: number };
     Warnings: string[];
@@ -51,24 +52,25 @@ export async function init(factory: ClingoFactory, params: Record<string, unknow
     let clingo: Promise<ClingoModule> = load();
     await clingo;
 
-    return async (program, models = 1, options = []) => {
+    return async (program, models = 1, given_options = []) => {
+        const options = options_of_clingo_6(given_options);
         const instance = await clingo;
         output = [];
         errors = [];
+        // atoms in the order of the program, as in clingo 5: clingo 6 sorts them (e.g., the columns of a chart)
         // with --outf=2 (JSON), the text of --output=... would be mixed with the JSON: --outf=3 writes only the text
-        const is_text = options.some(option => option.startsWith('--output='));
+        const is_text = options.some(option => option.startsWith('--convert='));
         const error = (message: string): ClingoError => ({ Result: 'ERROR', Error: errors.join('\n').trim() || message });
 
         let status: number;
         try {
-            status = instance.ccall('run', 'number', ['string', 'string'],
-                [program, `--outf=${is_text ? 3 : 2} ${options.join(' ')} ${models}`]);
+            status = instance.ccall('run', 'number', ['pointer', 'string'],
+                [instance.stringToNewUTF8(to_clingo_6(program)), `--outf=${is_text ? 3 : 2} --sort-atoms=no ${options.join(' ')} ${models}`]);
         } catch (exception) {
-            // e.g., an error in Lua code: the instance cannot be used any more
+            // e.g., out of memory: the instance cannot be used any more
             clingo = load();
             clingo.catch(() => { /* reported by the next run */ });
-            errors.push(`clingo crashed (${exception})` +
-                (/#script\s*\(\s*lua\s*\)/.test(program) ? ': is there an error in the Lua code?' : ''));
+            errors.push(`clingo crashed (${exception})`);
             return error('');
         }
         if (ERROR_STATUS.includes(status)) {
@@ -76,10 +78,10 @@ export async function init(factory: ClingoFactory, params: Record<string, unknow
         }
         const Warnings = errors.join('\n').split('\n\n');
         if (is_text) {
-            return { atoms: output, Warnings };
+            return { atoms: options.includes('--convert=reify') ? reified_as_in_clingo_5(output) : output, Warnings };
         }
         try {
-            const result = JSON.parse(output.join(''));
+            const result = JSON.parse(costs_as_text(output.join('')));
             delete result.Input;
             return { ...result, Warnings };
         } catch (exception) {

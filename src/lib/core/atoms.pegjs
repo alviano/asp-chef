@@ -15,7 +15,7 @@ term
 = functor:string_id args:(space? "(" space? t:terms space? ")" space? { return t; })? { return { functor : functor, terms : args !== null ? args : [], str : args !== null ? functor + '(' + args.map(term => term.str).join(',') + ')' : functor }; }
 / functor:string_id { return { functor : functor, str : functor }; }
 / the_string:quoted_string { return { string : the_string, str : '"' + the_string + '"' }; }
-/ the_number:number { return { number : the_number, str : '' + the_number }; }
+/ the_number:number { return the_number; }
 / "(" space? args:terms space? ")" { return { functor : '', terms : args, str : '(' + args.map(term => term.str).join(',') + ')' }; }
 / "(" space? the_term:term space? "," space? ")" { return { functor : '', terms : [the_term], str : '(' + the_term.str + ',)' }; }
 / "(" space? "," space? ")" { return { functor : '', terms : [], str : '()' }; }
@@ -28,8 +28,12 @@ quoted_string
 = '"' str:('\\"' / [^"§])* '"' { return str.join(""); }
 
 number
-= str:[0-9]+ { return parseInt(str.join("")); }
-/ '-' str:[0-9]+ { return -parseInt(str.join("")); }
+// decimals of clingo 6 (1.0 is not 1) and big integers keep their text; `number` is the nearest number of JavaScript
+= '-'? [0-9]+ ("." [0-9]+)? {
+    const str = text();
+    const number = parseFloat(str);
+    return { number, str : str.includes('.') || !Number.isSafeInteger(number) ? str : '' + number };
+}
 
 space
 = [ \t\n]+

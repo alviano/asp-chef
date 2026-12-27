@@ -1,6 +1,5 @@
 import {Option, type OperationContext, type Options} from "$lib/core/operation";
-import {type Model, parse_atoms, error_of} from "$lib/core/atoms";
-import {Base64} from "js-base64";
+import {decode_content, type Model, parse_atoms, error_of} from "$lib/core/atoms";
 
 export const operation = "Optimize";
 export const default_extra_options = {
@@ -28,10 +27,10 @@ export async function apply(input: Model[], options: Options<typeof default_extr
         try {
             const program = part.map(atom => {
                 if (atom.predicate === options.decode_predicate) {
-                    return Base64.decode(atom.terms[0].string) + (options.echo_encoded_content ? '\n' + atom.str + '.' : '');
+                    return decode_content(atom) + (options.echo_encoded_content ? '\n' + atom.str + '.' : '');
                 }
                 return mapper(atom);
-            }).join('\n') + options.rules;
+            }).join('\n') + '\n' + options.rules;
             const models = await context.clingo.search_optimal_models(program, options.number, options.raises, options.cost_predicate);
             models.forEach(model => {
                 res.push(parse_atoms(model));

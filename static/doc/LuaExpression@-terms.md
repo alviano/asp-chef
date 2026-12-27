@@ -36,51 +36,40 @@ The following functions and modules are accessible:
   * `string.sub(s, i, j)` - extracts a substring from `s` starting at `i` and ending at `j`
   * `string.upper(s)` - converts all characters in `s` to uppercase
  
-Real numbers are represented in the format `real("NUMBER")`.
+##### Numbers
+
+Results that are not integers are decimals, with up to 15 digits, that rules can compare and sum as any other number:
+`@expr("1/4")` is `0.25`, and `@expr(21.5, "/2")` is `10.75`.
+
+Results that are integers are:
+* decimals, if there is a decimal among the arguments: `@expr(21.5, "*2")` is `43.0`, as `21.5*2` in a rule (but `math.floor`, `math.ceil` and `//` between integers give integers);
+* integers, otherwise: `@expr("6/2")` is `3`.
+
 For example, the following program
 ```asp
 pi(@expr("math.pi")).
 two_pi(@expr("2 * math.pi")).
-equal :- pi(PI), two_pi(PI2), @expr("2 * ", PI, " - ", PI2, " <= 0.000001") == true.
-equal' :- pi(PI), two_pi(PI2), @exprf("2 * %.10f - %.10f <= 0.000001", PI, PI2) == true.
+greater :- pi(PI), two_pi(PI2), PI2 > PI.
+equal :- pi(PI), two_pi(PI2), @expr("math.abs(2 * ", PI, " - ", PI2, ") <= 0.000001") == true.
 
-% strict equality is usually not a good idea with real numbers
-equal''(@exprf("%.9f == 2 * %.9f", PI2, PI)) :- pi(PI), two_pi(PI2).  
-equal'''(@exprf("%.16f == 2 * %.16f", PI2, PI)) :- pi(PI), two_pi(PI2).  
+% strict equality is usually not a good idea with the results of these functions
+equal'(@exprf("%.9f == 2 * %.9f", PI2, PI)) :- pi(PI), two_pi(PI2).
 ```
 has answer set
 ```asp
-pi(real("3.1415926535898")).
-two_pi(real("6.2831853071796")).
+pi(3.14159265358979).
+two_pi(6.28318530717959).
+greater.
 equal.
-equal'.
-equal''(false).
-equal'''(true).
+equal'(false).
 ```
 
-Take into account that real numbers are converted back and forth from strings, and this may introduce errors due to approximations.
-For example, use the program
-```asp
-approx(I, @exprf(@string_concat("%.", I, "f"), PI)) :- PI = @expr("math.pi"), I = 0..16.
-```
-combined with the **Lua String @-terms** to obtain the following answer set:
-```asp
-approx(0,3).
-approx(1,real("3.1")).
-approx(2,real("3.14")).
-approx(3,real("3.142")).
-approx(4,real("3.1416")).
-approx(5,real("3.14159")).
-approx(6,real("3.141593")).
-approx(7,real("3.1415927")).
-approx(8,real("3.14159265")).
-approx(9,real("3.141592654")).
-approx(10,real("3.1415926536")).
-approx(11,real("3.14159265359")).
-approx(12,real("3.14159265359")).
-approx(13,real("3.1415926535898")).
-approx(14,real("3.1415926535898")).
-approx(15,real("3.1415926535898")).
-approx(16,real("3.1415926535898")).
-```
-It can be noted that we are having a precision of around 13-14 digits. 
+Expressions are evaluated with the numbers of Lua, that have about 15 digits.
+The operations of rules are exact, instead: prefer `X*2` to `@expr(X, "*2")` if there is no need of the functions of Lua.
+An integer with more than 64 bits among the arguments is an error.
+
+##### Recipes of version 1
+
+In version 1 of ASP Chef decimals were given as `real("21.5")`. They are still accepted, and give results of the same kind:
+`@expr(real("21.5"), "/2")` is `real("10.75")`. Rules cannot compare or sum them without `@expr`.
+The results without a decimal value are still `real("inf")`, `real("-inf")` and `real("nan")`.

@@ -2,7 +2,6 @@ export const consts = {
   DEBUG: import.meta.env.VITE_DEBUG === 'true',
   TESTING: false,
   DOMAIN: import.meta.env.VITE_DOMAIN,
-  NEW_VERSION: "https://asp-chef.alviano.net/v2/",    // the preview of 2.0
   PURIFY_LOG_ERRORS: import.meta.env.VITE_PURIFY_LOG_ERRORS === 'true',
   PURIFY_EXTERNAL_LINK_PREFIXES: [
     'http',  // allow any HTTP link
@@ -15,6 +14,8 @@ export const consts = {
   IO_PANEL_MIN_VALUE: 20,
   IO_PANEL_MAX_VALUE: 66,
   IO_PANEL_DEFAULT_VALUE: 30,
+  TABLET_OPERATIONS_DEFAULT_VALUE: 22,
+  TABLET_IO_DEFAULT_VALUE: 40,
   INPUT_HEIGHT_MIN_VALUE: 10,
   INPUT_HEIGHT_MAX_VALUE: 90,
   INPUT_HEIGHT_DEFAULT_VALUE: 50,

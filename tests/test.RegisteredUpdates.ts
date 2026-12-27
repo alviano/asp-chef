@@ -64,6 +64,37 @@ test.describe('Updates of registered operations', () => {
         expect(Object.keys(await saved(page))).toEqual(['&js-user/Yours']);
     });
 
+    test('what was done before an update cannot be undone: it is about the old operation', async ({page}) => {
+        const github = await open(page);
+        github.file = code('renamed', 'Yours');
+        await page.reload();
+        await expect(notice(page)).toBeVisible({timeout: 20000});
+        await page.getByTestId('IngredientHeader-menu').click();
+        await page.getByTestId('IngredientHeader-duplicate').click();
+        const names = page.getByTestId('Operation').locator('h5').filter({hasText: '#'});
+        await expect(names).toHaveText([/#1. &js-user.Mine/, /#2. &js-user.Mine/]);
+        await notice(page).getByRole('button', {name: 'Update'}).click();
+        await expect(names).toHaveText([/#1. &js-user.Yours/, /#2. &js-user.Yours/]);
+        await expect(output(page)).toContainText('renamed.', {timeout: 15000});
+        await page.keyboard.press('ControlOrMeta+z');
+        await page.waitForTimeout(500);
+        await expect(names).toHaveText([/#1. &js-user.Yours/, /#2. &js-user.Yours/]);
+        await expect(page.getByTestId('UndoNotice')).toHaveCount(0);
+    });
+
+    test('the notice to undo does not cover the one of the updates', async ({page}) => {
+        await open(page);
+        await expect(notice(page)).toBeVisible({timeout: 20000});
+        await page.getByTestId('IngredientHeader-menu').click();
+        await page.getByTestId('IngredientHeader-remove').click();
+        const undo = page.getByTestId('UndoNotice');
+        for (const width of [390, 900, 1440]) {
+            await page.setViewportSize({width, height: 800});
+            const [above, below] = [await undo.boundingBox(), await notice(page).boundingBox()];
+            expect(above.y + above.height).toBeLessThanOrEqual(below.y);
+        }
+    });
+
     test('a skipped update is not proposed again, the next one is', async ({page}) => {
         const github = await open(page);
         await notice(page).getByRole('button', {name: 'Skip this one'}).click({timeout: 20000});

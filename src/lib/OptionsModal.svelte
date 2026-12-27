@@ -11,8 +11,10 @@
         ModalFooter,
         ModalHeader
     } from "$lib/ui";
+    import {columns} from "$lib/phone.svelte";
     import {settings} from "$lib/state.svelte";
     import {consts} from "$lib/consts";
+    import {supports_64_bits} from "$lib/core/clingo6";
 
     /**
      * @typedef {Object} Props
@@ -31,24 +33,24 @@
     <ModalHeader {toggle}>Options</ModalHeader>
     <ModalBody>
         <FormGroup>
-            <Label>Operations panel ({settings.operations_panel_width}%)</Label>
+            <Label>Operations panel ({Math.round(columns.operations_width)}%)</Label>
             <Input
                     type="range"
                     name="operations"
                     min={consts.OPERATIONS_PANEL_MIN_VALUE}
                     max={consts.OPERATIONS_PANEL_MAX_VALUE}
-                    bind:value={settings.operations_panel_width}
+                    bind:value={columns.operations_width}
                     step={1}
             />
         </FormGroup>
         <FormGroup>
-            <Label>I/O panel ({settings.io_panel_width}%)</Label>
+            <Label>I/O panel ({Math.round(columns.io_width)}%)</Label>
             <Input
                     type="range"
                     name="io"
                     min={consts.IO_PANEL_MIN_VALUE}
                     max={consts.IO_PANEL_MAX_VALUE}
-                    bind:value={settings.io_panel_width}
+                    bind:value={columns.io_width}
                     step={1}
             />
         </FormGroup>
@@ -75,12 +77,22 @@
             />
         </FormGroup>
         <FormGroup>
+            <Input type="switch" name="remote-clingo" label="Remote clingo" bind:checked={settings.clingo_remote_on} />
+            <p class="option-note">Native clingo, served by the server below, instead of the one of this page.</p>
+        </FormGroup>
+        <FormGroup>
             <Label>Server</Label>
             <Input
                     name="server"
                     bind:value={settings.server_url}
             />
         </FormGroup>
+        {#if supports_64_bits()}
+            <FormGroup>
+                <Input type="switch" name="clingo-64" label="More memory for clingo" bind:checked={settings.clingo_64} />
+                <p class="option-note">Up to 16 GB, if your computer has it, instead of 4 GB. Clingo is a bit slower.</p>
+            </FormGroup>
+        {/if}
         <FormGroup>
             <Label>GitHub API Token (set it only on trusted browsers)</Label>
             <Input
@@ -117,3 +129,11 @@
         <Button color="primary" onclick={toggle}>Close</Button>
     </ModalFooter>
 </Modal>
+
+<style>
+    .option-note {
+        margin: 0.125rem 0 0;
+        font-size: 0.8125rem;
+        color: var(--color-secondary);
+    }
+</style>

@@ -71,6 +71,7 @@ test.describe("Javascript", () => {
         });
         await page.addInitScript(() => {
             localStorage.setItem('github-api-token', 'secret');
+            localStorage.setItem('operations-order', 'name');
             localStorage.setItem('registered-javascript', JSON.stringify({ '&js-user/Mine': {
                 prefix: 'user', name: 'Mine', url: 'https://code.example/mine.js', code: 'throw new Error("broken")', doc: 'My doc', options: ['X|text|x|1'],
             } }));
@@ -94,6 +95,7 @@ test.describe("Javascript", () => {
             await page.addInitScript(() => {
                 localStorage.setItem('privacy-policy', 'accepted');
                 localStorage.setItem('github-api-token', 'secret');
+                localStorage.setItem('operations-order', 'name');
                 localStorage.setItem('registered-javascript', JSON.stringify({ '&js-user/Mine': {
                     prefix: 'user', name: 'Mine', url: 'https://api.github.com/repos/user/repo/contents/mine.js',
                     code: 'return input', doc: 'My doc', options: [],

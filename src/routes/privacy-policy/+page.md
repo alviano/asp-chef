@@ -1,4 +1,5 @@
 <script>
+    import {resolve} from "$app/paths";
     import { Row, Button } from "$lib/ui";
     import { Utils } from "$lib/utils";
     import { erase_saved_data } from "$lib/saved_data";
@@ -7,7 +8,7 @@
         if (await Utils.ask("Everything ASP Chef saved in this browser will be erased: settings, registered operations, " +
                 "API keys and tokens. This cannot be undone. Recipes are in their links, and are not lost.")) {
             await erase_saved_data();
-            location.assign("/");
+            location.assign(resolve("/"));
         }
     }
 </script>

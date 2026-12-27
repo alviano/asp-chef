@@ -1,0 +1,67 @@
+// The programs that clingo is optimized for: build.sh runs them with TRAIN=1, on an engine that counts what is executed.
+// Usage: node train.mjs clingo.js output.profraw
+// They are small, and of many kinds: what is never executed here is made small instead of fast. More runs of the same kind
+// change nothing.
+import { writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const [engine, output] = process.argv.slice(2);
+const lines = (n, line) => Array.from({ length: n }, (_, i) => line(i)).join('\n');
+const JSON_OUTPUT = '--outf=2 --sort-atoms=no';
+
+const PROGRAMS = [
+    // atoms from an operation above: numbers, names, strings, decimals, nested terms, long texts
+    [lines(1500, i => `cell(${i % 40},${i / 40 | 0},"value ${i}"). edge(${i},${i * 7 % 1500}). __base64__("${'QUJD'.repeat(i % 20)}").`)],
+    [lines(800, i => `item(name_${i},${i % 97}.${i % 89},f(g(${i},a),h("x",(${i % 7},b)))). -p(${-i}).`) + '\ntop(N) :- item(N,X,_), X > 90.5. #show top/1. #show N : item(N,_,_).'],
+    [lines(300, i => `p${i}(X) :- q(X,Y), X > ${i % 5}, not r${i % 9}(X), Y != ${i}. % rule ${i}`) + '\nq(1..4,2). r1(2). %* a\ncomment *%'],
+    // recursion, joins, arithmetic, negation, conditions
+    ['edge(X,(X*7+K*K)\\300) :- X = 0..299, K = 1..3. path(X,Y) :- edge(X,Y), X < 25. path(X,Z) :- path(X,Y), edge(Y,Z). #show path/2.'],
+    ['n(0,1). n(I+1,(X*31+7)\\10007) :- n(I,X), I < 3000. odd(I) :- n(I,X), X\\2 = 1. max(M) :- M = #max{X : n(_,X)}. last(X) :- n(X,_), not n(X+1,*).'],
+    ['v((X*37)\\401) :- X = 1..70. next(X,Y) :- v(X), v(Y), X < Y, #false : v(Z), X < Z, Z < Y. pair((X,Y),|X-Y|) :- v(X), v(Y), X < Y, |X-Y| <= 9. #show next/2. #show pair/2.'],
+    ['w(I,J,(I*J)\\17) :- I = 1..40, J = 1..30. s(I,S,N) :- I = 1..40, S = #sum{W,J : w(I,J,W)}, N = #count{W : w(I,_,W)}. low(I,M) :- I = 1..40, M = #min{W : w(I,_,W)}. big(I) :- s(I,S,_), #sum+{W,J : w(I,J,W)} > 100.'],
+    ['price(I,I*0.25+1) :- I = 1..300. total(S) :- S = #sum{P,I : price(I,P)}. tax(I,@round(P*1.22,2)) :- price(I,P). grid(X) :- X = 0.0..5.0. half(P/2) :- price(_,P), P < 9.5.'],
+    // functions of Lua, as those of ASP Chef
+    ['#script (lua)\nlocal clingo = require("clingo")\nfunction text(...)\n  local res = ""\n  for _, x in ipairs({...}) do res = res .. tostring(x) end\n  return res\nend\n' +
+        'function f(x) return x.number * 2 + 1 end\nfunction split(s) local res = {}; for w in string.gmatch(s.string, "[^ ]+") do table.insert(res, clingo.String(w)) end; return res end\n' +
+        'function pair(x, y) return clingo.Function("pair", {x, y}) end\n#end.\na(X,@f(X),@text("item ",X,": ",f(X))) :- X = 1..400. w(@split("the words of a text")). b(@pair(X,1.5)) :- w(X).'],
+    // models: one, some, all; with constraints, disjunctions, aggregates
+    ['{q(I,1..12)} = 1 :- I = 1..12. :- q(I,J), q(K,J), I < K. :- q(I,J), q(K,L), I < K, |I-K| = |J-L|.', '40'],
+    ['{a(1..10)}. b(X,Y,"text") :- a(X), Y = 1..5.', '0'],
+    ['{a(1..6)}. b(X,f(X)) :- X = 1..150. c :- a(1), not a(2).', '0'],
+    ['e(X,(X*X+K*3)\\60) :- X = 0..59, K = 1..2. {c(X,1..4)} = 1 :- X = 0..59. :- e(X,Y), X != Y, c(X,C), c(Y,C). #show c/2.', '10'],
+    ['node(1..14). {next(X,Y) : node(Y), X != Y} = 1 :- node(X). :- node(Y), #count{X : next(X,Y)} != 1. reach(1). reach(Y) :- reach(X), next(X,Y). :- node(X), not reach(X). #show next/2.', '10'],
+    ['{p(I,1..6)} = 1 :- I = 1..7. :- p(I,J), p(K,J), I < K.'],
+    ['a(X) ; b(X) :- X = 1..60. c(X) :- a(X), not b(X). a(X) :- b(X), X < 9. b(X) :- a(X), X < 9. :- #count{X : a(X)} < 20.', '3'],
+    ['{x(I,J) : J = 1..8} = 1 :- I = 1..40. :- J = 1..8, #count{I : x(I,J)} > 6. :- J = 1..8, #sum{I,I : x(I,J)} > 150. #show x/2.', '5'],
+    // optimal models, with the strategies, and consequences
+    ...['', ' --opt-strategy=usc,stratify'].flatMap(options => [
+        ['{x(1..24)}. :- #sum{(I*37)\\23+1,I : x(I)} < 120. #minimize{(I*17)\\29+3,I : x(I)}.', `0 --opt-mode=optN${options}`],
+        ['{x(J,1..4)} = 1 :- J = 1..9. #minimize{(J*M*7)\\11*0.5@2,J : x(J,M)}. :~ x(J,M), x(K,M), J < K. [1@1,J,K]', `0 --opt-mode=optN${options}`],
+    ]),
+    ...['cautious', 'brave'].map(mode => ['{a(X); b(X)} = 1 :- X = 1..80. c(X) :- a(X). c(X) :- b(X). :- a(X), a(X+1), X < 40.', `0 --enum-mode=${mode} --opt-mode=optN --quiet=1`]),
+    // reified programs
+    ['{a(1..60)}. b(X) :- a(X), not a(X+1). :- #count{X : a(X)} > 9.', '1 --outf=3 --convert=reify'],
+];
+const ERRORS = ['a(X) :- not b(X).', 'a :- b(X, .', 'a(X+1) :- b(X). b("text"). {c}. d :- #sum{1.5 : c} = 2.'];
+
+const { default: clingo } = await import(pathToFileURL(resolve(engine)));
+const instance = await clingo({ print() { /* not needed */ }, printErr() { /* not needed */ } });
+const run = (program, options = '1') => instance.ccall('run', 'number', ['pointer', 'string'],
+    [instance.stringToNewUTF8(program), `${options.includes('--outf') ? '' : JSON_OUTPUT} ${options}`]);
+
+for (const [program, options] of PROGRAMS) {
+    const status = run(program, options);
+    if (![10, 20, 30].includes(status)) {      // satisfiable, unsatisfiable, all the models found
+        throw new Error(`status ${status} for ${program.slice(0, 200)}`);
+    }
+}
+ERRORS.forEach(program => run(program));
+// most programs of recipes are small: the start counts too
+for (let i = 0; i < 300; i++) {
+    run(`a(${i}). b(X) :- a(X), not c(X). #show b/1.`);
+}
+if (instance.___llvm_profile_write_file() !== 0) {
+    throw new Error('cannot write the profile');
+}
+writeFileSync(output, instance.FS.readFile(`/${instance.FS.readdir('/').find(name => name.endsWith('.profraw'))}`));

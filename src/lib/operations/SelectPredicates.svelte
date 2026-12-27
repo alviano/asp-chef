@@ -7,7 +7,7 @@
 </script>
 
 <script>
-    import {Button, Icon, Input, InputGroup} from "$lib/ui";
+    import {Button, Icon, Input} from "$lib/ui";
     import Operation from "$lib/Operation.svelte";
     import {onMount} from "svelte";
     import {Recipe} from "$lib/recipe";
@@ -69,33 +69,30 @@
 </script>
 
 <Operation {id} {operation} {options} {index} {default_extra_options} {add_to_recipe} {keybinding}>
-    <div>
+    <div class="choices" role="group" aria-label="Predicates in the output">
         {#each input_predicates as predicate (predicate)}
-            <InputGroup>
-                <Button outline={!options.predicates.includes(predicate)} onclick={() => toggle_predicate(predicate)}
+            {const selected = $derived(options.predicates.includes(predicate))}
+            <button type="button" class="choice" aria-pressed={selected} onclick={() => toggle_predicate(predicate)}
                     title="Include/exclude this predicate in the output"
                     data-testid="SelectPredicates-{predicate}">
-                    <Icon name={options.predicates.includes(predicate) ? 'eye' : 'eye-slash'} />
-                </Button>
-                <Input aria-label="Predicate" disabled={true} value={predicate} />
-                {#if !program_predicates.has(predicate)}
-                    <Button onclick={(event) => { event.preventDefault(); remove_predicate(predicate); }}
-                        title="Forget this predicate (not occurring in the program)">
-                        <Icon name="trash" />
-                    </Button>
-                {/if}
-            </InputGroup>
+                <Icon name={selected ? 'check-lg' : 'eye-slash'} />
+                {predicate}
+            </button>
+            {#if !program_predicates.has(predicate)}
+                <button type="button" class="choice-remove" onclick={() => remove_predicate(predicate)}
+                        title="Forget this predicate (not occurring in the program)" aria-label="Forget {predicate}">
+                    <Icon name="x-lg" />
+                </button>
+            {/if}
         {/each}
-        <InputGroup>
-            <Input type="text"
-                   bind:value={new_predicate}
-                   placeholder="predicate"
-                   onkeydown={(event) => { if (event.key === 'Enter') { add_predicate(new_predicate) } }}
-            />
-            <Button onclick={() => add_predicate(new_predicate)}
-                title="Add as selected predicate">
-                <Icon name="cart-plus" />
-            </Button>
-        </InputGroup>
+        <Input type="text"
+               bind:value={new_predicate}
+               placeholder="predicate"
+               aria-label="Another predicate"
+               onkeydown={(event) => { if (event.key === 'Enter') { add_predicate(new_predicate) } }}
+        />
+        <Button size="sm" onclick={() => add_predicate(new_predicate)} title="Add as selected predicate">
+            <Icon name="plus-lg" />
+        </Button>
     </div>
 </Operation>

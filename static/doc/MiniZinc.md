@@ -52,7 +52,7 @@ __input__("s", 3).
 __input__("s", 5, 8).
 ```
 
-Integers are passed as they are; use `float("1.5")` for decimals. Every variable passed in input must be declared in the model (e.g. `int: n;`, `array[1..m] of int: a;`), and every parameter of the model must be given a value in the model or in input.
+Numbers are passed as they are, also decimals (`1.5`; `float("1.5")` and `real("1.5")`, of version 1 of ASP Chef, are accepted). MiniZinc has about 15 digits: more are rounded. Every variable passed in input must be declared in the model (e.g. `int: n;`, `array[1..m] of int: a;`), and every parameter of the model must be given a value in the model or in input.
 
 For example, the input of a graph coloring model may be computed by the rules of a **Search Models** ingredient:
 ```asp
@@ -81,16 +81,16 @@ __output__("node_color", array).
 __output__("node_color", 1, 3).
 __output__("node_color", 2, 2).
 ```
-Decimals are given as `float("...")` (a float with an integer value, like 3.0, is given as `3`). The `output` items of the model are not used: the values are taken from the solution.
+The values of `float` variables are decimals with up to 15 digits, also if they are integers: `3.0`. (In version 1 of ASP Chef they were `float("1.5")`, and `3`.) The `output` items of the model are not used: the values are taken from the solution.
 
-The atoms of the input model are kept in each solution, except the `__input__` atoms and the decoded MiniZinc code (both kept if **Echo** is on). You can then use subsequent **Search Models** or **Table** ingredients to process or visualize these results.
+The atoms of the input model are kept in each solution, except the `__input__` atoms and the decoded MiniZinc code (both kept if **Keep the input** is on). You can then use subsequent **Search Models** or **Table** ingredients to process or visualize these results.
 
 #### Options
 
-- **Input** and **Output predicate**: the names of `__input__` and `__output__`.
-- **Decode**: the predicate whose atoms (Base64-encoded) are added to the MiniZinc model (default `__base64__`).
-- **# of solutions**: how many solutions to search for (default 1; 0 for all).
-- **Echo**: keep the input data in the output.
+- **Input predicate** and **Output predicate**: the names of `__input__` and `__output__`.
+- **Decode predicate**: the predicate whose atoms (Base64-encoded) are added to the MiniZinc model (default `__base64__`).
+- **Solutions to find**: how many solutions to search for (default 1; 0 for all).
+- **Keep the input**: keep the input data in the output.
 
 The solver is Gecode, running in the browser (MiniZinc is loaded from a CDN the first time the operation runs). The time limit is the one of **Set Timeout** (5 seconds without it).
 

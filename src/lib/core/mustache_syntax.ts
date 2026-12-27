@@ -48,7 +48,7 @@ function code_to_asp(code: Code): string {
 }
 
 /** The rules of a query. */
-function rules_of(query: Query): string {
+export function rules_of(query: Query): string {
     if (query.type === 'Expression') {
         const terms = code_to_asp(query.terms);
         return query.body.length > 0 ? `#show ${terms} : ${code_to_asp(query.body)}.` : `#show ${terms}.`;

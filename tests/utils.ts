@@ -1,4 +1,4 @@
-import {expect} from '@playwright/test';
+import {expect, type Page} from '@playwright/test';
 
 export class TestRecipe {
     private readonly page;
@@ -87,9 +87,10 @@ export class TestRecipe {
     } = {}) {
         const the_output = trim ? expected_output.trim() : expected_output;
         return this.ingredient_with_d_test_elements('Output Encoded Content', async ingredient => {
+            await open_options(ingredient);
             await ingredient.getByTestId('OutputEncodedContent-predicate').fill(predicate);
             if (echo) {
-                await ingredient.getByRole('button').filter({ hasText: 'Echo' }).click();
+                await ingredient.getByLabel('Keep encoded content', { exact: true }).click();
             }
             await expect(await ingredient.getByTestId("OutputEncodedContent-textarea").locator('.d-test')).toHaveText(the_output);
         });
@@ -100,9 +101,10 @@ export class TestRecipe {
         echo = false,
     } = {}) {
         return this.ingredient('Markdown', async ingredient => {
+            await open_options(ingredient);
             await ingredient.getByTestId('Markdown-predicate').fill(predicate);
             if (echo) {
-                await ingredient.getByRole('button').filter({ hasText: 'Echo' }).click();
+                await ingredient.getByLabel('Keep encoded content', { exact: true }).click();
             }
             await callback(await ingredient.getByTestId("Markdown-output"));
         });
@@ -110,6 +112,7 @@ export class TestRecipe {
 
     async encode(content: string, trim = true, predicate = '__base64__') {
         return await this.ingredient('Encode', async ingredient => {
+            await open_options(ingredient);
             await ingredient.getByTestId('Encode-content').getByRole('textbox').fill(trim ? content.trim() : content);
             await ingredient.getByPlaceholder('predicate').fill(predicate);
         });
@@ -149,6 +152,7 @@ export class TestRecipe {
         number = 1,
     } = {}) {
         return this.ingredient('MiniZinc', async ingredient => {
+            await open_options(ingredient);
             await ingredient.getByTestId('MiniZinc-model').getByRole('textbox').fill(model.trim());
             await ingredient.getByTestId('MiniZinc-number').fill(`${number}`);
         });
@@ -195,7 +199,7 @@ export class TestRecipe {
     }
 
     async remove_errors(filter = '') {
-        return this.ingredient('Remove Errors', async ingredient => {
+        return this.ingredient('@deprecated/Remove Errors', async ingredient => {
             await ingredient.getByRole('searchbox').fill(filter);
         });
     }
@@ -212,14 +216,15 @@ export class TestRecipe {
         decode_predicate = '__base64__'
     } = {}) {
         return this.ingredient('Search Models', async ingredient => {
+            await open_options(ingredient);
             await ingredient.getByTestId('SearchModels-rules').getByRole('textbox').fill(rules.trim());
             await ingredient.getByTestId('SearchModels-models').fill(`${number}`);
             await ingredient.getByTestId('SearchModels-decode-predicate').fill(decode_predicate);
             if (click_raise_error) {
-                await ingredient.getByRole('button').filter({ hasText: 'Raise error' }).click();
+                await ingredient.getByLabel('Error if the number differs', { exact: true }).click();
             }
             if (click_use_constraints) {
-                await ingredient.getByRole('button').filter({ hasText: 'Use constraints' }).click();
+                await ingredient.getByLabel('Input as constraints', { exact: true }).click();
             }
         });
     }
@@ -231,14 +236,15 @@ export class TestRecipe {
         decode_predicate = '__base64__'
     } = {}) {
         return this.ingredient('Optimize', async ingredient => {
+            await open_options(ingredient);
             await ingredient.getByTestId('Optimize-rules').getByRole('textbox').fill(rules.trim());
             await ingredient.getByTestId('Optimize-models').fill(`${number}`);
             await ingredient.getByTestId('Optimize-decode-predicate').fill(decode_predicate);
             if (click_raise_error) {
-                await ingredient.getByRole('button').filter({ hasText: 'Raise error' }).click();
+                await ingredient.getByLabel('Error if the number differs', { exact: true }).click();
             }
             if (click_use_constraints) {
-                await ingredient.getByRole('button').filter({ hasText: 'Use constraints' }).click();
+                await ingredient.getByLabel('Input as constraints', { exact: true }).click();
             }
         });
     }
@@ -248,10 +254,11 @@ export class TestRecipe {
         decode_predicate = '__base64__'
     } = {}) {
         return this.ingredient('Reify Program', async ingredient => {
+            await open_options(ingredient);
             await ingredient.getByTestId('ReifyProgram-rules').getByRole('textbox').fill(rules.trim());
             await ingredient.getByTestId('ReifyProgram-decode-predicate').fill(decode_predicate);
             if (use_constraints) {
-                await ingredient.getByRole('button').filter({ hasText: 'Use constraints' }).click();
+                await ingredient.getByLabel('Input as constraints', { exact: true }).click();
             }
         });
     }
@@ -272,6 +279,7 @@ export class TestRecipe {
 
     async lua(content: string, encode_predicate = '__base64__') {
         return this.ingredient('Lua @-terms', async ingredient => {
+            await open_options(ingredient);
             await ingredient.getByTestId('Lua-content').getByRole('textbox').fill(content.trim());
             await ingredient.getByTestId('Lua-encode-predicate').fill(encode_predicate);
         });
@@ -307,7 +315,7 @@ export class TestRecipe {
         return this.ingredient('Sort by Predicate or Argument', async ingredient => {
             await ingredient.getByTestId('SortByPredicateOrArgument-sort-index').fill(`${sort_index}`);
             if (click_descending) {
-                await ingredient.getByRole('button').filter({ hasText: 'Descending' }).click();
+                await ingredient.getByLabel('Descending', { exact: true }).click();
             }
         });
     }
@@ -369,9 +377,10 @@ export class TestRecipe {
 
     async graph(predicate, click_echo = false) {
         return this.ingredient('Graph', async ingredient => {
+            await open_options(ingredient);
             await ingredient.getByTestId('Graph-predicate').fill(predicate);
             if (click_echo) {
-                await ingredient.getByRole('button').filter({ hasText: 'Echo' }).click();
+                await ingredient.getByLabel('Keep the description', { exact: true }).click();
             }
         });
     }
@@ -383,10 +392,11 @@ export class TestRecipe {
         output_predicate = '__cell__',
                     } = {}) {
         return this.ingredient('Parse CSV', async ingredient => {
+            await open_options(ingredient);
             await ingredient.getByTestId('ParseCSV-decode-predicate').fill(decode_predicate);
             await ingredient.getByTestId('ParseCSV-separator').fill(separator);
             if (click_echo) {
-                await ingredient.getByRole('button').filter({ hasText: 'Echo' }).click();
+                await ingredient.getByLabel('Keep encoded content', { exact: true }).click();
             }
             await ingredient.getByTestId('ParseCSV-output-predicate').fill(output_predicate);
         });
@@ -399,10 +409,11 @@ export class TestRecipe {
         separator = 'TAB',
                     } = {}) {
         return this.ingredient('Generate CSV', async ingredient => {
+            await open_options(ingredient);
             await ingredient.getByTestId('GenerateCSV-input-predicate').fill(input_predicate);
             await ingredient.getByTestId('GenerateCSV-separator').fill(separator);
             if (echo) {
-                await ingredient.getByRole('button').filter({ hasText: 'Echo' }).click();
+                await ingredient.getByLabel('Keep the input', { exact: true }).click();
             }
             await ingredient.getByTestId('GenerateCSV-encode-predicate').fill(encode_predicate);
         });
@@ -496,6 +507,7 @@ export class TestRecipe {
         predicate = '__base64__',
                  } = {}) {
         return this.ingredient('Lua String @-terms', async ingredient => {
+            await open_options(ingredient);
             await ingredient.getByTestId('LuaString@-terms-encode-predicate').fill(predicate);
         });
     }
@@ -519,9 +531,10 @@ export class TestRecipe {
         multi_stage = false,
     } = {}) {
         return this.ingredient('Expand Mustache Queries', async ingredient => {
+            await open_options(ingredient);
             await ingredient.getByTestId('ExpandMustacheQueries-predicate').fill(predicate);
             if (multi_stage) {
-                await ingredient.getByRole('button').filter({ hasText: 'Multi-Stage' }).click();
+                await ingredient.getByLabel('Expand queries again', { exact: true }).click();
             }
         });
     }
@@ -533,6 +546,7 @@ export class TestRecipe {
          value = '1',
                  } = {}) {
         return this.ingredient('Slider', async ingredient => {
+            await open_options(ingredient);
             await ingredient.getByTestId('Slider-min').fill(minimum_value);
             await ingredient.getByTestId('Slider-max').fill(maximum_value);
             await with_d_test_elements(ingredient, async (ingredient) => {
@@ -551,9 +565,9 @@ export class TestRecipe {
          echo = false,
                  } = {}) {
         return this.ingredient('Restore', async ingredient => {
-            await ingredient.getByTestId('Restore-store').fill(store);
+            await ingredient.getByTestId('Restore-store').selectOption(store);
             if (echo) {
-                await ingredient.getByRole('button', { name: 'Echo' }).click();
+                await ingredient.getByLabel('Add to the input', { exact: true }).click();
             }
         });
     }
@@ -581,6 +595,7 @@ export class TestRecipe {
 }
 
 export async function visit_homepage_and_accept_privacy_policy(page) {
+    await page.addInitScript(() => localStorage.setItem('operations-order', 'name'));     // all in view
     await page.goto('/');
     await page.getByRole('button').filter({ hasText: 'Accept and close' }).click();
 
@@ -609,7 +624,22 @@ export async function check_recipe(page, input, expected_output) {
 export async function add_ingredient(page, operation) {
     const operations = await page.getByTestId('Operation').count();
     await page.getByTestId('OperationsPanel-list').getByRole('button', { name: operation, exact: true }).click();
-    const locator = page.getByTestId('Operation').filter({ hasText: `#${operations + 1}.` });
-    await expect(locator.getByText(`#${operations + 1}. ${operation}`)).toBeVisible();
+    if (operation === 'Interceptor') {      // a line
+        await expect(page.getByTestId('Interceptor')).toContainText(`#${operations + 1}.`);
+        return page.getByTestId('Interceptor');
+    }
+    const locator = page.getByTestId('Operation').filter({ has: page.locator('h5', { hasText: `#${operations + 1}.` }) });
+    await expect(locator.locator('h5').getByText(`#${operations + 1}. ${operation}`)).toBeVisible();
     return locator;
+}
+
+/** The options of an ingredient that are not always visible. */
+export async function open_options(ingredient) {
+    await ingredient.getByTestId('Options-toggle').click();
+}
+
+/** An entry of the menu at the right of the top bar. */
+export async function choose_in_menu(page: Page, name: string) {
+    await page.getByRole('button', { name: 'Recipe menu' }).click();
+    await page.getByRole('menu', { name: 'Recipe menu' }).getByText(name, { exact: true }).click();
 }

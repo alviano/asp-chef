@@ -1,5 +1,5 @@
 import {expect, test} from '@playwright/test';
-import {compress, uncompress} from 'dumbo-svelte/compress';
+import {compress} from 'dumbo-svelte/compress';
 
 /*
  * The welcome of the first visit, and the guided tour.
@@ -19,13 +19,15 @@ test.describe("Tour", () => {
 
     test("the tour cooks a recipe, that is left to the user", async ({ page }) => {
         await open(page);
-        await expect(page.getByTestId('Welcome')).toBeHidden();     // after the privacy policy
-        await accept_privacy_policy(page);
+        const notice = page.getByTestId('PrivacyNotice');
+        await expect(notice).toBeVisible();
+        expect((await notice.boundingBox())!.height).toBeLessThan(80);      // the page is not covered, and can be used
         await page.getByRole('button', { name: 'Take the tour' }).click();
         await expect(page.getByTestId('Welcome')).toBeHidden();
+        await expect(notice).toBeHidden();      // it is back after the tour
 
         const tour = page.getByTestId('Tour');
-        for (const title of ['The input', 'The operations', 'The recipe', 'The output', 'More ingredients']) {
+        for (const title of ['The input', 'The operations', 'The recipe', 'The output', 'Between ingredients', 'More ingredients']) {
             await expect(tour.getByRole('heading')).toHaveText(title);
             if (title === 'The output') {
                 await expect(page.getByTestId('OutputPanel-textarea')).toContainText(/color\(puglia,(tomato|gold|skyblue)\)/, { timeout: 15000 });
@@ -41,6 +43,8 @@ test.describe("Tour", () => {
         await tour.getByRole('button', { name: 'Next' }).click();
         await tour.getByRole('button', { name: 'Start cooking' }).click();
         await expect(tour).toBeHidden();
+        await accept_privacy_policy(page);
+        await expect(notice).toBeHidden();
         await expect(page.getByTestId('Operation')).toHaveCount(3);
 
         await page.waitForTimeout(300);     // the URL is updated after a short delay
@@ -66,7 +70,7 @@ test.describe("Tour", () => {
         await open(page);
         await accept_privacy_policy(page);
         await expect(page.getByTestId('Welcome')).toBeVisible();
-        await page.getByTestId('OperationsPanel-list').getByRole('button', { name: 'Clear', exact: true }).click();
+        await page.getByTestId('OperationsPanel-list').getByRole('button', { name: 'Search Models', exact: true }).click();
         await expect(page.getByTestId('Operation')).toHaveCount(1);
         await expect(page.getByTestId('Welcome')).toBeHidden();
     });
@@ -86,10 +90,11 @@ test.describe("Tour", () => {
         await expect(page.getByTestId('Tour')).toBeHidden();
     });
 
-    test("the tour starts again from the navigation bar, in a new tab, and Escape closes it", async ({ page, context }) => {
+    test("the tour starts again from the menu, in a new tab, and Escape closes it", async ({ page, context }) => {
         await page.addInitScript(() => localStorage.setItem('privacy-policy', 'accepted'));
         await open(page);
-        const [tab] = await Promise.all([context.waitForEvent('page'), page.getByRole('link', { name: 'Tour' }).click()]);
+        await page.getByRole('button', { name: 'Recipe menu' }).click();
+        const [tab] = await Promise.all([context.waitForEvent('page'), page.getByRole('menuitem', { name: 'Take the tour' }).click()]);
         await tab.addInitScript(() => localStorage.setItem('privacy-policy', 'accepted'));
         await expect(tab.getByTestId('Tour').getByRole('heading')).toHaveText('The input', { timeout: 15000 });
         // the facts are written while the editor starts
@@ -100,37 +105,67 @@ test.describe("Tour", () => {
         await expect(page.getByTestId('Tour')).toBeHidden();
     });
 
-    test("version 2 is offered while the recipe is empty", async ({ page, context }) => {
-        await context.route('**/v2/**', route => route.fulfill({ contentType: 'text/html', body: 'version 2' }));
+    test("who used the app before version 2 is told what is new, once", async ({ page }) => {
+        await page.goto('/privacy-policy');
+        await page.evaluate(() => { localStorage.clear(); localStorage.setItem('privacy-policy', 'accepted'); localStorage.setItem('tour', 'done'); });
         await open(page);
-        const offer = page.getByTestId('TryNewVersion');
-        await expect(offer).toHaveCount(0);     // after the privacy policy
-        await accept_privacy_policy(page);
-        await expect(page.getByTestId('Welcome')).toBeVisible();
-        await expect(offer).toBeVisible();
-        await page.getByRole('button', { name: 'No, thanks' }).click();
+        await page.getByTestId('NewVersion').getByRole('button', { name: "See what's new" }).click();
+        await expect(page.getByTestId('WhatsNew-moved')).toBeVisible();
+        await page.getByRole('dialog').getByText('Close', { exact: true }).click();
+        await expect(page.getByTestId('WhatsNew-moved')).toHaveCount(0);
+        await expect(page.getByTestId('NewVersion')).toHaveCount(0);
         await page.reload();
-        await expect(offer).toBeVisible({ timeout: 15000 });
-
-        const opened = context.waitForEvent('page');
-        await offer.getByRole('button', { name: 'Try version 2' }).click();
-        expect(new URL((await opened).url()).pathname).toBe('/v2/');
-
-        await page.getByTestId('OperationsPanel-list').getByRole('button', { name: 'Nop', exact: true }).click();
-        await expect(offer).toHaveCount(0);
-        await expect(page.getByTestId('RecipePanel-new-version')).toBeVisible();
+        await expect(page.getByTestId('OperationsPanel-list')).toBeVisible({ timeout: 15000 });
+        await expect(page.getByTestId('NewVersion')).toHaveCount(0);
+        await page.getByRole('button', { name: 'Recipe menu' }).click();      // it is still in the menu
+        await page.getByRole('menuitem', { name: "What's new in version 2" }).click();
+        await expect(page.getByTestId('WhatsNew-moved')).toBeVisible();
     });
 
-    test("a copy of the recipe opens in version 2", async ({ page, context }) => {
-        await context.route('**/v2/**', route => route.fulfill({ contentType: 'text/html', body: 'version 2' }));
-        await open(page, `/#${compress({version: 1, input: ['a.'], recipe: [{id: '1', operation: 'Nop', options: {apply: true, show: true}}]})}%21`);
+    test("the news are not for a first visit", async ({ page }) => {
+        await open(page);
         await accept_privacy_policy(page);
-        const opened = context.waitForEvent('page');
-        await page.getByTestId('RecipePanel-new-version').click();
-        const url = new URL((await opened).url());
-        expect(url.pathname).toBe('/v2/');
-        const recipe = uncompress(url.hash.slice(1).replace(/%21$/, '')) as {version: number, input: unknown, recipe: {operation: string}[]};
-        expect(recipe.version).toBe(2);
-        expect(recipe.recipe.map(({ operation }) => operation)).toEqual(['Nop']);
+        await page.getByRole('button', { name: 'No, thanks' }).click();
+        await expect(page.getByTestId('NewVersion')).toHaveCount(0);
+        await page.reload();
+        await expect(page.getByTestId('OperationsPanel-list')).toBeVisible({ timeout: 15000 });
+        await expect(page.getByTestId('NewVersion')).toHaveCount(0);
+    });
+
+    test("an empty recipe tells how to start, after the first visit", async ({ page }) => {
+        await page.addInitScript(() => {
+            localStorage.setItem('privacy-policy', 'accepted');
+            localStorage.setItem('tour', 'done');
+            localStorage.setItem('news', '2');
+        });
+        await page.goto('/');
+        const empty = page.getByTestId('EmptyRecipe');
+        await expect(empty).toBeVisible({ timeout: 15000 });
+        await expect(empty.getByRole('link', { name: 'Tutorials and examples' })).toHaveAttribute('href', '/s');
+        await expect(page.getByTestId('InputPanel')).toContainText('or a program to start with one of its models');
+
+        await page.getByTestId('InputPanel').locator('.cm-content').fill('{a}. :- not a.');
+        await expect(page.getByTestId('OutputPanel').locator('.atoms')).toHaveText(/^a\.\s*$/, { timeout: 15000 });
+        await expect(empty.getByRole('link', { name: 'Take the tour' })).toHaveAttribute('href', /\?tour$/);     // not here: it changes the input
+
+        const without = page.url();
+        await page.getByTestId('OperationsPanel-list').getByRole('button', { name: 'Search Models', exact: true }).click();
+        await expect(empty).toHaveCount(0);
+        await expect.poll(() => page.url()).not.toBe(without);      // the recipe is in the address
+        await page.reload();
+        await expect(page.getByTestId('Operation')).toHaveCount(1, { timeout: 15000 });
+        await expect(empty).toHaveCount(0);
+    });
+
+    test("the tour starts from the empty recipe", async ({ page }) => {
+        await page.addInitScript(() => {
+            localStorage.setItem('privacy-policy', 'accepted');
+            localStorage.setItem('tour', 'done');
+            localStorage.setItem('news', '2');
+        });
+        await page.goto('/');
+        await page.getByTestId('EmptyRecipe').getByRole('button', { name: 'Take the tour' }).click();
+        await expect(page.getByTestId('EmptyRecipe')).toHaveCount(0);
+        await expect(page.getByTestId('Tour')).toBeVisible();
     });
 });

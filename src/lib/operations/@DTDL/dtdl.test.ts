@@ -8,7 +8,7 @@ import { models, options_of, strings, test_context } from '$lib/core/testing';
 import { DTDL } from './dtdl';
 import { constraint_program, describe_constraints, quality_program, quality_score, VIOLATED } from './generated';
 import debug_program from './res/debug.lp?raw';
-import { ignores_decimals, read_config, rules_program, twins_to_facts } from './instances';
+import { read_config, rules_program, twins_to_facts } from './instances';
 import * as config from './Config.logic';
 import * as generate from './Generate.logic';
 import * as instances from './Instances.logic';
@@ -156,27 +156,21 @@ describe('the facts of twins', () => {
         ]);
     });
 
-    it('can have decimals and large numbers, compared by @expr and @exprf', async () => {
+    it('can have decimals and large numbers, compared also by @expr and @exprf', async () => {
         const temperatures = { cold: 21.5, freezing: -3.5, tiny: 1e-7, integer: 21, hot: 26.5, hot_integer: 30, huge: 3e9 };
         const facts = twins_to_facts(Object.entries(temperatures).map(([id, temp]) => ({ $dtId: id, temp })), [], '');
-        expect(facts).toContain('property_value("cold", "temp", real("21.5")).');
+        expect(facts).toContain('property_value("cold", "temp", 21.5).');
+        expect(facts).toContain('property_value("tiny", "temp", 0.0000001).');
         expect(facts).toContain('property_value("integer", "temp", 21).');
-        expect(facts).toContain('property_value("huge", "temp", real("3000000000")).');
-        for (const condition of ['@expr(V, " > 25") = true', '@exprf("%f > 25", V) = true']) {
+        expect(facts).toContain('property_value("huge", "temp", 3000000000).');
+        for (const condition of ['V > 25', '@expr(V, " > 25") = true', '@exprf("%f > 25", V) = true']) {
             const rules = `alert(T) :- property_value(T, "temp", V), ${condition}. #show alert/1.`;
             expect((await atoms(rules_program(facts, rules))).sort()).toEqual(['alert("hot")', 'alert("hot_integer")', 'alert("huge")']);
-            expect(ignores_decimals(facts, rules)).toBe(false);
         }
     });
 
-    it('with decimals need @expr in the rules', () => {
-        const facts = (temp: unknown) => twins_to_facts([{ $dtId: 'a', temp }], [], 'dtdl_');
-        const rules = 'alert(T) :- dtdl_property_value(T, "temp", V), V > 25.';
-        expect(ignores_decimals(facts(21.5), rules)).toBe(true);
-        expect(ignores_decimals(facts(21), rules)).toBe(false);
-        expect(ignores_decimals(facts('real("21.5")'), rules)).toBe(false);
-        expect(ignores_decimals(facts(21.5), '')).toBe(false);
-        expect(rules_program(facts(21), rules)).not.toContain('#script');
+    it('have the functions of Lua only for rules with @', () => {
+        expect(rules_program('a(1).', 'b(X) :- a(X), X > 25.')).not.toContain('#script');
     });
 });
 

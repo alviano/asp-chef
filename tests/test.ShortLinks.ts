@@ -56,9 +56,10 @@ async function ask_short_link(page: Page, input: string) {
         localStorage.setItem('github-slug', 'lesson');
         localStorage.setItem('@LLMs/API keys', JSON.stringify({ server: 'my-own-key-2' }));
     });
-    await page.goto(`/#${compress({ version: 1, input: [input], recipe: [] })}%21`);
+    await page.goto(`/#${compress({ version: 2, input: [input], recipe: [] })}%21`);
     await expect(page.getByTestId('InputPanel-textarea')).toBeVisible({ timeout: 15000 });
-    await page.getByRole('button', { name: 'Copy short recipe URL' }).click();
+    await page.getByTestId('TopBar-share').click();
+    await page.getByTestId('Share-short').click();
     return { written, dialog: page.locator('dialog[open]').filter({ hasText: 'Cancel' }) };
 }
 

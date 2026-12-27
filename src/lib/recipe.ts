@@ -1,3 +1,5 @@
+import {INTERCEPTOR} from "$lib/insertion";
+import {decode_after, decode_places, encode_places, type Place, type View, decode_page_colors, type PageColors} from "$lib/view";
 import {get} from "svelte/store";
 import {type Component, tick} from "svelte";
 import {Utils} from "$lib/utils";
@@ -8,10 +10,16 @@ import {v4 as uuidv4} from 'uuid';
 import {Base64} from "js-base64";
 
 import {type Model, process_input} from "$lib/core/atoms";
+import {ClingoCalls} from "$lib/core/clingo";
+import {ClingoFailure, type ErrorPlace, explained, sources_of} from "$lib/core/clingo_errors";
 import {decode_recipe_json, encode_recipe_json, expand_short_link, type Ingredient, input_of, RECIPE_FORMAT_VERSION} from "$lib/core/recipe_format";
 import {LLMs} from "$lib/operations/@LLMs/llms";
 import {type DefaultExtraOptions, get_defaults, Option, type OperationContext, type OperationLogic} from "$lib/core/operation";
-import {RecipeError, run_ingredients, run_recipe} from "$lib/core/pipeline";
+import {selection} from "$lib/selection.svelte";
+import {remember_operation} from "$lib/recent_operations";
+import {forget_history, go_back} from "$lib/history.svelte";
+import {RESTORE, restore_problem, store_above} from "$lib/stored";
+import {RecipeError, run_ingredients, run_recipe, stopped_output} from "$lib/core/pipeline";
 
 // moved to $lib/core (no UI), re-exported for existing code
 export type {Atom, Model} from "$lib/core/atoms";
@@ -75,7 +83,8 @@ export class Recipe {
     // run computes outputs of the old recipe, which must not be cached
     private static stale_from = Infinity;
     private static aborted = false;
-    private static stores = new Map();
+    // the models of each Store, and the ingredient of the recipe that stored them
+    private static stores = new Map<string, {models: Model[], owner: string}>();
     // UI of ingredients that receive data from the logic of their operation (OperationContext.show), by id
     private static views = new Map<string, (...data: unknown[]) => unknown>();
     // data sent to ingredients whose UI was not mounted yet (components are loaded lazily): given to their view later
@@ -259,9 +268,12 @@ export class Recipe {
                     console.error(`#${index + 1}. view of the ingredient failed:`, error);
                 }
             },
-            error: (error, result = null) => this.set_errors_at_index(index, error as string, result),
+            error: (error, result = null) => {
+                this.reported.set(index, [...this.reported.get(index) ?? [], error]);
+                this.set_errors_at_index(index, error as string, result);
+            },
             notify: (message, options) => Utils.snackbar(message, {color: 'warning', ...options}),
-            clingo: Utils,
+            clingo: new ClingoCalls((...args) => Utils.clingo_run(...args), warnings => this.add_warnings(index, warnings)),
             config: {
                 get clingo_timeout() { return Utils.clingo_timeout; },
                 set clingo_timeout(value) { Utils.clingo_timeout = value; },
@@ -279,8 +291,8 @@ export class Recipe {
             expand_mustache_queries: (part, message, multistage = false) =>
                 Utils.expand_mustache_queries(part, message, index, multistage),
             store: {
-                set: (key, models) => this.store(key, models),
-                get: (key) => this.restore(key),
+                set: (key, models) => this.store(key, models, index),
+                get: (key) => this.restore(key, index),
             },
             invalidate_cached_output: () => this.clear_cached_output(index),
             rerun_every: (seconds) => this.rerun_every(id, seconds),
@@ -292,9 +304,23 @@ export class Recipe {
             // the ingredients of a nested recipe report their errors at this index (no cache)
             run_ingredients: (ingredients, input, progress) => run_ingredients(ingredients, input, {
                 apply: (_index, ingredient, models) => this.apply_operation_type(index, ingredient, models),
-                hooks: {computed: (_index, _ingredient, output) => progress?.(output)},
+                take_errors: () => this.take_errors(index),
+                hooks: {
+                    threw: (_index, _ingredient, error) => this.set_errors_at_index(index, error as string),
+                    computed: (_index, _ingredient, output) => progress?.(output),
+                },
             }, () => index),
         };
+    }
+
+    // the errors of the logic of operations: not those of what is shown, which do not stop the recipe
+    private static readonly reported = new Map<number, unknown[]>();
+    private static failure: RecipeError | undefined;    // of the last run
+
+    private static take_errors(index: number): unknown[] {
+        const errors = this.reported.get(index) ?? [];
+        this.reported.delete(index);
+        return errors;
     }
 
     private static readonly timers = new Map<string, { interval: ReturnType<typeof setInterval>, seconds: number }>();
@@ -461,6 +487,7 @@ export class Recipe {
             recipe.set(the_recipe.map(ingredient => ingredient.operation !== operation ? ingredient :
                 {...ingredient, id: uuidv4(), operation: updated, options: {...ingredient.options, code}}));
         }
+        forget_history();   // the ingredients there, also removed ones, have the old name and code
         return updated;
     }
 
@@ -593,32 +620,64 @@ export class Recipe {
         };
     }
 
-    static serialize(input: string, {
+    /** The recipe as in the part of a link after `#`. */
+    private static encode(input: string, {
+        name = '',
         encode_input = false,
         decode_output = false,
         show_help = true,
         show_operations = true,
-        show_io_panel = true,
+        input_place = 'side' as Place,
+        output_place = 'side' as Place,
+        input_after = undefined as string | undefined,
+        output_after = undefined as string | undefined,
         show_ingredient_details = true,
         readonly_ingredients = false,
         show_ingredient_headers = true,
         pause_baking = false,
+        page_colors = 'light' as PageColors,
     } = {}) {
+        // after which ingredient, from 1 (0: none)
+        const number_of = (id: string | undefined) => this.recipe.findIndex(ingredient => ingredient.id === id) + 1;
         const json = {
+            ...(name && {name}),
             input: encode_input ? input : input.split(consts.SYMBOLS.MODELS_SEPARATOR),
             encode_input,
             decode_output,
             show_help,
             show_operations,
-            show_io_panel,
+            ...encode_places(input_place, output_place),
+            ...(number_of(input_after) && {input_after: number_of(input_after)}),
+            ...(number_of(output_after) && {output_after: number_of(output_after)}),
             show_ingredient_details,
             readonly_ingredients,
             show_ingredient_headers,
             pause_baking,
+            ...(page_colors !== 'light' && {page_colors}),
             recipe: this.recipe,
         };
-        this.last_serialization = encode_recipe_json(json).slice(0, -1) + '%21';
+        return encode_recipe_json(json).slice(0, -1) + '%21';
+    }
+
+    static serialize(...args: Parameters<typeof this.encode>) {
+        this.last_serialization = this.encode(...args);
         return this.last_serialization;
+    }
+
+    /** A link to the recipe shown in another way: the current link (and what the user sees) does not change. */
+    static link_with_view(view: Partial<View>) {
+        const res = new URL(location.toString());
+        res.hash = this.encode(ui.recipe_input, {
+            name: ui.recipe_name,
+            encode_input: ui.encode_input,
+            decode_output: ui.decode_output,
+            pause_baking: ui.pause_baking,
+            input_after: ui.input_after,
+            output_after: ui.output_after,
+            page_colors: ui.page_colors,
+            ...view,
+        });
+        return res.toString();
     }
 
     static deserialize(serialized_data: string) {
@@ -632,18 +691,26 @@ export class Recipe {
         const json = decode_recipe_json(serialized_data);  // also migrates old recipes
         // nothing changes if the link is broken (the lines above throw)
         this.last_serialization = serialized_data;
-        recipe.set(this.with_unique_ids(json.recipe));
+        const ingredients = this.with_unique_ids(json.recipe);
+        recipe.set(ingredients);
+        forget_history();   // it was of another recipe
+        const {input_after, output_after} = json as {[key: string]: unknown};
+        const id_after = (value: unknown) => ingredients[(decode_after(value, ingredients.length) ?? 0) - 1]?.id;
         return {
+            name: typeof json.name === 'string' ? json.name.slice(0, 100) : '',
             input: input_of(json),
             encode_input: Boolean(json.encode_input),
             decode_output: Boolean(json.decode_output),
             show_help: json.show_help !== false,
             show_operations: json.show_operations !== false,
-            show_io_panel: json.show_io_panel !== false,
+            ...decode_places(json),
+            input_after: id_after(input_after),
+            output_after: id_after(output_after),
             show_ingredient_details: json.show_ingredient_details !== false,
             readonly_ingredients: Boolean(json.readonly_ingredients),
             show_ingredient_headers: json.show_ingredient_headers !== false,
             pause_baking: Boolean(json.pause_baking),
+            page_colors: decode_page_colors((json as {[key: string]: unknown}).page_colors),
         };
     }
 
@@ -712,6 +779,7 @@ export class Recipe {
                 const map_fun = (ingredient: Ingredient) => {
                         const options = structuredClone(ingredient.options);
                         delete options['stop'];
+                        delete options['on_error'];
                         delete options['apply'];
                         delete options['show'];
                         delete options['readonly'];
@@ -756,22 +824,41 @@ export class Recipe {
         return this.recipe[index].id;
     }
 
+    /** Where the errors of the ingredient are, if they are in the text of ingredients or in the input. */
+    static places_of_error(error: unknown): ErrorPlace[] {
+        return error instanceof ClingoFailure ? error.places : [];
+    }
+
+    /** The warnings of clingo on the ingredient at `index`, until it runs again: each one once, also if there are many models. */
+    static add_warnings(index: number, warnings: ClingoFailure[]) {
+        const shown = ui.warnings_at_index[index] ?? [];
+        const messages = new Set(shown.map(warning => warning.message));
+        const added = warnings.map(warning => explained(warning, () => sources_of(this.recipe, index, ui.recipe_input)))
+            .filter(({message}) => !messages.has(message) && messages.add(message));
+        if (added.length > 0) {
+            ui.warnings_at_index[index] = [...shown, ...added];
+        }
+    }
+
     static set_errors_at_index(index: number, errors: string, result: object[] = null) {
-        ui.errors_at_index[index] = errors;
+        ui.errors_at_index[index] = explained(errors, () => sources_of(this.recipe, index, ui.recipe_input));
         if (result !== null) {
             result.push([{str: String(errors)}]);   // text, as every atom (it can be an Error)
         }
     }
 
-    static store(id: string, value: Model[]) {
-        this.stores.set(id, value);
+    static store(id: string, models: Model[], index: number) {
+        this.stores.set(id, {models, owner: this.recipe[index]?.id ?? id});
     }
 
-    static restore(id: string) {
-        if (this.stores.has(id)) {
-            return this.stores.get(id);
+    /** The models of a Store, for the ingredient at `index`: never those left by a previous run. */
+    static restore(id: string, index: number): Model[] {
+        const stored = this.stores.get(id);
+        const problem = restore_problem(this.recipe, index, id, stored?.owner);
+        if (problem !== undefined || stored === undefined) {
+            throw new Error(problem ?? "The models are not stored yet.");
         }
-        throw new Error('Unknown store ' + id)
+        return stored.models;
     }
 
     static async abort() {
@@ -787,15 +874,27 @@ export class Recipe {
     }
 
     private static clear_cached_output(index: number) {
+        if (this.failure !== undefined && index <= this.failure.index) {
+            this.failure = undefined;
+        }
         while (index < this.cached_output.length) {
             this.set_errors_at_index(index, undefined);
+            ui.warnings_at_index[index] = undefined;
+            ui.outputs[index] = undefined;
             this.cached_output[index++] = undefined;
         }
+    }
+
+    /** The output of the ingredient at `index` in the last run: it changes with `ui.outputs[index]`. */
+    static models_after(index: number): Model[] {
+        return this.cached_output[index] ?? [];
     }
 
     static async process(input: string, encode_input: boolean): Promise<Model[]> {
         this.aborted = false;
         this.stale_from = Infinity;
+        ui.input_error = undefined;
+        ui.stopped_at = undefined;
         Utils.reset_config();
         const ids = new Set(this.recipe.map(ingredient => ingredient.id));
         for (const id of [...this.pending_views.keys()].filter(id => !ids.has(id))) {
@@ -810,17 +909,30 @@ export class Recipe {
             return await run_recipe(this.recipe, input, encode_input, {
                 clingo: Utils,
                 apply: (index, ingredient, models) => this.apply_operation_type(index, ingredient, models),
+                take_errors: (index) => this.take_errors(index),
                 hooks: {
                     aborted: () => this.aborted,
                     starting: (index) => { ui.processing_index = index; },
                     cached_output: (index, ingredient) => this.uncachable_operations_types.has(ingredient.operation) ?
                         undefined : this.cached_output[index],
+                    cached_failure: (index) => this.failure?.index === index &&
+                        !this.uncachable_operations_types.has(this.recipe[index].operation) ? this.failure : undefined,
+                    threw: (index, _ingredient, error) => this.set_errors_at_index(index, error as string),
+                    failed: (error) => {
+                        this.durations.set(this.recipe[error.index].id, performance.now() - start);
+                        this.clear_cached_output(error.index + 1);      // of ingredients that are not run now
+                        if (error.index < this.stale_from) {
+                            this.failure = error;
+                        }
+                    },
                     computing: (index, ingredient) => {
                         start = performance.now();
                         this.durations.set(ingredient.id, Infinity);
                         this.set_errors_at_index(index, undefined);
+                        ui.warnings_at_index[index] = undefined;
                         if (ingredient.options.apply) {
                             this.cached_output[index + 1] = undefined;
+                            ui.outputs[index + 1] = undefined;
                         }
                     },
                     computed: (index, ingredient, output) => {
@@ -830,16 +942,20 @@ export class Recipe {
                         this.durations.set(ingredient.id, performance.now() - start);
                         if (index < this.stale_from) {
                             this.cached_output[index] = output;
+                            ui.outputs[index] = {models: output.length};
                         }
                     },
                 },
             });
         } catch (error) {
-            const where = error instanceof RecipeError ? error.where : 'Input';
-            return [[
-                { str: `Unrecoverable Error in ${where}` },
-                { str: error instanceof RecipeError ? error.cause : error },
-            ]];
+            const failure = error instanceof RecipeError ? error : new RecipeError('Input', error);
+            const shown = explained(failure.cause, () => sources_of(this.recipe, failure.index ?? -1, input));
+            if (failure.index === undefined) {
+                ui.input_error = shown;
+            } else {
+                ui.stopped_at = failure.index;
+            }
+            return stopped_output(failure, shown);
         } finally {
             ui.processing_index = this.recipe.length;
         }
@@ -873,6 +989,7 @@ export class Recipe {
     }
 
     static async add_operation(operation: string, options: Ingredient['options'], index: number = undefined) {
+        remember_operation(operation);
         if (this.is_remote_recipe_operation(operation)) {
             const {name, url, doc, remappable_predicates} = Recipe.get_remote_recipe_operation(operation);
             options = {
@@ -890,10 +1007,12 @@ export class Recipe {
             options: JSON.parse(JSON.stringify(options)),
         };
         const the_recipe = this.recipe as Ingredient[];
-        const INTERCEPTOR_OPERATOR = "Interceptor";
-        const interceptor_index = the_recipe.findIndex(ingredient => ingredient.operation === INTERCEPTOR_OPERATOR);
+        const interceptor_index = the_recipe.findIndex(ingredient => ingredient.operation === INTERCEPTOR);
         if (index === undefined) {
-            index = operation !== INTERCEPTOR_OPERATOR ? interceptor_index : -1;
+            index = operation !== INTERCEPTOR ? interceptor_index : -1;
+        }
+        if (operation === RESTORE && !ingredient.options.store) {
+            ingredient.options.store = the_recipe[store_above(the_recipe, index === -1 ? the_recipe.length : index)]?.id ?? '';
         }
         if (index === -1) {
             index = this.number_of_ingredients;
@@ -902,14 +1021,20 @@ export class Recipe {
             this.invalidate_cached_output(index);
             the_recipe.splice(index, 0, ingredient);
         }
-        if (operation === INTERCEPTOR_OPERATOR) {
+        if (operation === INTERCEPTOR) {
             if (interceptor_index !== -1) {
                 this.invalidate_cached_output(interceptor_index);
+                // the previous interceptor is removed: if the recipe stops there, it still does
+                const previous = the_recipe.findIndex((ingredient, _index) => ingredient.operation === INTERCEPTOR && _index !== index);
+                if (the_recipe[previous].options.stop && previous > 0) {
+                    the_recipe[previous - 1].options = {...the_recipe[previous - 1].options, stop: true};
+                }
             }
-            recipe.set(the_recipe.filter((ingredient, _index) => ingredient.operation !== INTERCEPTOR_OPERATOR || _index === index));
+            recipe.set(the_recipe.filter((ingredient, _index) => ingredient.operation !== INTERCEPTOR || _index === index));
         } else {
             recipe.set(the_recipe);
         }
+        selection.last = ingredient.id;
         return ingredient.id;
     }
 
@@ -959,6 +1084,13 @@ export class Recipe {
         recipe.set(the_recipe);
     }
 
+    static move_operation(from: number, to: number) {
+        this.invalidate_cached_output(Math.min(from, to));
+        const the_recipe = this.recipe;
+        the_recipe.splice(to, 0, ...the_recipe.splice(from, 1));
+        recipe.set(the_recipe);
+    }
+
     static as_url() {
         const res = new URL(location.toString());
         res.hash = this.last_serialization || '';
@@ -1004,6 +1136,11 @@ export class Recipe {
         recipe.set(this.recipe.filter((value, the_index) => index !== the_index));
     }
 
+    /** Undoes the last change of the ingredients, or does it again: see history.svelte.ts. */
+    static undo(again = false) {
+        go_back(index => this.invalidate_cached_output(index), again);
+    }
+
     static remove_operations(index: number, how_many = 0) {
         this.invalidate_cached_output(index);
         recipe.set(this.recipe.filter((value, ingredient_index) => ingredient_index < index  || (how_many !== 0 && ingredient_index >= index + how_many)));
@@ -1021,6 +1158,28 @@ export class Recipe {
     static toggle_stop_at_operation(index: number) {
         this.invalidate_cached_output(index);
         this._toggle_common_option(index, 'stop');
+    }
+
+    /** The recipe stops after `to` instead of after `from` (ids), if it stops there: e.g., `to` was added above that line. */
+    static move_stop(from: string, to: string) {
+        const the_recipe = this.recipe as Ingredient[];
+        const [index, other] = [from, to].map(id => the_recipe.findIndex(ingredient => ingredient.id === id));
+        if (index === -1 || other === -1 || !the_recipe[index].options.stop) {
+            return;
+        }
+        this.invalidate_cached_output(Math.min(index, other));
+        the_recipe[index].options = {...the_recipe[index].options, stop: false};
+        the_recipe[other].options = {...the_recipe[other].options, stop: true};
+        recipe.set(the_recipe);
+    }
+
+    /** Whether an error of the ingredient stops the recipe. The option is there only if it does not: links are shorter. */
+    static toggle_continue_on_error(index: number) {
+        this.invalidate_cached_output(index);
+        const the_recipe = this.recipe as Ingredient[];
+        const {on_error, ...options} = the_recipe[index].options;
+        the_recipe[index].options = on_error === 'continue' ? options : {...options, on_error: 'continue'};
+        recipe.set(the_recipe);
     }
 
     static toggle_apply_operation(index: number) {
@@ -1057,3 +1216,5 @@ export class Recipe {
 if (import.meta.hot) {
     import.meta.hot.accept();
 }
+
+Utils.clingo_warn = (index, warnings) => Recipe.add_warnings(index, warnings);

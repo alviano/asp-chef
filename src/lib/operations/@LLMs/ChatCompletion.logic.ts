@@ -1,5 +1,5 @@
 import {Option, type OperationContext, type Options} from "$lib/core/operation";
-import {type Model, parse_atom} from "$lib/core/atoms";
+import {decode_content, type Model, parse_atom} from "$lib/core/atoms";
 import {Base64} from "js-base64";
 import {LLMs} from "$lib/operations/@LLMs/llms";
 
@@ -112,7 +112,7 @@ export async function apply(input: Model[], options: Options<typeof default_extr
                     const role = atom.predicate === options.system ? "system" : atom.predicate === options.user ? "user" : "assistant";
                     messages.push({
                         role: role,
-                        content: Base64.decode(atom.terms[0].string),
+                        content: decode_content(atom),
                     });
                     if (!options[`echo_${role}`]) {
                         return;
