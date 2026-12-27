@@ -14,6 +14,7 @@ async function open(page, answers: Answer[], { options = {}, rules = 'a. {b}.', 
     const server = (options as any).server ?? SERVER;
     await page.route(`${server}/**`, route => {
         if (route.request().method() === 'OPTIONS') return route.fulfill({ headers: CORS });
+        if (/\/(models|tags)$/.test(route.request().url())) return route.fulfill({ status: 404, headers: CORS });      // not a question
         sent.push({ ...route.request().postDataJSON(), authorization: route.request().headers().authorization });
         const answer = answers.shift() ?? say('No more answers');
         const { status, body } = typeof answer === 'string' ? { status: 200, body: answer } : answer;
@@ -355,12 +356,62 @@ test.describe('@LLMs/Remote AI Assistant', () => {
         await ask(page, 'Hi');
         await expect(page.getByText('Fine', { exact: true })).toBeVisible();
         expect(sent[0].model).toBe('large-2');
+        await model.click();
+        await page.getByRole('option', { name: 'small' }).click();
+        await expect(model).toHaveValue('small');
+        await expect(page.getByRole('option')).toHaveCount(0);      // not opened again by the focus
+        await expect(model).toBeFocused();
         // also a name that is not in the list
         await model.fill('mine');
         await expect(page.getByText('No other model has this name')).toBeVisible();
         await model.press('Enter');
         await model.press('Escape');
         await expect(model).toHaveValue('mine');
+    });
+
+    test('says that the model is not one of the server', async ({ page }) => {
+        const asked: string[] = [];
+        const OTHER = 'https://other.test/v1';
+        const serve = (server: string, ...models: string[]) => page.route(`${server}/models`, route => {
+            if (route.request().method() !== 'OPTIONS') asked.push(server);
+            return route.fulfill({ headers: CORS, body: JSON.stringify({ data: models.map(id => ({ id })) }) });
+        });
+        await page.addInitScript(keys => sessionStorage.setItem('@LLMs/API keys', JSON.stringify(keys)), { [SERVER]: 'K', [OTHER]: 'K' });
+        await open(page, [say('Fine', 'stop'), say('Fine', 'stop')], { key: false });
+        await serve(SERVER, 'm', 'n');
+        await serve(OTHER, 'only');
+        const problem = page.getByTestId('UnlistedModel');
+        const model = page.getByRole('combobox', { name: 'Model', exact: true });
+        await page.waitForTimeout(800);
+        expect(asked).toEqual([]);      // the recipe was only opened
+
+        // the server is changed, the model is not
+        await page.getByTestId('Options-toggle').last().click();
+        await page.getByLabel('Server URL').fill(OTHER);
+        await expect(problem).toContainText('m is not a model of other.test.');
+        await expect(model).toHaveAttribute('aria-invalid', 'true');
+        expect(asked).toEqual([OTHER]);
+        await problem.getByRole('button', { name: 'Use only' }).click();
+        await expect(model).toHaveValue('only');
+        await expect(problem).toHaveCount(0);
+
+        // back, with more models to choose from
+        await page.getByLabel('Server URL').fill(SERVER);
+        await expect(problem).toContainText('only is not a model of llm.test.');
+        await problem.getByRole('button', { name: 'Choose the model' }).click();
+        await expect(problem).toHaveCount(0);       // while the list is open
+        await page.getByRole('option', { name: 'n', exact: true }).click();
+        await expect(model).toHaveValue('n');
+        await expect(problem).toHaveCount(0);
+        await expect(model).not.toHaveAttribute('aria-invalid');
+    });
+
+    test('checks the model at the first question', async ({ page }) => {
+        await open(page, [say('Fine', 'stop')]);
+        await page.route(`${SERVER}/models`, route => route.fulfill({ headers: CORS, body: '{"data":[{"id":"x"},{"id":"y"}]}' }));
+        await ask(page, 'Hi');
+        await expect(page.getByTestId('UnlistedModel')).toContainText('m is not a model of llm.test.');
+        await expect(page.getByText('Fine', { exact: true })).toBeVisible();        // the server decides
     });
 
     test('asks before a saved key is used for the list of models', async ({ page }) => {

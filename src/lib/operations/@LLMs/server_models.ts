@@ -38,6 +38,13 @@ export function names_of(json: any): string[] {
     return [...new Set<string>(names)].sort((first, second) => first.localeCompare(second));
 }
 
+/** Whether the server has the model: some names can be written in more ways, as `qwen` for `qwen:latest` (Ollama), or `name:online` (OpenRouter). */
+export function is_listed(model: string, models: string[]): boolean {
+    const plain = (name: string) => name.trim().toLowerCase().replace(/^models\//, '').replace(/:latest$/, '');
+    const names = new Set(models.map(plain));
+    return names.has(plain(model)) || (/^[^:]+\/[^:]+:[a-z]+$/i.test(model) && names.has(plain(model.split(':')[0])));
+}
+
 async function ask(url: string, api_key: string | undefined): Promise<string[]> {
     let response: Response;
     try {

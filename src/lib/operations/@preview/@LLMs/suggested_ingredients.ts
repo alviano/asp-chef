@@ -433,12 +433,17 @@ export function changed_lines(old_text: string, new_text: string, around = 2): L
     return lines.flatMap((line, index) => near[index] ? [line] : index === 0 || near[index - 1] ? [{kind: 'gap' as const, text: ''}] : []);
 }
 
-/** Where to add them: `then` are the ids of the ingredients when the answer was written, `now` the current ones, `assistant` is above none of them. */
-export function place_of(after: number | undefined, then: string[], now: string[], assistant: string): number {
+/** Where to add them, before the Interceptor and not just after it, as it is there for them: `then` are the ids of the ingredients when the answer was written, `now` the current ones, `assistant` is above none of them. */
+export function place_of(after: number | undefined, then: string[], now: string[], assistant: string, interceptor?: string): number {
     const end = Math.max(now.indexOf(assistant), 0);
     if (after === 0) {
         return 0;
     }
+    const marked = interceptor === undefined ? -1 : now.indexOf(interceptor);
     const index = after === undefined ? -1 : now.indexOf(then[after - 1]);
-    return index === -1 || index >= end ? end : index + 1;
+    if (index === -1 && marked !== -1 && marked < end) {
+        return marked;
+    }
+    const place = index === -1 || index >= end ? end : index + 1;
+    return marked !== -1 && place === marked + 1 ? marked : place;
 }
