@@ -385,6 +385,15 @@ test.describe('@LLMs/Remote AI Assistant', () => {
         expect(last(sent[1])).toMatch(/The rules of Search Models are wrong: [^]*unsafe/);
     });
 
+    test('is told of the templates that nobody expands', async ({ page }) => {
+        const sent = await open(page, [say('```recipe\n- change: 1\n  options:\n    rules: |\n      __apply_template__("@dumbo/grid").\n```', 'stop'), say('Write the rules.', 'stop')],
+            { rules: '__apply_template__("@dumbo/transitive closure").' });
+        await ask(page, 'Use templates');
+        await expect(page.getByText('Write the rules.', { exact: true })).toBeVisible();
+        expect(last(sent[0])).toContain('Ingredient #1: Search Models does not expand templates');
+        expect(last(sent[1])).toContain('cannot be done: Search Models does not expand templates');
+    });
+
     test('stops the requests without asking the user', async ({ page }) => {
         const doc = say('{"system_call":{"type":"doc","operations":["Graph"]}}', 'stop');
         const sent = await open(page, Array(10).fill(doc));

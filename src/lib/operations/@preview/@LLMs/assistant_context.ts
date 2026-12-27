@@ -11,7 +11,7 @@ import {settings, ui} from "$lib/state.svelte";
 import {recipe} from "$lib/stores";
 import {Utils} from "$lib/utils";
 import {AIAssistantUtils} from "./ai_assistant";
-import {SeenRecipe, check_request, read_suggestions, split_suggestions, type Suggestions} from "./suggested_ingredients";
+import {SeenRecipe, check_request, read_suggestions, split_suggestions, templates_problem, type Suggestions} from "./suggested_ingredients";
 import {known_operation, predicates_of, relevant_operations, shorten, shorten_texts, similar_operations, type ToolCall} from "./local_assistant_prompt";
 import {outcome_text, refusal, rules_text, template_text, templates_text} from "./trial";
 
@@ -77,11 +77,18 @@ function graph_errors({operation, options}: {operation: string, options: any}, i
     return problem ? [`Ingredient #${index + 1} (Graph) shows nothing: the model that it receives ${problem}`] : [];
 }
 
+/** The recipe goes on, without the rules of the templates. */
+function template_errors(ingredient: {operation: string, options: any}, index: number, ingredients: readonly {operation: string, options: any}[]): string[] {
+    const after = ingredients.slice(index + 1).filter(({options}) => options.apply).map(({operation}) => operation);
+    const problem = ingredient.options.apply ? templates_problem(ingredient, after) : undefined;
+    return problem ? [`Ingredient #${index + 1}: ${problem}.`] : [];
+}
+
 /** What went wrong in the last run, from the ingredient at `first`. */
 export function errors_of(ingredients: readonly {operation: string, options: any}[], first = 0): string[] {
     return ingredients.flatMap((ingredient, index) => index < first ? [] : ui.errors_at_index[index]
         ? [`Ingredient #${index + 1} (${ingredient.operation}): ${ui.errors_at_index[index]}`]
-        : graph_errors(ingredient, index));
+        : [...graph_errors(ingredient, index), ...template_errors(ingredient, index, ingredients)]);
 }
 
 /** The recipe as seen by the assistant at `index`; `arrived`: the models that its logic received, if known. */

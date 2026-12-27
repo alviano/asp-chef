@@ -23,10 +23,10 @@ export interface ChatMessage {
 export const TOOL = '@@ASP_CHEF_TOOL';
 
 /** The operations that the model can suggest, one for each line. Those with a prefix (@dumbo/...) are left out: many, and special.
- * With `options_of` also the names of their options, or a model invents some: for those with a large context. */
+ * With `options_of`, for the models with a large context, also the names of their options, or they invent some; and what expands templates. */
 export function operations_list(descriptions: Record<string, string>, options_of?: (operation: string) => string[]): string {
     return Object.entries(descriptions)
-        .filter(([operation]) => !/^[@&]/.test(operation))
+        .filter(([operation]) => !/^[@&]/.test(operation) || (options_of && operation === '@dumbo/Expand Templates'))
         .map(([operation, description]) => {
             const options = options_of?.(operation) ?? [];
             return `- ${operation}: ${description.length > 110 ? `${description.slice(0, 109)}…` : description}`

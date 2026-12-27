@@ -60,7 +60,7 @@ ASP Chef answers with a message starting with `SYSTEM:` (shown in a collapsible 
 * It can make several requests in one reply, and have the documentation of 8 operations at once.
 * It will process these requests and incorporate the new knowledge into its final answer.
 * It can try a program that it writes, before it suggests it: a reply with a block of code `run`. The program runs in this page, alone (without your input) and for at most 5 seconds; `#script` and `#include` are not accepted.
-* It can search the templates of dumbo-asp, read them, and expand a program that applies them (a block `expand`): ask, for example, *Find a dumbo-asp template for reachability, test it, and use its expanded rules in the recipe*. The server of [asp-chef-cli](https://github.com/alviano/asp-chef-cli) must be running, as for the **@dumbo** operations.
+* It can search the templates of dumbo-asp, read them, and expand a program that applies them (a block `expand`): ask, for example, *Find a dumbo-asp template for reachability, test it, and use its expanded rules in the recipe*. The server of [asp-chef-cli](https://github.com/alviano/asp-chef-cli) must be running, as for the **@dumbo** operations. **Search Models** does not expand templates: the assistant writes the expanded rules, or the ingredients **Encode**, **@dumbo/Expand Templates** and **Search Models** if you want the template itself in the recipe.
 * After 8 replies with requests, it is told to answer with what it has. **Stop** ends it at any time.
 
 ##### Thought & Reasoning
