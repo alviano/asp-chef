@@ -37,7 +37,7 @@ Drag the handle under the chat to change its height; a double click gives the us
 * **Message Management:** Use the icons on a message to copy its Markdown or to delete it from the chat.
 * **Clear:** The **Clear** button resets the conversation.
 * **What the model knows:** The name and a short description of each operation (not of those with a prefix, as `@dumbo/`), the documentation of those that share words with your question, the input, the ingredients above the assistant, the first models that arrive to it, and the errors of the recipe. If they do not fit in the context, long texts are shortened, and the assistant says so under the answer.
-* **Documentation and Input on Demand:** The model can request the documentation of operations, or some lines of the recipe input, by replying only with `@@ASP_CHEF_TOOL DOC <Op1>, <Op2>`, `@@ASP_CHEF_TOOL INPUT from-to` (e.g., `1-80`), or `@@ASP_CHEF_TOOL OPERATIONS LIST`. ASP Chef answers with a `SYSTEM:` message and the model continues; after 3 consecutive autonomous steps, confirmation is asked.
+* **Documentation and Input on Demand:** The model can request the documentation of operations, or some lines of the recipe input, by replying only with `@@ASP_CHEF_TOOL DOC <Op1>, <Op2>`, `@@ASP_CHEF_TOOL INPUT from-to` (e.g., `1-80`), or `@@ASP_CHEF_TOOL OPERATIONS LIST`. ASP Chef answers with a `SYSTEM:` message and the model continues; after 3 requests, it is told to answer with what it has.
 
 #### 📝 Usage Notes
 

@@ -324,7 +324,7 @@ export function check_request({ingredients, problem}: Suggestions, documentation
         ...(problems.length > 0 ? [`These changes to the recipe cannot be done: ${problems.join('; ')}.`] : []),
         ...ingredients.flatMap(({doubt}) => doubt ? [`${doubt}.`] : []),
         ...documentation,
-        'Follow the data: does each ingredient receive the atoms that it needs, in the format that it wants, from those before it? Add what is missing. ' +
+        'Follow the data: does each ingredient receive the atoms that it needs, in the format that it wants, from those before it, or from the input? Add the steps that are missing, but no facts that the user did not give. ' +
             'Then write the whole answer for the user, with the block, corrected where needed. Do not mention this check.',
     ].join('\n\n');
 }

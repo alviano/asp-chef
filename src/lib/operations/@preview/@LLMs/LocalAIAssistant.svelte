@@ -9,7 +9,7 @@
     import {ui} from "$lib/state.svelte";
     import {Recipe} from "$lib/recipe";
     import {AIAssistantUtils} from "./ai_assistant";
-    import {describe_operations, find_help, recipe_context} from "./assistant_context";
+    import {describe_operations, find_help, recipe_context, requests_text} from "./assistant_context";
     import {LOCAL_SYSTEM_PROMPT, OLD_LOCAL_SYSTEM_PROMPT} from "./ai_assistant_options";
     import * as engine from "./local_engine";
     import {available_models as availableModels, kitchenState} from "./local_engine";
@@ -40,7 +40,6 @@
     let userInput = $state.raw("");
     let isGeneratingLocally = $state.raw(false);
     let isSystemWorking = $state.raw(false);
-    let interactionCount = $state.raw(0);
     let pendingClear = false;
     let chatContainer = $state();
     let isUserScrolling = $state.raw(false);
@@ -223,10 +222,12 @@
         const result = await cl.send_message();
 
         if (result) {
-            ({ messages, userInput, interactionCount } = result);
+            ({ messages, userInput } = result);
             await generate_response();
         }
     }
+
+    const MAX_STEPS = 3;        // requests for a question, then it has to answer
 
     async function generate_response() {
         if (!$kitchenState.activeModel || isGeneratingLocally || $kitchenState.isBusy) return;
@@ -239,6 +240,7 @@
         let stop_showing;       // what is still to be shown, before the error under it
 
         try {
+            let steps = 0;      // the requests of the model, for this question
             for (let go_on = true; go_on;) {
                 go_on = false;
                 messages = [...messages, { role: "assistant", content: "", showThinking: false }];
@@ -274,14 +276,19 @@
 
                 const request = reason === 'abort' ? null : tool_call(answer, names);
                 if (request) {
-                    const result = await AIAssistantUtils.handleAssistantToolCall(request, interactionCount, ui.recipe_input, true);
-                    if (pendingClear) break;
-                    if (result && !result.stop) {
-                        interactionCount = result.interactionCount;
-                        isSystemWorking = true;
-                        messages = [...messages, result.systemMessage];
-                        go_on = true;
+                    steps++;
+                    if (steps > MAX_STEPS + 1) {
+                        last_message({error: 'The model keeps on asking for documentation, and does not answer: try with other words, or with a larger model.'});
+                        break;
                     }
+                    const {systemMessage} = steps > MAX_STEPS
+                        ? {systemMessage: {role: 'user', content: 'SYSTEM: No more requests: answer now with what you have.', collapsed: true}}
+                        : await AIAssistantUtils.handleAssistantToolCall(request, ui.recipe_input);
+                    if (pendingClear) break;
+                    last_message({step: requests_text([request]), collapsed: true});
+                    isSystemWorking = true;
+                    messages = [...messages, systemMessage];
+                    go_on = true;
                     continue;
                 }
                 const notes = [
@@ -316,7 +323,7 @@
             }
         }
     }
-    let cl = $derived(AIAssistantUtils.common_logic(messages, userInput, isGeneratingLocally, interactionCount, generate_response));
+    let cl = $derived(AIAssistantUtils.common_logic(messages, userInput, isGeneratingLocally));
 
     const ready = $derived(!!$kitchenState.activeModel && $kitchenState.activeModel === options?.model && !$kitchenState.isLoading);
 

@@ -50,6 +50,7 @@ test.describe('@LLMs/Remote AI Assistant', () => {
         expect(last(sent[0])).toContain('Show a graph');
         expect(JSON.stringify(sent[0])).not.toContain('from_the_input');
         expect(JSON.stringify(sent[0])).not.toContain('models arrive');
+        expect(last(sent[0])).toContain('There are facts in input, not shown to you');     // or it invents some
     });
 
     test('sends the input and the models if the user wants', async ({ page }) => {
@@ -299,6 +300,29 @@ test.describe('@LLMs/Remote AI Assistant', () => {
         await ask(page, 'Hi again');
         await expect(card).toHaveCount(2);
         expect(sent).toHaveLength(3);
+    });
+
+    test('answers many requests at once, once each', async ({ page }) => {
+        const doc = (...operations: string[]) => JSON.stringify({ system_call: { type: 'doc', operations } });
+        const sent = await open(page, [say(`${doc('graph', 'Table', 'Vega', 'Unique')}\n${doc('Tabulator', 'Nothing')}`, 'stop'), say(doc('Graph', 'Merge'), 'stop'), say('Fine', 'stop')]);
+        await ask(page, 'Hi');
+        await expect(page.getByText('Fine', { exact: true })).toBeVisible();
+        for (const operation of ['Graph', 'Table', 'Vega', 'Unique', 'Tabulator']) {
+            expect(last(sent[1])).toContain(`Documentation for "${operation}"`);
+        }
+        expect(last(sent[1])).toContain('There is no operation "Nothing"');
+        expect(last(sent[2])).toContain('You have already the documentation of Graph');
+        expect(last(sent[2])).toContain('Documentation for "Merge"');
+        await expect(page.getByRole('button', { name: 'Asked for the documentation of graph, Table, Vega, Unique, Tabulator, Nothing' })).toBeVisible();
+    });
+
+    test('stops the requests without asking the user', async ({ page }) => {
+        const doc = say('{"system_call":{"type":"doc","operations":["Graph"]}}', 'stop');
+        const sent = await open(page, Array(8).fill(doc));
+        await ask(page, 'Hi');
+        await expect(page.getByText('The model keeps on asking for documentation')).toBeVisible();
+        expect(sent).toHaveLength(8);
+        expect(last(sent[7])).toContain('No more requests for this question');
     });
 
     test('says if the recipe fails after the changes', async ({ page }) => {

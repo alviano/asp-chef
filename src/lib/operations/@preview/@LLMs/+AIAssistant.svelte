@@ -124,11 +124,11 @@
                     <div class="chat-content">{@html render_message(msg.content.replace(/^SYSTEM:\s*/, ''))}</div>
                 {/if}
             </div>
-        {:else if msg.draft && msg.collapsed}
+        {:else if msg.step && msg.collapsed}
             <div class="chat-note">
                 <div class="chat-title">
                     <button type="button" class="chat-toggle" aria-expanded="false" onclick={() => { msg.collapsed = false; messages = [...messages]; }}>
-                        <Icon name="chevron-right" aria-hidden="true" /> First draft
+                        <Icon name="chevron-right" aria-hidden="true" /> {msg.step}
                     </button>
                 </div>
             </div>

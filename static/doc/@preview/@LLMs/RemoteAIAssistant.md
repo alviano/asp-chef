@@ -57,9 +57,9 @@ A tool call is a reply made only of one of the following commands (the default s
 * `{"system_call":{"type":"operations_list"}}`, or `@@ASP_CHEF_TOOL OPERATIONS LIST`: the list of available operations.
 
 ASP Chef answers with a message starting with `SYSTEM:` (shown in a collapsible box), and the model continues.
-* It can request multiple documentations at once.
+* It can make several requests in one reply, and have the documentation of 8 operations at once.
 * It will process these requests and incorporate the new knowledge into its final answer.
-* To prevent infinite loops, the assistant will ask for confirmation after 3 consecutive autonomous research steps.
+* After 6 replies with requests, it is told to answer with what it has. **Stop** ends it at any time.
 
 ##### Thought & Reasoning
 Models that support internal reasoning (like those providing `reasoning_content` or using `<think>` tags) will have their thought process neatly displayed in a **Thoughts** section, which you can open, keeping the main chat clean.
