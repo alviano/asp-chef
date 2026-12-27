@@ -39,6 +39,7 @@ const BROWSER_ONLY_TESTS = [
     'test.Libraries.ts',     // stylesheets of the page
     'test.SurveyJS.ts',      // the form shown by the component
     'test.Timer.ts',     // the recipe runs again
+    'test.Report.ts',    // a dialog of the app
     'test.IngredientHeader.ts', 'test.Routes.ts', 'test.Failures.ts',   // buttons and pages of the app
 ];
 
