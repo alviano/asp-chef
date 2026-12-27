@@ -6,9 +6,12 @@ export const operation = "@preview/@LLMs/Local AI Assistant";
 
 export const default_extra_options = {
     system_prompt: Option(LOCAL_SYSTEM_PROMPT, "System prompt for the local LLM", "string"),
-    model: Option("Qwen3-1.7B-q4f16_1-MLC", "The model ID to use", "string"),
+    model: Option("Qwen3.5-2B-q4f16_1-MLC", "The model ID to use", "string"),
     ...common_extra_options(),
-    repetition_penalty: Option(1.1, "Repetition penalty", "number"),
+    temperature: Option(0.3, "Temperature (0-2)", "number"),
+    context_size: Option(8192, "Tokens of the recipe, the chat and the answer together (the model must be loaded again)", "number"),
+    thinking: Option(false, "Let the model think before it answers (Qwen 3 and 3.5): slower, and it can use all the tokens of the answer", "boolean"),
+    repetition_penalty: Option(1.05, "Repetition penalty", "number"),
     top_p: Option(0.95, "Top P (nucleus sampling)", "number"),
 };
 

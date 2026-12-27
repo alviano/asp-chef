@@ -774,7 +774,7 @@ export class Recipe {
         return JSON.stringify(this.recipe.slice(start, how_many === 0 ? undefined : start + how_many));
     }
 
-        static async ingredients_to_yaml(start: number, how_many = 0) {
+        static async ingredients_to_yaml(start: number, how_many = 0, change: (options: any) => any = options => options) {
         const { dump } = await import('js-yaml');  // loaded on use
                 const map_fun = (ingredient: Ingredient) => {
                         const options = structuredClone(ingredient.options);
@@ -786,7 +786,7 @@ export class Recipe {
                         delete options['hide_header'];
                         return {
                                 operation: ingredient.operation,
-                                options,
+                                options: change(options),
                         };
                 };
         return dump(this.recipe.slice(start, how_many === 0 ? undefined : start + how_many).map(map_fun), {

@@ -1,10 +1,10 @@
 /// <reference lib="webworker" />
-import { ServiceWorkerMLCEngineHandler } from '@mlc-ai/web-llm';
+import { MLCEngine, ServiceWorkerMLCEngineHandler } from '@mlc-ai/web-llm';
 
 // 1. Give Web-LLM its native handler. It will intercept standard postMessages.
-let _handler: ServiceWorkerMLCEngineHandler | undefined;
+let handler: ServiceWorkerMLCEngineHandler | undefined;
 try {
-  _handler = new ServiceWorkerMLCEngineHandler();
+  handler = new ServiceWorkerMLCEngineHandler();
 } catch (e) {
   console.error('AI Handler initialization failed:', e);
 }
@@ -16,6 +16,7 @@ const syncChannel = new BroadcastChannel('kitchen_state_channel');
 
 interface KitchenState {
   activeModel: string | null;
+  contextSize: number | null;
   isBusy: boolean;
   isLoading: boolean;
   progressText: string;
@@ -24,11 +25,24 @@ interface KitchenState {
 
 let kitchenState: KitchenState = {
   activeModel: null,
+  contextSize: null,
   isBusy: false,
   isLoading: false,
   progressText: '',
   progress: 0,
 };
+
+// The engine of a model lost with the GPU cannot be unloaded (web-llm disposes it twice, and fails): a new one takes its
+// place, or web-llm would answer that the model is already loaded.
+function replace_engine() {
+  if (handler) {
+    const progress = handler.engine.getInitProgressCallback();
+    handler.engine = new MLCEngine();
+    handler.engine.setInitProgressCallback(progress);
+    handler.modelId = undefined;
+    handler.chatOpts = undefined;
+  }
+}
 
 // Listen ONLY on our private channel
 syncChannel.onmessage = (event) => {
@@ -40,6 +54,11 @@ syncChannel.onmessage = (event) => {
       break;
     case 'KITCHEN_MUTATE_STATE':
       kitchenState = { ...kitchenState, ...payload };
+      syncChannel.postMessage({ type: 'KITCHEN_STATE_UPDATE', state: kitchenState });
+      break;
+    case 'KITCHEN_NEW_ENGINE':
+      replace_engine();
+      kitchenState = { ...kitchenState, activeModel: null, contextSize: null };
       syncChannel.postMessage({ type: 'KITCHEN_STATE_UPDATE', state: kitchenState });
       break;
     default:

@@ -1,0 +1,239 @@
+// What the local assistant tells its model: the operations of ASP Chef, the recipe, the models that arrive and the
+// errors, within the size of the context. No imports: it can be measured outside the app.
+
+export interface ChatMessage {
+    role: 'user' | 'assistant';
+    content: string;
+    /** Something went wrong: shown to the user, not sent to the model. */
+    error?: string;
+    /** For the user, under the answer. */
+    note?: string;
+    collapsed?: boolean;
+    showThinking?: boolean;
+}
+
+export const TOOL = '@@ASP_CHEF_TOOL';
+
+/** The operations that the model can suggest, one for each line. Those with a prefix (@dumbo/...) are left out: many, and special. */
+export function operations_list(descriptions: Record<string, string>): string {
+    return Object.entries(descriptions)
+        .filter(([operation]) => !/^[@&]/.test(operation))
+        .map(([operation, description]) => `- ${operation}: ${description.length > 110 ? `${description.slice(0, 109)}…` : description}`)
+        .join('\n');
+}
+
+// only one tool: a small model told of two adds requests to its answers (measured with Qwen 3.5 2B)
+export function system_message(prompt: string, operations: string): string {
+    return `${prompt}
+
+Use only the operations of this list, with their exact names:
+${operations}
+
+Before explaining the options of an operation, read its documentation, unless it is already in the conversation. To read it, reply only with:
+${TOOL} DOC <operation>`;
+}
+
+/** The text, or its start and its end if it is longer than `max`. */
+export function shorten(text: string, max: number): string {
+    if (text.length <= max) {
+        return text;
+    }
+    const start = Math.ceil(max * 0.7);
+    const end = Math.floor(max * 0.3);
+    return `${text.slice(0, start)}\n[... ${text.length - start - end} characters left out ...]\n${end > 0 ? text.slice(-end) : ''}`;
+}
+
+/** The value with its long texts shortened. */
+export function shorten_texts<T>(value: T, max: number): T {
+    if (typeof value === 'string') {
+        return shorten(value, max) as T;
+    }
+    if (Array.isArray(value)) {
+        return value.map(item => shorten_texts(item, max)) as T;
+    }
+    if (value && typeof value === 'object') {
+        return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, shorten_texts(item, max)])) as T;
+    }
+    return value;
+}
+
+/** The first models that arrive, as long as they are within `max` characters. */
+export function models_text(models: string[][], max: number): string {
+    if (models.length === 0) {
+        return 'No models arrive here.';
+    }
+    const shown: string[] = [];
+    let left = max;
+    for (const atoms of models.slice(0, 3)) {
+        const text = atoms.length === 0 ? '(empty model)' : atoms.map(atom => `${atom}.`).join(' ');
+        if (shown.length > 0 && text.length > left) {
+            break;
+        }
+        shown.push(shorten(text, Math.max(left, 200)));
+        left -= text.length;
+    }
+    return `${models.length} ${models.length === 1 ? 'model arrives' : 'models arrive'} here${shown.length < models.length ? `; the first ${shown.length}` : ''}:\n${shown.join('\n§\n')}`;
+}
+
+const COMMON_WORDS = new Set(`about above after all and any are atom atoms before below can does each for from get give have how input into just keep like
+    make model models need not of one only operation operations option options output put recipe second set show some that the their them then there these this turn use used using
+    value values want what when where which why will with would you`.split(/\s+/));
+
+const words_of = (text: string) => (text.toLowerCase().match(/[a-z][a-z0-9.]{2,}/g) ?? []).map(word => word.replace(/(?<=...)(ing|ed|es|s)$/, ''));
+
+/** The operations that share words with the question, best first: those of the name count more. */
+export function relevant_operations(question: string, descriptions: Record<string, string>, max = 3): string[] {
+    const words = new Set(words_of(question).filter(word => !COMMON_WORDS.has(word)));
+    return Object.entries(descriptions)
+        .filter(([operation]) => !/^[@&]/.test(operation))
+        .map(([operation, description], position) => {
+            const name = words_of(operation);
+            const found = (list: string[]) => new Set(list.filter(word => words.has(word))).size;
+            return {operation, position, score: 3 * found(name) / Math.max(name.length, 1) + 2 * found(name) + found(words_of(description))};
+        })
+        .filter(({score}) => score > 0)
+        .sort((a, b) => b.score - a.score || a.position - b.position)
+        .slice(0, max)
+        .map(({operation}) => operation);
+}
+
+export interface Request {
+    system: string;
+    history: ChatMessage[];
+    /** The recipe in YAML, with texts of at most `max_text` characters. */
+    recipe: (max_text: number) => Promise<string>;
+    /** The input of the recipe. */
+    input: string;
+    /** The models that arrive to the assistant; undefined if it was not reached. */
+    models: string[][] | undefined;
+    errors: string[];
+    /** Documentation of operations that can help with the question. */
+    help?: string[];
+    /** In tokens: the context of the model and what is kept for the answer. */
+    context_size: number;
+    max_tokens: number;
+    /** Less than 1 to try again with less, after the prompt did not fit. */
+    scale?: number;
+}
+
+// characters for each token: few in programs and facts, where a token is often a single symbol
+const PROSE = 3.5;
+const CODE = 1.8;
+
+/** The messages for the model. `shortened`: something of the recipe or of the chat was left out. */
+export async function request_messages({system, history, recipe, input, models, errors, help = [], context_size, max_tokens, scale = 1}: Request) {
+    const available = Math.max((context_size - Math.min(max_tokens, context_size / 2)) * scale - system.length / PROSE, 300);
+    let shortened = false;
+
+    // the last messages, in at most half of the room; the last one is always there
+    const sent = history.filter(({content, error}) => content.trim() !== '' && !error);
+    const kept = sent.slice(-1);
+    let used = kept.reduce((sum, {content}) => sum + content.length / PROSE, 0);
+    for (const message of sent.slice(0, -1).reverse()) {
+        used += message.content.length / PROSE;
+        if (used > available / 2) {
+            shortened = true;
+            break;
+        }
+        kept.unshift(message);
+    }
+    while (kept.length > 1 && kept[0].role === 'assistant') {
+        kept.shift();
+    }
+    const last = kept.at(-1);
+    const room = Math.max((available - Math.min(used, available / 2)) * CODE, 200);
+
+    let yaml = '';
+    for (const max_text of [Infinity, 4000, 1500, 600, 250, 100]) {
+        yaml = await recipe(max_text);
+        if (yaml.length <= room * 0.4) {
+            break;
+        }
+        shortened = true;
+    }
+    yaml = shorten(yaml, room * 0.4);
+
+    const parts = [`--- INPUT OF THE RECIPE ---\n${shorten(input.trim(), room * 0.1) || '(empty)'}`,
+        `--- RECIPE ABOVE THE ASSISTANT (YAML) ---\n${yaml.trim() || '(no ingredients)'}`,
+        models ? `--- MODELS ---\n${models_text(models, room * 0.1)}` : '--- MODELS ---\nThe recipe stopped before the assistant.'];
+    if (errors.length > 0) {
+        parts.push(`--- ERRORS ---\n${shorten(errors.join('\n'), room * 0.1)}`);
+    }
+    if (help.length > 0) {
+        parts.push(`--- OPERATIONS THAT MAY HELP ---\n${help.map(text => shorten(text.trim(), room * 0.35 / help.length)).join('\n\n')}`);
+    }
+    return {
+        shortened,
+        messages: [
+            {role: 'system' as const, content: system},
+            ...kept.slice(0, -1).map(({role, content}) => ({role, content: without_thoughts(content)})),
+            ...(last ? [{role: last.role, content: `${parts.join('\n\n')}\n\n--- QUESTION ---\n${shorten(last.content, available * PROSE / 2)}`}] : []),
+        ],
+    };
+}
+
+export function without_thoughts(content: string): string {
+    return content.replace(/<think>[\s\S]*?(<\/think>|$)/gi, '').trim();
+}
+
+export type ToolCall = {type: 'doc', operations: string[]} | {type: 'input', start: number, end: number} | {type: 'operations_list'};
+
+function split_request(answer: string): [string, string] {
+    const text = without_thoughts(answer);
+    const found = /@{1,2}ASP_CHEF_TOOL[ \t]*([^\n]*)/i.exec(text);
+    return found ? [text.slice(0, found.index).trim(), found[1].replace(/@@STOP.*$/i, '').trim()] : [text, ''];
+}
+
+/** An answer without the requests that a model can add at its end. */
+export function clean_answer(answer: string): string {
+    const start = answer.search(/@{1,2}ASP_CHEF_TOOL(?![^]*<\/think>)/i);
+    return start > 0 && without_thoughts(answer.slice(0, start)) !== '' ? answer.slice(0, start).trimEnd() : answer;
+}
+
+const plain = (name: string) => name.toLowerCase().replace(/[^a-z0-9@/&-]/g, '');
+
+/**
+ * What the model asks for, also if it is not written exactly as it was told (small models forget DOC, or add a few
+ * words): `operations` are the known names, to give the right one for "select predicates".
+ */
+export function tool_call(answer: string, operations: string[]): ToolCall | null {
+    const [before, request] = split_request(answer);
+    if (!request || before.length > 150) {      // after an answer, it is only noise
+        return null;
+    }
+    const lines = request.match(/^INPUT\s+(\d+)\s*-\s*(\d+)/i);
+    if (lines) {
+        const [start, end] = [Number(lines[1]), Number(lines[2])];
+        return start >= 1 && end >= start ? {type: 'input', start, end} : null;
+    }
+    if (/^OPERATIONS\s+LIST/i.test(request)) {
+        return {type: 'operations_list'};
+    }
+    const names = request.replace(/^DOC\b/i, '').split(',').map(name => name.replace(/[<>`"'*]/g, '').trim()).filter(name => name !== '');
+    return names.length === 0 ? null : {
+        type: 'doc',
+        operations: [...new Set(names.map(name => operations.find(operation => plain(operation) === plain(name)) ?? name))].slice(0, 3),
+    };
+}
+
+/** Known operations with a word of `name`, for a name that does not exist. */
+export function similar_operations(name: string, operations: string[]): string[] {
+    const words = name.toLowerCase().split(/[^a-z0-9]+/).filter(word => word.length > 2);
+    return operations.filter(operation => !operation.startsWith('@deprecated')
+        && words.some(word => operation.toLowerCase().includes(word))).slice(0, 8);
+}
+
+/** The options in the documentation (JSON, see Recipe.operation_doc) as a list: a third of the characters. */
+export function compact_options(documentation: string): string {
+    return documentation.replace(/```json\n([\s\S]*?)\n```\s*$/, (block, json) => {
+        try {
+            const lines = (options: object, prefix = ''): string[] => Object.entries(options).flatMap(([name, option]) =>
+                option && typeof option === 'object' && !('default' in option)
+                    ? lines(option, `${prefix}${name}.`)
+                    : [`- ${prefix}${name} (default ${shorten(JSON.stringify(option?.default) ?? 'none', 200)}): ${option?.description ?? ''}`]);
+            return lines(JSON.parse(json) ?? {}).join('\n') || 'No options.';
+        } catch {
+            return block;
+        }
+    });
+}
