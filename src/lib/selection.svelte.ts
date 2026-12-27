@@ -144,10 +144,22 @@ export function select_next(step: 1 | -1) {
     select(index !== -1 ? index : from);
 }
 
-/** The focus goes to its first field (or button, without fields). */
+// what a click uses, and the title that selects the ingredient
+const IN_USE = 'a, button, input, textarea, select, label, summary, dialog, [contenteditable="true"], [role="separator"], .cm-editor';
+
+/** After a click where there is nothing to use: the focus goes to the field the ingredient is for, if it has one (the question of an assistant). */
+export function edit_clicked(element: Element | null) {
+    if (is_phone() || element?.closest(IN_USE) || document.getSelection()?.isCollapsed === false) {      // not who selects some text
+        return;
+    }
+    // no scroll: the click can be on a message far from it
+    element?.closest('.ingredient-body')?.querySelector<HTMLElement>('[data-first-field]:enabled')?.focus({preventScroll: true});
+}
+
+/** The focus goes to the field it is for, or to its first field (or button, without fields). */
 export function edit_selected() {
     const body = elements()[selected_index()]?.querySelector('.ingredient-body');
     const usable = (selector: string) => [...body?.querySelectorAll<HTMLElement>(selector) ?? []]
         .find(element => element.offsetWidth > 0 && !element.matches(':disabled'));
-    (usable('[contenteditable="true"], textarea, select, input') ?? usable('button'))?.focus();
+    (usable('[data-first-field]') ?? usable('[contenteditable="true"], textarea, select, input') ?? usable('button'))?.focus();
 }

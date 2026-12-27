@@ -6,6 +6,7 @@
     import { last_thought, render_message, rows_of } from "./chat_view";
     import { recipe } from "$lib/stores";
     import { ui } from "$lib/state.svelte";
+    import { is_phone } from "$lib/phone.svelte";
     import { split_suggestions } from "./suggested_ingredients";
     import SuggestedIngredients from "./+SuggestedIngredients.svelte";
     import { Button, Icon } from "$lib/ui";
@@ -105,6 +106,13 @@
         userInput = text;
         await tick();
         question?.focus();
+    }
+    /** Do it, and go on writing: the button that was used can go away, with the focus. On phones the keyboard would open. */
+    function and_write(action) {
+        action();
+        if (!is_phone()) {
+            question?.focus({preventScroll: true});
+        }
     }
 
     // The chat grows up to its height, and it follows the answer until the user does something in it:
@@ -255,7 +263,7 @@
                                 {#if piece.type === 'recipe' && msg.seen}
                                     {const key = $derived(`${item_index}.${piece_index}`)}
                                     <SuggestedIngredients code={piece.content} {assistant} seen={msg.seen} accepted={msg.accepted?.[key]}
-                                                          disabled={isGenerating} onask={onAsk}
+                                                          disabled={isGenerating} onask={text => and_write(() => onAsk(text))}
                                                           main={piece_index === pieces.findLastIndex(({type}) => type === 'recipe')}
                                                           onaccept={accepted => { msg.accepted = {...msg.accepted, [key]: accepted}; messages = [...messages]; }} />
                                 {:else}
@@ -288,7 +296,7 @@
 {@render notice?.()}
 
 <div bind:this={composer} class={['chat-composer', disabled && 'chat-composer-disabled']}>
-    <textarea bind:this={question} bind:value={userInput} {placeholder} rows={1} aria-label={placeholder} disabled={disabled || isGenerating}
+    <textarea bind:this={question} bind:value={userInput} {placeholder} rows={1} aria-label={placeholder} disabled={disabled} data-first-field
               onkeydown={(event) => {
                   if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
                       event.preventDefault();
@@ -296,11 +304,11 @@
                   }
               }}></textarea>
     {#if messages.length > 0 || isGenerating}
-        <Button size="sm" onclick={onClear} title="Clear the chat" aria-label="Clear"><Icon name="trash" aria-hidden="true" /></Button>
+        <Button size="sm" onclick={() => and_write(onClear)} title="Clear the chat" aria-label="Clear"><Icon name="trash" aria-hidden="true" /></Button>
     {/if}
     {#if isGenerating}
-        <Button color="danger" outline size="sm" onclick={onStop}><Icon name="stop-fill" aria-hidden="true" /> Stop</Button>
+        <Button color="danger" outline size="sm" onclick={() => and_write(onStop)}><Icon name="stop-fill" aria-hidden="true" /> Stop</Button>
     {:else}
-        <Button color="primary" size="sm" onclick={onSend} disabled={!can_send}><Icon name="send" aria-hidden="true" /> Send</Button>
+        <Button color="primary" size="sm" onclick={() => and_write(onSend)} disabled={!can_send}><Icon name="send" aria-hidden="true" /> Send</Button>
     {/if}
 </div>

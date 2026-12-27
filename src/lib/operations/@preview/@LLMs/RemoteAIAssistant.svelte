@@ -105,10 +105,12 @@
 
     onDestroy(() => abortController?.abort());
 
-    async function send_message() {
+    /** `draft`: what the user was writing, if the question is another one. */
+    async function send_message(draft = '') {
         const result = await cl.send_message();
         if (result) {
-            ({ messages, userInput } = result);
+            messages = result.messages;
+            userInput = draft;
             await generate_response();
         }
     }
@@ -375,8 +377,8 @@
         placeholder="Ask your Remote Sous-Chef..."
         working={isSystemWorking}
         assistant={id}
-        onAsk={question => { userInput = question; send_message(); }}
-        onSend={send_message}
+        onAsk={question => { const draft = userInput; userInput = question; send_message(draft); }}
+        onSend={() => send_message()}
         onStop={() => abortController?.abort()}
         onClear={clear_messages}
     />

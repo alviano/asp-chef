@@ -217,12 +217,14 @@
         }
     }
 
-    async function send_message() {
+    /** `draft`: what the user was writing, if the question is another one. */
+    async function send_message(draft = '') {
         if ($kitchenState.isBusy) return;     // also for another assistant, or in another tab
         const result = await cl.send_message();
 
         if (result) {
-            ({ messages, userInput } = result);
+            messages = result.messages;
+            userInput = draft;
             await generate_response();
         }
     }
@@ -404,11 +406,11 @@
         onHeight={edit}
         bind:userInput
         placeholder="Ask your Sous-Chef..."
-        disabled={!ready || $kitchenState.isBusy}
+        disabled={!ready || ($kitchenState.isBusy && !isGeneratingLocally)}
         working={isSystemWorking}
         assistant={id}
-        onAsk={question => { userInput = question; send_message(); }}
-        onSend={send_message}
+        onAsk={question => { const draft = userInput; userInput = question; send_message(draft); }}
+        onSend={() => send_message()}
         onStop={engine.interrupt}
         onClear={clear_messages}
     >
