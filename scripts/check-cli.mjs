@@ -4,6 +4,8 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { Client } from '@modelcontextprotocol/client';
+import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import { deflate } from 'pako';
 
 const folder = mkdtempSync(join(tmpdir(), 'asp-chef-cli-'));
@@ -44,6 +46,17 @@ try {
     equal('SWI Prolog', run(link(`__program__("${base64('p(1). p(2).')}"). __query__("${base64('p(X), X > 1')}").`, [
         { operation: '@preview/SWI Prolog', options: { ...common, program_predicate: '__program__', query_predicate: '__query__', output_predicate: '__answer__', multistage: false } },
     ])).split('\n').at(-1), '__answer__(2).');
+    // the server for AI assistants: the tools work over the standard input and output, also without a page
+    const client = new Client({ name: 'check', version: '0' });
+    await client.connect(new StdioClientTransport({
+        command: join(folder, 'node_modules', '.bin', 'asp-chef'), args: ['mcp', '--port', '0'], cwd: folder,
+        env: { ...process.env, ASP_CHEF_API_KEYS: 'not JSON: the recipes do not get it' },
+    }));
+    const call = async (name, args) => (await client.callTool({ name, arguments: args })).content[0].text;
+    equal('mcp: a recipe', await call('run_recipe', { input: 'a.', recipe: [{ operation: 'Search Models', options: { rules: 'b :- a.' } }] }), '1 model:\na.\nb.');
+    equal('mcp: documentation', (await call('get_operation_docs', { operation: 'Parse CSV' })).includes('separator (default "TAB")'), true);
+    equal('mcp: no page', (await call('get_recipe', {})).startsWith('No page of ASP Chef is connected'), true);
+    await client.close();
 } finally {
     rmSync(folder, { recursive: true, force: true });
 }

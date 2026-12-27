@@ -49,8 +49,14 @@ Whenever the recipe or input changes, the operation POSTs the current state to `
 - **recipe**: A JSON array of the ingredients within the context.
 - **input**: The current raw text entering the first ingredient in context.
 - **connector_index**: The 0-based index of the MCP AI Assistant within the synchronized slice.
+- **encode_input**: Whether the input is a text to be encoded in Base64.
+- **context_start**: How many ingredients are before the context (they are not in `recipe`).
+- **results**: The commands executed since the last message, as `{"request_id": ..., "refused": ...}`: `refused` is why a command was not executed, and is missing if it was.
+- **running**: `true` if the recipe is still running, so that its errors are not known yet.
 - **errors**: What went wrong, as texts: the commands that were not executed (e.g., an operation or an option that does not exist), and the errors of the ingredients within the context. After a command it is sent when the recipe has run, so that the server can give it to the model as the result.
 - **global_options**: Current UI state (Baking status, visibility settings).
+
+Commands arrive as `command` events of `${Server URL}/events`, in JSON. Besides `action` and its arguments, a command can have a `request_id` (a text, given back in `results`) and `wait_ms`, how long the server waits for the result: the message with the result is sent when the recipe ends, or after this time (at most a minute; 2.5 seconds if missing). A `replaced` event closes the connection, without connecting again: another page took its place.
 
 This allows the remote server to maintain a "Mirror" of the ASP Chef state, which is essential for providing LLMs with accurate context.
 
@@ -72,28 +78,27 @@ To prevent synchronization conflicts and ensure a single "source of truth", this
 
 #### Quick Start: Local Implementation
 
-To use this operation, you need an MCP Server that understands the ASP Chef synchronization protocol. You can use the official Python implementation:
+The server is in the [`asp-chef`](https://www.npmjs.com/package/asp-chef) package (from version 2.0), which needs [Node](https://nodejs.org) 22 or later. Your assistant starts it: there is nothing to install or to run.
 
-[**ASP Chef MCP Server (GitHub)**](https://github.com/pit0500/asp-chef-mcp-server)
+With Claude Code:
 
-**Example Claude Desktop Configuration** (`localhost` and `8100` are the default host and port):
+```bash
+claude mcp add asp-chef -- npx -y asp-chef mcp
+```
+
+With the assistants that have a configuration file, as Claude Desktop:
 
 ```json
 {
   "mcpServers": {
     "asp-chef": {
-      "command": "uv",
-      "args": [
-        "--directory",
-        "/path/to/asp-chef-mcp-server/src/asp_chef_mcp_server",
-        "run",
-        "server.py",
-        "--host",
-        "localhost",
-        "--port",
-        "8100"
-      ]
+      "command": "npx",
+      "args": ["-y", "asp-chef", "mcp"]
     }
   }
 }
 ```
+
+Then press **Connect** in the ingredient. The browser may ask if this site can access the apps on your device (or the local network): allow it, as the server is one of them. The server listens on port 8100 of your computer only, and accepts only the pages of ASP Chef; `--port` changes the port (then change also **Server URL**). It can also run recipes by itself, without network and JavaScript, to show their output to the assistant.
+
+The protocol above is open to other servers, as the [ASP Chef MCP Server](https://github.com/pit0500/asp-chef-mcp-server) in Python, the first one.

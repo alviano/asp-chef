@@ -17,6 +17,25 @@ Clingo can use up to 4 GB of memory, or 16 GB with `--more-memory` (it needs Nod
 
 `asp-chef --help` lists the options, the environment variables (GitHub token, API keys) and the exit status.
 
+## For AI assistants (MCP)
+
+`asp-chef mcp` is a server of the [Model Context Protocol](https://modelcontextprotocol.io): an assistant, as Claude, reads and
+changes the recipe open in your browser, and runs recipes to check them. The assistant starts it. With Claude Code:
+
+```bash
+claude mcp add asp-chef -- npx -y asp-chef mcp
+```
+
+Others, as Claude Desktop, have a configuration file: `{"mcpServers": {"asp-chef": {"command": "npx", "args": ["-y", "asp-chef", "mcp"]}}}`.
+
+Then add the ingredient `@LLMs/MCP AI Assistant` at the end of your recipe, in ASP Chef, and press Connect (if the browser asks to
+access the apps on your device, allow it): the assistant can work on the ingredients before it. The server listens on port 8100 of your computer (`--port` changes it, and then also the
+Server URL of the ingredient), and accepts only pages of <https://asp-chef.alviano.net> and of your computer
+(`--allow-origin` adds another site).
+
+The recipes that the assistant runs have no network and no JavaScript, do not get your keys, and are stopped after a
+minute.
+
 ## What does not run
 
 Operations that only show data do nothing. Not available: Documentation, and the operations that
