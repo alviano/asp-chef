@@ -3,7 +3,7 @@ import { get } from 'svelte/store';
 import type { Ingredient } from '$lib/core/recipe_format';
 import { ui } from '$lib/state.svelte';
 import { recipe } from '$lib/stores';
-import { end_step, forget_history, go_back, recipe_history } from './history.svelte';
+import { end_step, forget_history, go_back, include_contents, recipe_history } from './history.svelte';
 
 const nop = (id: string, options = {}) => ({ id, operation: 'Nop', options: { apply: true, stop: false, text: id, ...options } }) as Ingredient;
 const now = () => get(recipe) as Ingredient[];
@@ -106,4 +106,34 @@ it('a panel goes back with the ingredient above it', () => {
     undo();
     expect(ui.output_after).toBe('b');
     unsubscribe();
+});
+
+it('takes back also what is written, if it was not the user', () => {
+    const value = [...now()].slice(0, 2);
+    value[1].options = { ...value[1].options, text: 'assistant' } as any;
+    recipe.set(value as any);
+    include_contents();
+    end_step();
+    expect(recipe_history.notice).toBeDefined();
+    undo();
+    expect(ids()).toBe('abc');
+    expect(now()[1].options).toMatchObject({ text: 'b' });
+    redo();
+    expect(ids()).toBe('ab');
+    expect(now()[1].options).toMatchObject({ text: 'assistant' });
+    undo();
+    expect(now()[1].options).toMatchObject({ text: 'b' });
+});
+
+it('takes back only what is written', () => {
+    recipe.update((value: any) => { value[1].options = { ...value[1].options, text: 'assistant' }; return value; });
+    include_contents();
+    end_step();
+    expect(recipe_history.notice).toBe('Changed #2. Nop');
+    edit(1, { text: 'mine' });      // later, in the field
+    undo();
+    expect(now()[1].options).toMatchObject({ text: 'b' });
+    expect(invalidate).toHaveBeenLastCalledWith(1);
+    redo();
+    expect(now()[1].options).toMatchObject({ text: 'mine' });
 });

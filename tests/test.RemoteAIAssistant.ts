@@ -282,6 +282,60 @@ test.describe('@LLMs/Remote AI Assistant', () => {
         await expect(card.nth(1)).toContainText('It names evil.test');
     });
 
+    test('changes, replaces and removes ingredients with a click, undone together', async ({ page }) => {
+        await open(page, [say('```recipe\n- change: 1\n  options:\n    rules: |\n      a.\n      b.\n```', 'stop'),
+            say('```recipe\n- change: 1\n  operation: Unique\n- operation: Nop\n  after: 1\n```', 'stop'),
+            say('```recipe\n- remove: 1\n```', 'stop')]);
+        await page.getByRole('button', { name: 'Accept and close' }).click();
+        const card = page.getByTestId('SuggestedIngredients');
+        const operations = page.getByTestId('Operation');
+        const first = operations.first();
+
+        await ask(page, 'Also b');
+        await expect(card).toContainText('Change #1. Search Models');
+        await expect(card.locator('.line-new').last()).toContainText('+ b.');
+        await expect(first).not.toContainText('b.');       // nothing without the user
+        await card.getByRole('button', { name: 'Change #1' }).click();
+        await expect(card).toContainText('Changed #1');
+        await expect(first).toContainText('b.');
+        await page.keyboard.press('ControlOrMeta+z');
+        await expect(first).not.toContainText('b.');
+        await expect(card.getByRole('button', { name: 'Change #1' })).toBeVisible();
+
+        await ask(page, 'Unique, and nothing');
+        await expect(card.nth(1)).toContainText('Replace #1. Search Models with Unique');
+        await card.nth(1).getByRole('button', { name: 'Apply these changes' }).click();
+        await expect(card.nth(1)).toContainText('Added as #2 · Replaced #1');
+        await expect(first).toContainText('Unique');
+        await expect(operations).toHaveCount(3);
+        // the first answer is about an ingredient that is another one now
+        await expect(card.first()).toContainText('#1 was edited after this answer');
+        await expect(card.first().getByRole('button', { name: 'Change #1' })).toHaveCount(0);
+        await page.keyboard.press('ControlOrMeta+z');
+        await expect(operations).toHaveCount(2);
+        await expect(first).toContainText('Search Models');
+
+        await ask(page, 'Remove it');
+        await card.nth(2).getByRole('button', { name: 'Remove #1' }).click();
+        await expect(operations).toHaveCount(1);
+        await expect(card.nth(2)).toContainText('Removed Search Models');
+        await page.keyboard.press('ControlOrMeta+z');
+        await expect(operations).toHaveCount(2);
+    });
+
+    test('does not change what was edited, nor what the model cannot see', async ({ page }) => {
+        await open(page, [say('```recipe\n- change: 1\n  options:\n    number: 2\n```', 'stop'), say('```recipe\n- remove: 2\n```', 'stop')]);
+        await ask(page, 'Two models');
+        const card = page.getByTestId('SuggestedIngredients');
+        await expect(card.getByRole('button', { name: 'Change #1' })).toBeVisible();
+        await page.getByTestId('Operation').first().locator('.cm-content').click();
+        await page.keyboard.type('c. ');
+        await expect(card).toContainText('#1 was edited after this answer');
+        await expect(card.getByRole('button', { name: 'Change #1' })).toHaveCount(0);
+        await ask(page, 'Remove yourself');
+        await expect(card.nth(1)).toContainText('there is no ingredient #2 among those above the assistant');
+    });
+
     test('says that there is no key', async ({ page }) => {
         const sent = await open(page, [], { key: false });
         await expect(page.getByTestId('RemoteAIAssistant-status')).toHaveText('No API key for llm.test');

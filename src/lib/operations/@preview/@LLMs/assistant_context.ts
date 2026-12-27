@@ -6,6 +6,7 @@ import {Recipe} from "$lib/recipe";
 import {ui} from "$lib/state.svelte";
 import {recipe} from "$lib/stores";
 import {AIAssistantUtils} from "./ai_assistant";
+import {SeenRecipe} from "./suggested_ingredients";
 import {relevant_operations, shorten_texts} from "./local_assistant_prompt";
 
 /** The operations, each with a sentence. */
@@ -35,6 +36,7 @@ export function recipe_context(index: number, context_ingredients: number, arriv
     const reached = !(ui.stopped_at < index) && !ingredients.slice(0, index).some(({options}) => options.apply && options.stop);
     return {
         how_many,
+        seen: new SeenRecipe(ingredients, index - how_many + 1, index),
         recipe: async (max_text: number) => how_many === 0 ? '' :
             numbered(await Recipe.ingredients_to_yaml(index - how_many, how_many, value => shorten_texts(value, max_text)), index - how_many + 1),
         input: ui.recipe_input,

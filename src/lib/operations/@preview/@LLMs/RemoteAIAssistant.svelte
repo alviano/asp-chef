@@ -27,7 +27,7 @@
     import {describe_operations, find_help, recipe_context} from "./assistant_context";
     import {operations_list, request_messages, without_thoughts} from "./local_assistant_prompt";
     import {paced} from "./chat_view";
-    import {HOW_TO_SUGGEST} from "./suggested_ingredients";
+    import {HOW_TO_CHANGE, HOW_TO_SUGGEST} from "./suggested_ingredients";
     import {RemoteError, host_of, needs_key, read_answer, send} from "./remote_llm";
 
     const REGISTER = '@LLMs/Register API Key';
@@ -156,7 +156,7 @@
     async function start_answer(api_key, signal) {
         descriptions ??= await describe_operations();
         const help = await find_help(messages.at(-2)?.content ?? '', descriptions);
-        const {how_many, input, models, ...context} = recipe_context(index, options.context_ingredients, arrived);
+        const {how_many, seen, input, models, ...context} = recipe_context(index, options.context_ingredients, arrived);
         const send_data = await can_send_data();
         if (!await check_secrets(how_many, send_data, context.errors)) {
             throw new RemoteError('Nothing was sent.');
@@ -164,10 +164,10 @@
         let last_length = Infinity;
         let refusal;
         for (let scale = 1; ; scale /= 2) {
-            const {messages: request, shortened} = await request_messages({
+            const {messages: request, shortened, text_limit} = await request_messages({
                 ...context,
                 ...(send_data ? {input, models} : {models: null}),
-                system: `${options.system_prompt}\n\n### AVAILABLE OPERATIONS\n\nThis is the operation list: it is available, do not request it. Use only the options that are listed, with their exact names.\n\n${operations_list(descriptions, operation => Recipe.operation_options(operation))}\n\n### NEW INGREDIENTS\n\n${HOW_TO_SUGGEST}`,
+                system: `${options.system_prompt}\n\n### AVAILABLE OPERATIONS\n\nThis is the operation list: it is available, do not request it. Use only the options that are listed, with their exact names.\n\n${operations_list(descriptions, operation => Recipe.operation_options(operation))}\n\n### NEW INGREDIENTS\n\n${HOW_TO_SUGGEST}\n\n${HOW_TO_CHANGE}`,
                 history: messages.slice(0, -1),
                 help,
                 context_size: 100000,       // the servers do not tell it
@@ -183,7 +183,7 @@
             }
             last_length = length;
             try {
-                return {response: await send(options, api_key, request, signal), shortened};
+                return {response: await send(options, api_key, request, signal), shortened, seen: seen.with_limit(text_limit)};
             } catch (error) {
                 refusal = error;
                 if (!error.too_long) {
@@ -210,11 +210,12 @@
             const asked = new Set();        // by the model, for this question
             for (let go_on = true; go_on && !signal.aborted;) {
                 go_on = false;
-                messages = [...messages, { role: "assistant", content: "", showThinking: false, seen: $recipe.map(ingredient => ingredient.id) }];
+                messages = [...messages, { role: "assistant", content: "", showThinking: false }];
                 const api_key = needs_key(options) || LLMs.has_api_key(options.server)
                     ? await LLMs.access_api_key(options.server, Utils.ask).catch(reason => { throw new RemoteError(String(reason)); })
                     : undefined;
-                const {response, shortened} = await start_answer(api_key, signal);
+                const {response, shortened, seen} = await start_answer(api_key, signal);
+                change({seen});
                 isSystemWorking = false;
 
                 let thoughts = "";

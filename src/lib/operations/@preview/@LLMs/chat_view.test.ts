@@ -12,6 +12,12 @@ describe('requests of a remote model', () => {
         expect(AIAssistantUtils.parseAssistantToolCall(`${'Words of an answer. '.repeat(20)}${doc}`)).toBeNull();
     });
 
+    it('can be the last line of a long answer', () => {
+        expect(AIAssistantUtils.parseAssistantToolCall(`${'Let me think. '.repeat(50)}\n${doc}`)).toMatchObject({type: 'doc'});
+        expect(AIAssistantUtils.parseAssistantToolCall(`${doc}${' So it is.'.repeat(50)}`)).toBeNull();
+        expect(AIAssistantUtils.parseAssistantToolCall(`${'Let me think. '.repeat(50)}\n\`\`\`recipe\n- remove: 1\n\`\`\`\n${doc}`)).toBeNull();
+    });
+
     it('have at most 3 operations', () => {
         expect(AIAssistantUtils.parseAssistantToolCall('{"system_call":{"type":"doc","operations":["a","b","c","d"]}}')?.operations).toEqual(['a', 'b', 'c']);
     });

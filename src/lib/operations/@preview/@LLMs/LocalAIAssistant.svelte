@@ -8,7 +8,6 @@
 <script>
     import {ui} from "$lib/state.svelte";
     import {Recipe} from "$lib/recipe";
-    import {recipe} from "$lib/stores";
     import {AIAssistantUtils} from "./ai_assistant";
     import {describe_operations, find_help, recipe_context} from "./assistant_context";
     import {LOCAL_SYSTEM_PROMPT, OLD_LOCAL_SYSTEM_PROMPT} from "./ai_assistant_options";
@@ -25,7 +24,7 @@
     import SystemPrompt from "./+SystemPrompt.svelte";
     import { Utils } from "$lib/utils";
     import {paced} from "./chat_view";
-    import {HOW_TO_SUGGEST, can_suggest} from "./suggested_ingredients";
+    import {HOW_TO_CHANGE, HOW_TO_SUGGEST, can_suggest} from "./suggested_ingredients";
     import ModelInput from "$lib/operations/@LLMs/+ModelInput.svelte";
     import AIAssistantChat from "./+AIAssistant.svelte";
 
@@ -138,22 +137,24 @@
 
     async function prepare_request(scale, help) {
         const prompt = !options.system_prompt || options.system_prompt === OLD_LOCAL_SYSTEM_PROMPT ? LOCAL_SYSTEM_PROMPT : options.system_prompt;
-        return await request_messages({
-            ...recipe_context(index, options.context_ingredients, arrived),
-            system: `${system_message(prompt, operations_list(await operations_described()))}${can_suggest(options.model) ? `\n\n${HOW_TO_SUGGEST}` : ''}`,
+        const {seen, ...context} = recipe_context(index, options.context_ingredients, arrived);
+        const request = await request_messages({
+            ...context,
+            system: `${system_message(prompt, operations_list(await operations_described()))}${can_suggest(options.model) ? `\n\n${HOW_TO_SUGGEST}\n\n${HOW_TO_CHANGE}` : ''}`,
             history: messages.slice(0, -1),
             help,
             context_size: $kitchenState.contextSize ?? contextSize,
             max_tokens: options.max_tokens,
             scale,
         });
+        return {...request, seen: seen.with_limit(request.text_limit)};
     }
 
     /** The answer to the messages, with less of the recipe if they do not fit (only the model can count its tokens). */
     async function start_stream() {
         const help = await find_help(messages.at(-2)?.content ?? '', await operations_described());
         for (let scale = 1; ; scale /= 2) {
-            const {messages: request, shortened} = await prepare_request(scale, help);
+            const {messages: request, shortened, seen} = await prepare_request(scale, help);
             try {
                 const response = await (await engine.connect()).chat.completions.create({
                     messages: request,
@@ -166,7 +167,7 @@
                     ...(/^Qwen3/.test($kitchenState.activeModel) ? {extra_body: {enable_thinking: options.thinking === true}} : {}),
                 });
                 const chunks = response[Symbol.asyncIterator]();
-                return {first: await chunks.next(), chunks, shortened};     // the prompt is read before the first word
+                return {first: await chunks.next(), chunks, shortened, seen};     // the prompt is read before the first word
             } catch (error) {
                 if (!explain(error).too_long || scale < 0.1) {
                     throw error;
@@ -240,8 +241,9 @@
         try {
             for (let go_on = true; go_on;) {
                 go_on = false;
-                messages = [...messages, { role: "assistant", content: "", showThinking: false, seen: $recipe.map(ingredient => ingredient.id) }];
-                const {first, chunks, shortened} = await start_stream();
+                messages = [...messages, { role: "assistant", content: "", showThinking: false }];
+                const {first, chunks, shortened, seen} = await start_stream();
+                if (messages.length > 0) last_message({seen});
                 isSystemWorking = false;
 
                 let answer = "";

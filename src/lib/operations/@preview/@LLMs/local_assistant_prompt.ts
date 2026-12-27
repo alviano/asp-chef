@@ -1,5 +1,7 @@
 // What the local assistant tells its model: the operations of ASP Chef, the recipe, the models that arrive and the
-// errors, within the size of the context. No imports: it can be measured outside the app.
+// errors, within the size of the context. No imports but types: it can be measured outside the app.
+
+import type {Accepted, SeenRecipe} from "./suggested_ingredients";
 
 export interface ChatMessage {
     role: 'user' | 'assistant';
@@ -10,10 +12,10 @@ export interface ChatMessage {
     note?: string;
     collapsed?: boolean;
     showThinking?: boolean;
-    /** The ids of the ingredients when it was written, for the numbers in it. */
-    seen?: string[];
-    /** The ids of the ingredients that the user added from it, for each block. */
-    added?: Record<string, string[]>;
+    /** The recipe when it was written. */
+    seen?: SeenRecipe;
+    /** What the user accepted of it, for each block. */
+    accepted?: Record<string, Accepted>;
 }
 
 export const TOOL = '@@ASP_CHEF_TOOL';
@@ -153,9 +155,11 @@ export async function request_messages({system, history, recipe, input, models, 
     const room = Math.max((available - Math.min(used, available / 2)) * CODE, 200);
 
     let yaml = '';
+    let text_limit = 0;
     for (const max_text of [Infinity, 4000, 1500, 600, 250, 100]) {
         yaml = await recipe(max_text);
         if (yaml.length <= room * 0.4) {
+            text_limit = max_text;
             break;
         }
         shortened = true;
@@ -178,6 +182,8 @@ export async function request_messages({system, history, recipe, input, models, 
         : `--- WHAT YOU ASKED TO ASP CHEF ---\n${shorten(last.content, available * PROSE / 2)}\n\n--- QUESTION, TO ANSWER NOW ---\n${shorten(question, available * PROSE / 4)}`;
     return {
         shortened,
+        /** The longest text of the recipe that was surely given as it is. */
+        text_limit,
         messages: [
             {role: 'system' as const, content: system},
             ...kept.slice(0, -1).map(({role, content}) => ({role, content: without_thoughts(content)})),

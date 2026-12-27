@@ -111,8 +111,12 @@ export const AIAssistantUtils = {
             .trim();
     },
 
-    /** The request in JSON of an answer, also in a code block or with a few words around it. */
+    /** The request in JSON of an answer, also in a code block or with a few words around it, or on the last line of a longer one. */
     find_json_request(content: string): string {
+        const last = /(?:^|\n)[ \t`]*(\{\s*"system_call"\s*:\s*\{[^{}]*\}\s*\})[\s`]*$/.exec(content);
+        if (last && !content.includes('```recipe')) {
+            return last[1];
+        }
         const found = /\{\s*"system_call"\s*:\s*\{[^{}]*\}\s*\}/.exec(content);
         return found && content.length - found[0].length <= 300 ? found[0] : content;
     },

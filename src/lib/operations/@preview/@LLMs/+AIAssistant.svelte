@@ -6,7 +6,6 @@
     import { render_message } from "./chat_view";
     import { split_suggestions } from "./suggested_ingredients";
     import SuggestedIngredients from "./+SuggestedIngredients.svelte";
-    import { recipe } from "$lib/stores";
     import { Button, Icon } from "$lib/ui";
     import HeightGrip from "$lib/HeightGrip.svelte";
 
@@ -159,12 +158,12 @@
                         {:else if msg.role === 'assistant'}
                             {const pieces = $derived(split_suggestions(part.content))}
                             {#each pieces as piece, piece_index (piece_index)}
-                                {#if piece.type === 'recipe'}
+                                {#if piece.type === 'recipe' && msg.seen}
                                     {const key = $derived(`${item_index}.${piece_index}`)}
-                                    <SuggestedIngredients code={piece.content} {assistant} seen={msg.seen ?? $recipe.map(({id}) => id)} added={msg.added?.[key]}
+                                    <SuggestedIngredients code={piece.content} {assistant} seen={msg.seen} accepted={msg.accepted?.[key]}
                                                           disabled={isGenerating} onask={onAsk}
                                                           main={piece_index === pieces.findLastIndex(({type}) => type === 'recipe')}
-                                                          onadd={ids => { msg.added = {...msg.added, [key]: ids}; messages = [...messages]; }} />
+                                                          onaccept={accepted => { msg.accepted = {...msg.accepted, [key]: accepted}; messages = [...messages]; }} />
                                 {:else}
                                     <div class="chat-content">{@html render_message(piece.content || (isGenerating && i === messages.length - 1 ? "..." : ""))}</div>
                                 {/if}

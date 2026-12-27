@@ -1135,6 +1135,12 @@ kbd.key {
   border-radius: var(--radius-field);
 }
 
+.chat-recipe-place { font-weight: 400; color: var(--color-secondary); }
+
+.chat-recipe-changes .line-old { color: var(--color-error); }
+.chat-recipe-changes .line-new { color: var(--color-link); }
+.chat-recipe-changes :is(.line-same, .line-gap) { color: var(--color-secondary); }
+
 .chat-recipe-warning { color: var(--color-warning); }
 
 .chat-recipe-add {
