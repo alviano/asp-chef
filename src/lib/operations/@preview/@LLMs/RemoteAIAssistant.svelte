@@ -27,6 +27,7 @@
     import {describe_operations, find_help, recipe_context} from "./assistant_context";
     import {operations_list, request_messages, without_thoughts} from "./local_assistant_prompt";
     import {paced} from "./chat_view";
+    import {HOW_TO_SUGGEST} from "./suggested_ingredients";
     import {RemoteError, host_of, needs_key, read_answer, send} from "./remote_llm";
 
     const REGISTER = '@LLMs/Register API Key';
@@ -166,7 +167,7 @@
             const {messages: request, shortened} = await request_messages({
                 ...context,
                 ...(send_data ? {input, models} : {models: null}),
-                system: `${options.system_prompt}\n\n### AVAILABLE OPERATIONS\n\nThis is the operation list: it is available, do not request it. Use only the options that are listed, with their exact names.\n\n${operations_list(descriptions, operation => Recipe.operation_options(operation))}`,
+                system: `${options.system_prompt}\n\n### AVAILABLE OPERATIONS\n\nThis is the operation list: it is available, do not request it. Use only the options that are listed, with their exact names.\n\n${operations_list(descriptions, operation => Recipe.operation_options(operation))}\n\n### NEW INGREDIENTS\n\n${HOW_TO_SUGGEST}`,
                 history: messages.slice(0, -1),
                 help,
                 context_size: 100000,       // the servers do not tell it
@@ -209,7 +210,7 @@
             const asked = new Set();        // by the model, for this question
             for (let go_on = true; go_on && !signal.aborted;) {
                 go_on = false;
-                messages = [...messages, { role: "assistant", content: "", showThinking: false }];
+                messages = [...messages, { role: "assistant", content: "", showThinking: false, seen: $recipe.map(ingredient => ingredient.id) }];
                 const api_key = needs_key(options) || LLMs.has_api_key(options.server)
                     ? await LLMs.access_api_key(options.server, Utils.ask).catch(reason => { throw new RemoteError(String(reason)); })
                     : undefined;
@@ -262,7 +263,7 @@
                     continue;
                 }
                 const notes = [
-                    /length|max_tokens/.test(reason) && 'The answer is not complete: it reached “Max output”, which includes the reasoning.',
+                    /length|max_tokens/.test(reason) && 'The answer is not complete: it reached “Longest answer”, which includes the reasoning.',
                     !reason && !ended && 'The connection was closed before the server said that the answer is complete.',
                     /content_filter/.test(reason) && 'The server stopped the answer with its content filter.',
                     shortened && 'Not everything fits in one request to the server: long texts of the recipe, or the first messages, were left out.',
@@ -343,6 +344,8 @@
         bind:userInput
         placeholder="Ask your Remote Sous-Chef..."
         working={isSystemWorking}
+        assistant={id}
+        onAsk={question => { userInput = question; send_message(); }}
         onSend={send_message}
         onStop={() => abortController?.abort()}
         onClear={clear_messages}

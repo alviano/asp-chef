@@ -108,6 +108,26 @@ test.describe('@LLMs/Local AI Assistant', () => {
         await load(page);
     });
 
+    test('says which models can suggest ingredients, and asks only them', async ({ page }) => {
+        const hint = page.getByText('Models of 4B or more can also suggest ingredients');
+        await open(page, { answers: ['Fine.', 'Good.'] });
+        await expect(hint).toBeVisible();
+        await load(page);
+        await ask(page, 'Hi');
+        await expect(page.getByText('Fine.', { exact: true })).toBeVisible();
+        await page.getByRole('combobox', { name: 'Model', exact: true }).fill('Qwen3.5-4B-q4f16');
+        await page.getByRole('option').first().click();
+        await page.getByRole('button', { name: 'Clear', exact: true }).click();
+        await expect(page.getByText('Load the model to ask questions')).toBeVisible();
+        await expect(hint).toHaveCount(0);
+        await load(page);
+        await ask(page, 'Hi');
+        await expect(page.getByText('Good.', { exact: true })).toBeVisible();
+        const [small, large] = await requests(page);
+        expect(small.messages[0].content).not.toContain('```recipe');
+        expect(large.messages[0].content).toContain('```recipe');
+    });
+
     test('tells the model the operations, the recipe and the models that arrive', async ({ page }) => {
         const errors = await open(page, { answers: ['Use **Select Predicates** here.'] });
         await load(page);

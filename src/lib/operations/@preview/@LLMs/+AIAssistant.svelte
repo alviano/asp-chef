@@ -4,6 +4,9 @@
     import { Utils } from "$lib/utils";
     import { AIAssistantUtils } from "./ai_assistant";
     import { render_message } from "./chat_view";
+    import { split_suggestions } from "./suggested_ingredients";
+    import SuggestedIngredients from "./+SuggestedIngredients.svelte";
+    import { recipe } from "$lib/stores";
     import { Button, Icon } from "$lib/ui";
     import HeightGrip from "$lib/HeightGrip.svelte";
 
@@ -26,6 +29,8 @@
      * @property {string} placeholder
      * @property {boolean} [disabled] - nothing can be asked now
      * @property {boolean} [working] - it is reading the documentation
+     * @property {string} assistant - the id of the ingredient
+     * @property {(question: string) => void} onAsk - a question written by ASP Chef for the user
      * @property {() => void} onSend
      * @property {() => void} onStop
      * @property {() => void} onClear
@@ -52,6 +57,8 @@
         placeholder,
         disabled = false,
         working = false,
+        assistant,
+        onAsk,
         onSend,
         onStop,
         onClear,
@@ -95,7 +102,9 @@
     <button type="button" class="chat-action" {onclick} title={name} aria-label={name} disabled={isDisabled}><Icon name={icon} aria-hidden="true" /></button>
 {/snippet}
 
-<div bind:this={chat_box} class="chat-box" style="height: {height}px" onscroll={handleScroll}>
+<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+<!-- the keyboard has to reach it, to scroll it -->
+<div bind:this={chat_box} class="chat-box" role="region" aria-label="Chat" tabindex="0" style="height: {height}px" onscroll={handleScroll}>
     {#if messages.length === 0}
         <div class="chat-empty">
             {#if empty}{@render empty()}{:else}Ask about ASP Chef, or about the ingredients above this one.{/if}
@@ -147,10 +156,21 @@
                                     <div class="chat-content">{@html render_message(part.content)}</div>
                                 {/if}
                             </div>
+                        {:else if msg.role === 'assistant'}
+                            {const pieces = $derived(split_suggestions(part.content))}
+                            {#each pieces as piece, piece_index (piece_index)}
+                                {#if piece.type === 'recipe'}
+                                    {const key = $derived(`${item_index}.${piece_index}`)}
+                                    <SuggestedIngredients code={piece.content} {assistant} seen={msg.seen ?? $recipe.map(({id}) => id)} added={msg.added?.[key]}
+                                                          disabled={isGenerating} onask={onAsk}
+                                                          main={piece_index === pieces.findLastIndex(({type}) => type === 'recipe')}
+                                                          onadd={ids => { msg.added = {...msg.added, [key]: ids}; messages = [...messages]; }} />
+                                {:else}
+                                    <div class="chat-content">{@html render_message(piece.content || (isGenerating && i === messages.length - 1 ? "..." : ""))}</div>
+                                {/if}
+                            {/each}
                         {:else}
-                            <div class="chat-content">
-                                {@html render_message(part.content || (isGenerating && i === messages.length - 1 && msg.role === 'assistant' ? "..." : ""))}
-                            </div>
+                            <div class="chat-content">{@html render_message(part.content)}</div>
                         {/if}
                     {/each}
                     {#if msg.error}

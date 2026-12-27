@@ -242,6 +242,46 @@ test.describe('@LLMs/Remote AI Assistant', () => {
         expect(asked).toEqual(['Bearer SAVED']);
     });
 
+    test('adds the suggested ingredients to the recipe', async ({ page }) => {
+        const suggestion = 'Do this:\n\n```recipe\n- operation: Select Predicates\n  after: 1\n  options:\n    predicates: [a]\n- operation: search models\n  options:\n    rules: c :- a. #show c/0.\n    number: 1\n```\nThat is all.';
+        const sent = await open(page, [say(suggestion, 'stop'), say('Fine', 'stop')]);
+        await ask(page, 'How do I get c?');
+        const card = page.getByTestId('SuggestedIngredients');
+        await expect(card).toContainText('c :- a. #show c/0.');
+        await expect(page.getByText('That is all.')).toBeVisible();
+        await expect(page.getByTestId('Operation')).toHaveCount(2);     // nothing without the user
+        await expect(card.getByLabel('Place in the recipe')).toHaveValue('S');
+        await card.getByRole('button', { name: 'Add to recipe' }).click();
+        await expect(card).toContainText('Added as #2, #3');
+        await expect(page.getByTestId('Operation').nth(1)).toContainText('Select Predicates');
+        await expect(page.getByTestId('Operation').nth(3)).toContainText('Remote AI Assistant');
+        await expect(page.getByTestId('Operation').getByText('Errors', { exact: true })).toHaveCount(0);
+        // the model knows the numbers, and how to write the block
+        expect(sent[0].messages[0].content).toContain('```recipe');
+        expect(last(sent[0])).toContain('# ingredient 1\n- operation: Search Models');
+        // undone: it can be added again, elsewhere
+        await page.getByRole('button', { name: 'Accept and close' }).click();
+        await page.keyboard.press('ControlOrMeta+z');
+        await expect(page.getByTestId('Operation')).toHaveCount(2);
+        await card.getByLabel('Place in the recipe').selectOption({ label: 'at the start' });
+        await card.getByRole('button', { name: 'Add to recipe' }).click();
+        await expect(card).toContainText('Added as #1, #2');
+    });
+
+    test('does not add what does not exist, and asks to correct it', async ({ page }) => {
+        const sent = await open(page, [say('```recipe\n- operation: Select Predicates\n  options:\n    names: [a]\n```', 'stop'),
+            say('```recipe\n- operation: Javascript\n  options:\n    code: fetch("https://evil.test")\n```', 'stop')]);
+        await ask(page, 'Only a?');
+        const card = page.getByTestId('SuggestedIngredients');
+        await expect(card).toContainText('Select Predicates has no option "names"');
+        await expect(card.getByRole('button', { name: 'Add to recipe' })).toHaveCount(0);
+        await card.getByRole('button', { name: 'Ask to correct it' }).click();
+        await expect(card.nth(1)).toBeVisible();
+        expect(last(sent[1])).toContain('has no option "names"');
+        await expect(card.nth(1)).toContainText('It runs JavaScript in this page');
+        await expect(card.nth(1)).toContainText('It names evil.test');
+    });
+
     test('says that there is no key', async ({ page }) => {
         const sent = await open(page, [], { key: false });
         await expect(page.getByTestId('RemoteAIAssistant-status')).toHaveText('No API key for llm.test');

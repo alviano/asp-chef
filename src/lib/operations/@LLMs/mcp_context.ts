@@ -68,8 +68,8 @@ export function options_problem(operation: string, options: unknown, defaults: R
         const wanted = typeof defaults[name];
         const wrong = wanted === 'boolean' ? typeof value !== 'boolean' :
             wanted === 'number' ? value === '' || value === null || !['number', 'string'].includes(typeof value) || !Number.isFinite(Number(value)) :
-            wanted === 'string' && typeof value === 'object';
-        return wrong ? [`the option "${name}" of ${operation} must be a ${wanted}`] : [];
+            wanted === 'string' ? typeof value === 'object' : Array.isArray(defaults[name]) && !Array.isArray(value);
+        return wrong ? [`the option "${name}" of ${operation} must be a ${wanted === 'object' ? 'list' : wanted}`] : [];
     });
     return problems.length === 0 ? undefined : `${problems.join('; ')}. Its options are: ${Object.keys(defaults).join(', ')}`;
 }
