@@ -26,7 +26,7 @@
     import {secrets_of} from "$lib/core/secrets";
     import {answer_requests, check_of, describe_operations, find_help, recipe_context, requests_text} from "./assistant_context";
     import {operations_list, request_messages, without_thoughts} from "./local_assistant_prompt";
-    import {paced} from "./chat_view";
+    import {loop_watcher, paced} from "./chat_view";
     import {HOW_TO_TRY} from "./trial";
     import {HOW_TO_CHANGE, HOW_TO_SUGGEST} from "./suggested_ingredients";
     import {RemoteError, host_of, needs_key, read_answer, send} from "./remote_llm";
@@ -154,7 +154,7 @@
     }
 
     /** The answer to the messages, with less of the recipe if the server says that they are too many. */
-    async function start_answer(api_key, signal) {
+    async function start_answer(api_key, signal, server_options) {
         descriptions ??= await describe_operations();
         // the same for all the steps to the answer
         const question = messages.findLast(({role, content}) => role === 'user' && !content.startsWith('SYSTEM:'))?.content ?? '';
@@ -188,7 +188,7 @@
             }
             last_length = length;
             try {
-                return {response: await send(options, api_key, request, signal), shortened, documented, seen: seen.with_limit(text_limit)};
+                return {response: await send(server_options, api_key, request, signal), shortened, documented, seen: seen.with_limit(text_limit)};
             } catch (error) {
                 refusal = error;
                 if (!error.too_long) {
@@ -215,13 +215,14 @@
             const asked_before = new Set();
             let steps = 0;                  // the requests of the model, for this question
             let checked = false;            // what it suggests
+            let looped = false;             // it repeated itself, once
             for (let go_on = true; go_on && !signal.aborted;) {
                 go_on = false;
                 messages = [...messages, { role: "assistant", content: "", showThinking: false }];
                 const api_key = needs_key(options) || LLMs.has_api_key(options.server)
                     ? await LLMs.access_api_key(options.server, Utils.ask).catch(reason => { throw new RemoteError(String(reason)); })
                     : undefined;
-                const {response, shortened, documented, seen} = await start_answer(api_key, signal);
+                const {response, shortened, documented, seen} = await start_answer(api_key, signal, looped ? {...options, thinking: false} : options);
                 change({seen});
                 isSystemWorking = false;
 
@@ -238,6 +239,8 @@
                     });
                 });
                 stop_showing = shown.flush;
+                const watch = {thoughts: loop_watcher(), answer: loop_watcher()};
+                let loop;
                 for await (const piece of read_answer(response)) {
                     reason = piece.reason ?? reason;
                     ended ||= piece.ended === true;
@@ -246,9 +249,21 @@
                     if (piece.text || piece.thought) {
                         shown.set((thoughts ? `<think>${thoughts}${answer.trim() ? "</think>" : ""}` : "") + answer);
                     }
+                    loop = watch.answer(answer) ?? (answer ? undefined : watch.thoughts(thoughts));
+                    if (loop !== undefined) break;      // the server stops too
                 }
                 shown.flush();
                 if (signal.aborted) break;
+                if (loop !== undefined) {
+                    if (looped) {
+                        change({content: answer ? answer.slice(0, loop) : "", error: 'The model started to repeat itself, and it was stopped: try with other words.'});
+                        break;
+                    }
+                    looped = true;      // once more, without the reasoning: it is there that models repeat themselves
+                    messages = messages.slice(0, -1);
+                    go_on = true;
+                    continue;
+                }
 
                 const calls = AIAssistantUtils.parseAssistantToolCalls(answer);
                 if (calls.length > 0 && !(steps >= MAX_STEPS && answer.includes('```recipe'))) {
@@ -279,6 +294,7 @@
                     continue;
                 }
                 const notes = [
+                    looped && options.thinking && 'The model repeated itself while it was thinking: it answered again, without thinking first.',
                     /length|max_tokens/.test(reason) && 'The answer is not complete: it reached “Longest answer”, which includes the reasoning.',
                     !reason && !ended && 'The connection was closed before the server said that the answer is complete.',
                     /content_filter/.test(reason) && 'The server stopped the answer with its content filter.',

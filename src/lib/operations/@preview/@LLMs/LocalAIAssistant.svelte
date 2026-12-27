@@ -23,7 +23,7 @@
     import AssistantStatus from "./+AssistantStatus.svelte";
     import SystemPrompt from "./+SystemPrompt.svelte";
     import { Utils } from "$lib/utils";
-    import {paced} from "./chat_view";
+    import {loop_watcher, paced} from "./chat_view";
     import {HOW_TO_SUGGEST, can_suggest} from "./suggested_ingredients";
     import ModelInput from "$lib/operations/@LLMs/+ModelInput.svelte";
     import AIAssistantChat from "./+AIAssistant.svelte";
@@ -260,17 +260,28 @@
                     });
                 });
                 stop_showing = shown.flush;
+                const watch = loop_watcher();
+                let loop;
                 for (let {value, done} = first; !done && !pendingClear; {value, done} = await chunks.next()) {
                     reason = value.choices[0]?.finish_reason ?? reason;
                     const text = value.choices[0]?.delta?.content;
                     if (text && messages.length > 0) {
                         answer += text;
                         shown.set(answer);
+                        if (loop === undefined) {
+                            loop = watch(answer);
+                            if (loop !== undefined) engine.interrupt();      // the other pieces come until it stops
+                        }
                     }
                 }
                 shown.flush();
                 if (pendingClear) {
                     await chunks.return?.();
+                    break;
+                }
+
+                if (loop !== undefined) {
+                    last_message({content: answer.slice(0, loop), error: 'The model started to repeat itself, and it was stopped: try with other words, or with a larger model.'});
                     break;
                 }
 

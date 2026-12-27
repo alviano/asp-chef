@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from 'vitest';
 import {AIAssistantUtils} from './ai_assistant';
-import {paced, rows_of} from './chat_view';
+import {loop_start, loop_watcher, paced, rows_of} from './chat_view';
 
 describe('requests of a remote model', () => {
     const doc = '{"system_call":{"type":"doc","operations":["Graph"]}}';
@@ -56,4 +56,30 @@ it('what comes before an answer is one row', () => {
         {type: 'steps', index: 8, indexes: [8], label: 'Given by ASP Chef'},
     ]);
     expect(rows_of([])).toEqual([]);
+});
+
+describe('a text that repeats itself', () => {
+    const piece = 'I will follow the instructions.\nI will not add any other text.\n';
+
+    it('is found, and where', () => {
+        const start = 'What to remove?';
+        expect(loop_start(start + piece.repeat(20))).toBe(start.length + piece.length);
+        expect(loop_start(start + piece.repeat(20) + piece.slice(0, 17))).toBe(start.length + piece.length);     // in the middle of a piece
+        expect(loop_start(start + 'x'.repeat(700))).toBeLessThanOrEqual(start.length + 1);
+    });
+
+    it('is not a text with similar lines', () => {
+        expect(loop_start(start_of(3))).toBeUndefined();
+        expect(loop_start(Array.from({length: 200}, (_, i) => `link(${i},${i + 1}).`).join('\n'))).toBeUndefined();
+        expect(loop_start('')).toBeUndefined();
+        expect(loop_start(`| a | b |\n|${'-'.repeat(40)}|${'-'.repeat(40)}|\n`)).toBeUndefined();
+    });
+
+    it('is looked for only now and then', () => {
+        const look = loop_watcher(200);
+        expect(look(piece.repeat(20))).toBeDefined();
+        expect(look(`${piece.repeat(20)}I`)).toBeUndefined();
+    });
+
+    const start_of = (times: number) => piece.repeat(times);
 });

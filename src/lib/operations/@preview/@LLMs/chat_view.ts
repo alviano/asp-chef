@@ -81,3 +81,41 @@ export function rows_of(messages: {role: string, content: string, step?: string}
     }
     return rows;
 }
+
+/**
+ * Where a text starts to repeat itself, if its end is the same piece again and again: some models do so until the longest
+ * answer, above all when they think. Undefined if it does not.
+ */
+export function loop_start(text: string): number | undefined {
+    const SEED = 30, TIMES = 5, LENGTH = 600;
+    const seed = text.slice(-SEED);
+    let found = text.length - SEED;
+    for (let tries = 0; tries < 50; tries++) {
+        found = found > 0 ? text.lastIndexOf(seed, found - 1) : -1;
+        const period = text.length - SEED - found;
+        const length = Math.max(TIMES * period, LENGTH);
+        if (found === -1 || length > text.length) {
+            return undefined;
+        }
+        if (text.slice(-length + period) === text.slice(-length, -period)) {
+            let start = text.length - length;
+            while (start > 0 && text[start - 1] === text[start - 1 + period]) {
+                start--;
+            }
+            return start + period;      // once is not a repetition
+        }
+    }
+    return undefined;
+}
+
+/** `loop_start` for a text that grows: it looks at it only now and then. */
+export function loop_watcher(every = 200) {
+    let looked = 0;
+    return (text: string): number | undefined => {
+        if (text.length - looked < every) {
+            return undefined;
+        }
+        looked = text.length;
+        return loop_start(text);
+    };
+}

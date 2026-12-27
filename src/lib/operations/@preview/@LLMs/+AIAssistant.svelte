@@ -125,23 +125,20 @@
         if (!list || !chat_box) return;
         let bottom = chat_box.offsetHeight;
         let frame;
-        const look = () => {
-            const grown = chat_box.offsetHeight - bottom;
-            bottom = chat_box.offsetHeight;
-            is_full ||= chat_box.scrollHeight > chat_box.clientHeight + 1;
-            if (!following) return;
-            if (!isUserScrolling) {
+        const observer = new ResizeObserver(() => {
+            // before the page is painted: nothing moves under the pointer
+            if (following && !isUserScrolling) {
                 chat_box.scrollTop = chat_box.scrollHeight;
             }
+            const grown = chat_box.offsetHeight - bottom;
+            bottom = chat_box.offsetHeight;
             const end = composer?.getBoundingClientRect().bottom;
-            if (grown > 0 && end > innerHeight && end - grown <= innerHeight) {
+            if (following && grown > 0 && end > innerHeight && end - grown <= innerHeight) {
                 composer.scrollIntoView({block: 'nearest'});        // the chat has just pushed it out of the page
             }
-        };
-        // later: what it changes would be a loop for the observer, that is, an error
-        const observer = new ResizeObserver(() => {
+            // later: the handle that is added would be a loop for the observer, that is, an error
             cancelAnimationFrame(frame);
-            frame = requestAnimationFrame(look);
+            frame = requestAnimationFrame(() => { is_full ||= chat_box.scrollHeight > chat_box.clientHeight + 1; });
         });
         observer.observe(list);
         return () => {

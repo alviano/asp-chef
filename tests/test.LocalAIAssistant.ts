@@ -34,6 +34,9 @@ async function open(page, setup: Setup = {}, { rules = '{in(X)} :- node(X).', op
                     if (load_error) return reply('throw', uuid, load_error);
                     return setTimeout(() => reply('return', uuid, null), 700);
                 }
+                if (kind === 'interruptGenerate') {
+                    chunks = [{ choices: [{ delta: {}, finish_reason: 'abort' }] }];
+                }
                 if (kind === 'chatCompletionStreamInit') {
                     const answer = answers!.shift() ?? 'No more answers';
                     if (typeof answer === 'object' && 'error' in answer) {
@@ -106,6 +109,14 @@ test.describe('@LLMs/Local AI Assistant', () => {
         await page.getByRole('button', { name: 'Use Qwen3.5-2B-q4f32_1-MLC' }).click();
         await expect(page.getByTestId('LocalAIAssistant-problem')).toBeHidden();
         await load(page);
+    });
+
+    test('stops a model that repeats itself', async ({ page }) => {
+        await open(page, { answers: ['The same again. '.repeat(300)] });
+        await load(page);
+        await ask(page, 'Hi');
+        await expect(page.getByText('started to repeat itself, and it was stopped')).toBeVisible();
+        expect((await page.locator('.chat-content').last().innerText()).length).toBeLessThan(100);
     });
 
     test('says which models can suggest ingredients, and asks only them', async ({ page }) => {
