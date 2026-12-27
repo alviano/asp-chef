@@ -249,12 +249,13 @@
                     if (piece.text || piece.thought) {
                         shown.set((thoughts ? `<think>${thoughts}${answer.trim() ? "</think>" : ""}` : "") + answer);
                     }
-                    loop = watch.answer(answer) ?? (answer ? undefined : watch.thoughts(thoughts));
+                    loop = watch.answer(answer) ?? (answer ? undefined : watch.thoughts(thoughts, true));
                     if (loop !== undefined) break;      // the server stops too
                 }
                 shown.flush();
                 if (signal.aborted) break;
-                if (loop !== undefined) {
+                const only_thoughts = /length|max_tokens/.test(reason) && answer.trim() === "" && thoughts !== "";
+                if (loop !== undefined || (only_thoughts && !looped)) {
                     if (looped) {
                         change({content: answer ? answer.slice(0, loop) : "", error: 'The model started to repeat itself, and it was stopped: try with other words.'});
                         break;
@@ -294,7 +295,7 @@
                     continue;
                 }
                 const notes = [
-                    looped && options.thinking && 'The model repeated itself while it was thinking: it answered again, without thinking first.',
+                    looped && options.thinking && 'The model was thinking without an end: it answered again, without thinking first.',
                     /length|max_tokens/.test(reason) && 'The answer is not complete: it reached “Longest answer”, which includes the reasoning.',
                     !reason && !ended && 'The connection was closed before the server said that the answer is complete.',
                     /content_filter/.test(reason) && 'The server stopped the answer with its content filter.',

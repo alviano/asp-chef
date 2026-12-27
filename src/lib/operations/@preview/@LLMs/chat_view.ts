@@ -108,14 +108,33 @@ export function loop_start(text: string): number | undefined {
     return undefined;
 }
 
+/**
+ * Whether the thoughts come back to the same sentence many times, with other words in between ("Wait..."): the model has its
+ * answer, and does not write it. Only for thoughts: an answer can have the same line in many places.
+ */
+export function goes_round(thoughts: string, times = 10): boolean {
+    const seen = new Map<string, number>();
+    return thoughts.split('\n').some(line => {
+        const text = line.trim();
+        seen.set(text, (seen.get(text) ?? 0) + 1);
+        return text.length >= 25 && seen.get(text) >= times;
+    });
+}
+
+/** The last thought that is complete, on one line. */
+export function last_thought(thoughts: string): string {
+    const lines = thoughts.split('\n').slice(0, -1).map(line => line.replace(/[*`#>]+/g, '').trim()).filter(line => /[a-z]{2}/i.test(line));
+    return lines.at(-1)?.slice(0, 200) ?? '';
+}
+
 /** `loop_start` for a text that grows: it looks at it only now and then. */
 export function loop_watcher(every = 200) {
     let looked = 0;
-    return (text: string): number | undefined => {
+    return (text: string, are_thoughts = false): number | undefined => {
         if (text.length - looked < every) {
             return undefined;
         }
         looked = text.length;
-        return loop_start(text);
+        return loop_start(text) ?? (are_thoughts && goes_round(text) ? text.length : undefined);
     };
 }

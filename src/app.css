@@ -1018,6 +1018,7 @@ kbd.key {
 
 .chat-box {
   overflow-y: auto;
+  overflow-anchor: none;    /* or Safari scrolls the page back when the chat follows the answer */
   border-top: 1px solid var(--color-base-300);
 }
 

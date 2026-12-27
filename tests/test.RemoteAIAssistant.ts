@@ -167,6 +167,19 @@ test.describe('@LLMs/Remote AI Assistant', () => {
         await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeVisible();
     });
 
+    test('shows the thoughts on one line, and all of them with a click', async ({ page }) => {
+        const think = (reasoning_content: string, finish_reason: string | null = null) => `data: ${JSON.stringify({ choices: [{ delta: { reasoning_content }, finish_reason }] })}\n\n`;
+        // the first answer is only thoughts, to the end of the tokens
+        const sent = await open(page, [think('First thought.\nSecond one.\n', 'length'), think('Another thought.\nThe last one.\n') + say('Fine', 'stop')], { options: { thinking: true } });
+        await ask(page, 'Hi');
+        await expect(page.getByText('Fine', { exact: true })).toBeVisible();
+        expect(sent).toHaveLength(2);
+        await expect(page.getByText('it answered again, without thinking first')).toBeVisible();
+        await expect(page.getByText('Another thought.')).toHaveCount(0);
+        await page.getByRole('button', { name: 'Thoughts' }).click();
+        await expect(page.getByText('Another thought.')).toBeVisible();
+    });
+
     test('loads no image of an answer', async ({ page }) => {
         const loaded: string[] = [];
         page.on('request', request => { if (request.url().includes('evil.test')) loaded.push(request.url()); });

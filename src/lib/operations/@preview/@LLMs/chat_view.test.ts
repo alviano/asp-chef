@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from 'vitest';
 import {AIAssistantUtils} from './ai_assistant';
-import {loop_start, loop_watcher, paced, rows_of} from './chat_view';
+import {goes_round, last_thought, loop_start, loop_watcher, paced, rows_of} from './chat_view';
 
 describe('requests of a remote model', () => {
     const doc = '{"system_call":{"type":"doc","operations":["Graph"]}}';
@@ -73,6 +73,17 @@ describe('a text that repeats itself', () => {
         expect(loop_start(Array.from({length: 200}, (_, i) => `link(${i},${i + 1}).`).join('\n'))).toBeUndefined();
         expect(loop_start('')).toBeUndefined();
         expect(loop_start(`| a | b |\n|${'-'.repeat(40)}|${'-'.repeat(40)}|\n`)).toBeUndefined();
+    });
+
+    it('goes round the same sentence, with others in between', () => {
+        const round = (times: number) => Array.from({length: times}, (_, i) => `Wait, one more check: ${i}.\n"Which ingredient would you like to remove?"\nOk.\n`).join('');
+        expect(goes_round(round(9))).toBe(false);
+        expect(goes_round(round(10))).toBe(true);
+        expect(goes_round('Ok.\n'.repeat(50))).toBe(false);
+        expect(loop_watcher()(round(10))).toBeUndefined();      // of an answer
+        expect(loop_watcher()(round(10), true)).toBeDefined();
+        expect(last_thought('First.\n**Second** one.\n\n```\nThi')).toBe('Second one.');
+        expect(last_thought('Fir')).toBe('');
     });
 
     it('is looked for only now and then', () => {
