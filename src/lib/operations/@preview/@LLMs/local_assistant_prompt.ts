@@ -11,6 +11,8 @@ export interface ChatMessage {
     /** For the user, under the answer. */
     note?: string;
     collapsed?: boolean;
+    /** Written before reading the documentation of its operations: the answer is another one. */
+    draft?: boolean;
     showThinking?: boolean;
     /** The recipe when it was written. */
     seen?: SeenRecipe;

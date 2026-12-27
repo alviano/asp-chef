@@ -3,8 +3,10 @@
     import {Button, Icon} from "$lib/ui";
     import {include_contents} from "$lib/history.svelte";
     import {Recipe} from "$lib/recipe";
+    import {ui} from "$lib/state.svelte";
     import {recipe} from "$lib/stores";
-    import {changed_lines, content_of, place_of, read_suggestions, type Accepted, type SeenRecipe, type Suggestion, type Suggestions} from "./suggested_ingredients";
+    import {COMMON_OPTIONS, errors_of, suggestions_in} from "./assistant_context";
+    import {changed_lines, content_of, place_of, type Accepted, type SeenRecipe, type Suggestion, type Suggestions} from "./suggested_ingredients";
 
     interface Props {
         code: string;               // YAML
@@ -19,19 +21,12 @@
 
     let {code, assistant, seen, accepted, disabled = false, main = true, onaccept, onask}: Props = $props();
 
-    // left to the user
-    const common = [...Object.keys(Recipe.common_default_options()), 'height'];
+    const common = COMMON_OPTIONS();
 
     let read = $state.raw<Suggestions>();
     $effect(() => {
         let current = true;
-        read_suggestions(code, {
-            operations: Recipe.operations(''),
-            defaults: operation => Recipe.operation_default_options(operation),
-            ingredients: seen.given,
-            text_limit: seen.text_limit,
-            common,
-        }).then(found => { if (current) read = found; });
+        suggestions_in(code, seen).then(found => { if (current) read = found; });
         return () => { current = false; };
     });
 
@@ -73,6 +68,10 @@
         const [{kind}] = items;
         return items.length > 1 ? 'Apply these changes' : `${{change: 'Change', replace: 'Replace', remove: 'Remove', add: ''}[kind]} #${number_of(items[0])}`;
     });
+
+    // what the last run says of them, and of those below; again when their output changes
+    const first_touched = $derived(done ? Math.min(...added, ...targets.map(item => number_of(item) - 1).filter(index => index >= 0)) : Infinity);
+    const errors = $derived(main && ui.outputs && first_touched !== Infinity && ui.outputs.slice(first_touched) ? errors_of($recipe.slice(0, ids.indexOf(assistant)), first_touched) : []);
 
     const summary = $derived([
         ...(added.length > 0 ? [`Added as ${added.map(index => `#${index + 1}`).join(', ')}`] : []),
@@ -141,6 +140,9 @@
                         <div class="chat-recipe-option">{name}: {#if old_text !== undefined}<code>{old_text}</code> → {/if}<code>{text}</code></div>
                     {/if}
                 {/each}
+                {#if item.doubt && !item.problem}
+                    <div class="chat-recipe-warning"><Icon name="exclamation-triangle" aria-hidden="true" /> {item.doubt}.</div>
+                {/if}
                 {#if item.warning && !item.problem}
                     <div class="chat-recipe-warning"><Icon name="exclamation-triangle" aria-hidden="true" /> {item.warning}</div>
                 {/if}
@@ -175,6 +177,15 @@
                     {/if}
                 {/if}
             </div>
+            {#if errors.length > 0}
+                <div class="alert alert-warning small" role="alert">
+                    <span class="chat-recipe-error">{errors.join('\n')}</span>
+                    <Button size="sm" class="mt-2 d-block" {disabled}
+                            onclick={() => onask(`The recipe has a problem after these changes: ${errors.map(error => error.split('\n')[0]).join('; ')}. Correct it.`)}>
+                        Ask to correct it
+                    </Button>
+                </div>
+            {/if}
         {/if}
     {/if}
 </div>

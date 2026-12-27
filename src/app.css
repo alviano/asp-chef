@@ -1135,6 +1135,7 @@ kbd.key {
   border-radius: var(--radius-field);
 }
 
+.chat-recipe-error { display: block; white-space: pre-wrap; max-height: 9rem; overflow: auto; }
 .chat-recipe-place { font-weight: 400; color: var(--color-secondary); }
 
 .chat-recipe-changes .line-old { color: var(--color-error); }

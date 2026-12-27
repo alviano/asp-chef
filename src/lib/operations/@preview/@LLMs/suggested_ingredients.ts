@@ -73,6 +73,10 @@ export interface Suggestion {
     problem?: string;
     /** What the user should know before accepting it. */
     warning?: string;
+    /** Possible, but it is probably a mistake. */
+    doubt?: string;
+    /** A change that changes nothing. */
+    idle?: boolean;
 }
 
 /** The recipe after the user accepted a suggestion, to know if it was undone. */
@@ -204,9 +208,12 @@ function without(options: Record<string, unknown>, names: string[]): Record<stri
 }
 
 function check(item: any, {operations, defaults, ingredients, text_limit, common}: Kitchen, load: Load): Suggestion {
-    const {operation: beside, options: given, after, change, replace, remove, ...others} = item ?? {};
-    const written = beside ?? given?.operation;      // some models write it among the options
-    const number = change ?? replace ?? remove;
+    const {operation: beside, options: first, after, change, replace, remove, ...others} = item ?? {};
+    const written = beside ?? first?.operation;      // some models write it among the options
+    const given = first?.operation && typeof first.options === 'object' ? first.options : first;
+    // or "change" the ingredient that they want after the last one
+    const is_new = written && !ingredients.has(Number(change ?? replace)) && Number(change ?? replace) === Math.max(0, ...ingredients.keys()) + 1;
+    const number = is_new ? undefined : change ?? replace ?? remove;
     const kind = number === undefined ? 'add' : remove !== undefined ? 'remove' : 'change';
     const nothing = {kind, operation: typeof written === 'string' ? written : '?', options: {}} as const;
 
@@ -255,17 +262,25 @@ function check(item: any, {operations, defaults, ingredients, text_limit, common
     const result = Object.fromEntries(Object.entries(options).filter(([name, value]) => !same(value, usual[name])));
     const cut = Object.keys(result).filter(name => /\[\.\.\. \d+ characters left out \.\.\.\]/.test(JSON.stringify(result[name]))
         || (changes && typeof current.options[name] === 'string' && (current.options[name] as string).length > text_limit));
+    const {number: models, raises} = {...usual, ...result};
+    const doubt = operation === 'Search Models' && models === 0 && raises !== false && ('number' in result || 'raises' in result)
+        ? 'With number 0 there is an error if a model is found: for all the models, raises must be false' : undefined;
+    const idle = changes && Object.keys(result).length === 0;
     return {
+        ...(idle ? {idle} : {}),
+        ...(doubt ? {doubt} : {}),
         kind: kind === 'add' || changes ? kind : 'replace',
         ...(kind === 'add' && Number.isInteger(after) && after >= 0 ? {after} : {}),
         ...(target === undefined ? {} : {target}),
         operation,
         options: result,
         problem: problem ?? (cut.length > 0 ? `the assistant has seen only a part of ${cut.join(', ')} in #${target ?? '?'}: its new text would lose the rest` :
-            changes && Object.keys(result).length === 0 ? `#${target} is already like this` : undefined),
+            idle ? `#${target} ${ALREADY}` : undefined),
         warning: warning_of(operation, result),
     };
 }
+
+const ALREADY = 'is already like this';
 
 /** The ingredients of a block, ready to be added or changed, or with what is wrong in them. */
 export async function read_suggestions(yaml: string, kitchen: Kitchen): Promise<Suggestions> {
@@ -278,14 +293,40 @@ export async function read_suggestions(yaml: string, kitchen: Kitchen): Promise<
     }
     const list = Array.isArray(read) ? read : Array.isArray(read?.ingredients) ? read.ingredients : Array.isArray(read?.recipe) ? read.recipe : [read];
     const items = list.flatMap((item: any) => Array.isArray(item?.remove) ? item.remove.map((remove: unknown) => ({remove})) : [item]);
-    const ingredients: Suggestion[] = items.map((item: any) => check(item, kitchen, load));
+    const all: Suggestion[] = items.map((item: any) => check(item, kitchen, load));
+    // some models write again also what stays as it is
+    const ingredients = all.some(({idle}) => !idle) ? all.filter(({idle, problem}) => !idle || !problem?.endsWith(ALREADY)) : all;
     const first = ingredients.find(({kind}) => kind === 'add');
     if (first && first.after === undefined && Number.isInteger(read?.after) && read.after >= 0) {
         first.after = read.after;
     }
+    // an ingredient after the one just added: some models count also that
+    let last: number | undefined;
+    for (const ingredient of ingredients) {
+        if (ingredient.kind === 'add' && ingredient.after !== undefined) {
+            const follows = last !== undefined && (ingredient.after === last || ingredient.after === last + 1);
+            last = ingredient.after;
+            if (follows) {
+                delete ingredient.after;
+            }
+        }
+    }
     const targets = ingredients.flatMap(({target}) => target ?? []);
     const twice = targets.find((target, index) => targets.indexOf(target) !== index);
     return {ingredients, ...(twice === undefined ? {} : {problem: `#${twice} is changed twice`})};
+}
+
+/** What to ask to the model before the user sees its suggestions: it writes them also with operations that it has not read about. */
+export function check_request({ingredients, problem}: Suggestions, documentation: string[]): string {
+    const problems = [problem, ...ingredients.map(({problem}) => problem)].filter(found => found !== undefined);
+    return [
+        'SYSTEM: The user has not seen this answer yet: check it first.',
+        ...(problems.length > 0 ? [`These changes to the recipe cannot be done: ${problems.join('; ')}.`] : []),
+        ...ingredients.flatMap(({doubt}) => doubt ? [`${doubt}.`] : []),
+        ...documentation,
+        'Follow the data: does each ingredient receive the atoms that it needs, in the format that it wants, from those before it? Add what is missing. ' +
+            'Then write the whole answer for the user, with the block, corrected where needed. Do not mention this check.',
+    ].join('\n\n');
 }
 
 /** What of an ingredient the model can change, to know if it was edited: not the height, nor what every ingredient has. */

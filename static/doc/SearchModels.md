@@ -5,6 +5,7 @@ Each model in input is used as the input of a program given in the recipe, eithe
 A unary predicate is decoded as part of the program (default `__base64__/1`); the encoded atom is not part of the program, unless **Keep encoded content** is enabled.
 
 In addition to the rules of the program, the number of models can be specified (0 for unbounded). An error can be raised if the specified number of models is not produced (if 0, the program is expected to be incoherent).
+To have all the models, however many they are, set the number to 0 and disable **Error if the number differs** (`raises: false`).
 
 §§§§
 

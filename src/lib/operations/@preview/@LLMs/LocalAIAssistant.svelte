@@ -152,7 +152,7 @@
 
     /** The answer to the messages, with less of the recipe if they do not fit (only the model can count its tokens). */
     async function start_stream() {
-        const help = await find_help(messages.at(-2)?.content ?? '', await operations_described());
+        const help = await find_help(messages.at(-2)?.content ?? '', await operations_described(), index, 3);
         for (let scale = 1; ; scale /= 2) {
             const {messages: request, shortened, seen} = await prepare_request(scale, help);
             try {

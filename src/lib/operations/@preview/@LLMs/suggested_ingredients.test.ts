@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {HOW_TO_CHANGE, HOW_TO_SUGGEST, SeenRecipe, can_suggest, changed_lines, content_of, place_of, quote_texts, read_suggestions, split_suggestions} from './suggested_ingredients';
+import {HOW_TO_CHANGE, HOW_TO_SUGGEST, SeenRecipe, can_suggest, changed_lines, check_request, content_of, place_of, quote_texts, read_suggestions, split_suggestions} from './suggested_ingredients';
 
 const ALL: Record<string, Record<string, unknown>> = {
     'Search Models': {rules: '', number: 1, raises: true},
@@ -142,10 +142,33 @@ describe('changes to the ingredients that are there', () => {
         expect((await one('- change: 2\n  options:\n    number: 1')).problem).toBe('#2 is already like this');
     });
 
+    it('are not stopped by what stays as it is', async () => {
+        const {ingredients} = await read('- change: 2\n- operation: Search Models\n  after: 2\n  options: {rules: c.}\n- change: 3');
+        expect(ingredients.map(({kind, problem}) => [kind, problem])).toEqual([['add', undefined]]);
+        expect((await read('- change: 2\n- change: 3')).ingredients.map(({problem}) => problem)).toEqual(['#2 is already like this', '#3 is already like this']);
+    });
+
+    it('add ingredients one after the other, also if the model counts those just added', async () => {
+        const places = async (...after: number[]) => (await read(after.map(n => `- operation: Search Models\n  after: ${n}`).join('\n'))).ingredients.map(({after}) => after);
+        expect(await places(0, 1, 2)).toEqual([0, undefined, undefined]);
+        expect(await places(2, 2)).toEqual([2, undefined]);
+        expect(await places(0, 3)).toEqual([0, 3]);
+    });
+
+    it('tell of an error that is probably not wanted', async () => {
+        const doubts = async (yaml: string) => (await read(yaml)).ingredients[0].doubt;
+        expect(await doubts('- change: 2\n  options: {number: 0}')).toContain('raises must be false');
+        expect(await doubts('- change: 2\n  options: {number: 0, raises: false}')).toBeUndefined();
+        expect(await doubts('- change: 2\n  options: {number: 3}')).toBeUndefined();
+        expect(check_request(await read('- change: 2\n  options: {number: 0}\n- change: 9'), ['DOCS'])).toMatch(/no ingredient #9[^]*raises must be false[^]*DOCS/);
+    });
+
     it('replace an ingredient, with another operation', async () => {
         expect(await one('- change: 3\n  operation: Search Models\n  options:\n    rules: c.\n    number: 1')).toMatchObject(
             {kind: 'replace', target: 3, operation: 'Search Models', options: {rules: 'c.'}, problem: undefined});
         expect(await one('- change: 3\n  options:\n    operation: Search Models\n    rules: c.')).toMatchObject({kind: 'replace', operation: 'Search Models', options: {rules: 'c.'}, problem: undefined});
+        expect(await one('- change: 3\n  options:\n    operation: Search Models\n    options:\n      rules: c.')).toMatchObject({kind: 'replace', operation: 'Search Models', options: {rules: 'c.'}, problem: undefined});
+        expect(await one('- change: 5\n  operation: Search Models\n  options:\n    rules: c.')).toMatchObject({kind: 'add', options: {rules: 'c.'}, problem: undefined});
         expect(await one('- replace: 2\n  operation: Select Predicates')).toMatchObject({kind: 'replace', operation: 'Select Predicates', options: {}, problem: undefined});
     });
 

@@ -24,7 +24,7 @@
     import {onDestroy, tick} from "svelte";
     import {recipe} from "$lib/stores";
     import {secrets_of} from "$lib/core/secrets";
-    import {describe_operations, find_help, recipe_context} from "./assistant_context";
+    import {check_of, describe_operations, find_help, recipe_context} from "./assistant_context";
     import {operations_list, request_messages, without_thoughts} from "./local_assistant_prompt";
     import {paced} from "./chat_view";
     import {HOW_TO_CHANGE, HOW_TO_SUGGEST} from "./suggested_ingredients";
@@ -155,7 +155,9 @@
     /** The answer to the messages, with less of the recipe if the server says that they are too many. */
     async function start_answer(api_key, signal) {
         descriptions ??= await describe_operations();
-        const help = await find_help(messages.at(-2)?.content ?? '', descriptions);
+        const help = await find_help(messages.at(-2)?.content ?? '', descriptions, index, 8);
+        const documented = new Set([...help.map(text => text.split('\n')[0]),
+            ...messages.flatMap(({content}) => content.startsWith('SYSTEM:') ? [...content.matchAll(/^(?:SYSTEM: )?Documentation for "(.+?)":$/gm)].map(([, name]) => name) : [])]);
         const {how_many, seen, input, models, ...context} = recipe_context(index, options.context_ingredients, arrived);
         const send_data = await can_send_data();
         if (!await check_secrets(how_many, send_data, context.errors)) {
@@ -183,7 +185,7 @@
             }
             last_length = length;
             try {
-                return {response: await send(options, api_key, request, signal), shortened, seen: seen.with_limit(text_limit)};
+                return {response: await send(options, api_key, request, signal), shortened, documented, seen: seen.with_limit(text_limit)};
             } catch (error) {
                 refusal = error;
                 if (!error.too_long) {
@@ -208,13 +210,14 @@
         let stop_showing;       // what is still to be shown, before the error under it
         try {
             const asked = new Set();        // by the model, for this question
+            let checked = false;            // what it suggests
             for (let go_on = true; go_on && !signal.aborted;) {
                 go_on = false;
                 messages = [...messages, { role: "assistant", content: "", showThinking: false }];
                 const api_key = needs_key(options) || LLMs.has_api_key(options.server)
                     ? await LLMs.access_api_key(options.server, Utils.ask).catch(reason => { throw new RemoteError(String(reason)); })
                     : undefined;
-                const {response, shortened, seen} = await start_answer(api_key, signal);
+                const {response, shortened, documented, seen} = await start_answer(api_key, signal);
                 change({seen});
                 isSystemWorking = false;
 
@@ -261,6 +264,16 @@
                         messages = [...messages, result.systemMessage];
                         go_on = true;
                     }
+                    continue;
+                }
+                const check = !checked && !/length|max_tokens/.test(reason) ? await check_of(without_thoughts(answer), seen, documented) : undefined;
+                if (signal.aborted) break;
+                if (check) {
+                    checked = true;
+                    change({draft: true, collapsed: true});
+                    isSystemWorking = true;
+                    messages = [...messages, {role: 'user', content: check, collapsed: true}];
+                    go_on = true;
                     continue;
                 }
                 const notes = [

@@ -244,7 +244,7 @@ test.describe('@LLMs/Remote AI Assistant', () => {
 
     test('adds the suggested ingredients to the recipe', async ({ page }) => {
         const suggestion = 'Do this:\n\n```recipe\n- operation: Select Predicates\n  after: 1\n  options:\n    predicates: [a]\n- operation: search models\n  options:\n    rules: c :- a. #show c/0.\n    number: 1\n```\nThat is all.';
-        const sent = await open(page, [say(suggestion, 'stop'), say('Fine', 'stop')]);
+        const sent = await open(page, [say(suggestion, 'stop'), say(suggestion, 'stop')]);     // checked once, with the documentation
         await ask(page, 'How do I get c?');
         const card = page.getByTestId('SuggestedIngredients');
         await expect(card).toContainText('c :- a. #show c/0.');
@@ -269,7 +269,9 @@ test.describe('@LLMs/Remote AI Assistant', () => {
     });
 
     test('does not add what does not exist, and asks to correct it', async ({ page }) => {
-        const sent = await open(page, [say('```recipe\n- operation: Select Predicates\n  options:\n    names: [a]\n```', 'stop'),
+        const wrong = say('```recipe\n- operation: Select Predicates\n  options:\n    names: [a]\n```', 'stop');
+        const sent = await open(page, [wrong, wrong,       // also after the check
+            say('```recipe\n- operation: Javascript\n  options:\n    code: fetch("https://evil.test")\n```', 'stop'),
             say('```recipe\n- operation: Javascript\n  options:\n    code: fetch("https://evil.test")\n```', 'stop')]);
         await ask(page, 'Only a?');
         const card = page.getByTestId('SuggestedIngredients');
@@ -277,9 +279,41 @@ test.describe('@LLMs/Remote AI Assistant', () => {
         await expect(card.getByRole('button', { name: 'Add to recipe' })).toHaveCount(0);
         await card.getByRole('button', { name: 'Ask to correct it' }).click();
         await expect(card.nth(1)).toBeVisible();
-        expect(last(sent[1])).toContain('has no option "names"');
+        expect(last(sent[2])).toContain('has no option "names"');
         await expect(card.nth(1)).toContainText('It runs JavaScript in this page');
         await expect(card.nth(1)).toContainText('It names evil.test');
+    });
+
+    test('gives the documentation of what is suggested, before the user sees it', async ({ page }) => {
+        const block = (option: string) => say('Look:\n\n```recipe\n- operation: Tabulator\n  options:\n    ' + option + '\n```', 'stop');
+        const sent = await open(page, [block('wrong: 1'), block('predicate: __rows__'), block('predicate: __more__')]);
+        await ask(page, 'Hi');
+        const card = page.getByTestId('SuggestedIngredients');
+        await expect(card).toContainText('__rows__');
+        await expect(card).toHaveCount(1);
+        await expect(page.getByRole('button', { name: 'First draft' })).toBeVisible();
+        expect(sent).toHaveLength(2);
+        expect(last(sent[1])).toContain('Documentation for "Tabulator"');
+        expect(last(sent[1])).toContain('has no option "wrong"');
+        // it has read it now
+        await ask(page, 'Hi again');
+        await expect(card).toHaveCount(2);
+        expect(sent).toHaveLength(3);
+    });
+
+    test('says if the recipe fails after the changes', async ({ page }) => {
+        const block = say('```recipe\n- operation: Search Models\n  after: 1\n  options:\n    rules: c(X).\n```', 'stop');
+        const sent = await open(page, [block, say('It is unsafe.', 'stop')]);
+        await ask(page, 'Add c');
+        const card = page.getByTestId('SuggestedIngredients');
+        await card.getByRole('button', { name: 'Add to recipe' }).click();
+        await expect(card).toContainText('Added as #2');
+        await expect(card.getByRole('alert')).toContainText('Ingredient #2 (Search Models)');
+        await expect(card.getByRole('alert')).toContainText('unsafe');
+        await card.getByRole('button', { name: 'Ask to correct it' }).click();
+        await expect(page.getByText('It is unsafe.')).toBeVisible();
+        expect(last(sent.at(-1))).toContain('The recipe has a problem after these changes');
+        expect(last(sent.at(-1))).toContain('--- ERRORS ---');
     });
 
     test('changes, replaces and removes ingredients with a click, undone together', async ({ page }) => {
@@ -324,7 +358,7 @@ test.describe('@LLMs/Remote AI Assistant', () => {
     });
 
     test('does not change what was edited, nor what the model cannot see', async ({ page }) => {
-        await open(page, [say('```recipe\n- change: 1\n  options:\n    number: 2\n```', 'stop'), say('```recipe\n- remove: 2\n```', 'stop')]);
+        await open(page, [say('```recipe\n- change: 1\n  options:\n    number: 2\n```', 'stop'), say('```recipe\n- remove: 2\n```', 'stop'), say('```recipe\n- remove: 2\n```', 'stop')]);
         await ask(page, 'Two models');
         const card = page.getByTestId('SuggestedIngredients');
         await expect(card.getByRole('button', { name: 'Change #1' })).toBeVisible();

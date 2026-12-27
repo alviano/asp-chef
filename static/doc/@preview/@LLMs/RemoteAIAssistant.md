@@ -71,6 +71,8 @@ When the answer is to add, change, replace or remove ingredients, a box shows wh
 * The assistant can change only the ingredients that it sees: those above it, not read-only (see *Ingredients to send*).
 * If you edited an ingredient after the answer, the change is not possible anymore: ask again.
 * Operations and options that do not exist are reported: **Ask to correct it** sends the problem to the model. The same for a long text that the model has seen only in part, as the rest would be lost.
+* If the model uses operations that it has not read about, or writes something that cannot be done, ASP Chef gives it their documentation and asks to check the answer before you see it: it takes one more request, and the *First draft* can be opened in the chat.
+* If the recipe has an error after the change, or its graph is empty, the box shows it: **Ask to correct it** sends it to the model.
 * A warning is shown for JavaScript code and for addresses of other sites: a text in a recipe, or in the input, can mislead a model.
 
 #### Interaction Controls

@@ -1,5 +1,5 @@
 import {Option, type OperationContext, type Options} from "$lib/core/operation";
-import {type Model} from "$lib/core/atoms";
+import {type Atom, type Model} from "$lib/core/atoms";
 
 export const operation = "Graph";
 export const default_extra_options = {
@@ -120,6 +120,17 @@ function process_defaults(context, defaults, term) {
     } else {
         context.notify(`Unknown default property: ${property}/${terms.length}`);
     }
+}
+
+/** Why nothing of the model is shown, if so. */
+export function graph_problem(model: Model, predicate: string): string | undefined {
+    const atoms = model.filter(atom => atom.predicate === predicate);
+    if (atoms.length === 0) {
+        return `has no atoms ${predicate}: there is nothing to show.`;
+    }
+    const is_shown = ({terms}: Atom) => ['node/1', 'link/2'].includes(`${terms?.[0]?.functor}/${terms?.[0]?.terms?.length}`);
+    return atoms.some(is_shown) ? undefined :
+        `has no atoms ${predicate}(node(X)) or ${predicate}(link(X,Y)): there is nothing to show. Write them with Search Models before this ingredient, from the atoms to show.`;
 }
 
 export function model2graph(context, model, options) {

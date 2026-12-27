@@ -4,7 +4,7 @@
 
     const operation = logic.operation;
     export const default_extra_options = logic.default_extra_options;
-    const model2graph = logic.model2graph;
+    const {graph_problem, model2graph} = logic;
 </script>
 
 <script>
@@ -28,7 +28,7 @@
 
     let graphs = $state.raw([]);
     let number_of_models = $state.raw(undefined);     // not known yet
-    let has_graph = $state.raw(false);
+    let problem = $state.raw(undefined);
 
     function edit() {
         Recipe.edit_operation(id, index, options);
@@ -41,7 +41,7 @@
     onMount(() => {
         Recipe.show_in_view(id, async (input, options) => {
             number_of_models = input.length;
-            has_graph = input.length > 0 && input[0].some(atom => atom.predicate === options.predicate);
+            problem = input.length > 0 ? graph_problem(input[0], options.predicate) : undefined;
             graphs = [];
             await tick();
             if (input.length > 0) {
@@ -57,7 +57,7 @@
     const warning = $derived(number_of_models === undefined ? ''
         : number_of_models === 0 ? "No model in input: there is nothing to show."
         : [number_of_models > 1 && `Only the first of the ${number_of_models} models in input is shown.`,
-            !has_graph && `The ${number_of_models > 1 ? 'first ' : ''}model has no atoms ${options.predicate}: there is nothing to show.`].filter(Boolean).join(' '));
+            problem && `The ${number_of_models > 1 ? 'first ' : ''}model ${problem}`].filter(Boolean).join(' '));
 
     const fields = [
         {key: 'predicate', label: 'Predicate', help: "Its atoms describe the graph", placeholder: 'predicate', testid: 'Graph-predicate'},
