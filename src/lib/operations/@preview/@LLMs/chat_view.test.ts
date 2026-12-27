@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from 'vitest';
 import {AIAssistantUtils} from './ai_assistant';
-import {paced} from './chat_view';
+import {paced, rows_of} from './chat_view';
 
 describe('requests of a remote model', () => {
     const doc = '{"system_call":{"type":"doc","operations":["Graph"]}}';
@@ -43,4 +43,17 @@ it('an answer is shown a few times each second, and to its end', () => {
     expect(seen.at(-1)).toBe(101);
     expect(new Set(seen).size).toBe(seen.length);
     vi.useRealTimers();
+});
+
+it('what comes before an answer is one row', () => {
+    const user = (content: string) => ({role: 'user', content});
+    const model = (content: string, step?: string) => ({role: 'assistant', content, step});
+    expect(rows_of([user('Hi'), model('a', 'Asked for x'), user('SYSTEM: x'), model('b', 'Asked for x'), user('SYSTEM: x'), model('c', 'First draft'), user('SYSTEM: y'), model('Hello'),
+        user('SYSTEM: alone')])).toEqual([
+        {type: 'message', index: 0},
+        {type: 'steps', index: 1, indexes: [1, 2, 3, 4, 5, 6], label: 'Asked for x (2 times) · First draft'},
+        {type: 'message', index: 7},
+        {type: 'steps', index: 8, indexes: [8], label: 'Given by ASP Chef'},
+    ]);
+    expect(rows_of([])).toEqual([]);
 });

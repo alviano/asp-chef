@@ -1,9 +1,11 @@
 <script>
     import {track} from "$lib/track";
-    import {untrack} from "svelte";
+    import {tick, untrack} from "svelte";
     import { Utils } from "$lib/utils";
     import { AIAssistantUtils } from "./ai_assistant";
-    import { render_message } from "./chat_view";
+    import { render_message, rows_of } from "./chat_view";
+    import { recipe } from "$lib/stores";
+    import { ui } from "$lib/state.svelte";
     import { split_suggestions } from "./suggested_ingredients";
     import SuggestedIngredients from "./+SuggestedIngredients.svelte";
     import { Button, Icon } from "$lib/ui";
@@ -27,7 +29,7 @@
      * @property {string} userInput
      * @property {string} placeholder
      * @property {boolean} [disabled] - nothing can be asked now
-     * @property {boolean} [working] - it is reading the documentation
+     * @property {boolean} [working] - ASP Chef is answering a request of the model
      * @property {string} assistant - the id of the ingredient
      * @property {(question: string) => void} onAsk - a question written by ASP Chef for the user
      * @property {() => void} onSend
@@ -90,6 +92,68 @@
         });
     });
 
+    const rows = $derived(rows_of(messages));
+
+    // some questions to start from: they are only written, the user sends them
+    const above = $derived($recipe.slice(0, Math.max($recipe.findIndex(({id}) => id === assistant), 0)));
+    const examples = $derived([
+        ...(above.some((_, index) => ui.errors_at_index[index]) ? ['What is wrong in this recipe?'] : []),
+        ...(above.length > 0 ? ['Explain this recipe', 'Show the result as a graph'] : ['What can I do with ASP Chef?', 'Which operations draw a chart?']),
+    ]);
+    let question = $state.raw();
+    async function write(text) {
+        userInput = text;
+        await tick();
+        question?.focus();
+    }
+
+    // The chat grows up to its height, and it follows the answer until the user does something in it:
+    // also after the end, since the suggestions are shown a bit later.
+    let following = false;
+    let list = $state.raw();
+    let composer = $state.raw();
+    let is_full = $state.raw(false);      // then its height can be chosen
+
+    $effect(() => {
+        if (isGenerating) {
+            following = true;
+            isUserScrolling = false;
+        }
+    });
+
+    $effect(() => {
+        if (!list || !chat_box) return;
+        let bottom = chat_box.offsetHeight;
+        let frame;
+        const look = () => {
+            const grown = chat_box.offsetHeight - bottom;
+            bottom = chat_box.offsetHeight;
+            is_full ||= chat_box.scrollHeight > chat_box.clientHeight + 1;
+            if (!following) return;
+            if (!isUserScrolling) {
+                chat_box.scrollTop = chat_box.scrollHeight;
+            }
+            const end = composer?.getBoundingClientRect().bottom;
+            if (grown > 0 && end > innerHeight && end - grown <= innerHeight) {
+                composer.scrollIntoView({block: 'nearest'});        // the chat has just pushed it out of the page
+            }
+        };
+        // later: what it changes would be a loop for the observer, that is, an error
+        const observer = new ResizeObserver(() => {
+            cancelAnimationFrame(frame);
+            frame = requestAnimationFrame(look);
+        });
+        observer.observe(list);
+        return () => {
+            observer.disconnect();
+            cancelAnimationFrame(frame);
+        };
+    });
+
+    $effect(() => {
+        if (messages.length === 0) is_full = false;
+    });
+
     function handleScroll() {
         if (chatContainer) {
             isUserScrolling = (chatContainer.scrollHeight - chatContainer.scrollTop - chatContainer.clientHeight) > 30;
@@ -101,41 +165,57 @@
     <button type="button" class="chat-action" {onclick} title={name} aria-label={name} disabled={isDisabled}><Icon name={icon} aria-hidden="true" /></button>
 {/snippet}
 
-<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
 <!-- the keyboard has to reach it, to scroll it -->
-<div bind:this={chat_box} class="chat-box" role="region" aria-label="Chat" tabindex="0" style="height: {height}px" onscroll={handleScroll}>
+<div bind:this={chat_box} class="chat-box" role="region" aria-label="Chat" tabindex="0" style:max-height="{height}px" onscroll={handleScroll}
+     onpointerdown={() => { following = isGenerating; }} onkeydown={() => { following = isGenerating; }}>
+<div bind:this={list} class="chat-list">
     {#if messages.length === 0}
         <div class="chat-empty">
             {#if empty}{@render empty()}{:else}Ask about ASP Chef, or about the ingredients above this one.{/if}
+            {#if !disabled}
+                <div class="chat-examples">
+                    {#each examples as text (text)}
+                        <button type="button" class="chat-example" onclick={() => write(text)}>{text}</button>
+                    {/each}
+                </div>
+            {/if}
         </div>
     {/if}
 
-    {#each messages as msg, i (i)}
-        {#if msg.content.startsWith('SYSTEM:') && msg.role === 'user'}
-            <div class="chat-note">
-                <div class="chat-title">
-                    <button type="button" class="chat-toggle" aria-expanded={!msg.collapsed}
-                            onclick={() => { msg.collapsed = !msg.collapsed; messages = [...messages]; }}>
-                        <Icon name={msg.collapsed ? 'chevron-right' : 'chevron-down'} aria-hidden="true" /> Given by ASP Chef
-                    </button>
-                    <span class="chat-actions">{@render action('copy', 'Copy', () => AIAssistantUtils.copyToClipboard(msg.content))}</span>
-                </div>
-                {#if !msg.collapsed}
-                    <div class="chat-content">{@html render_message(msg.content.replace(/^SYSTEM:\s*/, ''))}</div>
+    {#each rows as row (row.index)}
+        {const i = $derived(row.index)}
+        {const msg = $derived(messages[i])}
+        {#if row.type === 'steps'}
+            <div class="chat-steps">
+                <button type="button" class="chat-toggle" aria-expanded={!!msg.opened} title={row.label}
+                        onclick={() => { msg.opened = !msg.opened; messages = [...messages]; }}>
+                    <Icon name={msg.opened ? 'chevron-down' : 'chevron-right'} aria-hidden="true" /> <span>{row.label}</span>
+                </button>
+                {#if msg.opened}
+                    {#each row.indexes as index (index)}
+                        {const note = $derived(messages[index])}
+                        {#if note}
+                            <div class="chat-note">
+                                <div class="chat-title">
+                                    <button type="button" class="chat-toggle" aria-expanded={!note.collapsed}
+                                            onclick={() => { note.collapsed = !note.collapsed; messages = [...messages]; }}>
+                                        <Icon name={note.collapsed ? 'chevron-right' : 'chevron-down'} aria-hidden="true" /> <span>{note.step ?? 'Given by ASP Chef'}</span>
+                                    </button>
+                                    <span class="chat-actions">{@render action('copy', 'Copy', () => AIAssistantUtils.copyToClipboard(note.content))}</span>
+                                </div>
+                                {#if !note.collapsed}
+                                    <div class="chat-content">{@html render_message(note.content.replace(/^SYSTEM:\s*/, ''))}</div>
+                                {/if}
+                            </div>
+                        {/if}
+                    {/each}
                 {/if}
             </div>
-        {:else if msg.step && msg.collapsed}
-            <div class="chat-note">
-                <div class="chat-title">
-                    <button type="button" class="chat-toggle" aria-expanded="false" onclick={() => { msg.collapsed = false; messages = [...messages]; }}>
-                        <Icon name="chevron-right" aria-hidden="true" /> {msg.step}
-                    </button>
-                </div>
-            </div>
-        {:else}
+        {:else if msg}
             <div class={['chat-message', msg.role === 'user' && 'chat-question']}>
                 <div class="chat-title">
-                    <span>{msg.role === 'user' ? 'You' : 'Sous-chef'}</span>
+                    <span class={{'sr-only': msg.role === 'user'}}>{msg.role === 'user' ? 'You' : 'Sous-chef'}</span>
                     <span class="chat-actions">
                         {@render action('copy', 'Copy', () => AIAssistantUtils.copyToClipboard(msg.content))}
                         {@render action('pencil', 'Edit', () => onEditMessage(i), isGenerating)}
@@ -189,28 +269,32 @@
             </div>
         {/if}
     {/each}
-</div>
-<HeightGrip bind:height usual={usualHeight} min={120} onedit={onHeight} />
 
-{#if working}
-    <div class="chat-working" role="status"><span class="spinner-border spinner-border-sm"></span> Reading the documentation...</div>
+    {#if working}
+        <div class="chat-working" role="status"><span class="spinner-border spinner-border-sm"></span> Getting what the model asked for...</div>
+    {/if}
+</div>
+</div>
+{#if is_full}
+    <HeightGrip bind:height usual={usualHeight} min={120} onedit={onHeight} />
 {/if}
+
 {@render notice?.()}
 
-<div class="chat-composer">
-    <textarea bind:value={userInput} {placeholder} class="textarea" rows={2} aria-label={placeholder} disabled={disabled || isGenerating}
+<div bind:this={composer} class={['chat-composer', disabled && 'chat-composer-disabled']}>
+    <textarea bind:this={question} bind:value={userInput} {placeholder} rows={1} aria-label={placeholder} disabled={disabled || isGenerating}
               onkeydown={(event) => {
                   if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
                       event.preventDefault();
                       if (can_send) onSend();
                   }
               }}></textarea>
-    <div class="chat-buttons">
-        {#if isGenerating}
-            <Button color="danger" outline size="sm" onclick={onStop}><Icon name="stop-fill" aria-hidden="true" /> Stop</Button>
-        {:else}
-            <Button color="primary" size="sm" onclick={onSend} disabled={!can_send}><Icon name="send" aria-hidden="true" /> Send</Button>
-        {/if}
-        <Button size="sm" onclick={onClear} disabled={messages.length === 0 && !isGenerating}>Clear</Button>
-    </div>
+    {#if messages.length > 0 || isGenerating}
+        <Button size="sm" onclick={onClear} title="Clear the chat" aria-label="Clear"><Icon name="trash" aria-hidden="true" /></Button>
+    {/if}
+    {#if isGenerating}
+        <Button color="danger" outline size="sm" onclick={onStop}><Icon name="stop-fill" aria-hidden="true" /> Stop</Button>
+    {:else}
+        <Button color="primary" size="sm" onclick={onSend} disabled={!can_send}><Icon name="send" aria-hidden="true" /> Send</Button>
+    {/if}
 </div>

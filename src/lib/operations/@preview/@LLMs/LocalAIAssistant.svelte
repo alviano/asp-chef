@@ -344,12 +344,6 @@
         {#snippet text()}
             {ready ? 'Kitchen Online' : 'Kitchen Closed'}{#if $kitchenState.activeModel && !ready}: {$kitchenState.activeModel} is loaded{/if}
         {/snippet}
-        <Button size="sm" onclick={reset_service_worker} title="If it is stuck: stop the service worker, and load the page again">
-            <Icon name="arrow-repeat" aria-hidden="true" /> Reset
-        </Button>
-    </AssistantStatus>
-
-    <div class="assistant-model">
         <ModelInput value={options.model} models={availableModels} onchoose={selectModel} loaded={$kitchenState.activeModel}
                     disabled={$kitchenState.isBusy || $kitchenState.isLoading} placeholder="Select model..." />
         <Button color={ready ? 'secondary' : 'primary'} outline={ready || undefined} size="sm" onclick={load_model}
@@ -362,13 +356,16 @@
                 Load Chef
             {/if}
         </Button>
-    </div>
+        <Button size="sm" onclick={reset_service_worker} aria-label="Reset" title="Reset, if it is stuck: stop the service worker, and load the page again">
+            <Icon name="arrow-repeat" aria-hidden="true" />
+        </Button>
+    </AssistantStatus>
 
     {#if problem}
-        <div class="alert alert-warning" role="alert" data-testid="LocalAIAssistant-problem">
-            {problem.message}
+        <div class="alert alert-warning assistant-alert" role="alert" data-testid="LocalAIAssistant-problem">
+            <span>{problem.message}</span>
             {#if problem.instead}
-                <Button color="primary" size="sm" class="mt-2 d-block" onclick={() => selectModel(problem.instead)}>Use {problem.instead}</Button>
+                <Button color="primary" size="sm" onclick={() => selectModel(problem.instead)}>Use {problem.instead}</Button>
             {/if}
         </div>
     {/if}

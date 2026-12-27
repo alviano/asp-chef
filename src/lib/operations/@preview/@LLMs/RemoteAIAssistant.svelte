@@ -328,20 +328,17 @@
 <Operation {id} {operation} {options} {index} {default_extra_options} {add_to_recipe} {keybinding}>
     <AssistantStatus state={missing_key ? 'off' : 'on'} testid="RemoteAIAssistant-status">
         {#snippet text()}{missing_key ? 'No API key for' : 'Questions go to'} {host_of(options.server)}{/snippet}
+        <ServerModelInput value={options.model} server={options.server} endpoint={options.endpoint} disabled={isGenerating} placeholder="Model"
+                          onchoose={model => { options.model = model; edit(); }} />
     </AssistantStatus>
     {#if missing_key}
-        <div class="alert alert-warning" role="alert">
-            {registering ? 'Write' : 'Add'} the key of {options.server} with <strong>@LLMs/Register API Key</strong>{registering ? `, in #${registering}` : ''}.
+        <div class="alert alert-warning assistant-alert" role="alert">
+            <span>{registering ? 'Write' : 'Add'} the key of {options.server} with <strong>@LLMs/Register API Key</strong>{registering ? `, in #${registering}` : ''}.</span>
             {#if !registering}
-                <Button color="primary" size="sm" class="mt-2 d-block" onclick={add_register}>Add it above</Button>
+                <Button color="primary" size="sm" onclick={add_register}>Add it above</Button>
             {/if}
         </div>
     {/if}
-
-    <div class="assistant-model">
-        <ServerModelInput value={options.model} server={options.server} endpoint={options.endpoint} disabled={isGenerating} placeholder="Model"
-                          onchoose={model => { options.model = model; edit(); }} />
-    </div>
 
     <AIAssistantChat
         bind:messages
