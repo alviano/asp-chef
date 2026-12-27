@@ -79,7 +79,8 @@ When the answer is to add, change, replace or remove ingredients, a box shows wh
 
 #### Interaction Controls
 * **Edit/Delete Messages:** Refine your prompts or prune the conversation history using the icons on them.
-* **Height:** Drag the handle under the chat; a double click gives the usual height.
+* **Steps:** What the model asked ASP Chef for before the answer is in one line above it: click it for the details.
+* **Height:** The chat grows with the messages up to its height. Then a handle is under it: drag it to change the height; a double click gives the usual one.
 * **Copy to Clipboard:** Quickly extract code snippets or full responses using the copy icon.
 * **Stop Generation:** Immediately halt a streaming response if the AI is veering off-track.
-* **Clear Chat:** Reset the entire conversation to start a new culinary experiment.
+* **Clear:** The bin next to **Send** resets the conversation, to start a new culinary experiment.

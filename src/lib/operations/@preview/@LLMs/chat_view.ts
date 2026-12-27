@@ -52,3 +52,32 @@ export function paced<T>(update: (value: T) => void, ms = 100) {
         flush,
     };
 }
+
+export type ChatRow = {type: 'message', index: number} | {type: 'steps', index: number, indexes: number[], label: string};
+
+/** The messages as they are shown: what the model and ASP Chef told each other before an answer is one row. */
+export function rows_of(messages: {role: string, content: string, step?: string}[]): ChatRow[] {
+    const rows: ChatRow[] = [];
+    messages.forEach(({role, content, step}, index) => {
+        if (!step && !(role === 'user' && content.startsWith('SYSTEM:'))) {
+            rows.push({type: 'message', index});
+            return;
+        }
+        const last = rows.at(-1);
+        if (last?.type === 'steps') {
+            last.indexes.push(index);
+        } else {
+            rows.push({type: 'steps', index, indexes: [index], label: ''});
+        }
+    });
+    for (const row of rows) {
+        if (row.type === 'steps') {
+            const times = new Map<string, number>();
+            for (const {step} of row.indexes.map(index => messages[index])) {
+                if (step) times.set(step, (times.get(step) ?? 0) + 1);
+            }
+            row.label = [...times].map(([step, count]) => count > 1 ? `${step} (${count} times)` : step).join(' · ') || 'Given by ASP Chef';
+        }
+    }
+    return rows;
+}

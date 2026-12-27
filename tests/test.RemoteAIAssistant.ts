@@ -129,6 +129,28 @@ test.describe('@LLMs/Remote AI Assistant', () => {
         expect(JSON.stringify(sent)).not.toContain('from_the_input.');      // its predicates are sent
     });
 
+    test('has its steps in one row, and follows the answer to the button', async ({ page }) => {
+        const recipe = '```recipe\n- operation: Search Models\n  options:\n    rules: |\n      c.\n```';
+        const errors: string[] = [];
+        page.on('console', message => { if (message.text().includes('ResizeObserver')) errors.push(message.text()); });
+        const sent = await open(page, [say('```run\na.\n```', 'stop'), say(`${'One more line.\n\n'.repeat(20)}${recipe}`, 'stop'), say(`${'One more line.\n\n'.repeat(20)}${recipe}`, 'stop')]);
+        await expect(page.getByTestId('HeightGrip').nth(1)).toHaveCount(0);       // the chat is as small as it can be
+        await page.getByRole('button', { name: 'Explain this recipe' }).click();
+        await expect(page.getByPlaceholder('Ask your Remote Sous-Chef...')).toBeFocused();
+        expect(sent).toEqual([]);
+        await page.keyboard.press('Enter');
+        await expect(page.getByRole('button', { name: 'Add to recipe' })).toBeInViewport();
+        const steps = page.getByRole('button', { name: 'Asked for the result of a program' });
+        await expect(steps).toHaveCount(1);
+        await steps.click();
+        await page.getByRole('button', { name: 'Given by ASP Chef' }).first().click();
+        await expect(page.getByText('It has 1 answer set')).toBeVisible();
+        await page.getByRole('button', { name: 'Clear', exact: true }).click();
+        await expect(page.getByRole('button', { name: 'Explain this recipe' })).toBeVisible();
+        await expect(page.getByText('Global Error')).toHaveCount(0);
+        expect(errors).toEqual([]);
+    });
+
     test('loads no image of an answer', async ({ page }) => {
         const loaded: string[] = [];
         page.on('request', request => { if (request.url().includes('evil.test')) loaded.push(request.url()); });
