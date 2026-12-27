@@ -403,6 +403,9 @@
             {:else}
                 Load the model to ask questions: the first time it is downloaded. It runs on this computer.
             {/if}
+            {#if !can_suggest(options.model) && !$kitchenState.isLoading}
+                <p class="mt-2 mb-0">Models of 4B or more can also suggest ingredients to add with a click.</p>
+            {/if}
         {/snippet}
         {#snippet notice()}
             {#if $kitchenState.isBusy && !isGeneratingLocally}

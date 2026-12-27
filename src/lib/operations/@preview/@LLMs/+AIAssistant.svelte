@@ -102,7 +102,9 @@
     <button type="button" class="chat-action" {onclick} title={name} aria-label={name} disabled={isDisabled}><Icon name={icon} aria-hidden="true" /></button>
 {/snippet}
 
-<div bind:this={chat_box} class="chat-box" style="height: {height}px" onscroll={handleScroll}>
+<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+<!-- the keyboard has to reach it, to scroll it -->
+<div bind:this={chat_box} class="chat-box" role="region" aria-label="Chat" tabindex="0" style="height: {height}px" onscroll={handleScroll}>
     {#if messages.length === 0}
         <div class="chat-empty">
             {#if empty}{@render empty()}{:else}Ask about ASP Chef, or about the ingredients above this one.{/if}
