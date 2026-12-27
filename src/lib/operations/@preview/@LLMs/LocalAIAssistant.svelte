@@ -1,53 +1,22 @@
 <script module>
-    import { Recipe } from "$lib/recipe";
-    import { CreateServiceWorkerMLCEngine, prebuiltAppConfig } from "@mlc-ai/web-llm";
-    import { writable } from "svelte/store";
-    import { AIAssistantUtils } from "./ai_assistant";
-    import {ui} from "$lib/state.svelte";
-
     // the logic of the operation is in LocalAIAssistant.logic.ts
     import * as logic from "./LocalAIAssistant.logic";
     const operation = logic.operation;
     export const default_extra_options = logic.default_extra_options;
-
-    const availableModels = prebuiltAppConfig.model_list.map(m => m.model_id);
-
-    export const kitchenState = writable({
-        activeModel: null,
-        isBusy: false,
-        isLoading: false,
-        progressText: "",
-        progress: 0
-    });
-
-    export let sharedEngine = null;
-
-    let syncChannel;
-
-    if (typeof window !== "undefined") {
-        syncChannel = new BroadcastChannel("kitchen_state_channel");
-
-        syncChannel.onmessage = (event) => {
-            if (event.data?.type === "KITCHEN_STATE_UPDATE") {
-                kitchenState.set(event.data.state);
-            }
-        };
-    }
-
-    export function mutateKitchen(payload) {
-        if (syncChannel) {
-            syncChannel.postMessage({
-                type: "KITCHEN_MUTATE_STATE",
-                payload
-            });
-        }
-    }
-
 </script>
 
 <script>
-    import {resolve} from "$app/paths";
     import {track} from "$lib/track";
+    import {ui} from "$lib/state.svelte";
+    import {recipe} from "$lib/stores";
+    import {Recipe} from "$lib/recipe";
+    import {first_sentence} from "$lib/palette";
+    import {AIAssistantUtils} from "./ai_assistant";
+    import {LOCAL_SYSTEM_PROMPT, OLD_LOCAL_SYSTEM_PROMPT} from "./ai_assistant_options";
+    import * as engine from "./local_engine";
+    import {available_models as availableModels, kitchenState} from "./local_engine";
+    import {explain} from "./local_model_errors";
+    import {operations_list, relevant_operations, request_messages, shorten_texts, system_message, tool_call, clean_answer} from "./local_assistant_prompt";
 
     import { onMount, onDestroy, tick, untrack } from "svelte";
     import { Button, Input, InputGroup, InputGroupText, Progress, Collapse } from "$lib/ui";
@@ -80,8 +49,11 @@
     let modelDropdownElement = $state.raw();
     let modelSearch = $state.raw(options?.model ?? "");
 
-    // the view does not use the input shown by the logic, but registers (otherwise the input is kept for it)
-    $effect(() => Recipe.show_in_view(id, () => {}));
+    let problem = $state.raw();     // why the model cannot be used: {message, instead}
+
+    // the models that arrive, for the questions about them
+    let arrived;    // undefined: not known
+    $effect(() => Recipe.show_in_view(id, models => { arrived = models; }));
 
     function editMessage(index) {
         ({ editingIndex, editingContent } = cl.editMessage(index));
@@ -102,21 +74,31 @@
     }
 
     onMount(async () => {
-        if ("serviceWorker" in navigator) {
-            await navigator.serviceWorker.register(`${resolve("/")}service-worker.js`, { type: "module" });
-            await navigator.serviceWorker.ready;
-
-            if (syncChannel) {
-                syncChannel.postMessage({ type: "KITCHEN_REQUEST_STATE" });
-            }
+        try {
+            await engine.wake_worker();
+        } catch (error) {
+            problem = explain(error);
         }
     });
 
     onDestroy(() => {
-        if (isGeneratingLocally && sharedEngine) {
-            sharedEngine.interruptGenerate();
-            mutateKitchen({ isBusy: false });
+        if (isGeneratingLocally) {
+            engine.interrupt();
+            engine.end_answer();
         }
+    });
+
+    // before the download of a model that cannot run; not at every change of the recipe, which gives new options
+    const wanted_model = $derived(options?.model);
+    let checked_model;
+    $effect(() => {
+        const model = wanted_model;
+        engine.check_gpu(model).then(found => {
+            if (model === wanted_model && (found || checked_model !== undefined)) {     // at the start, keep what the worker said
+                problem = found;
+            }
+            checked_model = model;
+        });
     });
 
     function edit() {
@@ -197,44 +179,92 @@
         closeModelDropdown();
     }
 
+    const contextSize = $derived(engine.context_size_of(options?.model, options?.context_size ?? 8192));
+
     async function load_model() {
         if (!options?.model || $kitchenState.isLoading) return;
 
-        mutateKitchen({
-            isLoading: true,
-            progress: 0,
-            progressText: "Prepping the Kitchen..."
-        });
-
+        const model = options.model;
+        describe_operations().catch(() => { descriptions = undefined; });      // meanwhile
         try {
-            sharedEngine = await CreateServiceWorkerMLCEngine(options.model, {
-                initProgressCallback: (p) => {
-                    mutateKitchen({
-                        progress: Math.round((p?.progress ?? 0) * 100),
-                        progressText: p?.text ?? ""
-                    });
-                }
-            });
-
-            mutateKitchen({ isLoading: false, activeModel: options.model });
-            Utils.snackbar(`${options.model} is loaded and ready.`, {color: 'success'});
+            await engine.load(model, contextSize);
+            problem = undefined;
+            Utils.snackbar(`${model} is loaded and ready.`, {color: 'success'});
         } catch (error) {
-            console.error("Load Error:", error);
-            Utils.snackbar(`Load error: ${error.message}`, {color: 'error'});
-            mutateKitchen({ isLoading: false });
-        }
-    }
-
-    async function ensureEngineConnected(modelId) {
-        if (!sharedEngine) {
-            sharedEngine = await CreateServiceWorkerMLCEngine(modelId);
+            console.warn("The model could not be loaded:", error);
+            problem = explain(error);
         }
     }
 
     function force_stop_global() {
-        if (sharedEngine) sharedEngine.interruptGenerate();
-        mutateKitchen({ isBusy: false });
+        engine.interrupt();
+        engine.end_answer();
         isGeneratingLocally = false;
+    }
+
+    // the operations, each with a sentence, for the model
+    let descriptions;
+    function describe_operations() {
+        descriptions ??= Promise.all(Recipe.operations('').map(async name =>
+            [name, await Recipe.operation_doc(name, true, true).then(first_sentence, () => '')]
+        )).then(Object.fromEntries);
+        return descriptions;
+    }
+
+    /** What can help the model with a question: a small one rarely asks for it. */
+    async function find_help(question) {
+        const found = await AIAssistantUtils.fetchDocumentation(relevant_operations(question, await describe_operations()), true);
+        return found.flatMap(({name, documentation}) => documentation ? [`${name}\n${documentation}`] : []);
+    }
+
+    async function prepare_request(scale, help) {
+        const prompt = !options.system_prompt || options.system_prompt === OLD_LOCAL_SYSTEM_PROMPT ? LOCAL_SYSTEM_PROMPT : options.system_prompt;
+        const how_many = options.context_ingredients === 0 ? index : Math.min(options.context_ingredients, index);
+        const reached = !(ui.stopped_at < index) && !$recipe.slice(0, index).some(ingredient => ingredient.options.apply && ingredient.options.stop);
+        return await request_messages({
+            system: system_message(prompt, operations_list(await describe_operations())),
+            history: messages.slice(0, -1),
+            recipe: async max_text => how_many === 0 ? '' : await Recipe.ingredients_to_yaml(index - how_many, how_many, value => shorten_texts(value, max_text)),
+            input: ui.recipe_input,
+            models: reached ? arrived?.map((model, i) => i < 3 ? model.map(atom => atom.str) : []) ?? null : undefined,     // the first 3 are sent
+            errors: $recipe.flatMap(({operation}, i) => ui.errors_at_index[i] ? [`Ingredient #${i + 1} (${operation}): ${ui.errors_at_index[i]}`] : []),
+            help,
+            context_size: $kitchenState.contextSize ?? contextSize,
+            max_tokens: options.max_tokens,
+            scale,
+        });
+    }
+
+    /** The answer to the messages, with less of the recipe if they do not fit (only the model can count its tokens). */
+    async function start_stream() {
+        const question = messages.at(-2)?.content ?? '';
+        const help = question.startsWith('SYSTEM:') ? [] : await find_help(question);
+        for (let scale = 1; ; scale /= 2) {
+            const {messages: request, shortened} = await prepare_request(scale, help);
+            try {
+                const response = await (await engine.connect()).chat.completions.create({
+                    messages: request,
+                    temperature: options.temperature,
+                    top_p: options.top_p,
+                    max_tokens: options.max_tokens,
+                    repetition_penalty: options.repetition_penalty,
+                    stream: true,
+                    stop: ["@@STOP"],
+                    ...(/^Qwen3/.test($kitchenState.activeModel) ? {extra_body: {enable_thinking: options.thinking === true}} : {}),
+                });
+                const chunks = response[Symbol.asyncIterator]();
+                return {first: await chunks.next(), chunks, shortened};     // the prompt is read before the first word
+            } catch (error) {
+                if (!explain(error).too_long || scale < 0.1) {
+                    throw error;
+                }
+            }
+        }
+    }
+
+    function last_message(changes) {
+        messages[messages.length - 1] = {...messages[messages.length - 1], ...changes};
+        messages = [...messages];
     }
 
     async function reset_service_worker() {
@@ -264,12 +294,8 @@
         messages = [];
         pendingClear = true;
 
-        if (sharedEngine && isGeneratingLocally) {
-            try {
-                force_stop_global();
-            } catch (e) {
-                console.error("Interrupt failed:", e);
-            }
+        if (isGeneratingLocally) {
+            engine.interrupt();
         }
 
         if (!isGeneratingLocally) {
@@ -278,6 +304,7 @@
     }
 
     async function send_message() {
+        if ($kitchenState.isBusy) return;     // also for another assistant, or in another tab
         const result = await cl.send_message();
 
         if (result) {
@@ -290,104 +317,72 @@
         if (!$kitchenState.activeModel || isGeneratingLocally || $kitchenState.isBusy) return;
 
         isGeneratingLocally = true;
-        mutateKitchen({ isBusy: true });
+        engine.start_answer();
         pendingClear = false;
-
-        const context_prompt = await cl.prepareContext(options, index);
-
-        messages = [...messages, { role: "assistant", content: "", showThinking: false }];
+        let lost = false;
+        const names = Recipe.operations('');
 
         try {
-            await ensureEngineConnected($kitchenState.activeModel);
-
-            let continue_interaction = true;
-            let current_assistant_content = "";
-
-            while (continue_interaction) {
+            for (let go_on = true; go_on;) {
+                go_on = false;
+                messages = [...messages, { role: "assistant", content: "", showThinking: false }];
+                const {first, chunks, shortened} = await start_stream();
                 isSystemWorking = false;
 
-                const response = await sharedEngine.chat.completions.create({
-                    messages: [
-                        { role: "system", content: options.system_prompt },
-                        ...messages.slice(0, messages.length - 1).map((m, i) => {
-                            const isLastUserContextTrigger = context_prompt && m.role === "user" && i === messages.length - 2;
-
-                            return {
-                                role: m.role,
-                                content: isLastUserContextTrigger
-                                    ? m.content + `\n\n--- RECIPE CONTEXT (YAML) ---\n${context_prompt}\n---`
-                                    : m.content
-                            };
-                        })
-                    ],
-                    temperature: options.temperature,
-                    top_p: options.top_p,
-                    max_tokens: options.max_tokens,
-                    repetition_penalty: options.repetition_penalty,
-                    stream: true,
-                    stop: ["@@STOP"],
-                });
-
-                current_assistant_content = "";
-
-                for await (const chunk of response) {
-                    if (pendingClear) break;
-
-                    const cur = chunk.choices[0]?.delta?.content;
-
-                    if (cur && messages.length > 0) {
-                        current_assistant_content += cur;
-                        messages[messages.length - 1].content = current_assistant_content;
-                        messages = [...messages];
-
+                let answer = "";
+                let reason;
+                for (let {value, done} = first; !done && !pendingClear; {value, done} = await chunks.next()) {
+                    reason = value.choices[0]?.finish_reason ?? reason;
+                    const text = value.choices[0]?.delta?.content;
+                    if (text && messages.length > 0) {
+                        answer += text;
+                        last_message({content: answer});
                         if (chatContainer && !isUserScrolling) {
                             chatContainer.scrollTop = chatContainer.scrollHeight;
                         }
                     }
                 }
+                if (pendingClear) {
+                    await chunks.return?.();
+                    break;
+                }
 
-                if (pendingClear) break;
-
-                const toolCall = AIAssistantUtils.parseAssistantToolCall(current_assistant_content);
-
-                const protocolResult = toolCall
-                    ? await AIAssistantUtils.handleAssistantToolCall(toolCall, interactionCount, ui.recipe_input, true)
-                    : null;
-
-                if (protocolResult) {
-                    if (protocolResult.stop) {
-                        continue_interaction = false;
-                    } else {
-                        interactionCount = protocolResult.interactionCount;
+                const request = reason === 'abort' ? null : tool_call(answer, names);
+                if (request) {
+                    const result = await AIAssistantUtils.handleAssistantToolCall(request, interactionCount, ui.recipe_input, true);
+                    if (pendingClear) break;
+                    if (result && !result.stop) {
+                        interactionCount = result.interactionCount;
                         isSystemWorking = true;
-
-                        messages = [
-                            ...messages,
-                            protocolResult.systemMessage,
-                            {
-                                role: "assistant",
-                                content: "",
-                                showThinking: false
-                            }
-                        ];
+                        messages = [...messages, result.systemMessage];
+                        go_on = true;
                     }
-                } else {
-                    continue_interaction = false;
+                    continue;
                 }
+                const notes = [
+                    reason === 'length' && 'The answer is not complete: it reached “Max output”, or the end of the memory of the model.',
+                    shortened && 'Not everything fits in the memory of the model: long texts of the recipe, or the first messages, were left out.',
+                ].filter(Boolean);
+                last_message({
+                    content: clean_answer(answer),
+                    ...(notes.length > 0 ? {note: notes.join(' ')} : {}),
+                    ...(answer.trim() === '' && reason !== 'abort' ? {error: 'The model gave no answer: try again, or with other words.'} : {}),
+                });
             }
-        } catch (e) {
-            if (e.name !== "AbortError") {
-                console.error("Generation Error:", e);
-
-                if (e.message.toLowerCase().includes("worker")) {
-                    mutateKitchen({ activeModel: null, isBusy: false });
-                    sharedEngine = null;
-                }
+        } catch (error) {
+            console.warn("The assistant could not answer:", error);
+            const {message, lost: is_lost} = explain(error);
+            lost = is_lost === true;
+            if (messages.length > 0) {
+                last_message({error: message});
+            }
+            if (lost) {
+                problem = {message};
             }
         } finally {
             isGeneratingLocally = false;
             isSystemWorking = false;
-            mutateKitchen({ isBusy: false });
+            engine.end_answer(lost);
 
             if (pendingClear) {
                 messages = [];
@@ -577,7 +572,7 @@
                     {/if}
                 </div>
 
-                <Button color={$kitchenState.activeModel === options.model ? "warning" : "primary"} onclick={load_model} disabled={$kitchenState.isLoading || $kitchenState.isBusy || !options.model} class="px-3 fw-bold">
+                <Button color={$kitchenState.activeModel === options.model ? "warning" : "primary"} onclick={load_model} disabled={problem?.instead !== undefined || $kitchenState.isLoading || $kitchenState.isBusy || !options.model} class="px-3 fw-bold">
                     {#if $kitchenState.isLoading}
                         <span class="spinner-border spinner-border-sm me-1"></span> Prep...
                     {:else if !$kitchenState.activeModel}
@@ -593,6 +588,15 @@
             <Button color="outline-secondary" size="sm" class="rounded shadow-sm" onclick={() => isTuningOpen = !isTuningOpen}>⚙️</Button>
             <Button color="outline-danger" size="sm" class="rounded shadow-sm" onclick={reset_service_worker} title="Reset Service Worker">🔄</Button>
         </div>
+
+        {#if problem}
+            <div class="alert alert-warning small mb-3" role="alert" data-testid="LocalAIAssistant-problem">
+                {problem.message}
+                {#if problem.instead}
+                    <Button color="primary" size="sm" class="mt-2 d-block" onclick={() => selectModel(problem.instead)}>Use {problem.instead}</Button>
+                {/if}
+            </div>
+        {/if}
 
         <Collapse isOpen={isTuningOpen}>
             <div class="p-3 mb-3 border rounded-3 bg-white shadow-inner" style="border-style: dashed !important; border-color: #cbd5e0 !important;">
@@ -635,6 +639,21 @@
                             <span>{options.context_ingredients}</span>
                         </label>
                         <input id="{id}-context_ingredients" type="range" class="form-range" min="0" max={index} step="1" bind:value={options.context_ingredients} onchange={edit} />
+                    </div>
+
+                    <div class="col-6 mt-2">
+                        <label for="{id}-context_size" class="small fw-bold text-muted d-flex justify-content-between mb-1">
+                            <span>CONTEXT SIZE (load the model again)</span>
+                            <span>{options.context_size ?? 8192}</span>
+                        </label>
+                        <input id="{id}-context_size" type="range" class="form-range" min="4096" max="32768" step="4096" value={options.context_size ?? 8192} onchange={(event) => { options.context_size = Number(event.currentTarget.value); edit(); }} />
+                    </div>
+
+                    <div class="col-6 mt-2">
+                        <label class="small fw-bold text-muted d-flex align-items-center gap-2 mb-1">
+                            <input type="checkbox" class="form-check-input" checked={options.thinking === true} onchange={(event) => { options.thinking = event.currentTarget.checked; edit(); }} />
+                            <span>THINK BEFORE ANSWERING (Qwen 3 and 3.5)</span>
+                        </label>
                     </div>
 
                     <div class="col-12 mt-2">
@@ -684,7 +703,7 @@
                         {/if}
                     </p>
 
-                    {#if !$kitchenState.isLoading}
+                    {#if !$kitchenState.isLoading && problem?.instead === undefined}
                         <Button color="primary" size="sm" class="rounded-pill px-4 shadow-sm" onclick={load_model}>Load Chef</Button>
                     {/if}
                 </div>
@@ -724,9 +743,9 @@
 
                 <div class="d-flex flex-column gap-1 justify-content-between">
                     {#if isGeneratingLocally}
-                        <Button color="danger" class="rounded-3 shadow-sm fw-bold w-100" style="height: 50px;" onclick={() => sharedEngine.interruptGenerate()}>STOP</Button>
+                        <Button color="danger" class="rounded-3 shadow-sm fw-bold w-100" style="height: 50px;" onclick={engine.interrupt}>STOP</Button>
                     {:else}
-                        <Button color="success" class="rounded-3 shadow-sm fw-bold w-100" style="height: 50px;" onclick={send_message} disabled={!userInput.trim() || isGeneratingLocally || $kitchenState.isLoading || $kitchenState.activeModel !== options.model}>
+                        <Button color="success" class="rounded-3 shadow-sm fw-bold w-100" style="height: 50px;" onclick={send_message} disabled={!userInput.trim() || $kitchenState.isBusy || $kitchenState.isLoading || $kitchenState.activeModel !== options.model}>
                             {$kitchenState.isBusy ? "..." : "SEND"}
                         </Button>
                     {/if}

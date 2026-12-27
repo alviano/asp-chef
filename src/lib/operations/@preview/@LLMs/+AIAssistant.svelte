@@ -189,6 +189,11 @@
                                 </div>
                             {/if}
                         {/each}
+                        {#if msg.error}
+                            <div class="alert alert-warning small mb-0" role="alert">{msg.error}</div>
+                        {:else if msg.note}
+                            <div class="small text-muted mt-2">{msg.note}</div>
+                        {/if}
                     {/if}
                 </div>
             {/if}
