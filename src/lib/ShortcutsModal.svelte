@@ -12,7 +12,7 @@
             ['Esc', 'Leave the field in use, and select its ingredient'],
         ]},
         {title: 'Recipe', note: 'When no field is in use: press Esc first.', keys: [
-            [UNDO, 'Undo a change of the ingredients'],
+            [UNDO, 'Undo a change of the recipe or of the input'],
             [REDO, 'Do it again'],
             ['F', 'Find an operation in the list'],
             ['I', 'Go to the input'],

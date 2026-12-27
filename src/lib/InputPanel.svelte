@@ -7,6 +7,7 @@
     import CodeMirror from "$lib/CodeMirror.svelte";
     import {onDestroy, onMount} from "svelte";
     import {v4 as uuidv4} from "uuid";
+    import {edit_input} from "$lib/history.svelte";
     import {ui} from "$lib/state.svelte";
     import {Recipe} from "$lib/recipe";
     import {show_part} from "$lib/phone.svelte";
@@ -26,7 +27,7 @@
         Utils.confirm({
             message: "Remove input content?",
             onconfirm: () => {
-                input_value = '';
+                edit_input(() => { input_value = ''; });
             }
         })
     }
@@ -59,7 +60,7 @@
             <span class="float-end">
                 <span class="me-3 count">{number_of_models} {number_of_models === 1 ? 'model' : 'models'}</span>
                 <Popover title="Encode input" value="If active, the input is Base64 encoded as a single fact.">
-                    <Button size="sm" outline={!ui.encode_input} onclick={() => Recipe.toggle_encode_input()}>Encode</Button>
+                    <Button size="sm" outline={!ui.encode_input} onclick={() => edit_input(() => Recipe.toggle_encode_input())}>Encode</Button>
                 </Popover>
                 <PlaceMenu panel="input" commands={[{label: 'Clear input', icon: 'trash', danger: true, onclick: clear_input}]} />
             </span>
@@ -78,7 +79,7 @@
                 </div>
             {/snippet}
             <div data-testid="InputPanel-textarea">
-                <CodeMirror asp={!ui.encode_input} label="Input" bind:this={editor} bind:value={input_value}
+                <CodeMirror asp={!ui.encode_input} label="Input" bind:this={editor} bind:value={() => input_value, (text) => edit_input(() => { input_value = text; })}
                             placeholder={plain ? 'Input' : `One or more models separated by ${consts.SYMBOLS.MODELS_SEPARATOR}, or a program to start with one of its models`}
                             lineWrapping={true}
                 />

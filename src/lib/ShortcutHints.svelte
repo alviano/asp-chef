@@ -1,7 +1,7 @@
 <script lang="ts">
     // A few keys, those useful now: below the ingredient in use, or in the empty space below the recipe. All of them are in ShortcutsModal.svelte.
     import {interceptor_index} from "$lib/insertion";
-    import {next_index, outlined_index, selected_index, selection} from "$lib/selection.svelte";
+    import {next_index, outlined_index, place_index, selected_index, selection} from "$lib/selection.svelte";
     import {SHORTCUT, SHORTCUT_ABOVE} from "$lib/shortcut";
     import {recipe} from "$lib/stores";
 
@@ -17,8 +17,11 @@
     const ESC: [string[], string] = [['Esc'], 'leave it'];
 
     const hints: [string[], string][] = $derived.by(() => {
+        const at_end: [string[], string] = [[SHORTCUT], interceptor_index($recipe) === -1 ? 'add at the end' : 'add at the line'];
+        void [selection.id, selection.focus_id, selection.last];
+        const add: [string[], string] = place_index() === -1 ? at_end : [[SHORTCUT_ABOVE, SHORTCUT], 'add above, after it'];
         if (selection.focus === 'ingredient') {
-            return [[['Esc'], 'back to the ingredient'], [[SHORTCUT_ABOVE, SHORTCUT], 'add above, after it']];
+            return [[['Esc'], 'back to the ingredient'], add];
         } else if (is_added) {
             return [[[...selection.focus === 'elsewhere' ? ['Esc'] : [], 'G'], 'select the new ingredient'], [['Enter'], 'then edits it']];
         } else if (selection.focus === 'elsewhere') {
@@ -28,9 +31,9 @@
         } else if (outlined_index() !== -1) {      // the same keys in the same places, selected or not
             const is_selected = selected_index() !== -1;
             return [is_selected ? [['Enter'], 'edit'] : [['G'], 'select it again'], [['J', 'K'], 'previous, next'],
-                [[SHORTCUT_ABOVE, SHORTCUT], 'add above, after it'], [['Shift ⌫'], 'remove'], ...is_selected ? [ESC] : [], ALL];
+                add, [['Shift ⌫'], 'remove'], ...is_selected ? [ESC] : [], ALL];
         }
-        return [[['G'], 'select an ingredient'], [[SHORTCUT], interceptor_index($recipe) === -1 ? 'add at the end' : 'add at the line'], ALL];
+        return [[['G'], 'select an ingredient'], at_end, ALL];
     });
 
     // on the first ingredient there is no previous one, on the last one no next one (an effect: the page is up to date)

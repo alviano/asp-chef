@@ -31,6 +31,16 @@ export const left_id = () => selection.focus === undefined && selection.id === u
 /** The index of the one with an outline, selected or used last: the keys work from it. Or -1. */
 export const outlined_index = () => selected_index() !== -1 ? selected_index() : index_of(left_id());
 
+/**
+ * The index of the ingredient that has a new one after it or above it: the one in use, else the outlined one. Or -1, for the end.
+ * Who uses an ingredient without title bar (the slider or the text of a tutorial) is not there to edit: it must be selected.
+ */
+export function place_index(): number {
+    const in_use = index_of(ingredient_around(document.activeElement)), index = in_use !== -1 ? in_use : outlined_index();
+    const ingredient = ingredients()[index];
+    return ingredient?.options.hide_header && ingredient.id !== selection.id ? -1 : index;
+}
+
 /** What is typed after `text`, if `key` can be a part of it. */
 export function type_jump(text: string, key: string): string | undefined {
     if (key === '+' || key === '-') {
@@ -120,6 +130,20 @@ export async function show_added(id: string) {
         selection.id = undefined;
         selection.last = selection.added = id;
         scroll_to(index, 'nearest', () => selection.added === id);
+    }
+}
+
+/** After an undo: the recipe goes to the ingredient that changed. It is selected too, if nothing is in use. */
+export async function show_changed(id: string) {
+    await tick();
+    const index = index_of(id);
+    if (index === -1 || !is_shown(elements()[index])) {
+        return;
+    }
+    if (is_phone() || ingredients()[index].operation === INTERCEPTOR || (document.activeElement ?? document.body) !== document.body) {
+        scroll_to(index, 'nearest', () => true);
+    } else {
+        select(index);
     }
 }
 
