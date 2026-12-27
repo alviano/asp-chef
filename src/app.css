@@ -105,7 +105,8 @@
   --color-info-soft: #eaf0f9;
   --color-shadow: rgb(43 44 40 / 0.16);
   --color-placeholder: #666660;
-  --color-selection: #d5dfc4;         /* in the text editors */
+  --color-editor-placeholder: #a3a29a; /* fainter than the text of a program, to not be taken for it */
+  --color-selection: #b3d17f;         /* in the text editors */
 }
 
 [data-theme='chef-dark'] {
@@ -123,7 +124,8 @@
   --color-info-soft: #212c3d;
   --color-shadow: rgb(0 0 0 / 0.5);
   --color-placeholder: #97968d;
-  --color-selection: #43512c;
+  --color-editor-placeholder: #6a6b63;
+  --color-selection: #506b28;
 }
 
 /* the variables that refer to others: also where the theme changes inside the page */
@@ -284,11 +286,14 @@ pre.scroll div:has(button:first-child) {
 /*
   Colors with enough contrast (WCAG AA, 4.5:1) for what comes from libraries: the placeholders.
 */
-body .cm-editor .cm-placeholder,
 body .input::placeholder,
 body .input input::placeholder,
 body .textarea::placeholder {
   color: var(--color-placeholder);
+}
+
+body .cm-editor .cm-placeholder {
+  color: var(--color-editor-placeholder);
 }
 
 /*
@@ -1322,9 +1327,10 @@ kbd.key {
   border-right: 0;
 }
 
+/* it is above the selection: if it was opaque, that would not be seen */
 .cm-editor .cm-activeLine,
 .cm-editor .cm-activeLineGutter {
-  background-color: var(--color-base-200);
+  background-color: color-mix(in oklab, var(--color-base-content) 5%, transparent);
 }
 
 .cm-editor {
