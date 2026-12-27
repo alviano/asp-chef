@@ -421,6 +421,12 @@ The site has two versions of the app, so that 2.0 changes the interface without 
   live site at the next deploy of `master`**, or with "Trigger deploy" in Netlify.
 - `src/lib/core/versions.ts` (here and in `v1`) says which app opens a link. Without `VITE_ALL_VERSIONS` (development,
   tests) an app opens old recipes by migrating them.
+- Short links (`expand_short_link`): `<path>.url` is for the current version. If its recipe is too new for the app that
+  reads it (`/v1`), the app asks for `v1/<path>.url`, so an updated link can keep the recipe it had: recipes of version 1
+  that load it still work. The second file is asked only then, as GitHub limits the requests. It is in a folder
+  because recipes list the files of a folder (the steps of a tutorial). `/v1/s/<path>` opens it, too.
+  Saving a short link from the app over one of an older version keeps the old one there, and one of an older
+  version is saved there if the link is newer (`save_short_link`); a path cannot begin with `v1/`, `v2/`, ...
 - `v1` is frozen: only fixes. Its button "Open in the new version" opens a copy, saved with version 2.
 - Settings and API keys are shared by the versions (same origin): do not rename or change the format of the keys in
   `localStorage`.
