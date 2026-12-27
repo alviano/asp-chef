@@ -3,6 +3,7 @@
     import {untrack} from "svelte";
     import { Utils } from "$lib/utils";
     import { AIAssistantUtils } from "./ai_assistant";
+    import { render_message } from "./chat_view";
 
 
 
@@ -50,7 +51,10 @@
         untrack(() => {
             if (chat_box && messages) {
                 setTimeout(() => {
-                    Array.from(chat_box.getElementsByTagName('pre')).forEach(Utils.add_copy_button);
+                    for (const pre of chat_box?.querySelectorAll('pre:not([data-copy])') ?? []) {
+                        pre.dataset.copy = 'yes';       // the messages change often, and most of the code is the same
+                        Utils.add_copy_button(pre);
+                    }
                 }, 0);
             }
         });
@@ -147,7 +151,7 @@
                     </div>
                     {#if !msg.collapsed}
                         <div class="mt-2 pt-2 border-top border-info border-opacity-25 markdown-body">
-                            {@html Utils.render_markdown(msg.content.replace(/^SYSTEM:\s*/, ''))}
+                            {@html render_message(msg.content.replace(/^SYSTEM:\s*/, ''))}
                         </div>
                     {/if}
                 </div>
@@ -159,7 +163,7 @@
                         </div>
                         <div class="message-actions position-absolute top-0 end-0 m-2 d-flex gap-1 border">
                             <button class="btn btn-sm btn-link p-0 px-1 text-decoration-none" onclick={() => AIAssistantUtils.copyToClipboard(msg.content)} title="Copy">📋</button>
-                            <button class="btn btn-sm btn-link p-0 px-1 text-decoration-none" onclick={() => onEditMessage(i)} title="Edit">✏️</button>
+                            <button class="btn btn-sm btn-link p-0 px-1 text-decoration-none" onclick={() => onEditMessage(i)} title="Edit" disabled={isGenerating}>✏️</button>
                             <button class="btn btn-sm btn-link p-0 px-1 text-decoration-none text-danger" onclick={() => onDeleteMessage(i)} title="Delete" disabled={isGenerating}>🗑️</button>
                         </div>
                     </div>
@@ -169,7 +173,7 @@
                         <textarea bind:value={editingContent} rows={3} class="form-control mb-2 shadow-inner bg-white" autofocus></textarea>
                         <div class="d-flex gap-2 justify-content-end">
                             <button class="btn btn-sm btn-light border" onclick={onCancelEdit}>Cancel</button>
-                            <button class="btn btn-sm btn-primary" onclick={onSaveEdit}>Save</button>
+                            <button class="btn btn-sm btn-primary" onclick={onSaveEdit} disabled={isGenerating}>Save</button>
                         </div>
                     {:else}
                         {#each AIAssistantUtils.parseMessage(msg.content) as part, item_index (item_index)}
@@ -180,15 +184,20 @@
                                         MISE EN PLACE {part.isOpen ? '(THINKING...)' : ''}
                                     </button>
                                     {#if msg.showThinking || (isGenerating && i === messages.length - 1 && part.isOpen)}
-                                        <div class="small text-muted mt-2 fst-italic border-top pt-2 opacity-75">{@html Utils.render_markdown(part.content)}</div>
+                                        <div class="small text-muted mt-2 fst-italic border-top pt-2 opacity-75">{@html render_message(part.content)}</div>
                                     {/if}
                                 </div>
                             {:else}
                                 <div class="markdown-body text-dark">
-                                    {@html Utils.render_markdown(part.content || (isGenerating && i === messages.length - 1 && msg.role === 'assistant' ? "..." : ""))}
+                                    {@html render_message(part.content || (isGenerating && i === messages.length - 1 && msg.role === 'assistant' ? "..." : ""))}
                                 </div>
                             {/if}
                         {/each}
+                        {#if msg.error}
+                            <div class="alert alert-warning small mb-0" role="alert">{msg.error}</div>
+                        {:else if msg.note}
+                            <div class="small text-muted mt-2">{msg.note}</div>
+                        {/if}
                     {/if}
                 </div>
             {/if}

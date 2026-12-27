@@ -1,5 +1,6 @@
 import { Utils } from "$lib/utils";
 import { Recipe } from "$lib/recipe";
+import { compact_options, shorten, similar_operations } from "./local_assistant_prompt";
 import { LOCAL_SYSTEM_PROMPT, REMOTE_SYSTEM_PROMPT, common_extra_options } from "./ai_assistant_options";
 
 export const AIAssistantUtils = {
@@ -110,6 +111,12 @@ export const AIAssistantUtils = {
             .trim();
     },
 
+    /** The request in JSON of an answer, also in a code block or with a few words around it. */
+    find_json_request(content: string): string {
+        const found = /\{\s*"system_call"\s*:\s*\{[^{}]*\}\s*\}/.exec(content);
+        return found && content.length - found[0].length <= 300 ? found[0] : content;
+    },
+
     parseOperationNames(operationNames: string) {
         return operationNames
             .split(',')
@@ -122,7 +129,7 @@ export const AIAssistantUtils = {
         const cleanedContent = this.cleanAssistantToolContent(content);
 
         try {
-            const parsed = JSON.parse(cleanedContent);
+            const parsed = JSON.parse(this.find_json_request(cleanedContent));
             const call = parsed?.system_call;
 
             if (!call || typeof call !== 'object') return null;
@@ -148,7 +155,7 @@ export const AIAssistantUtils = {
 
                 if (operations.length === 0) return null;
 
-                return { type: 'doc', operations };
+                return { type: 'doc', operations: operations.slice(0, 3) };
             }
         } catch { /* not JSON: it can be in the other format */ }
 
@@ -244,16 +251,6 @@ export const AIAssistantUtils = {
                     userInput: '',
                     interactionCount: 0
                 };
-            },
-
-            async prepareContext(options, index) {
-                const numIngredients =
-                    options.context_ingredients === 0
-                        ? index
-                        : Math.min(options.context_ingredients, index);
-                return numIngredients > 0
-                    ? Recipe.ingredients_to_yaml(index - numIngredients, numIngredients)
-                    : '';
             }
         };
     },
@@ -282,8 +279,13 @@ export const AIAssistantUtils = {
         return await Promise.all(
             names.map(async (name) => {
                 try {
-                    const documentation = await Recipe.operation_doc(name, local, true, !local);
-                    return { name, documentation, found: true };
+                    const documentation = await Recipe.operation_doc(name, false, true, true);
+                    return {
+                        name,
+                        // a local model has a small context
+                        documentation: local ? shorten(compact_options(documentation), 7000) : documentation,
+                        found: true
+                    };
                 } catch {
                     return { name, documentation: null, found: false };
                 }
@@ -341,7 +343,8 @@ export const AIAssistantUtils = {
                 if (res.found) {
                     systemContent += `SYSTEM: Documentation for "${res.name}":\n\n${res.documentation}\n\n`;
                 } else {
-                    systemContent += `SYSTEM: Documentation for "${res.name}" not found.\n\n`;
+                    const similar = similar_operations(res.name, Recipe.operations(''));
+                    systemContent += `SYSTEM: Documentation for "${res.name}" not found.${similar.length > 0 ? ` Similar operations: ${similar.join(', ')}.` : ''}\n\n`;
                 }
             }
 

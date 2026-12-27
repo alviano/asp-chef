@@ -322,6 +322,17 @@ median of 5. Earlier measures used `vite preview`, which serves other HTML (see 
 - clingo is loaded by a message of its own (`init`), outside the timeout; failures of loading, of the worker and of the
   remote server are reported as such. JavaScript operations no longer wait for a polling interval (100 ms each).
 - The service worker (6 MB, web-llm) is registered only by @LLMs/Local AI Assistant (`serviceWorker.register: false`).
+- Local AI Assistant: `local_engine.ts` (the model, in the service worker: the browser stops it when idle, and messages
+  on the channel do not wake it: `wake_worker`), `local_model_errors.ts` (errors of the worker are text, not Error),
+  `local_assistant_prompt.ts` (what the model is told, within its context; no imports, so it can be measured outside the
+  app). A model lost with the GPU needs a new engine in the worker (`KITCHEN_NEW_ENGINE`): web-llm cannot unload it. `tests/test.LocalAIAssistant.ts` has a
+  service worker made for the test, which speaks the protocol of web-llm.
+- Remote AI Assistant: `remote_llm.ts` (requests, streams and errors of the servers), `assistant_context.ts` (the recipe, for
+  both assistants). The input and the models go to the server only if the user turns it on, or accepts at each request;
+  what looks like a key is sent only after a question (`secrets_of`).
+- MCP AI Assistant: the server (another repository) waits 3 seconds for the first `/sync` after a command, and gives its
+  `errors` to the model as the result: while commands are executed nothing else is sent. The context starts after the
+  ingredients that were before it at the connection (`context_start`).
 - `frame-ancestors` is a header in `netlify.toml`: in the `<meta>` written by the static adapter, browsers ignore it.
   Missing files under `/_app/` are a 404. `scripts/serve-build.mjs` does the same: keep them aligned.
 - Tests: `tests/test.Failures.ts`, `tests/test.Javascript.ts`.

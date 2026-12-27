@@ -17,9 +17,11 @@ To get your Remote Sous-Chef online, configure the following settings:
     * **Server Type:** Choose from supported providers: **Groq** (default), **OpenAI**, **Ollama**, or **OpenRouter**.
     * **Server URL:** The base API URL (default: `https://api.groq.com/openai/v1`).
     * **Endpoint:** The specific API path (default: `chat/completions`).
-    * **Temperature:** Controls response randomness (0-100% scale, default 0.7). Higher values are more creative.
-    * **Max Tokens:** The maximum number of tokens in the generated response (default 1024).
+    * **Temperature:** Controls response randomness (0-100% of the range of the server, default 20). Higher values are more creative.
+    * **Max Tokens:** The maximum number of tokens in the generated response (default 4096), with those of the reasoning: a low value can cut the answer.
     * **Context Ingredients:** Specify how many previous operations in your recipe should be sent to the AI as context (default 0, that is, all).
+    * **Think Before Answering:** Off by default: the server is asked for as little reasoning as it allows. Turn it on for hard questions, with a higher Max Tokens.
+    * **Send also the input and the models that arrive:** Off by default. The recipe above the assistant and its errors are always sent; the input and the models only if you turn this on. If a recipe comes with it on, you are asked once.
     * **Height:** The height of the chat container (default 600 pixels).
     * **System Prompt:** The instructions given to the model (a default prompt describing ASP Chef and the protocol below is provided).
 
@@ -27,7 +29,9 @@ To get your Remote Sous-Chef online, configure the following settings:
 Remote services require an API key to be registered first.
 1. Use the **@LLMs/Register API Key** operation to add your API key for the corresponding server URL.
 2. API keys are stored in your browser's **Local Storage** or **Session Storage**.
-3. For **Ollama**, if running locally without a proxy, the API key requirement is bypassed by default.
+3. **Ollama** on this computer (`localhost`) needs no API key: choose the server type Ollama, and start it with the environment variable `OLLAMA_ORIGINS` set to the address of ASP Chef.
+4. Before sending, ASP Chef looks for keys and tokens in the recipe, and asks you if it finds something.
+5. Images in the answers are shown as links: loading them could send your data to another server.
 
 #### Features & Technical Support
 
@@ -41,8 +45,10 @@ The assistant can "see" the ingredients (operations) higher up in your recipe.
     * Debug specific logic errors in your ASP rules.
     * Suggest improvements based on the current pipeline state.
 
-Note that the input of the recipe is not automatically included in the context.
-If your request mentions the input, the assistant can request a snippet of it (lines `from` to `to`) with a tool call (see below).
+The assistant also receives the list of the operations, and the documentation of those that share words with your question.
+
+The input of the recipe is not included, unless you turn it on in the settings.
+If your request mentions the input, the assistant can request a snippet of it (lines `from` to `to`) with a tool call (see below): you are asked before it is sent.
 
 ##### Autonomous Documentation (Internal Tools)
 The assistant is **instructed** with a specialized **Documentation Protocol**. If it encounters an operation or option it doesn't recognize (i.e., not in its "training" or previous messages), it can autonomously request technical documentation from ASP Chef using a tool call.

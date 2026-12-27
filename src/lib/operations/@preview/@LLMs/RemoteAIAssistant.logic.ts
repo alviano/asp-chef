@@ -10,7 +10,11 @@ export const default_extra_options = {
     server: Option("https://api.groq.com/openai/v1", "The LLM server URL", "string"),
     endpoint: Option("chat/completions", "API endpoint", "string"),
     model: Option("openai/gpt-oss-120b", "Model ID", "string"),
-    ...common_extra_options()
+    ...common_extra_options(),
+    temperature: Option(20, "Temperature (0-100, rescaled to the range of the server)", "number"),
+    max_tokens: Option(4096, "Maximum output tokens, with those of the reasoning", "number"),
+    thinking: Option(false, "Let the model think before it answers: slower, and it can use all the tokens of the answer", "boolean"),
+    send_data: Option(false, "Send also the input of the recipe and the models that arrive to the server", "boolean"),
 };
 
 /** The input is unchanged: the assistant (in the UI) chats about it. */

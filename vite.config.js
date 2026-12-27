@@ -29,7 +29,7 @@ const browser_tests_in_node = {
     },
 };
 const BROWSER_ONLY_TESTS = [
-    'test.Accessibility.ts', 'test.Selection.ts', 'test.Tour.ts', 'test.TopBar.ts', 'test.Adding.ts', 'test.Finding.ts', 'test.Page.ts', 'test.Places.ts', 'test.Options.ts', 'test.StoreButtons.ts', 'test.ShortLinks.ts', 'test.GitHub.ts', 'test.ts', 'test.DTDLGenerate.ts', 'test.DTDLInstances.ts', 'test.DTDLKeys.ts', 'test.MCPAIAssistant.ts', 'test.RecipeScripts.ts', 'test.PrivacyPolicy.ts', 'test.InputPanel.ts', 'test.OptionEdits.ts', 'test.RunesInterop.ts',
+    'test.Accessibility.ts', 'test.Selection.ts', 'test.Tour.ts', 'test.TopBar.ts', 'test.Adding.ts', 'test.Finding.ts', 'test.Page.ts', 'test.Places.ts', 'test.Options.ts', 'test.StoreButtons.ts', 'test.ShortLinks.ts', 'test.GitHub.ts', 'test.ts', 'test.DTDLGenerate.ts', 'test.DTDLInstances.ts', 'test.DTDLKeys.ts', 'test.MCPAIAssistant.ts', 'test.LocalAIAssistant.ts', 'test.RemoteAIAssistant.ts', 'test.RecipeScripts.ts', 'test.PrivacyPolicy.ts', 'test.InputPanel.ts', 'test.OptionEdits.ts', 'test.RunesInterop.ts',
     'test.Settings.ts', 'test.Smoke.ts', 'test.Theme.ts', 'test.Phone.ts', 'test.Tablet.ts', 'test.OperationGroups.ts', 'test.ErrorPlaces.ts',
     'test.Markdown.ts',  // checks the rendered page
     'test.Table.ts',     // sorting is done in the table, not in the output of the operation

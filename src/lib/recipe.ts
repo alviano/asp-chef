@@ -399,6 +399,11 @@ export class Recipe {
         return markdown ? res : await Utils.render_markdown_async(res);
     }
 
+    /** The names of the options of an operation, without those of all the ingredients. */
+    static operation_options(operation: string): string[] {
+        return Object.keys(this._operation_default_extra_options.get(this.operation_type_filename(operation)) ?? {});
+    }
+
     static operation_type_filename(operation: string) : string {
         return operation.replace(/ /g, '');
     }
@@ -757,7 +762,7 @@ export class Recipe {
         return JSON.stringify(this.recipe.slice(start, how_many === 0 ? undefined : start + how_many));
     }
 
-        static async ingredients_to_yaml(start: number, how_many = 0) {
+        static async ingredients_to_yaml(start: number, how_many = 0, change: (options: any) => any = options => options) {
         const { dump } = await import('js-yaml');  // loaded on use
                 const map_fun = (ingredient: Ingredient) => {
                         const options = structuredClone(ingredient.options);
@@ -769,7 +774,7 @@ export class Recipe {
                         delete options['hide_header'];
                         return {
                                 operation: ingredient.operation,
-                                options,
+                                options: change(options),
                         };
                 };
         return dump(this.recipe.slice(start, how_many === 0 ? undefined : start + how_many).map(map_fun), {
