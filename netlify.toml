@@ -23,15 +23,23 @@
   to = "/v1/index.html"
   status = 200
 
+# pages of the preview still open: they find that there is a new version, and offer to reload
 [[redirects]]
-  from = "/v2/_app/*"
-  to = "/v2/index.html"
-  status = 404
+  from = "/v2/_app/version.json"
+  to = "/_app/version.json"
+  status = 302
 
 [[redirects]]
+  from = "/v2/_app/*"
+  to = "/index.html"
+  status = 404
+
+# the preview of 2.0 was here: its links open with the app (the browser keeps what follows #). Not 301, that browsers
+# remember forever
+[[redirects]]
   from = "/v2/*"
-  to = "/v2/index.html"
-  status = 200
+  to = "/:splat"
+  status = 302
 
 # a missing file of the app (e.g., of a previous deploy, asked by a page opened before it) is an error, not the page
 # below: the app reports it, and HTML is not taken for a script
@@ -62,10 +70,5 @@
 
 [[headers]]
   for = "/v1/_app/immutable/*"
-  [headers.values]
-    cache-control = "public, immutable, max-age=31536000"
-
-[[headers]]
-  for = "/v2/_app/immutable/*"
   [headers.values]
     cache-control = "public, immutable, max-age=31536000"

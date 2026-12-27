@@ -15,14 +15,14 @@ describe('address_of_link', () => {
 
     it('sends recipes from version 2 to v2', () => {
         for (const version of [2, 3]) {
-            expect(address_of_link(link({version, recipe: []}), V1)).toBe('/v2');
+            expect(address_of_link(link({version, recipe: []}), V1)).toBe('');
             expect(address_of_link(link({version, recipe: []}), V2)).toBeUndefined();
         }
     });
 
     it('reads the version of the recipe after an input (/open and /headless)', () => {
         expect(address_of_link(`#${compress({input: 'a.'})};${link({recipe: []}).slice(1)}`, V2)).toBe('/v1');
-        expect(address_of_link(`#;${link({version: 2, recipe: []}).slice(1)}`, V1)).toBe('/v2');
+        expect(address_of_link(`#;${link({version: 2, recipe: []}).slice(1)}`, V1)).toBe('');
     });
 
     it('keeps here empty and broken links', () => {

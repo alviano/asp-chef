@@ -407,20 +407,21 @@ median of 5. Earlier measures used `vite preview`, which serves other HTML (see 
 
 ## Versions of the app in the site
 
-The site has more versions of the app, so that 2.0 can change the interface without touching published recipes:
+The site has two versions of the app, so that 2.0 changes the interface without touching published recipes:
 
 | Address | From | Recipes |
 |---|---|---|
-| `/` | `master` | 1.x until 2.0 is released, then 2.x |
+| `/` | `master` | from version 2 |
 | `/v1/` | branch `v1` | version 0 and 1 (links without a version are version 0) |
-| `/v2/` | branch `v2` | from version 2; the preview of 2.0, later a redirect to `/` |
 
-- `scripts/build-site.mjs` (`npm run build:site`, run by Netlify) builds this folder, then clones and builds the two
-  branches with `BASE_PATH=/v1` or `/v2` and `VITE_ALL_VERSIONS=true`. It takes their latest commit: **the preview on the
-  live site changes at the next deploy of `master`**, or with "Trigger deploy" in Netlify.
-- In `v1` and `v2`, `src/lib/core/versions.ts` says which app opens a link. Without `VITE_ALL_VERSIONS` (development,
+`/v2/` was the preview of 2.0, from the branch `v2`: it redirects to `/` (`netlify.toml`), and its links keep working.
+
+- `scripts/build-site.mjs` (`npm run build:site`, run by Netlify) builds this folder with `VITE_ALL_VERSIONS=true`, then
+  clones the branch `v1` and builds it, also with `BASE_PATH=/v1`. It takes its latest commit: **a fix in `v1` is on the
+  live site at the next deploy of `master`**, or with "Trigger deploy" in Netlify.
+- `src/lib/core/versions.ts` (here and in `v1`) says which app opens a link. Without `VITE_ALL_VERSIONS` (development,
   tests) an app opens old recipes by migrating them.
-- `v1` is frozen at 1.28.2: only security fixes. Its button "Open in the new version" opens a copy, saved with version 2.
+- `v1` is frozen: only fixes. Its button "Open in the new version" opens a copy, saved with version 2.
 - Settings and API keys are shared by the versions (same origin): do not rename or change the format of the keys in
   `localStorage`.
 - Pages already open look every hour, and when the user is back to them, for a new version, and offer to reload

@@ -1,11 +1,11 @@
 // The versions of the app in the site, and which one opens a recipe (no UI).
 //
 //   /v1/   recipes of version 0 and 1 (or without a version): the app as it was before 2.0
-//   /v2/   recipes from version 2
+//   /      recipes from version 2 (/v2/, the address of the preview of 2.0, redirects there)
 import { compress, uncompress, RECIPE_FORMAT_VERSION } from '$lib/core/recipe_format';
 
 export const V1_ADDRESS = '/v1';
-export const V2_ADDRESS = '/v2';
+export const V2_ADDRESS = '';
 
 /** The address of the app for the recipes of a version, if it is not this app (whose recipes have version `current`). */
 export function address_of_version(version: number, current = RECIPE_FORMAT_VERSION): string | undefined {
