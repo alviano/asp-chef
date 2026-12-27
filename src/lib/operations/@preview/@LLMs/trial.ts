@@ -11,7 +11,24 @@ Try the rules that are not trivial, or that the user wants tested, before you su
 There are also templates of dumbo-asp, that is, rules for common problems (graphs, grids, orders, aggregates...). Only if the user names templates or dumbo-asp, or for rules that are hard to write:
 {"system_call":{"type":"templates","search":"connected cells"}} searches them by words of the problem;
 {"system_call":{"type":"template","names":["@dumbo/transitive closure"]}} gives the predicates and the rules of some.
-A program applies a template with the line that is given with it. By default the predicates have the names of the template; each pair (NAME IN THE TEMPLATE, NAME IN THE PROGRAM) changes one: \`__apply_template__("@dumbo/transitive closure", (relation, link), (closure, reach)).\` reads link/2 and computes reach/2. A \`run\` block can have it, and an \`expand\` block, written as the \`run\` one, gives the expanded rules. Search Models does not know \`__apply_template__\`: write the expanded rules in the recipe.`;
+A program applies a template with the line that is given with it. By default the predicates have the names of the template; each pair (NAME IN THE TEMPLATE, NAME IN THE PROGRAM) changes one: \`__apply_template__("@dumbo/transitive closure", (relation, link), (closure, reach)).\` reads link/2 and computes reach/2. A \`run\` block can have it, and an \`expand\` block, written as the \`run\` one, gives the expanded rules.
+
+In the recipe Search Models does NOT expand templates: \`__apply_template__\` is only a fact there, without an error, and the rules are missing. Write the expanded rules in it. Only if the user wants the template itself in the recipe, use these three ingredients, with the server of asp-chef-cli running:
+\`\`\`
+- operation: Encode
+  options:
+    predicate: __program__
+    content: |
+      __apply_template__("@dumbo/transitive closure", (relation, link), (closure, reach)).
+- operation: "@dumbo/Expand Templates"
+  options:
+    program_predicate: __program__
+- operation: Search Models
+  options:
+    rules: ""
+    decode_predicate: __program__
+\`\`\`
+The order matters: if you change a Search Models that is there to decode the program, add the other two above it.`;
 
 export interface Template {
     name: string;
