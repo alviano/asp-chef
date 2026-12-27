@@ -13,6 +13,22 @@ export class LLMs {
         return ['Groq', 'Ollama', 'OpenAI', 'OpenRouter'];
     }
 
+    /**
+     * The type that the server has by its address, or the given one if it can be right: Groq and OpenRouter are only at their
+     * own addresses, and the other servers are compatible with OpenAI (e.g., vLLM), or Ollama if the user says so.
+     */
+    public static type_of_server(server: string, type: string): string {
+        let url: URL;
+        try {
+            url = new URL(server);
+        } catch {
+            return type;        // not written yet
+        }
+        const is = (domain: string) => url.hostname === domain || url.hostname.endsWith(`.${domain}`);
+        return is('groq.com') ? 'Groq' : is('openrouter.ai') ? 'OpenRouter' : is('openai.com') ? 'OpenAI' : url.port === '11434' ? 'Ollama'
+            : type === 'Ollama' ? 'Ollama' : 'OpenAI';
+    }
+
     public static DEFAULT_SERVER() {
         return 'https://api.groq.com/openai/v1';
     }

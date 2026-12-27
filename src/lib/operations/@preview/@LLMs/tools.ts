@@ -17,6 +17,9 @@ export const TOOLS = [
     tool('expand_program', 'The rules of an ASP program with its templates expanded.', {program: text('The program')}),
 ];
 
+/** Those that are of use now. */
+export const tools_for = (with_templates: boolean) => TOOLS.filter(({function: {name}}) => with_templates || !/template|expand/.test(name));
+
 const TYPES: Record<string, ToolCall['type']> = {
     read_input: 'input', read_documentation: 'doc', search_templates: 'templates', read_templates: 'template', run_program: 'run', expand_program: 'expand',
 };

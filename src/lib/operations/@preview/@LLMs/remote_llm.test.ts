@@ -110,9 +110,14 @@ describe('requests', () => {
     it('ask for little reasoning in the way of the server, until it refuses', async () => {
         const quick = {...options, thinking: false};
         expect(request_body(quick, [])).toMatchObject({chat_template_kwargs: {enable_thinking: false}});
-        expect(request_body({...quick, server_type: 'OpenRouter'}, [])).toMatchObject({reasoning: {effort: 'low'}});
+        expect(request_body({...quick, server: 'https://openrouter.ai/api/v1'}, [])).toMatchObject({reasoning: {effort: 'low'}});
         expect(request_body({...quick, server_type: 'Groq', model: 'openai/gpt-oss-120b'}, [])).toMatchObject({reasoning_effort: 'low'});
         expect(request_body({...quick, server_type: 'Ollama', endpoint: 'api/chat'}, [])).toMatchObject({think: false});
+        // the type is Groq in a new assistant: another server is not Groq
+        expect(request_body({...quick, server_type: 'Groq'}, [])).toMatchObject({chat_template_kwargs: {enable_thinking: false}});
+        const groq = {...quick, server_type: 'Groq', server: 'https://api.groq.com/openai/v1'};
+        expect(request_body({...groq, model: 'qwen/qwen3.6-27b'}, [])).toMatchObject({reasoning_effort: 'none'});
+        expect(request_body(groq, [])).not.toHaveProperty('chat_template_kwargs');
         const sent: any[] = [];
         vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
             sent.push(JSON.parse(init.body as string));

@@ -33,7 +33,7 @@
             type="text"
             bind:value={options.server}
             placeholder={LLMs.DEFAULT_SERVER()}
-            oninput={edit}
+            oninput={() => { options.server_type = LLMs.type_of_server(options.server, options.server_type); edit(); }}
             data-testid="@LLMs/Config-server"
         />
         <InputGroupText style="width: 4em;">Type</InputGroupText>

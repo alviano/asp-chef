@@ -71,19 +71,24 @@ export function has_tools(options: RemoteOptions): boolean {
 }
 
 /** How to ask for little or no reasoning: each server has its way. A model can spend the whole answer on it. */
-function thinking_switch(server_type: string, model: string): object {
-    if (server_type === 'OpenRouter') {
+function thinking_switch(type: string, model: string): object {
+    if (type === 'OpenRouter') {
         return {reasoning: {effort: 'low'}};
     }
     if (/gpt-oss/.test(model)) {
         return {reasoning_effort: 'low'};
     }
-    return server_type === 'Groq' ? {} : {chat_template_kwargs: {enable_thinking: false}};     // vLLM
+    if (type === 'Groq') {
+        return /qwen/i.test(model) ? {reasoning_effort: 'none'} : {};
+    }
+    return {chat_template_kwargs: {enable_thinking: false}};     // vLLM
 }
 
-export function request_body({server_type, endpoint, model, temperature, max_tokens, thinking}: RemoteOptions, messages: object[], quirks: Quirks = {}) {
+export function request_body({server_type, server, endpoint, model, temperature, max_tokens, thinking}: RemoteOptions, messages: object[], quirks: Quirks = {}, tools: object[] = TOOLS) {
+    // a new assistant is of type Groq: with another URL, the model was not told to not think, and the chat did not end
+    const type = LLMs.type_of_server(server, server_type);
     // 0.7 was the default until 2.0, meant as in other apps: here it was 0.7%, and the slider cannot give it
-    const value = LLMs.scale_temperature(server_type, temperature === 0.7 ? 20 : temperature);
+    const value = LLMs.scale_temperature(type, temperature === 0.7 ? 20 : temperature);
     if (OLLAMA_CHAT.test(endpoint)) {
         return {
             model,
@@ -99,8 +104,8 @@ export function request_body({server_type, endpoint, model, temperature, max_tok
         stream: true,
         ...(quirks.completion_tokens ? {max_completion_tokens: max_tokens} : {max_tokens}),
         ...(quirks.no_temperature ? {} : {temperature: value}),
-        ...(thinking || quirks.no_switch ? {} : thinking_switch(server_type, model)),
-        ...(quirks.no_tools ? {} : {tools: TOOLS}),
+        ...(thinking || quirks.no_switch ? {} : thinking_switch(type, model)),
+        ...(quirks.no_tools ? {} : {tools}),
     };
 }
 
@@ -199,7 +204,7 @@ export async function* read_answer(response: Response): AsyncGenerator<Piece> {
 }
 
 /** Send the messages; tried again, if the server refuses a parameter, in the way it wants. */
-export async function send(options: RemoteOptions, api_key: string | undefined, messages: object[], signal: AbortSignal): Promise<Response> {
+export async function send(options: RemoteOptions, api_key: string | undefined, messages: object[], signal: AbortSignal, tools = TOOLS): Promise<Response> {
     const target = target_of(options);
     const quirks: Quirks = {...known_quirks.get(target)};
     for (;;) {
@@ -208,7 +213,7 @@ export async function send(options: RemoteOptions, api_key: string | undefined, 
             response = await fetch(url_of(options), {
                 method: 'POST',
                 headers: {'Content-Type': 'application/json', ...(api_key ? {Authorization: `Bearer ${api_key}`} : {})},
-                body: JSON.stringify(request_body(options, messages, quirks)),
+                body: JSON.stringify(request_body(options, messages, quirks, tools)),
                 signal,
             });
         } catch (error) {

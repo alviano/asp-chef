@@ -6,9 +6,10 @@ export const HOW_TO_TRY = `You can try a program, on its own and with facts of y
 link(a,b). link(b,c).
 reach(X,Y) :- link(X,Y).
 \`\`\`
-Try the rules that are not trivial, or that the user wants tested, before you suggest them. Never put the facts of the example in the recipe.
+Try the rules that are not trivial, or that the user wants tested, before you suggest them. Never put the facts of the example in the recipe.`;
 
-There are also templates of dumbo-asp, that is, rules for common problems (graphs, grids, orders, aggregates...). Only if the user names templates or dumbo-asp, or for rules that are hard to write:
+/** Only if the user or the recipe names them: qwen3.6 looked for templates also for rules of two lines. */
+export const HOW_TO_USE_TEMPLATES = `There are also templates of dumbo-asp, that is, rules for common problems (graphs, grids, orders, aggregates...). If the user wants them:
 {"system_call":{"type":"templates","search":"connected cells"}} searches them by words of the problem;
 {"system_call":{"type":"template","names":["@dumbo/transitive closure"]}} gives the predicates and the rules of some.
 A program applies a template with the line that is given with it. By default the predicates have the names of the template; each pair (NAME IN THE TEMPLATE, NAME IN THE PROGRAM) changes one: \`__apply_template__("@dumbo/transitive closure", (relation, link), (closure, reach)).\` reads link/2 and computes reach/2. A \`run\` block can have it, and an \`expand\` block, written as the \`run\` one, gives the expanded rules.
