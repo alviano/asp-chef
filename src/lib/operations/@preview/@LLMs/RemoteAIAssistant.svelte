@@ -21,6 +21,7 @@
     import SystemPrompt from "./+SystemPrompt.svelte";
     import ServerModelInput from "$lib/operations/@LLMs/+ServerModelInput.svelte";
     import {has_read_input} from "./input_text";
+    import {calls_text, tools_for} from "./tools";
     import AIAssistantChat from "./+AIAssistant.svelte";
     import {onDestroy, tick} from "svelte";
     import {recipe} from "$lib/stores";
@@ -28,9 +29,9 @@
     import {answer_requests, check_of, describe_operations, find_help, recipe_context, requests_text} from "./assistant_context";
     import {operations_list, request_messages, without_thoughts} from "./local_assistant_prompt";
     import {loop_watcher, paced} from "./chat_view";
-    import {HOW_TO_TRY} from "./trial";
+    import {HOW_TO_TRY, HOW_TO_USE_TEMPLATES} from "./trial";
     import {HOW_TO_CHANGE, HOW_TO_SUGGEST} from "./suggested_ingredients";
-    import {RemoteError, host_of, needs_key, read_answer, send} from "./remote_llm";
+    import {RemoteError, has_tools, host_of, needs_key, read_answer, send} from "./remote_llm";
 
     const REGISTER = '@LLMs/Register API Key';
 
@@ -182,19 +183,25 @@
         if (!await check_secrets(how_many, send_data, context.errors)) {
             throw new RemoteError('Nothing was sent.');
         }
+        const with_templates = /template|dumbo/i.test(JSON.stringify([messages.filter(({role}) => role === 'user').map(({content}) => content.startsWith('SYSTEM:') ? '' : content),
+            $recipe.slice(index - how_many, index)]));
         let last_length = Infinity;
         let refusal;
         for (let scale = 1; ; scale /= 2) {
+            const with_tools = has_tools(server_options);
+            // what was read for this question comes after it, if there are tools
+            const chat = with_tools ? messages.slice(0, messages.findLastIndex(({role, content}) => role === 'user' && !content.startsWith('SYSTEM:'))) : messages;
             const {messages: request, shortened, text_limit} = await request_messages({
                 ...context,
                 ...(send_data ? {input, models} : input.trim() === '' ? {input, models: null}
-                    : {models: null, has_hidden_input: true, has_read: has_read_input(input, messages.map(({content}) => content))}),
-                system: `${options.system_prompt}\n\n### AVAILABLE OPERATIONS\n\nThis is the operation list: it is available, do not request it. Use only the options that are listed, with their exact names.\n\n${operations_list(descriptions, operation => Recipe.operation_options(operation))}\n\n### REQUESTS\n\nAsk for the documentation of all the operations that you need in one request, up to 8; not for those whose documentation you have. Then answer.\n\n### PROGRAMS AND TEMPLATES\n\n${HOW_TO_TRY}\n\n### NEW INGREDIENTS\n\n${HOW_TO_SUGGEST}\n\n${HOW_TO_CHANGE}`,
+                    : {models: null, has_hidden_input: true, has_read: has_read_input(input, chat.map(({content}) => content))}),
+                system: `${options.system_prompt}\n\n### AVAILABLE OPERATIONS\n\nThis is the operation list: it is available, do not request it. Use only the options that are listed, with their exact names.\n\n${operations_list(descriptions, operation => Recipe.operation_options(operation))}\n\n### REQUESTS\n\nAsk for the documentation of all the operations that you need in one request, up to 8; not for those whose documentation you have. Then answer.\n\n### PROGRAMS\n\n${HOW_TO_TRY}${with_templates ? `\n\n### TEMPLATES\n\n${HOW_TO_USE_TEMPLATES}` : ''}\n\n### NEW INGREDIENTS\n\n${HOW_TO_SUGGEST}\n\n${HOW_TO_CHANGE}`,
                 history: messages.slice(0, -1),
                 help,
                 context_size: 100000,       // the servers do not tell it
                 max_tokens: options.max_tokens,
                 scale,
+                calls_of: with_tools ? content => AIAssistantUtils.parseAssistantToolCalls(content) : undefined,
             });
             const length = JSON.stringify(request).length;
             if (length === last_length && scale > 0.02) {
@@ -205,8 +212,12 @@
             }
             last_length = length;
             try {
-                return {response: await send(server_options, api_key, request, signal), shortened, documented, seen: seen.with_limit(text_limit)};
+                return {response: await send(server_options, api_key, request, signal, tools_for(with_templates)), shortened, documented, seen: seen.with_limit(text_limit)};
             } catch (error) {
+                if (error.no_tools) {
+                    scale *= 2;     // the same, with the requests as text
+                    continue;
+                }
                 refusal = error;
                 if (!error.too_long) {
                     throw error;
@@ -247,6 +258,7 @@
                 let answer = "";
                 let reason;
                 let ended = false;
+                const called = [];
                 const shown = paced(content => {
                     change({content});
                     tick().then(() => {
@@ -261,6 +273,7 @@
                 for await (const piece of read_answer(response)) {
                     reason = piece.reason ?? reason;
                     ended ||= piece.ended === true;
+                    called.push(...piece.calls ?? []);
                     thoughts += piece.thought ?? "";
                     answer += piece.text ?? "";
                     if (piece.text || piece.thought) {
@@ -271,7 +284,12 @@
                 }
                 shown.flush();
                 if (signal.aborted) break;
-                const only_thoughts = /length|max_tokens/.test(reason) && answer.trim() === "" && thoughts !== "";
+                const asked = calls_text(called);
+                if (asked !== '') {
+                    answer = asked;
+                    change({content: (thoughts ? `<think>${thoughts}</think>` : "") + answer});
+                }
+                const only_thoughts = reason && answer.trim() === "" && thoughts !== "";
                 if (loop !== undefined || (only_thoughts && !looped)) {
                     if (looped) {
                         change({content: answer ? answer.slice(0, loop) : "", error: 'The model started to repeat itself, and it was stopped: try with other words.'});
@@ -342,8 +360,11 @@
     }
     let cl = $derived(AIAssistantUtils.common_logic(messages, userInput, isGenerating));
 
+    const right_type = $derived(LLMs.type_of_server(options.server, options.server_type));
+
     const fields = $derived([
-        {key: 'server', label: 'Server URL', wide: true, disabled: isGenerating, placeholder: 'https://api.groq.com/openai/v1'},
+        {key: 'server', label: 'Server URL', wide: true, disabled: isGenerating, placeholder: 'https://api.groq.com/openai/v1',
+            onset: () => { options.server_type = right_type; }},
         {key: 'server_type', label: 'Server type', help: "How the questions are written for it", choices: LLMs.SERVER_TYPES().map(type => [type, type])},
         {key: 'endpoint', label: 'Endpoint', help: "Added to the URL of the server", placeholder: 'chat/completions'},
         {key: 'temperature', label: 'Temperature', help: "From 0 (always the most likely words) to 100", min: 0, max: 100},
@@ -370,6 +391,13 @@
             {#if !registering}
                 <Button color="primary" size="sm" onclick={add_register}>Add it above</Button>
             {/if}
+        </div>
+    {/if}
+
+    {#if right_type !== options.server_type}
+        <div class="alert alert-warning assistant-alert" role="alert" data-testid="RemoteAIAssistant-type">
+            <span>{host_of(options.server)} is not a server of type {options.server_type}: it is used as {right_type}.</span>
+            <Button size="sm" onclick={() => { options.server_type = right_type; edit(); }}>Set the type to {right_type}</Button>
         </div>
     {/if}
 

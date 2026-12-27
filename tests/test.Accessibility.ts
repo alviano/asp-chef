@@ -70,7 +70,10 @@ for (const [name, path] of Object.entries({
         }
         await page.evaluate(AXE);
         const problems = await page.evaluate(async () => {
-            const { violations } = await (window as unknown as { axe: typeof import('axe-core') }).axe.run(document, {
+            const { violations } = await (window as unknown as { axe: typeof import('axe-core') }).axe.run({
+                // fainter by choice, to not be taken for a program; the same words are the name of the editor for screen readers
+                exclude: ['.cm-placeholder'],
+            }, {
                 runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'],
             });
             return violations.flatMap(({ id, nodes }) => nodes.map(node => `${id}: ${node.html.slice(0, 200)}`));

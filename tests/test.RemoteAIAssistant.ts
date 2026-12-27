@@ -22,7 +22,7 @@ async function open(page, answers: Answer[], { options = {}, rules = 'a. {b}.', 
     if (key) await page.addInitScript(name => sessionStorage.setItem('@LLMs/API keys', JSON.stringify({ [name]: 'KEY-OF-THE-TEST' })), server);
     const recipe = [
         { id: 'S', operation: 'Search Models', options: { ...COMMON_OPTIONS, rules, number: 0, raises: false, input_as_constraints: false, decode_predicate: '__base64__', echo_encoded_content: false, height: 100 } },
-        { id: 'AI', operation: '@preview/@LLMs/Remote AI Assistant', options: { ...COMMON_OPTIONS, system_prompt: 'You help.', server_type: 'OpenRouter', server, endpoint: 'chat/completions', model: 'm', height: 300, temperature: 20, max_tokens: 1024, context_ingredients: 0, ...options } },
+        { id: 'AI', operation: '@preview/@LLMs/Remote AI Assistant', options: { ...COMMON_OPTIONS, system_prompt: 'You help.', server_type: 'OpenAI', server, endpoint: 'chat/completions', model: 'm', height: 300, temperature: 20, max_tokens: 1024, context_ingredients: 0, ...options } },
     ];
     await page.goto(`/#${compress({ version: 2, input: [input], recipe })}%21`);
     await expect(page.getByTestId('RemoteAIAssistant-status')).toBeVisible({ timeout: 20000 });
@@ -35,7 +35,8 @@ const ask = async (page, question: string) => {
 };
 /** The chat has followed the answer to its end: before, a click so quick can miss a button that is moving. */
 const settled = (page) => expect.poll(() => page.locator('.chat-box').evaluate(box => Math.round(box.scrollHeight - box.scrollTop - box.clientHeight))).toBeLessThan(2);
-const last = (request) => request.messages.at(-1).content;
+/** The last message, or the last results of tools. */
+const last = (request) => request.messages.slice(Math.min(request.messages.findLastIndex(({ role }) => role !== 'tool') + 1, request.messages.length - 1)).map(({ content }) => content).join('\n');
 
 test.describe('@LLMs/Remote AI Assistant', () => {
     test('sends the operations and the recipe, not the input but its predicates', async ({ page }) => {
@@ -45,7 +46,7 @@ test.describe('@LLMs/Remote AI Assistant', () => {
         await expect(page.getByText('Use Graph.')).toBeVisible();
         await expect(page.getByText('Error parsing')).toHaveCount(0);
         expect(sent[0].authorization).toBe('Bearer KEY-OF-THE-TEST');
-        expect(sent[0].temperature).toBeCloseTo(0.4);
+        expect(sent[0].temperature).toBeCloseTo(0.2);
         expect(sent[0].messages[0].content).toMatch(/^You help\.[^]*^- Graph: /m);
         expect(sent[0].messages[0].content).toMatch(/^- Filter: .*\(options: pattern\)$/m);
         expect(last(sent[0])).toContain('a. {b}.');
@@ -83,7 +84,8 @@ test.describe('@LLMs/Remote AI Assistant', () => {
         await ask(page, 'What is in the input?');
         await page.getByRole('button', { name: 'OK' }).click();
         await expect(page.getByText('It is a fact.')).toBeVisible();
-        expect(last(sent[1])).toMatch(/SYSTEM: Input lines 1 to 1 \(the whole input\):\s+from_the_input\.[^]*QUESTION, TO ANSWER NOW ---\nWhat is in the input\?$/);
+        expect(last(sent[1])).toMatch(/^Input lines 1 to 1 \(the whole input\):\s+from_the_input\.$/);
+        expect(JSON.stringify(sent[1]).match(/What is in the input/g)).toHaveLength(1);
         expect(last(sent[2])).toContain('do not repeat it');
     });
 
@@ -192,6 +194,40 @@ test.describe('@LLMs/Remote AI Assistant', () => {
         await ask(page, 'read the input again');
         await expect(page.getByText('Second', { exact: true })).toBeVisible();
         expect(sent).toHaveLength(4);
+    });
+
+    test('uses the tools of the server, until it refuses them', async ({ page }) => {
+        const call = (delta: object, finish_reason: string | null = null) => `data: ${JSON.stringify({ choices: [{ delta, finish_reason }] })}\n\n`;
+        const sent = await open(page, [
+            call({ tool_calls: [{ index: 0, id: 'x', type: 'function', function: { name: 'read_documentation', arguments: '' } }] })
+                + call({ tool_calls: [{ index: 0, function: { arguments: '{"operations": ["Graph"]}' } }] }) + call({}, 'tool_calls'),
+            say('Drawn.', 'stop'), problem('This model does not support tools', 400), say('Without them.', 'stop')]);
+        await ask(page, 'hello');
+        await expect(page.getByText('Drawn.', { exact: true })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Asked for the documentation of Graph' })).toBeVisible();
+        expect(sent[0].tools.map(({ function: { name } }) => name)).toContain('read_documentation');
+        expect(sent[1].messages.at(-2).tool_calls[0].function).toEqual({ name: 'read_documentation', arguments: '{"operations":["Graph"]}' });
+        expect(sent[1].messages.at(-1)).toMatchObject({ role: 'tool', content: expect.stringContaining('Documentation for "Graph"') });
+        await ask(page, 'And now?');
+        await expect(page.getByText('Without them.', { exact: true })).toBeVisible();
+        expect(sent[3].tools).toBeUndefined();
+        expect(sent[3].messages.some(({ role }) => role === 'tool')).toBe(false);
+        expect(last(sent[3])).toContain('And now?');
+    });
+
+    test('corrects the type of a server that is not at that address', async ({ page }) => {
+        const sent = await open(page, [say('Fine', 'stop')], { options: { server_type: 'Groq' } });
+        const notice = page.getByTestId('RemoteAIAssistant-type');
+        await expect(notice).toContainText('llm.test is not a server of type Groq: it is used as OpenAI.');
+        await ask(page, 'Hi');
+        await expect(page.getByText('Fine', { exact: true })).toBeVisible();
+        expect(sent[0].chat_template_kwargs).toEqual({ enable_thinking: false });
+        await notice.getByRole('button', { name: 'Set the type to OpenAI' }).click();
+        await expect(notice).toHaveCount(0);
+        await page.getByTestId('Options-toggle').last().click();
+        await page.getByLabel('Server URL').fill('https://api.groq.com/openai/v1');
+        await expect(page.getByLabel('Server type')).toHaveValue('Groq');
+        await expect(notice).toHaveCount(0);
     });
 
     test('keeps the focus in the question, and gives it with Enter and with a click', async ({ page }) => {
@@ -494,6 +530,53 @@ test.describe('@LLMs/Remote AI Assistant', () => {
         await expect(page.getByText('It is wrong.')).toBeVisible();
         expect(last(sent.at(-1))).toContain('The recipe has a problem after these changes');
         expect(last(sent.at(-1))).toContain('--- ERRORS ---');
+    });
+
+    test('stays where it is when its changes are accepted, with the focus in the question', async ({ page }) => {
+        const nops = '- operation: Nop\n'.repeat(5);
+        const answer = say('```recipe\n- operation: Search Models\n  options:\n    rules: |\n      __graph__(node(a)).\n    height: 400\n- operation: Graph\n' + nops + '```', 'stop');
+        await open(page, [answer, answer,       // the first one is a draft, that it checks
+            say('```recipe\n- remove: 2\n```', 'stop')]);
+        await page.getByRole('button', { name: 'Accept and close' }).click();
+        const question = page.getByPlaceholder('Ask your Remote Sous-Chef...');
+        const card = page.getByTestId('SuggestedIngredients');
+        const operations = page.getByTestId('Operation');
+        const top = () => question.evaluate(element => element.getBoundingClientRect().top);
+        const stays = async (before: number) => {
+            await expect.poll(async () => Math.abs(await top() - before)).toBeLessThan(3);
+            await page.waitForTimeout(1200);        // also when the graph is drawn
+            expect(Math.abs(await top() - before)).toBeLessThan(3);
+        };
+
+        await ask(page, 'A graph');
+        await expect(page.getByRole('button', { name: 'First draft' })).toBeVisible();
+        await settled(page);
+        const button = card.getByRole('button', { name: 'Add to recipe' });
+        await button.scrollIntoViewIfNeeded();
+        let before = await top();
+        await button.click();
+        await expect(operations).toHaveCount(9);
+        await expect(question).toBeFocused();
+        await stays(before);
+
+        await page.keyboard.type('Remove it');
+        await page.keyboard.press('Enter');
+        const remove = card.nth(1).getByRole('button', { name: 'Remove #2' });
+        await expect(remove).toBeVisible();
+        await settled(page);
+        before = await top();
+        await remove.click();
+        await expect(operations).toHaveCount(8);
+        await expect(question).toBeFocused();
+        await stays(before);
+
+        // the question is empty: the keys undo the change of the recipe
+        await page.keyboard.press('ControlOrMeta+z');
+        await expect(operations).toHaveCount(9);
+        await stays(before);
+        await page.keyboard.type('x');
+        await page.keyboard.press('ControlOrMeta+z');
+        await expect(operations).toHaveCount(9);
     });
 
     test('changes, replaces and removes ingredients with a click, undone together', async ({ page }) => {

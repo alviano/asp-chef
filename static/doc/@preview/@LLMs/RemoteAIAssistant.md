@@ -14,7 +14,7 @@ To get your Remote Sous-Chef online, configure the following settings:
 
 * **Model:** Specify the exact model identifier (e.g., `openai/gpt-oss-120b`, the default, for Groq or `gpt-4o` for OpenAI). Click the field to see the models of the server: they are asked with your key, and you can always write another name.
 * **Options**, under the chat:
-    * **Server type:** Choose from supported providers: **Groq** (default), **OpenAI**, **Ollama**, or **OpenRouter**.
+    * **Server type:** Choose from supported providers: **Groq** (default), **OpenAI**, **Ollama**, or **OpenRouter**. It follows the server URL: a server that is none of them, as vLLM, is **OpenAI**. If the type cannot be right, the assistant says so, and corrects it with a click.
     * **Server URL:** The base API URL (default: `https://api.groq.com/openai/v1`).
     * **Endpoint:** The specific API path (default: `chat/completions`).
     * **Temperature:** Controls response randomness (0-100% of the range of the server, default 20). Higher values are more creative.

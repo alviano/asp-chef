@@ -61,7 +61,7 @@
             {:else if field.min !== undefined}
                 <Input type="number" min={field.min} max={field.max} step={field.step} bind:value={options[field.key]} oninput={onedit} {...common} />
             {:else}
-                <Input type="text" placeholder={field.placeholder} bind:value={options[field.key]} oninput={onedit} {...common} />
+                <Input type="text" placeholder={field.placeholder} bind:value={options[field.key]} oninput={() => { field.onset?.(options[field.key]); onedit(); }} {...common} />
             {/if}
         </div>
         {#if !field.wide}

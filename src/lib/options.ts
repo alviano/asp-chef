@@ -16,7 +16,7 @@ export interface Field {
     inverted?: boolean;         // the option hides what the label names
     disabled?: boolean;
     testid?: string;
-    onset?: (value: unknown) => void;       // the user turned it on or off (a change of the recipe does not call it)
+    onset?: (value: unknown) => void;       // the user turned it on or off, or wrote it (a change of the recipe does not call it)
 }
 
 /** The value shown for an option: old links may miss it. */

@@ -1,13 +1,13 @@
 import {describe, expect, it} from "vitest";
 import {AIAssistantUtils} from "./ai_assistant";
-import {HOW_TO_TRY, outcome_text, refusal, rules_text, template_text, templates_text} from "./trial";
+import {HOW_TO_TRY, HOW_TO_USE_TEMPLATES, outcome_text, refusal, rules_text, template_text, templates_text} from "./trial";
 
 const requests = (answer: string) => AIAssistantUtils.parseAssistantToolCalls(answer);
 
 describe("requests to try", () => {
     it("are read as the model is told to write them", () => {
         expect(requests(HOW_TO_TRY.match(/```run[^]*?```/)[0])).toEqual([{type: 'run', program: 'link(a,b). link(b,c).\nreach(X,Y) :- link(X,Y).'}]);
-        const [search, read] = HOW_TO_TRY.match(/^\{.*?\}\}/gm);
+        const [search, read] = HOW_TO_USE_TEMPLATES.match(/^\{.*?\}\}/gm);
         expect(requests(search)).toEqual([{type: 'templates', search: 'connected cells'}]);
         expect(requests(read)).toEqual([{type: 'template', names: ['@dumbo/transitive closure']}]);
     });

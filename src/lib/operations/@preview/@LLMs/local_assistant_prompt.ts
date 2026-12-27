@@ -2,6 +2,7 @@
 // errors, within the size of the context. No imports but types: it can be measured outside the app.
 
 import {readable_input} from "./input_text";
+import {call_messages} from "./tools";
 import type {Accepted, SeenRecipe} from "./suggested_ingredients";
 
 export interface ChatMessage {
@@ -154,6 +155,8 @@ export interface Request {
     max_tokens: number;
     /** Less than 1 to try again with less, after the prompt did not fit. */
     scale?: number;
+    /** The requests in an answer of the model, if they are sent as calls of tools. */
+    calls_of?: (content: string) => ToolCall[];
 }
 
 // characters for each token: few in programs and facts, where a token is often a single symbol
@@ -161,7 +164,7 @@ const PROSE = 3.5;
 const CODE = 1.8;
 
 /** The messages for the model. `shortened`: something of the recipe or of the chat was left out. */
-export async function request_messages({system, history, recipe, input, has_hidden_input = false, has_read = false, predicates = [], models, errors, help = [], context_size, max_tokens, scale = 1}: Request) {
+export async function request_messages({system, history, recipe, input, has_hidden_input = false, has_read = false, predicates = [], models, errors, help = [], context_size, max_tokens, scale = 1, calls_of}: Request) {
     const available = Math.max((context_size - Math.min(max_tokens, context_size / 2)) * scale - system.length / PROSE, 300);
     let shortened = false;
 
@@ -207,6 +210,17 @@ export async function request_messages({system, history, recipe, input, has_hidd
     if (help.length > 0) {
         parts.push(`--- OPERATIONS THAT MAY HELP ---\n${help.map(text => shorten(text.trim(), room * 0.35 / help.length)).join('\n\n')}`);
     }
+    const first = kept.findLastIndex(({role, content}) => role === 'user' && !content.startsWith('SYSTEM:'));
+    if (calls_of && first !== -1) {
+        // The question is there once, with what is known. Repeated after each answer of ASP Chef, as below, qwen3.6 wonders why
+        // the user asks it again, and its thoughts have no end: 10-30% of the times, and never with the tools (24 tries).
+        return {shortened, text_limit, messages: [
+            {role: 'system' as const, content: system},
+            ...tool_messages(kept.map((message, i) => i === first
+                ? {...message, content: `${parts.join('\n\n')}\n\n--- QUESTION ---\n${shorten(message.content, available * PROSE / 2)}`}
+                : i === kept.length - 1 ? {...message, content: shorten(message.content, available * PROSE / 2)} : message), calls_of),
+        ]};
+    }
     // what ASP Chef gives to the model is not a question: the one of the user is repeated after it
     const question = last?.content.startsWith('SYSTEM:') ? sent.findLast(({role, content}) => role === 'user' && !content.startsWith('SYSTEM:'))?.content : undefined;
     const ending = !last ? '' : question === undefined
@@ -222,6 +236,20 @@ export async function request_messages({system, history, recipe, input, has_hidd
             ...(last ? [{role: last.role, content: `${parts.join('\n\n')}\n\n${ending}`}] : []),
         ],
     };
+}
+
+function tool_messages(chat: ChatMessage[], calls_of: (content: string) => ToolCall[]): Pick<ChatMessage, 'role' | 'content'>[] {
+    const messages = [];
+    for (let i = 0; i < chat.length; i++) {
+        const {role} = chat[i], content = without_thoughts(chat[i].content);
+        const answer = role === 'assistant' && chat[i + 1]?.content.startsWith('SYSTEM:') ? chat[i + 1].content.replace(/^SYSTEM:\s*/, '') : undefined;
+        const calls = answer === undefined ? [] : call_messages(calls_of(content), answer, i * 100);
+        messages.push(...(calls.length > 0 ? calls : [{role, content: content.replace(/^SYSTEM:\s*/, '')}]));
+        if (calls.length > 0) {
+            i++;
+        }
+    }
+    return messages;
 }
 
 export function without_thoughts(content: string): string {

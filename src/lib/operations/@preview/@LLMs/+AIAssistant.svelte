@@ -3,8 +3,10 @@
     import {tick, untrack} from "svelte";
     import { Utils } from "$lib/utils";
     import { AIAssistantUtils } from "./ai_assistant";
+    import { keep_place } from "./keep_place";
     import { last_thought, render_message, rows_of } from "./chat_view";
     import { recipe } from "$lib/stores";
+    import { undo_is_for_recipe } from "$lib/history.svelte";
     import { ui } from "$lib/state.svelte";
     import { is_phone } from "$lib/phone.svelte";
     import { split_suggestions } from "./suggested_ingredients";
@@ -265,6 +267,7 @@
                                     <SuggestedIngredients code={piece.content} {assistant} seen={msg.seen} accepted={msg.accepted?.[key]}
                                                           disabled={isGenerating} onask={text => and_write(() => onAsk(text))}
                                                           main={piece_index === pieces.findLastIndex(({type}) => type === 'recipe')}
+                                                          onaccepting={() => and_write(() => keep_place(composer))}
                                                           onaccept={accepted => { msg.accepted = {...msg.accepted, [key]: accepted}; messages = [...messages]; }} />
                                 {:else}
                                     <div class="chat-content">{@html render_message(piece.content || (isGenerating && i === messages.length - 1 ? "..." : ""))}</div>
@@ -296,11 +299,13 @@
 {@render notice?.()}
 
 <div bind:this={composer} class={['chat-composer', disabled && 'chat-composer-disabled']}>
-    <textarea bind:this={question} bind:value={userInput} {placeholder} rows={1} aria-label={placeholder} disabled={disabled} data-first-field
+    <textarea bind:this={question} bind:value={userInput} {placeholder} rows={1} aria-label={placeholder} disabled={disabled} data-first-field data-undo-recipe
               onkeydown={(event) => {
                   if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
                       event.preventDefault();
                       if (can_send) onSend();
+                  } else if (undo_is_for_recipe() && (event.ctrlKey || event.metaKey) && /^[zy]$/i.test(event.key)) {
+                      keep_place(composer);
                   }
               }}></textarea>
     {#if messages.length > 0 || isGenerating}
