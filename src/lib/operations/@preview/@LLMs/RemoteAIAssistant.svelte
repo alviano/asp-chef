@@ -21,6 +21,7 @@
     import SystemPrompt from "./+SystemPrompt.svelte";
     import ServerModelInput from "$lib/operations/@LLMs/+ServerModelInput.svelte";
     import {has_read_input} from "./input_text";
+    import {calls_text} from "./tools";
     import AIAssistantChat from "./+AIAssistant.svelte";
     import {onDestroy, tick} from "svelte";
     import {recipe} from "$lib/stores";
@@ -30,7 +31,7 @@
     import {loop_watcher, paced} from "./chat_view";
     import {HOW_TO_TRY} from "./trial";
     import {HOW_TO_CHANGE, HOW_TO_SUGGEST} from "./suggested_ingredients";
-    import {RemoteError, host_of, needs_key, read_answer, send} from "./remote_llm";
+    import {RemoteError, has_tools, host_of, needs_key, read_answer, send} from "./remote_llm";
 
     const REGISTER = '@LLMs/Register API Key';
 
@@ -185,16 +186,20 @@
         let last_length = Infinity;
         let refusal;
         for (let scale = 1; ; scale /= 2) {
+            const with_tools = has_tools(server_options);
+            // what was read for this question comes after it, if there are tools
+            const chat = with_tools ? messages.slice(0, messages.findLastIndex(({role, content}) => role === 'user' && !content.startsWith('SYSTEM:'))) : messages;
             const {messages: request, shortened, text_limit} = await request_messages({
                 ...context,
                 ...(send_data ? {input, models} : input.trim() === '' ? {input, models: null}
-                    : {models: null, has_hidden_input: true, has_read: has_read_input(input, messages.map(({content}) => content))}),
+                    : {models: null, has_hidden_input: true, has_read: has_read_input(input, chat.map(({content}) => content))}),
                 system: `${options.system_prompt}\n\n### AVAILABLE OPERATIONS\n\nThis is the operation list: it is available, do not request it. Use only the options that are listed, with their exact names.\n\n${operations_list(descriptions, operation => Recipe.operation_options(operation))}\n\n### REQUESTS\n\nAsk for the documentation of all the operations that you need in one request, up to 8; not for those whose documentation you have. Then answer.\n\n### PROGRAMS AND TEMPLATES\n\n${HOW_TO_TRY}\n\n### NEW INGREDIENTS\n\n${HOW_TO_SUGGEST}\n\n${HOW_TO_CHANGE}`,
                 history: messages.slice(0, -1),
                 help,
                 context_size: 100000,       // the servers do not tell it
                 max_tokens: options.max_tokens,
                 scale,
+                calls_of: with_tools ? content => AIAssistantUtils.parseAssistantToolCalls(content) : undefined,
             });
             const length = JSON.stringify(request).length;
             if (length === last_length && scale > 0.02) {
@@ -207,6 +212,10 @@
             try {
                 return {response: await send(server_options, api_key, request, signal), shortened, documented, seen: seen.with_limit(text_limit)};
             } catch (error) {
+                if (error.no_tools) {
+                    scale *= 2;     // the same, with the requests as text
+                    continue;
+                }
                 refusal = error;
                 if (!error.too_long) {
                     throw error;
@@ -247,6 +256,7 @@
                 let answer = "";
                 let reason;
                 let ended = false;
+                const called = [];
                 const shown = paced(content => {
                     change({content});
                     tick().then(() => {
@@ -261,6 +271,7 @@
                 for await (const piece of read_answer(response)) {
                     reason = piece.reason ?? reason;
                     ended ||= piece.ended === true;
+                    called.push(...piece.calls ?? []);
                     thoughts += piece.thought ?? "";
                     answer += piece.text ?? "";
                     if (piece.text || piece.thought) {
@@ -271,6 +282,11 @@
                 }
                 shown.flush();
                 if (signal.aborted) break;
+                const asked = calls_text(called);
+                if (asked !== '') {
+                    answer = asked;
+                    change({content: (thoughts ? `<think>${thoughts}</think>` : "") + answer});
+                }
                 const only_thoughts = /length|max_tokens/.test(reason) && answer.trim() === "" && thoughts !== "";
                 if (loop !== undefined || (only_thoughts && !looped)) {
                     if (looped) {

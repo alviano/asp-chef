@@ -1,5 +1,6 @@
 // The chat API of a remote server (OpenAI-compatible, or the one of Ollama): the request, its stream, its errors. No UI.
 import {LLMs} from "$lib/operations/@LLMs/llms";
+import {TOOLS, type CallPiece} from "./tools";
 
 export interface RemoteOptions {
     server_type: string;
@@ -17,12 +18,14 @@ export interface Piece {
     text?: string;
     thought?: string;
     reason?: string;
+    /** Calls of tools. */
+    calls?: CallPiece[];
     /** The server said that there is nothing more. */
     ended?: boolean;
 }
 
 export class RemoteError extends Error {
-    constructor(message: string, readonly too_long = false) {
+    constructor(message: string, readonly too_long = false, readonly no_tools = false) {
         super(message);
     }
 }
@@ -53,10 +56,19 @@ export interface Quirks {
     completion_tokens?: boolean;
     no_temperature?: boolean;
     no_switch?: boolean;
+    no_tools?: boolean;
 }
 
 // what a server refused, for the next questions
 const known_quirks = new Map<string, Quirks>();
+
+const OLLAMA_CHAT = /(^|\/)api\/chat\/*$/;      // it also has an endpoint as the others
+const target_of = (options: RemoteOptions) => `${url_of(options)} ${options.model}`;
+
+/** Whether the messages can have calls of tools: all the servers, until they refuse. */
+export function has_tools(options: RemoteOptions): boolean {
+    return !OLLAMA_CHAT.test(options.endpoint) && !known_quirks.get(target_of(options))?.no_tools;
+}
 
 /** How to ask for little or no reasoning: each server has its way. A model can spend the whole answer on it. */
 function thinking_switch(server_type: string, model: string): object {
@@ -72,7 +84,7 @@ function thinking_switch(server_type: string, model: string): object {
 export function request_body({server_type, endpoint, model, temperature, max_tokens, thinking}: RemoteOptions, messages: object[], quirks: Quirks = {}) {
     // 0.7 was the default until 2.0, meant as in other apps: here it was 0.7%, and the slider cannot give it
     const value = LLMs.scale_temperature(server_type, temperature === 0.7 ? 20 : temperature);
-    if (/(^|\/)api\/chat\/*$/.test(endpoint)) {     // of Ollama, which also has an endpoint as the others
+    if (OLLAMA_CHAT.test(endpoint)) {
         return {
             model,
             messages,
@@ -88,6 +100,7 @@ export function request_body({server_type, endpoint, model, temperature, max_tok
         ...(quirks.completion_tokens ? {max_completion_tokens: max_tokens} : {max_tokens}),
         ...(quirks.no_temperature ? {} : {temperature: value}),
         ...(thinking || quirks.no_switch ? {} : thinking_switch(server_type, model)),
+        ...(quirks.no_tools ? {} : {tools: TOOLS}),
     };
 }
 
@@ -115,6 +128,7 @@ function pieces_of(json: any): Piece {
     return {
         text: message.content || undefined,
         thought: message.reasoning_content || message.reasoning || message.thinking || undefined,
+        ...(message.tool_calls?.length > 0 ? {calls: message.tool_calls.map(({index, function: called}, i) => ({index: index ?? i, name: called?.name, arguments: called?.arguments}))} : {}),
         ...(json.done === true || choice?.message ? {ended: true} : {}),
         reason: choice?.finish_reason ?? json.done_reason ?? undefined,
     };
@@ -186,7 +200,7 @@ export async function* read_answer(response: Response): AsyncGenerator<Piece> {
 
 /** Send the messages; tried again, if the server refuses a parameter, in the way it wants. */
 export async function send(options: RemoteOptions, api_key: string | undefined, messages: object[], signal: AbortSignal): Promise<Response> {
-    const target = `${url_of(options)} ${options.model}`;
+    const target = target_of(options);
     const quirks: Quirks = {...known_quirks.get(target)};
     for (;;) {
         let response: Response;
@@ -209,6 +223,10 @@ export async function send(options: RemoteOptions, api_key: string | undefined, 
             return response;
         }
         const error = await error_of(response);
+        if (!quirks.no_tools && /\btools?\b|function.?call/i.test(error.message) && response.status !== 429) {
+            known_quirks.set(target, {...quirks, no_tools: true});
+            throw new RemoteError(error.message, false, true);      // the messages are other ones
+        }
         const refused = (response.status === 400 || response.status === 422)
             && /unsupported|not (support|permitted|allowed)|instead|unrecognized|unknown|unexpected|extra|mandatory/i.test(error.message);
         if (refused && !quirks.completion_tokens && /max_tokens/.test(error.message) && /max_completion_tokens/.test(error.message)) {

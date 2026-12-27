@@ -1,5 +1,6 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
-import {error_of, needs_key, read_answer, request_body, send, url_of, type Piece} from './remote_llm';
+import {error_of, needs_key, read_answer, request_body, send, url_of, type Piece, has_tools} from './remote_llm';
+import {TOOLS} from './tools';
 
 const options = {server_type: 'OpenAI', server: 'https://llm.test/v1', endpoint: 'chat/completions', model: 'm', temperature: 50, max_tokens: 10, thinking: true};
 const read = async (...chunks: string[]) => {
@@ -60,7 +61,7 @@ describe('requests', () => {
     afterEach(() => vi.unstubAllGlobals());
 
     it('have the parameters of the server', () => {
-        expect(request_body(options, [])).toEqual({model: 'm', messages: [], stream: true, max_tokens: 10, temperature: 0.5});
+        expect(request_body(options, [])).toEqual({model: 'm', messages: [], stream: true, max_tokens: 10, temperature: 0.5, tools: TOOLS});
         expect(request_body({...options, server_type: 'Ollama', endpoint: '/api/chat'}, [])).toEqual({model: 'm', messages: [], stream: true, options: {temperature: 0.5, num_predict: 10}});
         expect(request_body({...options, server_type: 'Ollama', endpoint: '/v1/chat/completions'}, [])).toMatchObject({max_tokens: 10, temperature: 0.5});
         expect(request_body({...options, temperature: 0.7}, [])).toMatchObject({temperature: 0.2});
@@ -92,7 +93,18 @@ describe('requests', () => {
         });
         await send(options, 'KEY', [], new AbortController().signal);
         expect(sent.length).toBe(3);
-        expect(sent[2]).toEqual({model: 'm', messages: [], stream: true, max_completion_tokens: 10});
+        expect(sent[2]).toEqual({model: 'm', messages: [], stream: true, max_completion_tokens: 10, tools: TOOLS});
+    });
+
+    it('have no tools after a server refuses them', async () => {
+        const with_other = {...options, model: 'without tools'};
+        vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => JSON.parse(init.body as string).tools
+            ? new Response(JSON.stringify({error: {message: '"auto" tool choice requires --enable-auto-tool-choice'}}), {status: 400}) : new Response('ok'));
+        expect(has_tools(with_other)).toBe(true);
+        await expect(send(with_other, 'KEY', [], new AbortController().signal)).rejects.toMatchObject({no_tools: true});
+        expect(has_tools(with_other)).toBe(false);
+        expect((await send(with_other, 'KEY', [], new AbortController().signal)).ok).toBe(true);
+        expect(has_tools({...options, endpoint: 'api/chat'})).toBe(false);
     });
 
     it('ask for little reasoning in the way of the server, until it refuses', async () => {

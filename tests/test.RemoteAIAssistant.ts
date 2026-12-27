@@ -35,7 +35,8 @@ const ask = async (page, question: string) => {
 };
 /** The chat has followed the answer to its end: before, a click so quick can miss a button that is moving. */
 const settled = (page) => expect.poll(() => page.locator('.chat-box').evaluate(box => Math.round(box.scrollHeight - box.scrollTop - box.clientHeight))).toBeLessThan(2);
-const last = (request) => request.messages.at(-1).content;
+/** The last message, or the last results of tools. */
+const last = (request) => request.messages.slice(Math.min(request.messages.findLastIndex(({ role }) => role !== 'tool') + 1, request.messages.length - 1)).map(({ content }) => content).join('\n');
 
 test.describe('@LLMs/Remote AI Assistant', () => {
     test('sends the operations and the recipe, not the input but its predicates', async ({ page }) => {
@@ -83,7 +84,8 @@ test.describe('@LLMs/Remote AI Assistant', () => {
         await ask(page, 'What is in the input?');
         await page.getByRole('button', { name: 'OK' }).click();
         await expect(page.getByText('It is a fact.')).toBeVisible();
-        expect(last(sent[1])).toMatch(/SYSTEM: Input lines 1 to 1 \(the whole input\):\s+from_the_input\.[^]*QUESTION, TO ANSWER NOW ---\nWhat is in the input\?$/);
+        expect(last(sent[1])).toMatch(/^Input lines 1 to 1 \(the whole input\):\s+from_the_input\.$/);
+        expect(JSON.stringify(sent[1]).match(/What is in the input/g)).toHaveLength(1);
         expect(last(sent[2])).toContain('do not repeat it');
     });
 
@@ -192,6 +194,25 @@ test.describe('@LLMs/Remote AI Assistant', () => {
         await ask(page, 'read the input again');
         await expect(page.getByText('Second', { exact: true })).toBeVisible();
         expect(sent).toHaveLength(4);
+    });
+
+    test('uses the tools of the server, until it refuses them', async ({ page }) => {
+        const call = (delta: object, finish_reason: string | null = null) => `data: ${JSON.stringify({ choices: [{ delta, finish_reason }] })}\n\n`;
+        const sent = await open(page, [
+            call({ tool_calls: [{ index: 0, id: 'x', type: 'function', function: { name: 'read_documentation', arguments: '' } }] })
+                + call({ tool_calls: [{ index: 0, function: { arguments: '{"operations": ["Graph"]}' } }] }) + call({}, 'tool_calls'),
+            say('Drawn.', 'stop'), problem('This model does not support tools', 400), say('Without them.', 'stop')]);
+        await ask(page, 'hello');
+        await expect(page.getByText('Drawn.', { exact: true })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Asked for the documentation of Graph' })).toBeVisible();
+        expect(sent[0].tools.map(({ function: { name } }) => name)).toContain('read_documentation');
+        expect(sent[1].messages.at(-2).tool_calls[0].function).toEqual({ name: 'read_documentation', arguments: '{"operations":["Graph"]}' });
+        expect(sent[1].messages.at(-1)).toMatchObject({ role: 'tool', content: expect.stringContaining('Documentation for "Graph"') });
+        await ask(page, 'And now?');
+        await expect(page.getByText('Without them.', { exact: true })).toBeVisible();
+        expect(sent[3].tools).toBeUndefined();
+        expect(sent[3].messages.some(({ role }) => role === 'tool')).toBe(false);
+        expect(last(sent[3])).toContain('And now?');
     });
 
     test('keeps the focus in the question, and gives it with Enter and with a click', async ({ page }) => {
