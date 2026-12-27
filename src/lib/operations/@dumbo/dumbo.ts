@@ -41,6 +41,12 @@ export class Dumbo {
         return [...this.__core_templates.keys()];
     }
 
+    /** All of them, as the server gives them. */
+    public static async core_templates(server: ServerAccess): Promise<{name: string, documentation: string, predicates: string[], program: string}[]> {
+        await this.fetch_core_templates(server);
+        return [...this.__core_templates.values()].map(template => ({...template, documentation: template.documentation.replace(/^__Predicates:__.*\n+/, '')}));
+    }
+
     public static core_template_documentation(template: string) {
         try {
             return this.__core_templates.get(template).documentation;

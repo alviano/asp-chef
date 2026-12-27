@@ -129,10 +129,14 @@ export const AIAssistantUtils = {
 
     /** What the model asks to ASP Chef, with the documentation of all the operations in one request. */
     parseAssistantToolCalls(content: string): ToolCall[] {
-        const text = this.cleanAssistantToolContent(content);
+        const blocks: ToolCall[] = [];
+        const text = this.cleanAssistantToolContent(content).replace(/^[ \t]*```(run|expand)[ \t]*\n([^]*?)\n[ \t]*```[ \t]*$/gm, (_, type, program) => {
+            blocks.push({ type, program });
+            return '';
+        }).trim();
         const json = this.find_json_requests(text);
-        const calls: ToolCall[] = (json.length > 0 ? json.map(request => this.parse_json_request(request)) : [this.parse_compact_request(text)])
-            .filter(call => call !== null);
+        const calls: ToolCall[] = [...blocks, ...(json.length > 0 ? json.map(request => this.parse_json_request(request)) : [this.parse_compact_request(text)])
+            .filter(call => call !== null)];
         const operations = [...new Set(calls.flatMap(call => call.type === 'doc' ? call.operations : []))];
         const others = calls.filter((call, index) => call.type !== 'doc'
             && calls.findIndex(other => JSON.stringify(other) === JSON.stringify(call)) === index);
@@ -151,6 +155,15 @@ export const AIAssistantUtils = {
                 const start = Number(call.start);
                 const end = Number(call.end);
                 return Number.isInteger(start) && Number.isInteger(end) && start >= 1 && end >= start ? { type: 'input', start, end } : null;
+            }
+
+            if (call.type === 'templates') {
+                return { type: 'templates', search: String(call.search ?? '') };
+            }
+
+            if (call.type === 'template') {
+                const names = [call.names ?? call.name ?? []].flat().map((name) => String(name).trim()).filter(Boolean);
+                return names.length > 0 ? { type: 'template', names } : null;
             }
 
             if (call.type === 'doc') {

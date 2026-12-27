@@ -27,6 +27,7 @@
     import {answer_requests, check_of, describe_operations, find_help, recipe_context, requests_text} from "./assistant_context";
     import {operations_list, request_messages, without_thoughts} from "./local_assistant_prompt";
     import {paced} from "./chat_view";
+    import {HOW_TO_TRY} from "./trial";
     import {HOW_TO_CHANGE, HOW_TO_SUGGEST} from "./suggested_ingredients";
     import {RemoteError, host_of, needs_key, read_answer, send} from "./remote_llm";
 
@@ -112,7 +113,7 @@
         }
     }
 
-    const MAX_STEPS = 6;        // then it has to answer
+    const MAX_STEPS = 8;        // then it has to answer
     let descriptions;
     let data_to;        // the server that can have the input and the models, and whether the user wants (the option can come with a recipe)
 
@@ -171,7 +172,7 @@
             const {messages: request, shortened, text_limit} = await request_messages({
                 ...context,
                 ...(send_data ? {input, models} : {models: null, has_hidden_input: input.trim() !== ''}),
-                system: `${options.system_prompt}\n\n### AVAILABLE OPERATIONS\n\nThis is the operation list: it is available, do not request it. Use only the options that are listed, with their exact names.\n\n${operations_list(descriptions, operation => Recipe.operation_options(operation))}\n\n### REQUESTS\n\nAsk for the documentation of all the operations that you need in one request, up to 8; not for those whose documentation you have. Then answer.\n\n### NEW INGREDIENTS\n\n${HOW_TO_SUGGEST}\n\n${HOW_TO_CHANGE}`,
+                system: `${options.system_prompt}\n\n### AVAILABLE OPERATIONS\n\nThis is the operation list: it is available, do not request it. Use only the options that are listed, with their exact names.\n\n${operations_list(descriptions, operation => Recipe.operation_options(operation))}\n\n### REQUESTS\n\nAsk for the documentation of all the operations that you need in one request, up to 8; not for those whose documentation you have. Then answer.\n\n### PROGRAMS AND TEMPLATES\n\n${HOW_TO_TRY}\n\n### NEW INGREDIENTS\n\n${HOW_TO_SUGGEST}\n\n${HOW_TO_CHANGE}`,
                 history: messages.slice(0, -1),
                 help,
                 context_size: 100000,       // the servers do not tell it
@@ -250,7 +251,7 @@
                 if (signal.aborted) break;
 
                 const calls = AIAssistantUtils.parseAssistantToolCalls(answer);
-                if (calls.length > 0) {
+                if (calls.length > 0 && !(steps >= MAX_STEPS && answer.includes('```recipe'))) {
                     steps++;
                     if (steps > MAX_STEPS + 1) {
                         change({error: 'The model keeps on asking for documentation, and does not answer: try with other words, or with fewer things at once.'});

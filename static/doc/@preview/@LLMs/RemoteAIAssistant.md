@@ -59,7 +59,9 @@ A tool call is a reply made only of one of the following commands (the default s
 ASP Chef answers with a message starting with `SYSTEM:` (shown in a collapsible box), and the model continues.
 * It can make several requests in one reply, and have the documentation of 8 operations at once.
 * It will process these requests and incorporate the new knowledge into its final answer.
-* After 6 replies with requests, it is told to answer with what it has. **Stop** ends it at any time.
+* It can try a program that it writes, before it suggests it: a reply with a block of code `run`. The program runs in this page, alone (without your input) and for at most 5 seconds; `#script` and `#include` are not accepted.
+* It can search the templates of dumbo-asp, read them, and expand a program that applies them (a block `expand`): ask, for example, *Find a dumbo-asp template for reachability, test it, and use its expanded rules in the recipe*. The server of [asp-chef-cli](https://github.com/alviano/asp-chef-cli) must be running, as for the **@dumbo** operations.
+* After 8 replies with requests, it is told to answer with what it has. **Stop** ends it at any time.
 
 ##### Thought & Reasoning
 Models that support internal reasoning (like those providing `reasoning_content` or using `<think>` tags) will have their thought process neatly displayed in a **Thoughts** section, which you can open, keeping the main chat clean.
