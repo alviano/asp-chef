@@ -4,9 +4,11 @@
     import AddOperation from "$lib/AddOperation.svelte";
     import {describe_place, insertion_index, other_side} from "$lib/insertion";
     import {first_sentence, search} from "$lib/palette";
+    import {found_sections, group_operations, groups_named, open_groups} from "$lib/operation_groups";
+    import OperationGroupTitle from "$lib/OperationGroupTitle.svelte";
     import {find_operations} from "$lib/related_operations";
     import {Recipe} from "$lib/recipe";
-    import {ui} from "$lib/state.svelte";
+    import {settings, ui} from "$lib/state.svelte";
     import {SHORTCUT, SHORTCUT_ABOVE, is_shortcut} from "$lib/shortcut";
     import {outlined_index, show_added} from "$lib/selection.svelte";
     import {has_mouse, show_part} from "$lib/phone.svelte";
@@ -29,9 +31,25 @@
         : describe_place($recipe, place));
     const found_commands = $derived(ui.palette?.commands
         ? search(commands, command => command.label, text) : []);
-    const found = $derived(ui.palette && !ui.readonly_ingredients ? find_operations(Recipe.operations(''), text) : {operations: [], related: false});
-    // a command with that name is what they want
-    const operations = $derived(found.related && found_commands.length > 0 ? [] : found.operations);
+    const names = $derived(ui.palette && !ui.readonly_ingredients ? Recipe.operations('') : []);
+    const grouped = $derived(text.trim() === '' && settings.operations_order === 'groups');
+    const by_name = $derived(find_operations(names, text));
+    const named = $derived(text.trim() === '' ? [] : groups_named(names, text, by_name.related ? [] : by_name.operations));
+    const sections = $derived.by(() => {
+        if (grouped) {
+            return group_operations(names, open_groups());
+        }
+        if (by_name.related && found_commands.length > 0) {
+            return [];      // a command with that name is what they want
+        }
+        return found_sections(by_name.related && named.length > 0 ? [] : by_name.operations, named);
+    });
+    const operations = $derived(sections.flatMap(section => section.open ? section.operations : []));
+    // a list for each group: the titles are buttons, that a list cannot have
+    const lists = $derived([...sections.filter(({open}) => open).map(({id}) => `palette-${id}`),
+        ...found_commands.length > 0 ? ['palette-commands'] : []].join(' ') || undefined);
+    const start_of = (id: string) => sections.slice(0, sections.findIndex(section => section.id === id))
+        .reduce((sum, section) => sum + (section.open ? section.operations.length : 0), 0);
     const number_of_results = $derived(operations.length + found_commands.length);
 
     function open() {
@@ -42,7 +60,7 @@
     }
 
     function change_side() {
-        if (ui.palette && $recipe.length > 0 && operations.length > 0) {
+        if (ui.palette && $recipe.length > 0 && sections.length > 0) {
             ui.palette.above = !ui.palette.above;
         }
     }
@@ -169,13 +187,13 @@
         <Icon name="search" />
         <input type="text" bind:value={text} oninput={() => { selected = 0; }} {onkeydown} {@attach focus}
                placeholder={ui.readonly_ingredients ? 'Find a command' : ui.palette?.commands ? 'Find an operation or a command' : 'Find an operation'}
-               aria-label="Find" role="combobox" aria-expanded="true" aria-controls="palette-results" autocomplete="off" spellcheck="false"
+               aria-label="Find" role="combobox" aria-expanded="true" aria-controls={lists} autocomplete="off" spellcheck="false"
                aria-activedescendant={number_of_results ? `palette-${selected}` : undefined} data-testid="Palette-search" />
         <button type="button" class="palette-close" title="Close (Esc)" aria-label="Close" onclick={close} data-testid="Palette-close"><Icon name="x-lg" /></button>
     </div>
-    {#if operations.length > 0}
+    {#if sections.length > 0}
         <div class="palette-title palette-place">
-            <span id="palette-place" data-testid="Palette-place" aria-live="polite">The new ingredient goes {place_text}</span>
+            <span data-testid="Palette-place" aria-live="polite">The new ingredient goes {place_text}</span>
             {#if $recipe.length > 0}
                 <button type="button" class="palette-side" onclick={change_side} data-testid="Palette-side">
                     {is_above ? 'Put it after' : 'Put it above'} <span class="palette-key">{is_above ? SHORTCUT : SHORTCUT_ABOVE}</span>
@@ -183,27 +201,40 @@
             {/if}
         </div>
     {/if}
-    {#if found.related && operations.length > 0}
+    {#if by_name.related && named.length === 0 && operations.length > 0}
         <p class="palette-more" role="status" data-testid="Palette-related">No operation has this name. Maybe:</p>
     {/if}
-    <div class="palette-results" id="palette-results" role="listbox" aria-label="Results" bind:this={list}>
-        {#if operations.length > 0}
-            <div role="group" aria-labelledby="palette-place">
-                {#each operations as operation, position (operation)}
-                    {@render result(position, operation, true, undefined)}
-                {/each}
+    <div class="palette-results" bind:this={list}>
+        {#each sections as section (section.id)}
+            {const start = $derived(start_of(section.id))}
+            <div>
+                {#if grouped}
+                    <!-- Enter adds the first one of the group just opened -->
+                    <OperationGroupTitle {section} ontoggle={(open) => { selected = open ? start : 0; }} />
+                {:else if section.title}
+                    <div class="operations-title" aria-hidden="true">{section.title}</div>
+                {/if}
+                {#if section.open}
+                    <div role="listbox" id="palette-{section.id}" aria-label={section.title || 'Operations'}>
+                        {#each section.operations as operation, position (operation)}
+                            {@render result(start + position, operation, true, undefined)}
+                        {/each}
+                    </div>
+                {/if}
             </div>
-        {/if}
+        {/each}
         {#if found_commands.length > 0}
-            <div role="group" aria-labelledby="palette-commands" class="palette-commands">
-                <div class="palette-title" id="palette-commands">Commands</div>
-                {#each found_commands as command, position (command.label)}
-                    {@render result(operations.length + position, command.label, false, command.key)}
-                {/each}
+            <div class="palette-commands">
+                <div class="palette-title" aria-hidden="true">Commands</div>
+                <div role="listbox" id="palette-commands" aria-label="Commands">
+                    {#each found_commands as command, position (command.label)}
+                        {@render result(operations.length + position, command.label, false, command.key)}
+                    {/each}
+                </div>
             </div>
         {/if}
     </div>
-    {#if number_of_results === 0}
+    {#if number_of_results === 0 && sections.length === 0}
         <p class="palette-more">Nothing found.</p>
     {/if}
 </Modal>
@@ -253,6 +284,12 @@
 
         .palette-key {
             display: none;
+        }
+    }
+
+    @media (pointer: coarse) {
+        .palette-results :global(.operations-group) {
+            padding-block: 0.75rem;
         }
     }
 

@@ -77,6 +77,8 @@ export const settings = $state({
     baking_delay: stored_int_in_range('baking-delay', consts.BAKING_DELAY_MIN_VALUE, consts.BAKING_DELAY_MAX_VALUE, consts.BAKING_DELAY_DEFAULT_VALUE),
     registered_javascript: stored_json('registered-javascript') as Record<string, unknown>,
     registered_recipes: stored_json('registered-recipes') as Record<string, unknown>,
+    operations_order: (stored('operations-order') === 'name' ? 'name' : 'groups') as 'groups' | 'name',
+    open_groups: stored_json('open-groups') as string[],     // see operation_groups.ts: it can be anything
     recent_operations: stored_json('recent-operations') as string[],     // see recent_operations.ts: it can be anything
     clingo_remote_uuid: stored('clingo-remote-uuid') || uuidv4(),
     clingo_remote_on: stored('clingo-remote-on') === 'true',
@@ -104,6 +106,8 @@ const STORAGE: Record<Setting, [string, 'string' | 'json', boolean]> = {
     baking_delay: ['baking-delay', 'string', true],
     registered_javascript: ['registered-javascript', 'json', true],
     registered_recipes: ['registered-recipes', 'json', true],
+    operations_order: ['operations-order', 'string', true],
+    open_groups: ['open-groups', 'json', true],
     recent_operations: ['recent-operations', 'json', true],
     clingo_remote_uuid: ['clingo-remote-uuid', 'string', true],
     clingo_remote_on: ['clingo-remote-on', 'string', true],

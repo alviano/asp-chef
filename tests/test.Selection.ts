@@ -9,7 +9,10 @@ test.describe('Selecting ingredients with the keyboard', () => {
     const twelve = Array.from({ length: 12 }, (_, i) => search(`${i + 1}`));
 
     async function open(page, json = {}) {
-        await page.addInitScript(() => localStorage.setItem('privacy-policy', 'accepted'));
+        await page.addInitScript(() => {
+            localStorage.setItem('privacy-policy', 'accepted');
+            localStorage.setItem('operations-order', 'name');
+        });
         await page.goto(`/#${compress({ version: 2, input: ['a.'], recipe: twelve, ...json })}%21`);
         await expect(page.getByTestId('TopBar')).toBeVisible({ timeout: 15000 });
         await expect(page.getByTestId('Operation').first()).toBeVisible();

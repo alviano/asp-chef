@@ -14,7 +14,10 @@ test.describe("Adding ingredients", () => {
     test.describe.configure({ mode: 'parallel' });
 
     async function open(page, json = {}) {
-        await page.addInitScript(() => localStorage.setItem('privacy-policy', 'accepted'));
+        await page.addInitScript(() => {
+            localStorage.setItem('privacy-policy', 'accepted');
+            localStorage.setItem('operations-order', 'name');
+        });
         await page.goto(`/#${compress({ version: 2, input: ['a.'], recipe, ...json })}%21`);
         await expect(page.getByTestId('TopBar')).toBeVisible({ timeout: 15000 });
     }
@@ -201,7 +204,7 @@ test.describe("Adding ingredients", () => {
 
         await gap.hover();
         await gap.getByRole('button', { name: 'Add an ingredient after #1' }).click();
-        await page.getByRole('listbox').hover();
+        await page.getByRole('listbox').first().hover();
         const unique = page.getByRole('option').filter({ has: page.getByText('Unique', { exact: true }) });
         await expect(unique).not.toBeInViewport();
         await expect(async () => {
