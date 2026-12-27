@@ -193,6 +193,55 @@ test.describe('@LLMs/Remote AI Assistant', () => {
         expect(sent[0].authorization).toBe('Bearer KEY-REGISTERED');
     });
 
+    test('lists the models of the server, when asked', async ({ page }) => {
+        const asked: string[] = [];
+        const sent = await open(page, [say('Fine')]);
+        await page.route(`${SERVER}/models`, route => {
+            if (route.request().method() !== 'OPTIONS') asked.push(route.request().headers().authorization);
+            return route.fulfill({ headers: CORS, body: JSON.stringify({ data: [{ id: 'small' }, { id: 'large-1' }, { id: 'large-2' }] }) });
+        });
+        await page.waitForTimeout(500);
+        expect(asked).toEqual([]);      // not because a recipe was opened
+        const model = page.getByRole('combobox', { name: 'Model', exact: true });
+        await model.click();
+        await expect(page.getByRole('option')).toHaveText(['large-1', 'large-2', 'small']);
+        expect(asked).toEqual(['Bearer KEY-OF-THE-TEST']);
+        await model.fill('larg');
+        await expect(page.getByRole('option')).toHaveText(['large-1', 'large-2']);
+        await model.press('ArrowDown');
+        await model.press('ArrowDown');
+        await model.press('Enter');
+        await expect(model).toHaveValue('large-2');
+        await expect(page.getByRole('option')).toHaveCount(0);
+        await ask(page, 'Hi');
+        await expect(page.getByText('Fine', { exact: true })).toBeVisible();
+        expect(sent[0].model).toBe('large-2');
+        // also a name that is not in the list
+        await model.fill('mine');
+        await expect(page.getByText('No other model has this name')).toBeVisible();
+        await model.press('Enter');
+        await model.press('Escape');
+        await expect(model).toHaveValue('mine');
+    });
+
+    test('asks before a saved key is used for the list of models', async ({ page }) => {
+        await page.addInitScript(server => localStorage.setItem('@LLMs/API keys', JSON.stringify({ [server]: 'SAVED' })), SERVER);
+        const asked: string[] = [];
+        await open(page, [], { key: false });
+        await page.route(`${SERVER}/models`, route => {
+            if (route.request().method() !== 'OPTIONS') asked.push(route.request().headers().authorization);
+            return route.fulfill({ headers: CORS, body: '{"data":[{"id":"only"}]}' });
+        });
+        const model = page.getByRole('combobox', { name: 'Model', exact: true });
+        await model.click();
+        await page.getByRole('button', { name: 'Show the models, with the saved key' }).click();
+        await expect(page.getByText('Enable API key for')).toBeVisible();
+        expect(asked).toEqual([]);
+        await page.getByRole('button', { name: 'OK' }).click();
+        await expect(page.getByRole('option')).toHaveText(['only']);
+        expect(asked).toEqual(['Bearer SAVED']);
+    });
+
     test('says that there is no key', async ({ page }) => {
         const sent = await open(page, [], { key: false });
         await expect(page.getByTestId('RemoteAIAssistant-status')).toHaveText('No API key for llm.test');

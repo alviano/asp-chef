@@ -12,7 +12,7 @@ The **Remote AI Assistant** provides a sophisticated chat interface that communi
 
 To get your Remote Sous-Chef online, configure the following settings:
 
-* **Model:** Specify the exact model identifier (e.g., `openai/gpt-oss-120b`, the default, for Groq or `gpt-4o` for OpenAI).
+* **Model:** Specify the exact model identifier (e.g., `openai/gpt-oss-120b`, the default, for Groq or `gpt-4o` for OpenAI). Click the field to see the models of the server: they are asked with your key, and you can always write another name.
 * **Options**, under the chat:
     * **Server type:** Choose from supported providers: **Groq** (default), **OpenAI**, **Ollama**, or **OpenRouter**.
     * **Server URL:** The base API URL (default: `https://api.groq.com/openai/v1`).

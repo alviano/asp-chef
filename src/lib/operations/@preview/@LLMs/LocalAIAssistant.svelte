@@ -6,7 +6,6 @@
 </script>
 
 <script>
-    import {track} from "$lib/track";
     import {ui} from "$lib/state.svelte";
     import {Recipe} from "$lib/recipe";
     import {AIAssistantUtils} from "./ai_assistant";
@@ -17,14 +16,15 @@
     import {explain} from "./local_model_errors";
     import {operations_list, request_messages, system_message, tool_call, clean_answer} from "./local_assistant_prompt";
 
-    import { onMount, onDestroy, tick, untrack } from "svelte";
-    import { Button, Icon, Input, Progress } from "$lib/ui";
+    import { onMount, onDestroy, tick } from "svelte";
+    import { Button, Icon, Progress } from "$lib/ui";
     import Operation from "$lib/Operation.svelte";
     import Options from "$lib/Options.svelte";
     import AssistantStatus from "./+AssistantStatus.svelte";
     import SystemPrompt from "./+SystemPrompt.svelte";
     import { Utils } from "$lib/utils";
     import {paced} from "./chat_view";
+    import ModelInput from "$lib/operations/@LLMs/+ModelInput.svelte";
     import AIAssistantChat from "./+AIAssistant.svelte";
 
     let {
@@ -45,11 +45,6 @@
     let isUserScrolling = $state.raw(false);
     let editingIndex = $state.raw(-1);
     let editingContent = $state.raw("");
-    let isModelDropdownOpen = $state.raw(false);
-    let highlightedModelIndex = $state.raw(-1);
-    let modelInputElement = $state.raw();
-    let modelDropdownElement = $state.raw();
-    let modelSearch = $state.raw(options?.model ?? "");
 
     let problem = $state.raw();     // why the model cannot be used: {message, instead}
 
@@ -108,78 +103,9 @@
         Recipe.edit_operation(id, index, options);
     }
 
-    function openModelDropdown() {
-        if ($kitchenState.isBusy || $kitchenState.isLoading) return;
-        isModelDropdownOpen = true;
-        highlightedModelIndex = filteredModels.findIndex((modelName) => modelName === options.model);
-    }
-
-    function closeModelDropdown() {
-        isModelDropdownOpen = false;
-        highlightedModelIndex = -1;
-        modelSearch = options?.model ?? "";
-    }
-
-    function updateModelSearch(value) {
-        modelSearch = value;
-        isModelDropdownOpen = true;
-        highlightedModelIndex = 0;
-    }
-
     function selectModel(modelName) {
-        modelSearch = modelName;
         options.model = modelName;
-        closeModelDropdown();
         edit();
-
-        tick().then(() => {
-            if (modelInputElement && modelInputElement.focus) {
-                modelInputElement.focus();
-            }
-        });
-    }
-
-    function handleModelInputKeydown(event) {
-        if (!isModelDropdownOpen && ["ArrowDown", "ArrowUp"].includes(event.key)) {
-            openModelDropdown();
-            event.preventDefault();
-            return;
-        }
-
-        if (event.key === "Escape") {
-            closeModelDropdown();
-            event.preventDefault();
-            return;
-        }
-
-        if (!isModelDropdownOpen || filteredModels.length === 0) return;
-
-        if (event.key === "ArrowDown") {
-            highlightedModelIndex = highlightedModelIndex < filteredModels.length - 1 ? highlightedModelIndex + 1 : 0;
-            event.preventDefault();
-            return;
-        }
-
-        if (event.key === "ArrowUp") {
-            highlightedModelIndex = highlightedModelIndex > 0 ? highlightedModelIndex - 1 : filteredModels.length - 1;
-            event.preventDefault();
-            return;
-        }
-
-        if (event.key === "Enter" && highlightedModelIndex >= 0) {
-            selectModel(filteredModels[highlightedModelIndex]);
-            event.preventDefault();
-        }
-    }
-
-    function handleModelBlur(event) {
-        const nextTarget = event.relatedTarget;
-
-        if (modelDropdownElement && nextTarget && modelDropdownElement.contains(nextTarget)) {
-            return;
-        }
-
-        closeModelDropdown();
     }
 
     const contextSize = $derived(engine.context_size_of(options?.model, options?.context_size ?? 8192));
@@ -387,28 +313,6 @@
         }
     }
     let cl = $derived(AIAssistantUtils.common_logic(messages, userInput, isGeneratingLocally, interactionCount, generate_response));
-    $effect.pre(() => {
-        track(options, isModelDropdownOpen);  // dependencies of the legacy `$:` statement
-        untrack(() => {
-            if (options?.model !== modelSearch && !isModelDropdownOpen) {
-                modelSearch = options?.model ?? "";
-            }
-        });
-    });
-    let normalizedModelSearch = $derived((modelSearch ?? "").toLowerCase().trim());
-    let filteredModels = $derived(normalizedModelSearch
-        ? availableModels.filter((modelName) =>
-            modelName.toLowerCase().includes(normalizedModelSearch)
-        )
-        : availableModels);
-    $effect.pre(() => {
-        track(filteredModels);  // dependencies of the legacy `$:` statement
-        untrack(() => {
-            if (highlightedModelIndex >= filteredModels.length) {
-                highlightedModelIndex = filteredModels.length - 1;
-            }
-        });
-    });
 
     const ready = $derived(!!$kitchenState.activeModel && $kitchenState.activeModel === options?.model && !$kitchenState.isLoading);
 
@@ -435,45 +339,8 @@
     </AssistantStatus>
 
     <div class="assistant-model">
-        <div class="model-autocomplete-wrapper">
-            <Input
-                type="text"
-                bind:this={modelInputElement}
-                value={modelSearch}
-                oninput={(e) => updateModelSearch(e.currentTarget.value)}
-                onfocus={openModelDropdown}
-                onkeydown={handleModelInputKeydown}
-                onblur={handleModelBlur}
-                disabled={$kitchenState.isBusy || $kitchenState.isLoading}
-                class="w-100"
-                placeholder="Select model..."
-                aria-label="Model"
-                autocomplete="off"
-                spellcheck="false"
-            />
-
-            {#if isModelDropdownOpen && !$kitchenState.isBusy && !$kitchenState.isLoading}
-                <div bind:this={modelDropdownElement} class="model-autocomplete">
-                    {#each filteredModels as modelName, modelIndex (modelIndex)}
-                        <button
-                            type="button"
-                            class={['model-autocomplete-item', {
-                                'active-model': modelName === options.model,
-                                highlighted: modelIndex === highlightedModelIndex,
-                            }]}
-                            onmousedown={(event) => { event.preventDefault(); selectModel(modelName); }}
-                        >
-                            <span class="model-autocomplete-item-name">{modelName}</span>
-                            {#if modelName === $kitchenState.activeModel}
-                                <span class="model-autocomplete-loaded">loaded</span>
-                            {/if}
-                        </button>
-                    {:else}
-                        <div class="model-autocomplete-empty">No matching models</div>
-                    {/each}
-                </div>
-            {/if}
-        </div>
+        <ModelInput value={options.model} models={availableModels} onchoose={selectModel} loaded={$kitchenState.activeModel}
+                    disabled={$kitchenState.isBusy || $kitchenState.isLoading} placeholder="Select model..." />
         <Button color={ready ? 'secondary' : 'primary'} outline={ready || undefined} size="sm" onclick={load_model}
                 disabled={problem?.instead !== undefined || $kitchenState.isLoading || $kitchenState.isBusy || !options.model}>
             {#if $kitchenState.isLoading}

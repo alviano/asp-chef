@@ -19,6 +19,7 @@
     import Options from "$lib/Options.svelte";
     import AssistantStatus from "./+AssistantStatus.svelte";
     import SystemPrompt from "./+SystemPrompt.svelte";
+    import ServerModelInput from "$lib/operations/@LLMs/+ServerModelInput.svelte";
     import AIAssistantChat from "./+AIAssistant.svelte";
     import {onDestroy, tick} from "svelte";
     import {recipe} from "$lib/stores";
@@ -292,7 +293,6 @@
     let cl = $derived(AIAssistantUtils.common_logic(messages, userInput, isGenerating, interactionCount, generate_response));
 
     const fields = $derived([
-        {key: 'model', label: 'Model', main: true, wide: true, disabled: isGenerating, placeholder: 'Model ID'},
         {key: 'server', label: 'Server URL', wide: true, disabled: isGenerating, placeholder: 'https://api.groq.com/openai/v1'},
         {key: 'server_type', label: 'Server type', help: "How the questions are written for it", choices: LLMs.SERVER_TYPES().map(type => [type, type])},
         {key: 'endpoint', label: 'Endpoint', help: "Added to the URL of the server", placeholder: 'chat/completions'},
@@ -320,6 +320,11 @@
             {/if}
         </div>
     {/if}
+
+    <div class="assistant-model">
+        <ServerModelInput value={options.model} server={options.server} endpoint={options.endpoint} disabled={isGenerating} placeholder="Model"
+                          onchoose={model => { options.model = model; edit(); }} />
+    </div>
 
     <AIAssistantChat
         bind:messages
