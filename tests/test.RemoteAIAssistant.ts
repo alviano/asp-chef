@@ -31,7 +31,7 @@ async function open(page, answers: Answer[], { options = {}, rules = 'a. {b}.', 
 
 const ask = async (page, question: string) => {
     await page.getByPlaceholder('Ask your Remote Sous-Chef...').fill(question);
-    await page.getByRole('button', { name: 'SEND' }).click();
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
 };
 const last = (request) => request.messages.at(-1).content;
 
@@ -94,7 +94,7 @@ test.describe('@LLMs/Remote AI Assistant', () => {
         await expect(page.getByText('Fine', { exact: true })).toBeVisible();
         // yes was for that server only
         await page.evaluate(() => sessionStorage.setItem('@LLMs/API keys', JSON.stringify({ 'https://other.test': 'KEY-2-OF-THE-TEST' })));
-        await page.getByRole('button', { name: '⚙️ Settings' }).click();
+        await page.getByTestId('Options-toggle').last().click();
         await page.getByPlaceholder('https://api.groq.com/openai/v1').fill('https://other.test');
         await ask(page, 'And there?');
         await expect(page.getByText('Press OK to send it to other.test')).toBeVisible();
@@ -152,6 +152,31 @@ test.describe('@LLMs/Remote AI Assistant', () => {
         expect(sent[0].authorization).toBeUndefined();
         expect(sent[0].think).toBe(false);
         expect(sent[0].options).toEqual({ temperature: 0.2, num_predict: 1024 });
+    });
+
+    test('does not ask about the data if the user turned them on here', async ({ page }) => {
+        const sent = await open(page, [say('Fine')]);
+        await page.getByTestId('Options-toggle').last().click();
+        await page.getByLabel('Send also the data').check();
+        await ask(page, 'How?');
+        await expect(page.getByText('Fine', { exact: true })).toBeVisible();
+        expect(last(sent[0])).toContain('from_the_input');
+    });
+
+    test('has the colors of the theme', async ({ page }) => {
+        await page.emulateMedia({ colorScheme: 'dark' });
+        await open(page, [say('Look:\n\n| x | y |\n|---|---|\n| 1 | 2 |', 'stop')]);
+        await ask(page, 'A table?');
+        await expect(page.locator('.chat-content td').first()).toHaveCSS('border-top-width', '1px');
+        await page.getByTestId('Options-toggle').last().click();
+        const light = await page.getByTestId('Operation').last().evaluate(ingredient => [...ingredient.querySelectorAll('*')].filter(element => {
+            const context = document.createElement('canvas').getContext('2d')!;
+            context.fillStyle = getComputedStyle(element).backgroundColor;
+            context.fillRect(0, 0, 1, 1);
+            const [r, g, b, a] = context.getImageData(0, 0, 1, 1).data;
+            return a > 128 && Math.min(r, g, b) > 200;
+        }).map(element => element.outerHTML.slice(0, 120)));
+        expect(light).toEqual([]);
     });
 
     test('says that there is no key', async ({ page }) => {

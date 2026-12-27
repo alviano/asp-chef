@@ -13,8 +13,10 @@
 </script>
 
 <script>
-    import { Button, Input, InputGroup, InputGroupText, Collapse } from "$lib/ui";
     import Operation from "$lib/Operation.svelte";
+    import Options from "$lib/Options.svelte";
+    import AssistantStatus from "./+AssistantStatus.svelte";
+    import SystemPrompt from "./+SystemPrompt.svelte";
     import AIAssistantChat from "./+AIAssistant.svelte";
     import {onDestroy, tick} from "svelte";
     import {recipe} from "$lib/stores";
@@ -44,7 +46,6 @@
         return needs_key(options) && !LLMs.has_api_key(options.server);
     });
 
-    let isTuningOpen = $state.raw(false);
     let messages = $state([]);
     let userInput = $state.raw("");
     let isGenerating = $state.raw(false);
@@ -272,176 +273,55 @@
         }
     }
     let cl = $derived(AIAssistantUtils.common_logic(messages, userInput, isGenerating, interactionCount, generate_response));
+
+    const fields = $derived([
+        {key: 'model', label: 'Model', main: true, wide: true, disabled: isGenerating, placeholder: 'Model ID'},
+        {key: 'server', label: 'Server URL', wide: true, disabled: isGenerating, placeholder: 'https://api.groq.com/openai/v1'},
+        {key: 'server_type', label: 'Server type', help: "How the questions are written for it", choices: LLMs.SERVER_TYPES().map(type => [type, type])},
+        {key: 'endpoint', label: 'Endpoint', help: "Added to the URL of the server", placeholder: 'chat/completions'},
+        {key: 'temperature', label: 'Temperature', help: "From 0 (always the most likely words) to 100", min: 0, max: 100},
+        {key: 'max_tokens', label: 'Longest answer', help: "In tokens, also those of the thoughts", min: 64, step: 64},
+        {key: 'context_ingredients', label: 'Ingredients to send', help: "How many above this one; 0 for all", min: 0, max: index},
+        {key: 'thinking', label: 'Think before answering', help: "Slower; otherwise as little as the server allows"},
+        // turned on here by the user: the assistant does not ask again (see `can_send_data`)
+        {key: 'send_data', label: 'Send also the data', help: "The input, and the models that arrive here; the recipe is always sent",
+            onset: () => { data_to = {server: options.server, wanted: true}; }},
+    ]);
 </script>
-
-<style>
-    .input-row {
-        display: grid;
-        grid-template-columns: 1fr 100px;
-        gap: 10px;
-        align-items: start;
-    }
-
-    .status-pill {
-        font-size: 0.7rem;
-        letter-spacing: 0.5px;
-        text-transform: uppercase;
-    }
-</style>
 
 <svelte:window onfocus={() => looked++} />
 
 <Operation {id} {operation} {options} {index} {default_extra_options} {add_to_recipe} {keybinding}>
-    <div data-theme="chef" class="paper p-3 border-0 rounded-3 bg-white shadow-sm overflow-hidden" style="border: 1px solid #e2e8f0 !important;">
+    <AssistantStatus state={missing_key ? 'off' : 'on'} testid="RemoteAIAssistant-status">
+        {#snippet text()}{missing_key ? 'No API key for' : 'Questions go to'} {host_of(options.server)}{/snippet}
+    </AssistantStatus>
+    {#if missing_key}
+        <div class="alert alert-warning" role="alert">Add the key of {options.server} with <strong>@LLMs/Register API Key</strong>.</div>
+    {/if}
 
-        <div class="mb-3 p-2 bg-light border rounded-pill d-flex justify-content-between align-items-center px-3">
-            <div class="d-flex align-items-center gap-2">
-                <div class="rounded-circle {missing_key ? 'bg-secondary' : 'bg-success'}" style="width: 8px; height: 8px"></div>
-                <span class="small fw-bold text-muted status-pill" data-testid="RemoteAIAssistant-status">{missing_key ? 'No API key for' : 'Questions go to'} {host_of(options.server)}</span>
-            </div>
-            <span class="badge rounded-pill bg-white text-dark border shadow-sm px-3" style="font-size: 0.75rem;">
-                {options.model}
-            </span>
-        </div>
+    <AIAssistantChat
+        bind:messages
+        {isGenerating}
+        bind:editingIndex
+        bind:editingContent
+        bind:chatContainer
+        bind:isUserScrolling
+        onEditMessage={editMessage}
+        onDeleteMessage={deleteMessage}
+        onCancelEdit={cancelEdit}
+        onSaveEdit={saveEdit}
+        bind:height={options.height}
+        usualHeight={default_extra_options.height.default}
+        onHeight={edit}
+        bind:userInput
+        placeholder="Ask your Remote Sous-Chef..."
+        working={isSystemWorking}
+        onSend={send_message}
+        onStop={() => abortController?.abort()}
+        onClear={clear_messages}
+    />
 
-        <div class="d-flex gap-2 mb-3">
-            <InputGroup size="sm" class="shadow-sm rounded">
-                <InputGroupText class="bg-white border-end-0">🌐</InputGroupText>
-                <Input type="text" bind:value={options.model} oninput={edit} disabled={isGenerating} class="border-start-0 border-end-0" placeholder="Model ID..."/>
-                <Button color="outline-secondary" size="sm" class="rounded-end shadow-sm" onclick={() => isTuningOpen = !isTuningOpen}>⚙️ Settings</Button>
-            </InputGroup>
-        </div>
-
-        {#if missing_key}
-            <div class="alert alert-warning small mb-3" role="alert">Add the key of {options.server} with <strong>@LLMs/Register API Key</strong>.</div>
-        {/if}
-
-        <Collapse isOpen={isTuningOpen}>
-            <div class="p-3 mb-3 border rounded-3 bg-white shadow-inner" style="border-style: dashed !important; border-color: #cbd5e0 !important;">
-                <div class="row g-3">
-                    <div class="col-6">
-                        <!-- svelte-ignore a11y_label_has_associated_control -->
-                        <label class="small fw-bold text-muted d-flex justify-content-between mb-1">
-                            <span>SERVER TYPE</span>
-                        </label>
-                        <Input type="select" bind:value={options.server_type} onchange={edit}>
-                            {#each LLMs.SERVER_TYPES() as type (type)}<option value={type}>{type}</option>{/each}
-                        </Input>
-                    </div>
-                    <div class="col-6">
-                        <!-- svelte-ignore a11y_label_has_associated_control -->
-                        <label class="small fw-bold text-muted d-flex justify-content-between mb-1">
-                            <span>SERVER URL</span>
-                        </label>
-                        <Input type="text" bind:value={options.server} oninput={edit} placeholder="https://api.groq.com/openai/v1" />
-                    </div>
-                    <div class="col-12 mt-2">
-                        <!-- svelte-ignore a11y_label_has_associated_control -->
-                        <label class="small fw-bold text-muted d-flex justify-content-between mb-1">
-                            <span>ENDPOINT</span>
-                        </label>
-                        <Input type="text" bind:value={options.endpoint} oninput={edit} placeholder="chat/completions" />
-                    </div>
-                    <div class="col-6 mt-2">
-                        <!-- svelte-ignore a11y_label_has_associated_control -->
-                        <label class="small fw-bold text-muted d-flex justify-content-between mb-1">
-                            <span>HEAT (TEMP)</span>
-                            <span>{options.temperature}%</span>
-                        </label>
-                        <input type="range" class="form-range" min="0" max="100" step="1" bind:value={options.temperature} onchange={edit} />
-                    </div>
-                    <div class="col-6 mt-2">
-                        <!-- svelte-ignore a11y_label_has_associated_control -->
-                        <label class="small fw-bold text-muted d-flex justify-content-between mb-1">
-                            <span>MAX OUTPUT</span>
-                            <span>{options.max_tokens}</span>
-                        </label>
-                        <input type="range" class="form-range" min="64" max="16384" step="64" bind:value={options.max_tokens} onchange={edit} />
-                    </div>
-                    <div class="col-12 mt-2">
-                        <!-- svelte-ignore a11y_label_has_associated_control -->
-                        <label class="small fw-bold text-muted d-flex justify-content-between mb-1">
-                            <span>CONTEXT INGREDIENTS (steps above this one - 0 for all)</span>
-                            <span>{options.context_ingredients}</span>
-                        </label>
-                        <input type="range" class="form-range" min="0" max={index} step="1" bind:value={options.context_ingredients} onchange={edit} />
-                    </div>
-                    <div class="col-12 mt-2">
-                        <label class="small fw-bold text-muted d-flex align-items-center gap-2 mb-1">
-                            <input type="checkbox" class="form-check-input" checked={options.thinking === true} onchange={(event) => { options.thinking = event.currentTarget.checked; edit(); }} />
-                            <span>THINK BEFORE ANSWERING (slower; otherwise as little as the server allows)</span>
-                        </label>
-                    </div>
-                    <div class="col-12 mt-2">
-                        <label class="small fw-bold text-muted d-flex align-items-center gap-2 mb-1">
-                            <input type="checkbox" class="form-check-input" checked={options.send_data === true} onchange={(event) => { options.send_data = event.currentTarget.checked; data_to = {server: options.server, wanted: true}; edit(); }} />
-                            <span>SEND ALSO THE INPUT AND THE MODELS THAT ARRIVE (the recipe is always sent)</span>
-                        </label>
-                    </div>
-                    <div class="col-12 mt-2">
-                        <!-- svelte-ignore a11y_label_has_associated_control -->
-                        <label class="small fw-bold text-muted d-flex justify-content-between mb-1">
-                            <span>HEIGHT (PX)</span>
-                            <span>{options.height}</span>
-                        </label>
-                        <input type="range" class="form-range" min="200" max="1000" step="50" bind:value={options.height} onchange={edit} />
-                    </div>
-                    <div class="col-12 mt-2">
-                        <InputGroup size="sm" class="mb-3 shadow-sm rounded overflow-hidden">
-                            <InputGroupText class="bg-dark text-white border-0"><small class="fw-bold px-1">SYSTEM</small></InputGroupText>
-                            <Input type="textarea" bind:value={options.system_prompt} oninput={edit} rows={5} disabled={isGenerating} class="border-0 bg-light" style="resize: none;" />
-                        </InputGroup>
-                    </div>
-                </div>
-            </div>
-        </Collapse>
-
-        <div class="position-relative">
-            {#if isSystemWorking}
-                <div class="position-absolute top-0 start-50 translate-middle-x mt-2 z-index-20">
-                    <div class="badge rounded-pill bg-info text-white shadow-sm p-2 px-3 d-flex align-items-center gap-2 animate-pulse" style="z-index: 100;">
-                        <div class="spinner-border spinner-border-sm" role="status"></div>
-                        <span class="small fw-bold">SYSTEM IS FETCHING DOCUMENTATION...</span>
-                    </div>
-                </div>
-            {/if}
-
-            <AIAssistantChat
-                bind:messages
-                {isGenerating}
-                bind:editingIndex
-                bind:editingContent
-                bind:chatContainer
-                bind:isUserScrolling
-                onEditMessage={editMessage}
-                onDeleteMessage={deleteMessage}
-                onCancelEdit={cancelEdit}
-                onSaveEdit={saveEdit}
-                height={options.height}
-            />
-
-            <div class="input-row align-items-stretch">
-                <div class="bg-white border rounded-3 p-1 shadow-sm d-flex align-items-center">
-                    <Input type="textarea" bind:value={userInput} placeholder="Ask your Remote Sous-Chef..."
-                        class="border-0 shadow-none bg-transparent"
-                        style="max-height: 150px; min-height: 50px; resize: none; width: 100%;"
-                        disabled={isGenerating}
-                        onkeydown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send_message(); } }} />
-                </div>
-
-                <div class="d-flex flex-column gap-1 justify-content-between">
-                    {#if isGenerating}
-                        <Button color="danger" class="rounded-3 shadow-sm fw-bold w-100" style="height: 50px;" onclick={() => abortController?.abort()}>STOP</Button>
-                    {:else}
-                        <Button color="success" class="rounded-3 shadow-sm fw-bold w-100" style="height: 50px;" onclick={send_message} disabled={!userInput.trim() || isGenerating}>
-                            SEND
-                        </Button>
-                    {/if}
-                    <div class="d-flex flex-column align-items-center mt-1">
-                        <Button color="link" size="sm" class="text-muted text-decoration-none fw-bold p-0" style="font-size: 0.7rem;" onclick={clear_messages}>CLEAR</Button>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
+    <Options {id} bind:options defaults={default_extra_options} {fields} onedit={edit}>
+        <SystemPrompt bind:value={options.system_prompt} disabled={isGenerating} onedit={edit} />
+    </Options>
 </Operation>

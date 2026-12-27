@@ -43,7 +43,7 @@ test.describe('asp-chef mcp', () => {
             { id: 'MCP', operation: '@LLMs/MCP AI Assistant', options: { ...COMMON_OPTIONS, server_url: `http://localhost:${port}`, auto_reconnect: false, context_ingredients: 0 } },
         ] })}%21`);
         await page.getByRole('button', { name: 'Connect', exact: true }).click({ timeout: 20000 });
-        await expect(page.getByText(/Is the server running\? .*access the apps on this device/).first()).toBeVisible();
+        await expect(page.getByText(/Is the server running\? .*access the apps on this device/)).toBeVisible();
     });
 
     test('says when the input is encoded, and what is out of the context', async ({ page }) => {

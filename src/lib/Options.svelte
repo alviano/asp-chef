@@ -33,6 +33,7 @@
 
     function set(field: Field, value: unknown) {
         options[field.key] = value;
+        field.onset?.(value);
         onedit();
     }
 </script>

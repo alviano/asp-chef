@@ -4,8 +4,8 @@
     import { Utils } from "$lib/utils";
     import { AIAssistantUtils } from "./ai_assistant";
     import { render_message } from "./chat_view";
-
-
+    import { Button, Icon } from "$lib/ui";
+    import HeightGrip from "$lib/HeightGrip.svelte";
 
     /**
      * @typedef {Object} Props
@@ -20,6 +20,17 @@
      * @property {any} onCancelEdit
      * @property {any} onSaveEdit
      * @property {number} [height]
+     * @property {number} usualHeight
+     * @property {() => void} onHeight - the user chose the height
+     * @property {string} userInput
+     * @property {string} placeholder
+     * @property {boolean} [disabled] - nothing can be asked now
+     * @property {boolean} [working] - it is reading the documentation
+     * @property {() => void} onSend
+     * @property {() => void} onStop
+     * @property {() => void} onClear
+     * @property {import('svelte').Snippet} [empty] - shown when there are no messages
+     * @property {import('svelte').Snippet} [notice] - above the question
      */
 
     /** @type {Props} */
@@ -34,8 +45,21 @@
         onDeleteMessage,
         onCancelEdit,
         onSaveEdit,
-        height = 400
+        height = $bindable(400),
+        usualHeight,
+        onHeight,
+        userInput = $bindable(""),
+        placeholder,
+        disabled = false,
+        working = false,
+        onSend,
+        onStop,
+        onClear,
+        empty,
+        notice
     } = $props();
+
+    const can_send = $derived(!disabled && !isGenerating && userInput.trim() !== "");
 
     let chat_box = $state.raw();
 
@@ -67,140 +91,99 @@
     }
 </script>
 
-<style>
-    .chat-box::-webkit-scrollbar { width: 6px; }
-    .chat-box::-webkit-scrollbar-track { background: transparent; }
-    .chat-box::-webkit-scrollbar-thumb { background: #cbd5e0; border-radius: 10px; }
+{#snippet action(icon, name, onclick, isDisabled = false)}
+    <button type="button" class="chat-action" {onclick} title={name} aria-label={name} disabled={isDisabled}><Icon name={icon} aria-hidden="true" /></button>
+{/snippet}
 
-    .message-container {
-        transition: transform 0.2s ease;
-    }
-
-    .message-bubble {
-        border-radius: 12px;
-        position: relative;
-        transition: all 0.2s ease;
-        max-width: 95%;
-    }
-
-    .user-bubble {
-        background: #f8fbff;
-        border-right: 4px solid #0d6efd !important;
-        box-shadow: 0 2px 4px rgba(13, 110, 253, 0.05);
-        margin-left: auto;
-    }
-
-    .assistant-bubble {
-        background: #ffffff;
-        border-left: 4px solid #198754 !important;
-        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
-        margin-right: auto;
-    }
-
-    .message-actions {
-        opacity: 0;
-        transition: opacity 0.2s ease;
-        background: rgba(255, 255, 255, 0.9);
-        border-radius: 6px;
-        padding: 2px 8px;
-        box-shadow: 0 2px 5px rgba(0,0,0,0.1);
-        z-index: 10;
-    }
-
-    .message-bubble:hover .message-actions {
-        opacity: 1;
-    }
-
-    .thought-section {
-        background: #fff9eb;
-        border-radius: 6px;
-        border: 1px dashed #ffeeba;
-    }
-
-    .markdown-body {
-        font-size: 0.95rem;
-        line-height: 1.6;
-    }
-</style>
-
-<div bind:this={chat_box} class="chat-box mb-3 d-flex flex-column gap-3"
-     style="height:{height}px; overflow-y:auto; background:#f1f5f9; border:1px solid #e2e8f0; padding:20px; border-radius:12px;"
-     onscroll={handleScroll}>
-
+<div bind:this={chat_box} class="chat-box" style="height: {height}px" onscroll={handleScroll}>
     {#if messages.length === 0}
-        <div class="h-100 d-flex flex-column align-items-center justify-content-center text-muted">
-            <span class="opacity-50" style="font-size: 3rem;">🤖</span>
-            <p class="small mt-2 fw-bold">Sous-Chef ready. Ask for assistance.</p>
+        <div class="chat-empty">
+            {#if empty}{@render empty()}{:else}Ask about ASP Chef, or about the ingredients above this one.{/if}
         </div>
     {/if}
 
     {#each messages as msg, i (i)}
-        <div class="message-container d-flex flex-column">
-            {#if msg.content.startsWith('SYSTEM:') && msg.role === 'user'}
-                <div class="alert alert-info border-0 shadow-sm p-3 mb-3" style="font-size: 0.85rem; background: #e0f2fe; color: #0369a1; border-radius: 12px;">
-                    <div class="d-flex justify-content-between align-items-center mb-2">
-                        <div class="fw-bold text-uppercase" style="font-size: 0.65rem; letter-spacing: 1px;">
-                            ⚙️ ASP Chef
-                        </div>
-                        <div class="d-flex gap-2">
-                            <button class="btn btn-sm btn-link p-0 text-decoration-none" onclick={() => AIAssistantUtils.copyToClipboard(msg.content)} title="Copy">📋</button>
-                            <button class="btn btn-sm btn-link p-0 text-decoration-none" onclick={() => { msg.collapsed = !msg.collapsed; messages = [...messages]; }}>
-                                {msg.collapsed ? '▶ Show Details' : '▼ Hide Details'}
-                            </button>
-                        </div>
-                    </div>
-                    {#if !msg.collapsed}
-                        <div class="mt-2 pt-2 border-top border-info border-opacity-25 markdown-body">
-                            {@html render_message(msg.content.replace(/^SYSTEM:\s*/, ''))}
-                        </div>
-                    {/if}
+        {#if msg.content.startsWith('SYSTEM:') && msg.role === 'user'}
+            <div class="chat-note">
+                <div class="chat-title">
+                    <button type="button" class="chat-toggle" aria-expanded={!msg.collapsed}
+                            onclick={() => { msg.collapsed = !msg.collapsed; messages = [...messages]; }}>
+                        <Icon name={msg.collapsed ? 'chevron-right' : 'chevron-down'} aria-hidden="true" /> Given by ASP Chef
+                    </button>
+                    <span class="chat-actions">{@render action('copy', 'Copy', () => AIAssistantUtils.copyToClipboard(msg.content))}</span>
                 </div>
-            {:else}
-                <div class="message-bubble p-3 border {msg.role === 'user' ? 'user-bubble' : 'assistant-bubble'}">
-                    <div class="d-flex justify-content-between align-items-center mb-2">
-                        <div class="fw-bold text-uppercase text-muted" style="font-size: 0.65rem; letter-spacing: 1px;">
-                            {msg.role === 'user' ? '👨‍🍳 Executive Chef' : '🤖 Sous Chef'}
-                        </div>
-                        <div class="message-actions position-absolute top-0 end-0 m-2 d-flex gap-1 border">
-                            <button class="btn btn-sm btn-link p-0 px-1 text-decoration-none" onclick={() => AIAssistantUtils.copyToClipboard(msg.content)} title="Copy">📋</button>
-                            <button class="btn btn-sm btn-link p-0 px-1 text-decoration-none" onclick={() => onEditMessage(i)} title="Edit" disabled={isGenerating}>✏️</button>
-                            <button class="btn btn-sm btn-link p-0 px-1 text-decoration-none text-danger" onclick={() => onDeleteMessage(i)} title="Delete" disabled={isGenerating}>🗑️</button>
-                        </div>
-                    </div>
+                {#if !msg.collapsed}
+                    <div class="chat-content">{@html render_message(msg.content.replace(/^SYSTEM:\s*/, ''))}</div>
+                {/if}
+            </div>
+        {:else}
+            <div class={['chat-message', msg.role === 'user' && 'chat-question']}>
+                <div class="chat-title">
+                    <span>{msg.role === 'user' ? 'You' : 'Sous-chef'}</span>
+                    <span class="chat-actions">
+                        {@render action('copy', 'Copy', () => AIAssistantUtils.copyToClipboard(msg.content))}
+                        {@render action('pencil', 'Edit', () => onEditMessage(i), isGenerating)}
+                        {@render action('trash', 'Delete', () => onDeleteMessage(i), isGenerating)}
+                    </span>
+                </div>
 
-                    {#if editingIndex === i}
-                        <!-- svelte-ignore a11y_autofocus -->
-                        <textarea bind:value={editingContent} rows={3} class="form-control mb-2 shadow-inner bg-white" autofocus></textarea>
-                        <div class="d-flex gap-2 justify-content-end">
-                            <button class="btn btn-sm btn-light border" onclick={onCancelEdit}>Cancel</button>
-                            <button class="btn btn-sm btn-primary" onclick={onSaveEdit} disabled={isGenerating}>Save</button>
-                        </div>
-                    {:else}
-                        {#each AIAssistantUtils.parseMessage(msg.content) as part, item_index (item_index)}
-                            {#if part.type === 'thought'}
-                                <div class="thought-section mb-2 p-2 ps-3">
-                                    <button class="btn btn-sm btn-link text-decoration-none p-0 text-warning fw-bold d-flex align-items-center" style="font-size: 0.7rem" onclick={() => { msg.showThinking = !msg.showThinking; messages = [...messages]; }}>
-                                        <span class="me-1">{msg.showThinking ? '▼' : '▶'}</span>
-                                        MISE EN PLACE {part.isOpen ? '(THINKING...)' : ''}
-                                    </button>
-                                    {#if msg.showThinking || (isGenerating && i === messages.length - 1 && part.isOpen)}
-                                        <div class="small text-muted mt-2 fst-italic border-top pt-2 opacity-75">{@html render_message(part.content)}</div>
-                                    {/if}
-                                </div>
-                            {:else}
-                                <div class="markdown-body text-dark">
-                                    {@html render_message(part.content || (isGenerating && i === messages.length - 1 && msg.role === 'assistant' ? "..." : ""))}
-                                </div>
-                            {/if}
-                        {/each}
-                        {#if msg.error}
-                            <div class="alert alert-warning small mb-0" role="alert">{msg.error}</div>
-                        {:else if msg.note}
-                            <div class="small text-muted mt-2">{msg.note}</div>
+                {#if editingIndex === i}
+                    <!-- svelte-ignore a11y_autofocus -->
+                    <textarea bind:value={editingContent} rows={3} class="textarea w-100" aria-label="Message" autofocus></textarea>
+                    <div class="d-flex gap-2 justify-content-end mt-2">
+                        <Button size="sm" onclick={onCancelEdit}>Cancel</Button>
+                        <Button size="sm" color="primary" onclick={onSaveEdit} disabled={isGenerating}>Save</Button>
+                    </div>
+                {:else}
+                    {#each AIAssistantUtils.parseMessage(msg.content) as part, item_index (item_index)}
+                        {#if part.type === 'thought'}
+                            {const shown = $derived(msg.showThinking || (isGenerating && i === messages.length - 1 && part.isOpen))}
+                            <div class="chat-thoughts">
+                                <button type="button" class="chat-toggle" aria-expanded={!!shown}
+                                        onclick={() => { msg.showThinking = !msg.showThinking; messages = [...messages]; }}>
+                                    <Icon name={shown ? 'chevron-down' : 'chevron-right'} aria-hidden="true" /> {part.isOpen ? 'Thinking...' : 'Thoughts'}
+                                </button>
+                                {#if shown}
+                                    <div class="chat-content">{@html render_message(part.content)}</div>
+                                {/if}
+                            </div>
+                        {:else}
+                            <div class="chat-content">
+                                {@html render_message(part.content || (isGenerating && i === messages.length - 1 && msg.role === 'assistant' ? "..." : ""))}
+                            </div>
                         {/if}
+                    {/each}
+                    {#if msg.error}
+                        <div class="alert alert-warning small mb-0" role="alert">{msg.error}</div>
+                    {:else if msg.note}
+                        <div class="chat-title">{msg.note}</div>
                     {/if}
-                </div>
-            {/if}
-        </div>
+                {/if}
+            </div>
+        {/if}
     {/each}
+</div>
+<HeightGrip bind:height usual={usualHeight} min={120} onedit={onHeight} />
+
+{#if working}
+    <div class="chat-working" role="status"><span class="spinner-border spinner-border-sm"></span> Reading the documentation...</div>
+{/if}
+{@render notice?.()}
+
+<div class="chat-composer">
+    <textarea bind:value={userInput} {placeholder} class="textarea" rows={2} aria-label={placeholder} disabled={disabled || isGenerating}
+              onkeydown={(event) => {
+                  if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+                      event.preventDefault();
+                      if (can_send) onSend();
+                  }
+              }}></textarea>
+    <div class="chat-buttons">
+        {#if isGenerating}
+            <Button color="danger" outline size="sm" onclick={onStop}><Icon name="stop-fill" aria-hidden="true" /> Stop</Button>
+        {:else}
+            <Button color="primary" size="sm" onclick={onSend} disabled={!can_send}><Icon name="send" aria-hidden="true" /> Send</Button>
+        {/if}
+        <Button size="sm" onclick={onClear} disabled={messages.length === 0 && !isGenerating}>Clear</Button>
+    </div>
 </div>
