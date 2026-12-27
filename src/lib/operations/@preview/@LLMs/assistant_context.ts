@@ -1,14 +1,19 @@
 // What the assistants know of ASP Chef and of the recipe, in the browser (what is told to the model: local_assistant_prompt.ts).
 import {get} from "svelte/store";
 import {error_of, type Model} from "$lib/core/atoms";
+import {ClingoFailure, warnings_of} from "$lib/core/clingo_errors";
+import type {ServerAccess} from "$lib/core/operation";
+import {Dumbo} from "$lib/operations/@dumbo/dumbo";
 import {first_sentence} from "$lib/palette";
 import {graph_problem} from "$lib/operations/Graph.logic";
 import {Recipe} from "$lib/recipe";
-import {ui} from "$lib/state.svelte";
+import {settings, ui} from "$lib/state.svelte";
 import {recipe} from "$lib/stores";
+import {Utils} from "$lib/utils";
 import {AIAssistantUtils} from "./ai_assistant";
-import {SeenRecipe, check_request, read_suggestions, split_suggestions} from "./suggested_ingredients";
-import {known_operation, relevant_operations, shorten_texts, similar_operations, type ToolCall} from "./local_assistant_prompt";
+import {SeenRecipe, check_request, read_suggestions, split_suggestions, type Suggestions} from "./suggested_ingredients";
+import {known_operation, relevant_operations, shorten, shorten_texts, similar_operations, type ToolCall} from "./local_assistant_prompt";
+import {outcome_text, refusal, rules_text, template_text, templates_text} from "./trial";
 
 /** The operations, each with a sentence. */
 export async function describe_operations(): Promise<Record<string, string>> {
@@ -53,10 +58,11 @@ export async function check_of(answer: string, seen: SeenRecipe, documented: Set
     const suggestions = await suggestions_in(block.content, seen);
     const unknown = new Set(suggestions.ingredients.filter(({kind, operation}) => kind !== 'remove' && !documented.has(operation)).map(({operation}) => operation));
     const documentation = await documentation_of([...unknown].slice(0, 6));
-    if (documentation.length === 0 && !suggestions.problem && suggestions.ingredients.every(({problem, doubt}) => !problem && !doubt)) {
+    const errors = await errors_in_rules(suggestions);
+    if (errors.length === 0 && documentation.length === 0 && !suggestions.problem && suggestions.ingredients.every(({problem, doubt}) => !problem && !doubt)) {
         return undefined;
     }
-    return check_request(suggestions, documentation.map(({name, documentation}) => `Documentation for "${name}":\n\n${documentation}`));
+    return check_request(suggestions, [...errors, ...documentation.map(({name, documentation}) => `Documentation for "${name}":\n\n${documentation}`)]);
 }
 
 /** The ingredients in YAML, each with its number in the recipe. */
@@ -100,8 +106,71 @@ const MAX_DOCUMENTS = 8;
 
 /** The requests in a few words, for the user. */
 export function requests_text(calls: ToolCall[]): string {
-    return `Asked for ${calls.map(call => call.type === 'doc' ? `the documentation of ${call.operations.join(', ')}`
-        : call.type === 'input' ? `the lines ${call.start}-${call.end} of the input` : 'the operations').join(', and ')}`;
+    const text = (call: ToolCall) => call.type === 'doc' ? `the documentation of ${call.operations.join(', ')}`
+        : call.type === 'input' ? `the lines ${call.start}-${call.end} of the input`
+        : call.type === 'templates' ? `the templates for "${call.search}"`
+        : call.type === 'template' ? `the template ${call.names.join(', ')}`
+        : call.type === 'run' ? 'the result of a program'
+        : call.type === 'expand' ? 'the templates of a program expanded'
+        : 'the operations';
+    return `Asked for ${calls.map(text).join(', and ')}`;
+}
+
+const server = (): ServerAccess => ({fetch: (url, init) => fetch(url, init), config: {server_url: settings.server_url}});
+
+async function expand(program: string): Promise<string> {
+    return (await Dumbo.fetch(server(), 'template/expand-program/', {program})).program;
+}
+
+const APPLIES_TEMPLATES = /__apply_template__|__template__/;
+const SECONDS = 5;
+
+/** A program that nobody has read: alone, for a few seconds. */
+async function run(program: string): Promise<string> {
+    const refused = refusal(program);
+    if (refused) {
+        return refused;
+    }
+    const expanded = APPLIES_TEMPLATES.test(program) ? await expand(program) : program;
+    const result = await Utils.clingo_run(expanded, 3, [], SECONDS) as any;
+    if (result.Result === 'ERROR') {
+        throw new ClingoFailure(result.Error, expanded);
+    }
+    return `${expanded === program ? '' : `The expanded program:\n${rules_text(shorten(expanded, 6000))}\n`}${
+        outcome_text(result, warnings_of(result.Warnings ?? [], expanded).map(({message}) => message))}`;
+}
+
+async function answer_trial(call: Exclude<ToolCall, {type: 'doc'} | {type: 'input'} | {type: 'operations_list'}>): Promise<string> {
+    try {
+        if (call.type === 'run') {
+            return `Result of the program:\n${await run(call.program)}`;
+        }
+        if (call.type === 'expand') {
+            return refusal(call.program) ?? `The expanded program:\n${rules_text(shorten(await expand(call.program), 12000))}`;
+        }
+        const templates = await Dumbo.core_templates(server());
+        return 'names' in call ? call.names.slice(0, 5).map(name => template_text(name, templates)).join('\n\n')
+            : 'search' in call ? templates_text(call.search, templates) : '';
+    } catch (error) {
+        const message = error instanceof Error ? error.message : `${error}`;
+        return /^Cannot reach the server/.test(message)
+            ? `The templates are not available: ${settings.server_url} does not reply. Tell the user to start the server of asp-chef-cli, or, if it is running, to check that the browser and the server allow this page (${location.origin}) to reach it, and to ask again. Do not present rules of yours as a template.`
+            : /TIMEOUT/.test(message) ? `The program did not end in ${SECONDS} seconds: try it with a smaller example.` : `It failed: ${shorten(message, 2000)}`;
+    }
+}
+
+/** Errors in the rules that do not depend on the data: wrong syntax, unsafe variables. */
+async function errors_in_rules({ingredients}: Suggestions): Promise<string[]> {
+    const found = await Promise.all(ingredients.map(async ({operation, options, problem}) => {
+        const rules = options.rules;
+        if (problem || typeof rules !== 'string' || !['Search Models', 'Optimize', 'Union', 'Intersection'].includes(operation) || refusal(rules)) {
+            return [];
+        }
+        const result = await Utils.clingo_run(rules, 1, [], 3).catch(() => undefined) as any;      // too slow, or stopped: no matter
+        return result?.Result === 'ERROR' && /syntax error|unsafe/i.test(result.Error)
+            ? [`The rules of ${operation} are wrong: ${shorten(new ClingoFailure(result.Error, rules).message, 1000)}`] : [];
+    }));
+    return found.flat();
 }
 
 /** The answer of ASP Chef to all the requests of a model that knows the list of the operations, and the documentation of some; `lines`: those asked before. */
@@ -121,6 +190,8 @@ export async function answer_requests(calls: ToolCall[], known: Set<string>, lin
             parts.push(await can_read_input(call.start, call.end)
                 ? `Input lines ${call.start} to ${call.start + Math.max(lines.length, 1) - 1}:\n\n${lines.join('\n')}`
                 : 'The user does not send the input: answer without it.');
+        } else if (call.type !== 'doc') {
+            parts.push(await answer_trial(call));
         } else {
             const names = [...new Set(call.operations.map(name => known_operation(name, Recipe.operations(''))))];
             const above = names.filter(name => known.has(name));
@@ -131,7 +202,7 @@ export async function answer_requests(calls: ToolCall[], known: Set<string>, lin
             for (const {name, documentation} of await AIAssistantUtils.fetchDocumentation(asked.slice(0, MAX_DOCUMENTS))) {
                 const similar = documentation ? [] : similar_operations(name, Recipe.operations(''));
                 parts.push(documentation ? `Documentation for "${name}":\n\n${documentation}`
-                    : `There is no operation "${name}".${similar.length > 0 ? ` Similar ones: ${similar.join(', ')}.` : ''}`);
+                    : `There is no operation "${name}".${/^@dumbo\//.test(name) ? ' If it is a template, request it with {"system_call":{"type":"template","names":[...]}}.' : ''}${similar.length > 0 ? ` Similar ones: ${similar.join(', ')}.` : ''}`);
             }
             if (asked.length > MAX_DOCUMENTS) {
                 parts.push(`Not given, they are too many: ${asked.slice(MAX_DOCUMENTS).join(', ')}.`);

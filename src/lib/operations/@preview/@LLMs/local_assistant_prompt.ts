@@ -200,7 +200,8 @@ export function without_thoughts(content: string): string {
     return content.replace(/<think>[\s\S]*?(<\/think>|$)/gi, '').trim();
 }
 
-export type ToolCall = {type: 'doc', operations: string[]} | {type: 'input', start: number, end: number} | {type: 'operations_list'};
+export type ToolCall = {type: 'doc', operations: string[]} | {type: 'input', start: number, end: number} | {type: 'operations_list'}
+    | {type: 'templates', search: string} | {type: 'template', names: string[]} | {type: 'run' | 'expand', program: string};
 
 function split_request(answer: string): [string, string] {
     const text = without_thoughts(answer);

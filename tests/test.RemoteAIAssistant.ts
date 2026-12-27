@@ -316,26 +316,67 @@ test.describe('@LLMs/Remote AI Assistant', () => {
         await expect(page.getByRole('button', { name: 'Asked for the documentation of graph, Table, Vega, Unique, Tabulator, Nothing' })).toBeVisible();
     });
 
+    test('tries programs, also with the templates of the server', async ({ page }) => {
+        const asked: any[] = [];
+        await page.route('http://localhost:8000/dumbo/template/**', route => {
+            if (route.request().method() === 'OPTIONS') return route.fulfill({ headers: CORS });
+            const data = route.request().postDataJSON();
+            asked.push(data);
+            return route.fulfill({ headers: CORS, json: data.program ? { program: 'reach(X,Y) :- link(X,Y). link(a,b).' }
+                : data.name ? { name: data.name, documentation: 'The nodes reached.', predicates: ['reach/2'], program: 'reach.' } : ['@dumbo/reachable nodes'] });
+        });
+        const block = (type: string, program: string) => '```' + type + '\n' + program + '\n```';
+        const sent = await open(page, [say('{"system_call":{"type":"templates","search":"reachability"}}', 'stop'),
+            say(block('run', '__apply_template__("@dumbo/reachable nodes"). link(a,b).'), 'stop'),
+            say(`${block('run', 'b(X).')}\n${block('run', '{c} = 1. d :- c.')}\n${block('expand', '#include "/etc/passwd".')}`, 'stop'), say('Tried.', 'stop')]);
+        await ask(page, 'Find a template');
+        await expect(page.getByText('Tried.', { exact: true })).toBeVisible();
+        expect(last(sent[1])).toContain('- @dumbo/reachable nodes (reach/2): The nodes reached.');
+        expect(last(sent[2])).toMatch(/It has 1 answer set:\n(link\(a,b\) reach\(a,b\)|reach\(a,b\) link\(a,b\))/);
+        expect(last(sent[3])).toContain('unsafe');
+        expect(last(sent[3])).toMatch(/It has 1 answer set:\n(c d|d c)/);
+        expect(last(sent[3])).toContain('#include are not accepted');
+        expect(asked.filter(({ program }) => program)).toHaveLength(1);
+        await expect(page.getByRole('button', { name: 'Asked for the templates for "reachability"' })).toBeVisible();
+    });
+
+    test('says that the server of the templates does not reply', async ({ page }) => {
+        await page.route('http://localhost:8000/**', route => route.abort());
+        const sent = await open(page, [say('{"system_call":{"type":"templates","search":"grid"}}', 'stop'), say('Start it.', 'stop')]);
+        await ask(page, 'Find a template');
+        await expect(page.getByText('Start it.', { exact: true })).toBeVisible();
+        expect(last(sent[1])).toContain('start the server of asp-chef-cli');
+    });
+
+    test('corrects wrong rules before the user sees them', async ({ page }) => {
+        const block = (rules: string) => say('```recipe\n- operation: Search Models\n  options:\n    rules: ' + rules + '\n```', 'stop');
+        const sent = await open(page, [block('b(X).'), block('b(1).')]);
+        await ask(page, 'Add b');
+        await expect(page.getByTestId('SuggestedIngredients')).toContainText('b(1).');
+        await expect(page.getByTestId('SuggestedIngredients')).toHaveCount(1);
+        expect(last(sent[1])).toMatch(/The rules of Search Models are wrong: [^]*unsafe/);
+    });
+
     test('stops the requests without asking the user', async ({ page }) => {
         const doc = say('{"system_call":{"type":"doc","operations":["Graph"]}}', 'stop');
-        const sent = await open(page, Array(8).fill(doc));
+        const sent = await open(page, Array(10).fill(doc));
         await ask(page, 'Hi');
         await expect(page.getByText('The model keeps on asking for documentation')).toBeVisible();
-        expect(sent).toHaveLength(8);
-        expect(last(sent[7])).toContain('No more requests for this question');
+        expect(sent).toHaveLength(10);
+        expect(last(sent[9])).toContain('No more requests for this question');
     });
 
     test('says if the recipe fails after the changes', async ({ page }) => {
-        const block = say('```recipe\n- operation: Search Models\n  after: 1\n  options:\n    rules: c(X).\n```', 'stop');
-        const sent = await open(page, [block, say('It is unsafe.', 'stop')]);
+        const block = say('```recipe\n- operation: Search Models\n  after: 1\n  options:\n    rules: ":- a."\n```', 'stop');
+        const sent = await open(page, [block, say('It is wrong.', 'stop')]);
         await ask(page, 'Add c');
         const card = page.getByTestId('SuggestedIngredients');
         await card.getByRole('button', { name: 'Add to recipe' }).click();
         await expect(card).toContainText('Added as #2');
         await expect(card.getByRole('alert')).toContainText('Ingredient #2 (Search Models)');
-        await expect(card.getByRole('alert')).toContainText('unsafe');
+        await expect(card.getByRole('alert')).toContainText('Expecting 1 models');
         await card.getByRole('button', { name: 'Ask to correct it' }).click();
-        await expect(page.getByText('It is unsafe.')).toBeVisible();
+        await expect(page.getByText('It is wrong.')).toBeVisible();
         expect(last(sent.at(-1))).toContain('The recipe has a problem after these changes');
         expect(last(sent.at(-1))).toContain('--- ERRORS ---');
     });
