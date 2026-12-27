@@ -40,6 +40,11 @@
 
     // a key is registered by another ingredient, or in another tab
     let looked = $state.raw(0);
+    $effect(() => {
+        const look = () => { looked++; };
+        window.addEventListener(LLMs.API_KEYS_CHANGED, look);
+        return () => window.removeEventListener(LLMs.API_KEYS_CHANGED, look);
+    });
     const missing_key = $derived.by(() => {
         void looked;
         void $recipe;
