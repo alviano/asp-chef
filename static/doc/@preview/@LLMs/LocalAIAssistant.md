@@ -30,6 +30,8 @@ Drag the handle under the chat to change its height; a double click gives the us
 
 * **Smart Thought Parsing:** Many modern small models generate a reasoning process before answering. If the model outputs reasoning within `<think>` tags, the interface neatly tucks it away in a **Thoughts** section, which you can open, so your main response stays clean.
 
+* **Add to recipe:** When the answer is to add ingredients, they are shown in a box: read them, choose their place, and click **Add to recipe** (`Ctrl+Z` takes them away again). Operations and options that do not exist are reported, and not added: **Ask to correct it** tells the model. Only models of about 4B or more are asked to write these boxes: smaller ones invent too many options. Nothing is added without your click.
+
 * **Edit History (Update & Reheat):** Made a typo, or want to branch the conversation? Click the pencil (**Edit**) of a message. Saving the edit will automatically trim the conversation history back to that point, letting you type a new prompt or regenerate from a clean slate.
 * **Interruptible Generation:** If the AI is going off-script, hit the **Stop** button to immediately halt the stream.
 * **Message Management:** Use the icons on a message to copy its Markdown or to delete it from the chat.

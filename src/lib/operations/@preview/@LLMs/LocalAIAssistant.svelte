@@ -8,6 +8,7 @@
 <script>
     import {ui} from "$lib/state.svelte";
     import {Recipe} from "$lib/recipe";
+    import {recipe} from "$lib/stores";
     import {AIAssistantUtils} from "./ai_assistant";
     import {describe_operations, find_help, recipe_context} from "./assistant_context";
     import {LOCAL_SYSTEM_PROMPT, OLD_LOCAL_SYSTEM_PROMPT} from "./ai_assistant_options";
@@ -24,6 +25,7 @@
     import SystemPrompt from "./+SystemPrompt.svelte";
     import { Utils } from "$lib/utils";
     import {paced} from "./chat_view";
+    import {HOW_TO_SUGGEST, can_suggest} from "./suggested_ingredients";
     import ModelInput from "$lib/operations/@LLMs/+ModelInput.svelte";
     import AIAssistantChat from "./+AIAssistant.svelte";
 
@@ -138,7 +140,7 @@
         const prompt = !options.system_prompt || options.system_prompt === OLD_LOCAL_SYSTEM_PROMPT ? LOCAL_SYSTEM_PROMPT : options.system_prompt;
         return await request_messages({
             ...recipe_context(index, options.context_ingredients, arrived),
-            system: system_message(prompt, operations_list(await operations_described())),
+            system: `${system_message(prompt, operations_list(await operations_described()))}${can_suggest(options.model) ? `\n\n${HOW_TO_SUGGEST}` : ''}`,
             history: messages.slice(0, -1),
             help,
             context_size: $kitchenState.contextSize ?? contextSize,
@@ -238,7 +240,7 @@
         try {
             for (let go_on = true; go_on;) {
                 go_on = false;
-                messages = [...messages, { role: "assistant", content: "", showThinking: false }];
+                messages = [...messages, { role: "assistant", content: "", showThinking: false, seen: $recipe.map(ingredient => ingredient.id) }];
                 const {first, chunks, shortened} = await start_stream();
                 isSystemWorking = false;
 
@@ -281,7 +283,7 @@
                     continue;
                 }
                 const notes = [
-                    reason === 'length' && 'The answer is not complete: it reached “Max output”, or the end of the memory of the model.',
+                    reason === 'length' && 'The answer is not complete: it reached “Longest answer”, or the end of the memory of the model.',
                     shortened && 'Not everything fits in the memory of the model: long texts of the recipe, or the first messages, were left out.',
                 ].filter(Boolean);
                 last_message({
@@ -387,6 +389,8 @@
         placeholder="Ask your Sous-Chef..."
         disabled={!ready || $kitchenState.isBusy}
         working={isSystemWorking}
+        assistant={id}
+        onAsk={question => { userInput = question; send_message(); }}
         onSend={send_message}
         onStop={engine.interrupt}
         onClear={clear_messages}

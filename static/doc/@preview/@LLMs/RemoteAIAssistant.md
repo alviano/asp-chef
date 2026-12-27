@@ -64,6 +64,12 @@ ASP Chef answers with a message starting with `SYSTEM:` (shown in a collapsible 
 ##### Thought & Reasoning
 Models that support internal reasoning (like those providing `reasoning_content` or using `<think>` tags) will have their thought process neatly displayed in a **Thoughts** section, which you can open, keeping the main chat clean.
 
+#### Adding the Suggested Ingredients
+When the answer is to add ingredients, they are shown in a box with their operations and the options that are not the default: read them, and click **Add to recipe**. You can choose the place beside the button; `Ctrl+Z` takes them away again.
+* Nothing is added without your click, and the assistant cannot change or remove the ingredients that you have.
+* Operations and options that do not exist are reported: **Ask to correct it** sends the problem to the model.
+* A warning is shown for JavaScript code and for addresses of other sites: a text in a recipe, or in the input, can mislead a model.
+
 #### Interaction Controls
 * **Edit/Delete Messages:** Refine your prompts or prune the conversation history using the icons on them.
 * **Height:** Drag the handle under the chat; a double click gives the usual height.

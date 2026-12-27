@@ -23,6 +23,11 @@ export async function find_help(question: string, descriptions: Record<string, s
     return found.flatMap(({name, documentation}) => documentation ? [`${name}\n${documentation}`] : []);
 }
 
+/** The ingredients in YAML, each with its number in the recipe. */
+export function numbered(yaml: string, first: number): string {
+    return yaml.replace(/^- operation:/gm, item => `# ingredient ${first++}\n${item}`);
+}
+
 /** The recipe as seen by the assistant at `index`; `arrived`: the models that its logic received, if known. */
 export function recipe_context(index: number, context_ingredients: number, arrived: Model[] | undefined) {
     const ingredients = get(recipe);
@@ -31,7 +36,7 @@ export function recipe_context(index: number, context_ingredients: number, arriv
     return {
         how_many,
         recipe: async (max_text: number) => how_many === 0 ? '' :
-            await Recipe.ingredients_to_yaml(index - how_many, how_many, value => shorten_texts(value, max_text)),
+            numbered(await Recipe.ingredients_to_yaml(index - how_many, how_many, value => shorten_texts(value, max_text)), index - how_many + 1),
         input: ui.recipe_input,
         // the first 3 are sent
         models: reached ? arrived?.map((model, i) => i < 3 ? model.map(atom => atom.str) : []) ?? null : undefined,

@@ -10,6 +10,10 @@ export interface ChatMessage {
     note?: string;
     collapsed?: boolean;
     showThinking?: boolean;
+    /** The ids of the ingredients when it was written, for the numbers in it. */
+    seen?: string[];
+    /** The ids of the ingredients that the user added from it, for each block. */
+    added?: Record<string, string[]>;
 }
 
 export const TOOL = '@@ASP_CHEF_TOOL';
