@@ -1,3 +1,4 @@
+import type {PrologRunner, PrologTask} from "$lib/operations/@preview/prolog";
 import { consts } from '$lib/consts';
 import { Base64 } from 'js-base64';
 import { BROWSER_CACHE_POLICY_VALUES, fetch_github_api, fetch_github_content, lua_lib, lua_lib_expression, lua_lib_string, parse_relaxed_json, public_url_github, public_url_github_from_jsDelivr, public_url_hack_md, split_with_limit } from '$lib/core/helpers';
@@ -163,19 +164,23 @@ export class Utils {
         }
     }
 
-    /** The answers of SWI Prolog, computed in a web worker (see prolog.ts). */
-    static async run_prolog(program: string, query: string): Promise<(string | number)[][]> {
-        const { default: PrologWorker } = await import('$lib/operations/@preview/prolog.worker?worker');
-        const worker = new PrologWorker();
-        try {
-            return await new Promise((resolve, reject) => {
-                worker.onmessage = ({ data }) => data.error === undefined ? resolve(data.answers) : reject(new Error(data.error));
-                worker.onerror = (event) => reject(new Error(event.message || 'the web worker failed'));
-                worker.postMessage({ program, query });
-            });
-        } finally {
-            worker.terminate();
-        }
+    private static _prolog?: PrologRunner;
+
+    /** The answers of SWI Prolog, computed in a web worker (see prolog.ts), in at most `timeout` seconds. */
+    static async run_prolog(task: PrologTask, timeout = this.clingo_timeout): Promise<string[][]> {
+        const [{ default: PrologWorker }, { PrologRunner }] = await Promise.all([
+            import('$lib/operations/@preview/prolog.worker?worker'), import('$lib/operations/@preview/prolog')]);
+        this._prolog ??= new PrologRunner((on_message, on_error) => {
+            const worker = new PrologWorker();
+            worker.onmessage = ({ data }) => on_message(data);
+            worker.onerror = event => on_error(new Error(event.message || 'the web worker failed'));
+            return { send: task => worker.postMessage(task), stop: () => worker.terminate() };
+        });
+        return this._prolog.run(task, timeout);
+    }
+
+    static prolog_terminate() {
+        this._prolog?.stop();
     }
 
     static get clingo_timeout() {

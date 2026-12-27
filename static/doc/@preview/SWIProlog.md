@@ -3,9 +3,19 @@ The **SWI Prolog** operation executes an embedded SWI-Prolog program and evaluat
 Program and queries are provided by Base64-encoded predicates, possibly using Mustache queries.
 Facts from the input model are included in the Prolog program, allowing you to reason over the results of your ASP models with the full power of Prolog's logic programming capabilities.
 
-The output is generated as new facts in the model, using the `__answer__/*` predicate. Each term in the predicate corresponds to a variable substitution, with the variables ordered alphabetically by their names.
-- Strings are double-quoted.
-- Integers are integers, and floats are decimals with up to 15 digits: `X is 7/2.0` gives `3.5`, and `X is 6/2.0` gives `3.0`. (In version 1 of ASP Chef they were `real("3.5")`, and `3`.)
+The output has one `__answer__/*` atom for each answer, with the values of the variables of the query in alphabetical order. Variables that start with `_` are left out.
+- Constants are constants (`rome`), and strings are strings (`"Rome"`). Other atoms of Prolog, as `'New York'`, are strings.
+- Terms are terms: `f(a,1)`. Lists are tuples: `[1,2]` gives `(1,2)`, `[1]` gives `(1,)`, and `[]` gives `()`. Terms with operators are strings: `a-1` gives `"a-1"`.
+- Integers are integers, and floats are decimals with up to 15 digits: `X is 7/2.0` gives `3.5`, and `X is 6/2.0` gives `3.0`.
+- A query without variables gives `__answer__` if it is true, and nothing if it is false.
+
+An answer found twice is one atom. **Answers to find** is for queries with many answers, or without an end.
+
+A program that takes more than 5 seconds is stopped, as for clingo: *Set Timeout* changes the limit. A mistake in the program or in the query is an error, with its line. What the program prints goes to the console of the browser.
+
+There is one query: its parts are joined with a comma (and) or a semicolon (or). Each model is answered on its own: nothing is left from the models before it.
+
+(In version 1 of ASP Chef, constants were strings, floats were `real("3.5")`, and mistakes in the program were ignored.)
 
 The input is echoed in output.
 
@@ -35,7 +45,7 @@ __query__("Z3JhbmRfcGFyZW50KEdyYW5kUGFyZW50LCBQYXJlbnQpLg==").
 ```
 **Resulting Output Model Atoms:**
 ```asp
-__answer__("orazio","marco").
+__answer__(orazio,marco).
 ```
 
 If the query produces multiple valid substitutions (e.g., if Horace had multiple grandchildren), a separate `__answer__` atom is generated for every discovered solution.
@@ -44,8 +54,17 @@ Also note that queries can be more complex, involving multiple variables, atoms 
 Terms in each `__answer__` atom are ordered alphabetically by variable name, so the first term corresponds to the variable that comes first in alphabetical order.
 For example, if the query was `grand_parent(X, Parent).`, the output would be:
 ```asp
-__answer__("marco","orazio").
+__answer__(marco,orazio).
 ```
+
+#### The Facts
+
+The atoms of the model are added at the end of the program, and a predicate can be in both.
+- Names that start with `_`, or have a `'`, need quotes in Prolog: `'__base64__'(X)`.
+- Tuples are tuples: `p((1,2))` matches `p((X,Y))`. For Prolog, `(1,(2,3))` and `(1,2,3)` are the same. Tuples with one element or none are lists: `(1,)` is `[1]`, and `()` is `[]`.
+- Atoms with a predicate of Prolog itself, as `number/1`, `atom/1` or `length/2`, are ignored: give them another name.
+
+The libraries of SWI-Prolog are there: `:- use_module(library(clpfd)).` for constraints, or `library(dcg/basics)` to read texts with a grammar.
 
 #### Using Mustache Templates
 

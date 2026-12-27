@@ -1,9 +1,3 @@
-import { answer } from './prolog';
+import { answer_in_worker } from './prolog';
 
-onmessage = async ({ data: { program, query } }) => {
-    try {
-        postMessage({ answers: await answer(program, query) });
-    } catch (error) {
-        postMessage({ error: String(error?.message ?? error) });
-    }
-};
+onmessage = ({ data }) => answer_in_worker(data, message => postMessage(message));

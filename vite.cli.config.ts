@@ -79,14 +79,14 @@ export default defineConfig({
             'fast-deep-equal', 'fast-uri', 'json-schema-traverse', 'require-from-string'],
     },
     build: {
-        // the command line, and the worker running clingo (started by the runner, from the same folder)
+        // the command line, and the workers running clingo and SWI Prolog (started by the runner, from the same folder)
         ssr: true,
         outDir: 'build-cli',
         target: 'node22',
         emptyOutDir: true,
         copyPublicDir: false,
         rolldownOptions: {
-            input: { 'asp-chef': 'src/lib/node/cli.ts', 'clingo-worker': 'src/lib/node/clingo.worker.ts' },
+            input: { 'asp-chef': 'src/lib/node/cli.ts', 'clingo-worker': 'src/lib/node/clingo.worker.ts', 'prolog-worker': 'src/lib/node/prolog.worker.ts' },
             output: {
                 entryFileNames: '[name].js',
                 banner: chunk => chunk.name === 'asp-chef' ? '#!/usr/bin/env node' : '',

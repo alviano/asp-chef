@@ -298,7 +298,7 @@ export class Recipe {
             invalidate_cached_output: () => this.clear_cached_output(index),
             rerun_every: (seconds) => this.rerun_every(id, seconds),
             run_javascript: (code, input, options) => Utils.worker_run(code, input, options, Utils.clingo_timeout),
-            run_prolog: (program, query) => Utils.run_prolog(program, query),
+            run_prolog: task => Utils.run_prolog(task),
             api_key: (server) => LLMs.access_api_key(server, Utils.ask),
             expand_short_link: (url) => Utils.remember(`link ${url}`, () => this.expand_if_short_link(url)),
             saved_recipe: (name, url) => this.saved_recipe(name, url),
@@ -871,6 +871,7 @@ export class Recipe {
         this.aborted = true;
         await Utils.clingo_terminate();
         await Utils.worker_terminate();
+        Utils.prolog_terminate();
     }
 
     /** The recipe (or its input) changed from `index` on: outputs are computed again, also those of the current run. */
@@ -902,6 +903,7 @@ export class Recipe {
         ui.input_error = undefined;
         ui.stopped_at = undefined;
         Utils.reset_config();
+        Utils.prolog_terminate();       // a worker of another recipe could look at the data of this one
         const ids = new Set(this.recipe.map(ingredient => ingredient.id));
         for (const id of [...this.pending_views.keys()].filter(id => !ids.has(id))) {
             this.pending_views.delete(id);  // removed ingredients
