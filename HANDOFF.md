@@ -330,7 +330,11 @@ median of 5. Earlier measures used `vite preview`, which serves other HTML (see 
 - Remote AI Assistant: `remote_llm.ts` (requests, streams and errors of the servers), `assistant_context.ts` (the recipe, for
   both assistants). The input and the models go to the server only if the user turns it on, or accepts at each request;
   what looks like a key is sent only after a question (`secrets_of`).
-- MCP AI Assistant: the server (another repository) waits 3 seconds for the first `/sync` after a command, and gives its
+- `asp-chef mcp` (`src/lib/node/mcp.ts`, tools; `mcp_bridge.ts`, connection with the page, no imports so that browser tests use it):
+  the page tells which commands it executed (`results`), and waits for the recipe as long as the server says (`wait_ms`).
+  Version 1 of the app sends no `results`: there any message is taken as the result. Recipes run in another process
+  (`run_apart` in `cli.ts`): no network, no keys, one minute. The MCP library is bundled in the npm package.
+- MCP AI Assistant: another server (pit0500/asp-chef-mcp-server) waits 3 seconds for the first `/sync` after a command, and gives its
   `errors` to the model as the result: while commands are executed nothing else is sent. The context starts after the
   ingredients that were before it at the connection (`context_start`).
 - `frame-ancestors` is a header in `netlify.toml`: in the `<meta>` written by the static adapter, browsers ignore it.

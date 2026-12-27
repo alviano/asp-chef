@@ -115,8 +115,10 @@
         }
     }
 
+    let results: { request_id: string, refused?: string }[] = [];      // of the commands, to tell the server
+
     /** Send the recipe, with its errors; `refused`: the commands that were not executed. */
-    async function syncRecipe(refused: string[] = []) {
+    async function syncRecipe(refused: string[] = [], running = false) {
         if (status !== 'Connected' || asking) return;
 
         try {
@@ -130,9 +132,15 @@
             }
             if (status !== 'Connected') return;
 
+            const told = results;
+            results = [];
             await post('sync', {
                 recipe,
                 input: ui.recipe_input,
+                encode_input: ui.encode_input,
+                context_start: start_index,
+                results: told,
+                running,
                 connector_index: num_ingredients,
                 connector_id: id,
                 errors: [...refused, ...errors],
@@ -376,7 +384,8 @@
 
     let commands: any[] = [];
     let executing = false;
-    const RESULT_MS = 2500;     // the server waits 3 seconds for the result of a command
+    const RESULT_MS = 2500;     // a server that does not say how long it waits (`wait_ms`) waits 3 seconds for a result
+    const MAX_RESULT_MS = 60000;
 
     function dispatch(raw: string) {
         let data: any;
@@ -395,23 +404,34 @@
         executing = true;
         const refused: string[] = [];
         const start = performance.now();
+        let wait: number | undefined;       // as the server says
+        let running = false;
         try {
             for (;;) {
                 while (commands.length > 0) {
                     const data = commands.shift();
+                    let problem: string | undefined;
+                    if (typeof data.wait_ms === 'number') {
+                        wait = Math.min(Math.max(wait ?? 0, data.wait_ms), MAX_RESULT_MS);
+                    }
                     try {
                         await (Object.hasOwn(ACTION_HANDLERS, data.action) ? ACTION_HANDLERS[data.action](data) : refuse(`unknown action "${data.action}"`));
                     } catch (err) {
                         const message = err instanceof Error ? err.message : String(err);
                         addLog(message.startsWith(data.action) ? message : `${data.action} failed: ${message}`, false);
                         refused.push(`${data.action} was not executed: ${message}`);
+                        problem = message;
+                    }
+                    if (typeof data.request_id === 'string') {
+                        results.push({ request_id: data.request_id, refused: problem });
                     }
                     await tick();       // the position of this ingredient, for the next command
                 }
                 await Utils.delay(50);
                 if (destroyed || (commands.length === 0 && !Recipe.run_pending)) break;
-                if (commands.length === 0 && performance.now() - start > RESULT_MS) {
-                    if (refused.length === 0) {
+                if (commands.length === 0 && performance.now() - start > (wait ?? RESULT_MS)) {
+                    running = true;
+                    if (refused.length === 0 && wait === undefined) {
                         await Utils.delay(700);     // it is not known if it works: the server says so
                     }
                     break;
@@ -423,7 +443,7 @@
         if (commands.length > 0) {
             execute();
         }
-        await syncRecipe(refused);
+        await syncRecipe(refused, running);
     }
 
     async function connect() {
@@ -467,12 +487,19 @@
         };
 
         eventSource.addEventListener('command', (e: MessageEvent) => dispatch(e.data));
+        eventSource.addEventListener('replaced', () => {
+            addLog('Connection closed: another page connected to the server', false);
+            disconnect();       // without connecting again: the two pages would take turns
+        });
         eventSource.onmessage = (e: MessageEvent) => dispatch(e.data);
 
         eventSource.onerror = () => {
             addLog('SSE error — disconnected', false);
+            // browsers ask the user before a site reaches a program on the same computer: a refusal is an error as any other
+            const hint = status === 'Connecting...' && is_local_server(connected_url) ?
+                '. Is the server running? If it is, let this site access the apps on this device, in the settings of the browser for this site' : '';
             status = 'Error';
-            Recipe.set_errors_at_index(index, 'SSE error — disconnected from ' + url);
+            Recipe.set_errors_at_index(index, `SSE error — disconnected from ${url}${hint}`);
             eventSource?.close();
             eventSource = null;
 

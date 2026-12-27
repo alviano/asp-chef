@@ -184,6 +184,8 @@ export interface NodeRunnerOptions {
      * Node it runs with the rights of the user (files, network, processes): allow it only for recipes you trust.
      */
     allow_javascript?: boolean;
+    /** No requests to the network: those of the ingredients fail. */
+    no_network?: boolean;
 }
 
 /** Run a recipe in Node. */
@@ -222,6 +224,9 @@ export async function run_recipe_in_node(data: RecipeData, options: NodeRunnerOp
     };
     // Node's fetch has no HTTP cache: the cache policy is ignored
     const node_fetch = (url: string, init: RequestInit = {}) => {
+        if (options.no_network) {
+            return Promise.reject(new Error(`No network here: ${url} is not requested`));
+        }
         const { cache: _cache, ...rest } = init;
         return fetch(url, rest);
     };
