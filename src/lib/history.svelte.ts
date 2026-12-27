@@ -25,6 +25,8 @@ interface Step {
     // of the ingredients that are not the same: undefined where they are not in the recipe
     changed: Map<string, {before?: Ingredient, after?: Ingredient}>;
     places: {before: Places, after: Places};
+    /** Also what is written in the ingredients is of this step: it was not the user in a field, that has its own undo. */
+    contents: boolean;
 }
 
 // raw: options are sent to web workers, and cannot be proxies
@@ -45,7 +47,7 @@ const ids_of = (the_recipe: Ingredient[]) => the_recipe.map(({id}) => id);
 const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
 
 let known: Ingredient[] = [];
-let pending: {before: Ingredient[], places: Places, timeout: ReturnType<typeof setTimeout>} | undefined;
+let pending: {before: Ingredient[], places: Places, contents?: boolean, timeout: ReturnType<typeof setTimeout>} | undefined;
 
 function describe(before: Ingredient[], after: Ingredient[], changed: Step['changed']): string {
     const name = (the_recipe: Ingredient[], id: string) => {
@@ -73,7 +75,7 @@ function describe(before: Ingredient[], after: Ingredient[], changed: Step['chan
         `${is.options.apply ? 'stopped skipping' : 'skipped'} ${name(after, ids[0])}` : `changed ${some(after, ids)}`;
 }
 
-function compare(before: Ingredient[], after: Ingredient[], places_before: Places): Step | undefined {
+function compare(before: Ingredient[], after: Ingredient[], places_before: Places, contents: boolean): Step | undefined {
     const [old_ids, new_ids] = [ids_of(before), ids_of(after)];
     const [old_ones, new_ones] = [before, after].map(the_recipe => new Map(the_recipe.map(ingredient => [ingredient.id, ingredient])));
     const changed: Step['changed'] = new Map();
@@ -82,22 +84,23 @@ function compare(before: Ingredient[], after: Ingredient[], places_before: Place
         const was = old_ones.get(id), is = new_ones.get(id);
         if (was?.options !== is?.options || was?.operation !== is?.operation) {
             changed.set(id, {before: was, after: is});
-            is_step ||= was.operation !== is.operation || COMMON.some(key => was.options[key] !== is.options[key]);
+            is_step ||= contents || was.operation !== is.operation || COMMON.some(key => was.options[key] !== is.options[key]);
         }
     }
     return is_step ? {label: describe(before, after, changed), before: old_ids, after: new_ids, changed,
-        places: {before: places_before, after: places()}} : undefined;
+        places: {before: places_before, after: places()}, contents} : undefined;
 }
 
-function take_step(): Step | undefined {
+function take_step(contents = false): Step | undefined {
     if (pending === undefined) {
         return undefined;
     }
     const {before, places, timeout} = pending;
+    contents ||= pending.contents ?? false;
     clearTimeout(timeout);
     pending = undefined;
     known = copy(get(recipe) as Ingredient[]);
-    return compare(before, known, places);
+    return compare(before, known, places, contents);
 }
 
 /** Ends the step, if something changed. */
@@ -106,7 +109,14 @@ export function end_step() {
     if (step) {
         recipe_history.undo = [...recipe_history.undo, step].slice(-MAX);
         recipe_history.redo = [];
-        recipe_history.notice = step.after.length < step.before.length ? capital(step.label) : undefined;
+        recipe_history.notice = step.after.length < step.before.length || step.contents ? capital(step.label) : undefined;
+    }
+}
+
+/** The step that has just begun is also of what is written in the ingredients: call it after the first change. */
+export function include_contents() {
+    if (pending) {
+        pending.contents = true;
     }
 }
 
@@ -176,7 +186,7 @@ export function go_back(invalidate: (index: number) => void, again = false) {
             ui[key] = step.places.before[key];
         }
     }
-    const opposite = take_step();
+    const opposite = take_step(step.contents);
     recipe_history[from] = recipe_history[from].slice(0, -1);
     if (opposite) {
         recipe_history[to] = [...recipe_history[to], {...opposite, label: step.label}];

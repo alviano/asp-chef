@@ -2,6 +2,9 @@ The **Transitive Closure** operation extends models in input with the rules enco
 
 The content is Base64 encoded and wrapped by the specified predicate (defaulting to `__base64__`).
 
+Only the rules are added: put **Search Models** after this ingredient to obtain the atoms of the closure predicate.
+It decodes `__base64__` by default: if you change the predicate here, change it there too.
+
 The name of the unary predicate can be specified in the recipe.
 
 The default names of the input and closure predicates (`input_predicate` and `closure_predicate`) are placeholders, to be replaced with the names of the predicates of interest.

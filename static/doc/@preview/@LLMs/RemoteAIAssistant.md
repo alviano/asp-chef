@@ -57,17 +57,22 @@ A tool call is a reply made only of one of the following commands (the default s
 * `{"system_call":{"type":"operations_list"}}`, or `@@ASP_CHEF_TOOL OPERATIONS LIST`: the list of available operations.
 
 ASP Chef answers with a message starting with `SYSTEM:` (shown in a collapsible box), and the model continues.
-* It can request multiple documentations at once.
+* It can make several requests in one reply, and have the documentation of 8 operations at once.
 * It will process these requests and incorporate the new knowledge into its final answer.
-* To prevent infinite loops, the assistant will ask for confirmation after 3 consecutive autonomous research steps.
+* After 6 replies with requests, it is told to answer with what it has. **Stop** ends it at any time.
 
 ##### Thought & Reasoning
 Models that support internal reasoning (like those providing `reasoning_content` or using `<think>` tags) will have their thought process neatly displayed in a **Thoughts** section, which you can open, keeping the main chat clean.
 
-#### Adding the Suggested Ingredients
-When the answer is to add ingredients, they are shown in a box with their operations and the options that are not the default: read them, and click **Add to recipe**. You can choose the place beside the button; `Ctrl+Z` takes them away again.
-* Nothing is added without your click, and the assistant cannot change or remove the ingredients that you have.
-* Operations and options that do not exist are reported: **Ask to correct it** sends the problem to the model.
+#### Changing the Recipe
+When the answer is to add, change, replace or remove ingredients, a box shows what would be done: read it, and accept it with its button (**Add to recipe**, **Change #2**, **Remove #3**, or **Apply these changes** for several at once).
+* Nothing is done without your click, and `Ctrl+Z` takes all of it back at once.
+* For new ingredients you can choose the place, beside the button. For those that are there, only what becomes different is shown: old and new values, and the changed lines of programs.
+* The assistant can change only the ingredients that it sees: those above it, not read-only (see *Ingredients to send*).
+* If you edited an ingredient after the answer, the change is not possible anymore: ask again.
+* Operations and options that do not exist are reported: **Ask to correct it** sends the problem to the model. The same for a long text that the model has seen only in part, as the rest would be lost.
+* If the model uses operations that it has not read about, or writes something that cannot be done, ASP Chef gives it their documentation and asks to check the answer before you see it: it takes one more request, and the *First draft* can be opened in the chat.
+* If the recipe has an error after the change, or its graph is empty, the box shows it: **Ask to correct it** sends it to the model.
 * A warning is shown for JavaScript code and for addresses of other sites: a text in a recipe, or in the input, can mislead a model.
 
 #### Interaction Controls

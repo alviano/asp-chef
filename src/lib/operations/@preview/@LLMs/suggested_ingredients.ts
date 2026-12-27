@@ -1,5 +1,5 @@
-// Ingredients suggested in an answer of the assistants, that the user can add to the recipe: how the model is told to
-// write them, how they are found and read, and what is wrong in them. The operations are given by the caller: it can be
+// Changes to the recipe suggested in an answer of the assistants (ingredients to add, change, replace or remove), that
+// the user can accept: how the model is told to write them, how they are found and read, and what is wrong in them. The operations are given by the caller: it can be
 // tested and measured outside the app.
 import {options_problem} from "$lib/operations/@LLMs/mcp_context";
 import {similar_operations} from "./local_assistant_prompt";
@@ -15,6 +15,16 @@ export const HOW_TO_SUGGEST = `When the answer is to add ingredients to the reci
 Write in it all the new ingredients, in order, and none of the others; only the options to change, with their exact names; texts always after "|". No other block with ingredients, no drafts.
 The first one says where they go: \`after\` is the number of the ingredient just before them, usually the last one of the recipe; 0 to put them at the start, 1 to put them between the ingredients 1 and 2.`;
 
+/** Not for local models: Qwen 3.5 4B did what was asked in 4 questions of 10, and changed another ingredient than the one to fix. */
+export const HOW_TO_CHANGE = `The same block can also change and remove the ingredients that are there, by their numbers:
+\`\`\`recipe
+- change: 1
+  options:
+    number: 0
+- remove: 3
+\`\`\`
+\`change\` has only the options that become different, each with its whole new value; the others stay as they are. With also another \`operation\`, it replaces the ingredient. All the numbers are those of the recipe that you see. To fix or modify an ingredient, change it: do not add a corrected copy. For something new, such as showing or computing something else, add ingredients: those that are there are the work of the user, and are replaced or removed only if the user wants it.`;
+
 /**
  * Whether a local model is told how to write them, by the size in its name. Measured with 12 questions: Qwen 3.5 4B wrote
  * 10 good blocks of 11; 2B only 3 of 11, with invented options, and it chose the wrong operation more often.
@@ -24,20 +34,61 @@ export function can_suggest(model: string): boolean {
     return size !== undefined && Number(size) >= 3.5;
 }
 
-export interface Suggestion {
+export interface SeenIngredient {
+    id: string;
     operation: string;
-    /** Only those that the model wrote, and that are not the default. */
     options: Record<string, unknown>;
-    /** Why it cannot be added. */
+}
+
+/** The recipe when an answer was written. A class: the state of Svelte does not wrap it, nor the options in it. */
+export class SeenRecipe {
+    readonly ingredients: SeenIngredient[];
+
+    /** The model was given the ingredients from the number `first` to `last`, with texts of at most `text_limit` characters. */
+    constructor(ingredients: readonly SeenIngredient[], readonly first: number, readonly last: number, readonly text_limit = Infinity) {
+        // the options are replaced when they are edited, never changed in place: a reference is enough
+        this.ingredients = ingredients.map(({id, operation, options}) => ({id, operation, options}));
+    }
+
+    with_limit(text_limit: number): SeenRecipe {
+        return new SeenRecipe(this.ingredients, this.first, this.last, text_limit);
+    }
+
+    /** Those that can be changed, by number. */
+    get given(): Map<number, SeenIngredient> {
+        return new Map(this.ingredients.slice(this.first - 1, this.last).map((ingredient, index) => [this.first + index, ingredient]));
+    }
+}
+
+export interface Suggestion {
+    kind: 'add' | 'change' | 'replace' | 'remove';
+    operation: string;
+    /** To add or replace: those that are not the default. To change: those that become different. */
+    options: Record<string, unknown>;
+    /** To add: the number of the ingredient that comes before it. Undefined for the last one, or to follow the previous addition. */
+    after?: number;
+    /** To change, replace or remove: the number of the ingredient. */
+    target?: number;
+    /** Why it cannot be done. */
     problem?: string;
-    /** What the user should know before adding it. */
+    /** What the user should know before accepting it. */
     warning?: string;
+    /** Possible, but it is probably a mistake. */
+    doubt?: string;
+    /** A change that changes nothing. */
+    idle?: boolean;
+}
+
+/** The recipe after the user accepted a suggestion, to know if it was undone. */
+export interface Accepted {
+    /** The ids of the ingredients that were added. */
+    added: string[];
+    /** What the others became, by id; undefined if removed. */
+    became: Record<string, string | undefined>;
 }
 
 export interface Suggestions {
     ingredients: Suggestion[];
-    /** The number of the ingredient after which to add them; undefined for the last one. */
-    after?: number;
     /** It cannot be read. */
     problem?: string;
 }
@@ -51,7 +102,7 @@ export function split_suggestions(text: string): Part[] {
     for (const found of text.matchAll(/^([ \t]*)```[ \t]*([\w-]*)[ \t]*\n([^]*?)\n\1```[ \t]*$/gm)) {
         const [block, indent, language, code] = found;
         const lines = code.split('\n').map(line => line.startsWith(indent) ? line.slice(indent.length) : line);
-        if (!/^(recipe|ya?ml|)$/i.test(language) || !/^(- )?[ ]*["']?operation["']?:/m.test(lines.join('\n'))) {
+        if (!/^(recipe|ya?ml|)$/i.test(language) || !/^(- )?[ ]*["']?(operation["']?:|(change|replace|remove)["']?:[ ]*\[?[ ]*["'#]?\d)/m.test(lines.join('\n'))) {
             continue;
         }
         if (text.slice(from, found.index).trim() !== '') {
@@ -100,6 +151,10 @@ export interface Kitchen {
     operations: string[];
     /** All the options of an operation, with their defaults. */
     defaults: (operation: string) => Record<string, unknown>;
+    /** Those that can be changed: what the model saw, by number. */
+    ingredients: Map<number, {operation: string, options: Record<string, unknown>}>;
+    /** Texts longer than this were given to the model only in part. */
+    text_limit: number;
     /** The options that are left to the user: those of every ingredient, as `show`, and the height. */
     common: string[];
 }
@@ -136,34 +191,98 @@ function in_type(value: unknown, usual: unknown, load: (yaml: string) => unknown
     return value;
 }
 
-function check(item: any, {operations, defaults, common}: Kitchen, load: (yaml: string) => unknown): Suggestion {
-    const {operation: written, options: given, after: _after, ...others} = item ?? {};
-    if (typeof written !== 'string') {
-        return {operation: '?', options: {}, problem: 'an ingredient has no operation'};
+type Load = (yaml: string) => unknown;
+
+/** The options of the model, in their types, without those left to the user. */
+function options_of(wanted: object, all: Record<string, unknown>, common: string[], load: Load): Record<string, unknown> {
+    return Object.fromEntries(Object.entries(wanted)
+        .filter(([name, value]) => !common.includes(name) && name !== 'on_error' && (name !== 'operation' || name in all)
+            && (value !== null || all[name] === null))      // nothing was written
+        .map(([name, value]) => [name, in_type(value, all[name], load)]));
+}
+
+const same = (first: unknown, second: unknown) => JSON.stringify(first) === JSON.stringify(second);
+
+function without(options: Record<string, unknown>, names: string[]): Record<string, unknown> {
+    return Object.fromEntries(Object.entries(options).filter(([name]) => !names.includes(name)));
+}
+
+function check(item: any, {operations, defaults, ingredients, text_limit, common}: Kitchen, load: Load): Suggestion {
+    const {operation: beside, options: first, after, change, replace, remove, ...others} = item ?? {};
+    const written = beside ?? first?.operation;      // some models write it among the options
+    const given = first?.operation && typeof first.options === 'object' ? first.options : first;
+    // or "change" the ingredient that they want after the last one
+    const is_new = written && !ingredients.has(Number(change ?? replace)) && Number(change ?? replace) === Math.max(0, ...ingredients.keys()) + 1;
+    const number = is_new ? undefined : change ?? replace ?? remove;
+    const kind = number === undefined ? 'add' : remove !== undefined ? 'remove' : 'change';
+    const nothing = {kind, operation: typeof written === 'string' ? written : '?', options: {}} as const;
+
+    let target: number | undefined;
+    let current: {operation: string, options: Record<string, unknown>} | undefined;
+    if (kind !== 'add') {
+        target = Number(String(number).replace('#', ''));
+        current = ingredients.get(target);
+        if (current === undefined) {
+            return {...nothing, target, problem: `there is no ingredient #${number} among those above the assistant that it can see`};
+        }
+        if (current.options.readonly) {
+            return {kind, target, operation: current.operation, options: {}, problem: `#${target} is read-only`};
+        }
+        if (kind === 'remove') {
+            return {kind, target, operation: current.operation, options: {}};
+        }
     }
-    const operation = operations.find(name => name === written) ?? operations.find(name => plain(name) === plain(written));
+
+    if (current === undefined && typeof written !== 'string') {
+        return {...nothing, problem: 'an ingredient has no operation'};
+    }
+    const wanted_operation = written ?? current.operation;
+    const operation = wanted_operation === current?.operation || plain(`${wanted_operation}`) === plain(current?.operation ?? '') ? current.operation :
+        operations.find(name => name === wanted_operation) ?? operations.find(name => plain(name) === plain(`${wanted_operation}`));
     if (operation === undefined) {
-        const similar = similar_operations(written, operations);
-        return {operation: written, options: {}, problem: `there is no operation "${written}"${similar.length > 0 ? `; similar ones: ${similar.join(', ')}` : ''}`};
+        const similar = similar_operations(`${wanted_operation}`, operations);
+        return {...nothing, target, problem: `there is no operation "${wanted_operation}"${similar.length > 0 ? `; similar ones: ${similar.join(', ')}` : ''}`};
+    }
+    let wanted = given ?? others;       // some models write the options beside the operation
+    if (typeof wanted === 'string' && wanted.startsWith('{')) {     // on one line: quoted by quote_texts
+        try {
+            wanted = load(wanted);
+        } catch {
+            // reported below
+        }
+    }
+    if (typeof wanted !== 'object' || Array.isArray(wanted)) {
+        return {kind, target, operation, options: {}, problem: `the options of ${operation} must be a list of names and values`};
     }
     const all = defaults(operation);
-    const wanted = given ?? others;       // some models write the options beside the operation
-    if (typeof wanted !== 'object' || Array.isArray(wanted)) {
-        return {operation, options: {}, problem: `the options of ${operation} must be a list of names and values`};
-    }
-    const options = Object.fromEntries(Object.entries(wanted)
-        .filter(([name]) => !common.includes(name) && name !== 'on_error')
-        .map(([name, value]) => [name, in_type(value, all[name], load)]));
-    const problem = options_problem(operation, options, Object.fromEntries(Object.entries(all).filter(([name]) => !common.includes(name))));
+    const changes = current?.operation === operation;
+    const usual = changes ? {...all, ...current.options} : all;
+    const options = options_of(wanted, usual, common, load);
+    const problem = options_problem(operation, options, without(all, common), changes ? without(current.options, common) : {});
+    const result = Object.fromEntries(Object.entries(options).filter(([name, value]) => !same(value, usual[name])));
+    const cut = Object.keys(result).filter(name => /\[\.\.\. \d+ characters left out \.\.\.\]/.test(JSON.stringify(result[name]))
+        || (changes && typeof current.options[name] === 'string' && (current.options[name] as string).length > text_limit));
+    const {number: models, raises} = {...usual, ...result};
+    const doubt = operation === 'Search Models' && models === 0 && raises !== false && ('number' in result || 'raises' in result)
+        ? 'With number 0 there is an error if a model is found: for all the models, raises must be false' : undefined;
+    const idle = changes && Object.keys(result).length === 0;
     return {
+        ...(idle ? {idle} : {}),
+        ...(doubt ? {doubt} : {}),
+        kind: kind === 'add' || changes ? kind : 'replace',
+        ...(kind === 'add' && Number.isInteger(after) && after >= 0 ? {after} : {}),
+        ...(target === undefined ? {} : {target}),
         operation,
-        options: Object.fromEntries(Object.entries(options).filter(([name, value]) => JSON.stringify(value) !== JSON.stringify(all[name]))),
-        problem,
-        warning: warning_of(operation, options),
+        options: result,
+        problem: problem ?? (cut.length > 0 ? `the assistant has seen only a part of ${cut.join(', ')} in #${target ?? '?'}: its new text would lose the rest` :
+            idle ? `#${target} ${ALREADY}` : undefined),
+        warning: warning_of(operation, result),
     };
 }
 
-/** The ingredients of a block, ready to be added or with what is wrong in them. */
+const ALREADY = 'is already like this';
+
+/** The ingredients of a block, ready to be added or changed, or with what is wrong in them. */
 export async function read_suggestions(yaml: string, kitchen: Kitchen): Promise<Suggestions> {
     const {load} = await import('js-yaml');
     let read: any;
@@ -173,11 +292,79 @@ export async function read_suggestions(yaml: string, kitchen: Kitchen): Promise<
         return {ingredients: [], problem: `the block is not valid YAML: ${String((error as Error).message).split('\n')[0]}`};
     }
     const list = Array.isArray(read) ? read : Array.isArray(read?.ingredients) ? read.ingredients : Array.isArray(read?.recipe) ? read.recipe : [read];
-    const after = [read?.after, ...list.map((item: any) => item?.after)].find(value => value !== undefined);
-    return {
-        ingredients: list.map((item: any) => check(item, kitchen, load)),
-        ...(Number.isInteger(after) && after >= 0 ? {after} : {}),
-    };
+    const items = list.flatMap((item: any) => Array.isArray(item?.remove) ? item.remove.map((remove: unknown) => ({remove})) : [item]);
+    const all: Suggestion[] = items.map((item: any) => check(item, kitchen, load));
+    // some models write again also what stays as it is
+    const ingredients = all.some(({idle}) => !idle) ? all.filter(({idle, problem}) => !idle || !problem?.endsWith(ALREADY)) : all;
+    const first = ingredients.find(({kind}) => kind === 'add');
+    if (first && first.after === undefined && Number.isInteger(read?.after) && read.after >= 0) {
+        first.after = read.after;
+    }
+    // an ingredient after the one just added: some models count also that
+    let last: number | undefined;
+    for (const ingredient of ingredients) {
+        if (ingredient.kind === 'add' && ingredient.after !== undefined) {
+            const follows = last !== undefined && (ingredient.after === last || ingredient.after === last + 1);
+            last = ingredient.after;
+            if (follows) {
+                delete ingredient.after;
+            }
+        }
+    }
+    const targets = ingredients.flatMap(({target}) => target ?? []);
+    const twice = targets.find((target, index) => targets.indexOf(target) !== index);
+    return {ingredients, ...(twice === undefined ? {} : {problem: `#${twice} is changed twice`})};
+}
+
+/** What to ask to the model before the user sees its suggestions: it writes them also with operations that it has not read about. */
+export function check_request({ingredients, problem}: Suggestions, documentation: string[]): string {
+    const problems = [problem, ...ingredients.map(({problem}) => problem)].filter(found => found !== undefined);
+    return [
+        'SYSTEM: The user has not seen this answer yet: check it first.',
+        ...(problems.length > 0 ? [`These changes to the recipe cannot be done: ${problems.join('; ')}.`] : []),
+        ...ingredients.flatMap(({doubt}) => doubt ? [`${doubt}.`] : []),
+        ...documentation,
+        'Follow the data: does each ingredient receive the atoms that it needs, in the format that it wants, from those before it, or from the input? Add the steps that are missing, but no facts that the user did not give. ' +
+            'Then write the whole answer for the user, with the block, corrected where needed. Do not mention this check.',
+    ].join('\n\n');
+}
+
+/** What of an ingredient the model can change, to know if it was edited: not the height, nor what every ingredient has. */
+export function content_of({operation, options}: Pick<SeenIngredient, 'operation' | 'options'>, common: string[]): string {
+    return JSON.stringify([operation, without(options, [...common, 'on_error'])]);
+}
+
+export type Line = {kind: 'same' | 'old' | 'new' | 'gap', text: string};
+
+/** The lines of the new text, with those that were changed and a few around them. */
+export function changed_lines(old_text: string, new_text: string, around = 2): Line[] {
+    const [before, after] = [old_text, new_text].map(text => text === '' ? [] : text.split('\n'));
+    const [n, m] = [before.length, after.length];
+    let lines: Line[];
+    if (n * m > 1_000_000) {
+        lines = [...before.map(text => ({kind: 'old' as const, text})), ...after.map(text => ({kind: 'new' as const, text}))];
+    } else {
+        // the longest common subsequence
+        const length = Array.from({length: n + 1}, () => new Uint32Array(m + 1));
+        for (let i = n - 1; i >= 0; i--) {
+            for (let j = m - 1; j >= 0; j--) {
+                length[i][j] = before[i] === after[j] ? length[i + 1][j + 1] + 1 : Math.max(length[i + 1][j], length[i][j + 1]);
+            }
+        }
+        lines = [];
+        for (let i = 0, j = 0; i < n || j < m;) {
+            if (i < n && j < m && before[i] === after[j]) {
+                lines.push({kind: 'same', text: before[i++]});
+                j++;
+            } else if (i < n && (j === m || length[i + 1][j] >= length[i][j + 1])) {
+                lines.push({kind: 'old', text: before[i++]});
+            } else {
+                lines.push({kind: 'new', text: after[j++]});
+            }
+        }
+    }
+    const near = lines.map((_, index) => lines.slice(Math.max(index - around, 0), index + around + 1).some(({kind}) => kind !== 'same'));
+    return lines.flatMap((line, index) => near[index] ? [line] : index === 0 || near[index - 1] ? [{kind: 'gap' as const, text: ''}] : []);
 }
 
 /** Where to add them: `then` are the ids of the ingredients when the answer was written, `now` the current ones, `assistant` is above none of them. */

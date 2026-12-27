@@ -126,6 +126,7 @@ test.describe('@LLMs/Local AI Assistant', () => {
         const [small, large] = await requests(page);
         expect(small.messages[0].content).not.toContain('```recipe');
         expect(large.messages[0].content).toContain('```recipe');
+        expect(large.messages[0].content).not.toContain('- remove: 3');     // only larger models
     });
 
     test('tells the model the operations, the recipe and the models that arrive', async ({ page }) => {

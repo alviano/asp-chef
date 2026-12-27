@@ -1,5 +1,7 @@
 // What the local assistant tells its model: the operations of ASP Chef, the recipe, the models that arrive and the
-// errors, within the size of the context. No imports: it can be measured outside the app.
+// errors, within the size of the context. No imports but types: it can be measured outside the app.
+
+import type {Accepted, SeenRecipe} from "./suggested_ingredients";
 
 export interface ChatMessage {
     role: 'user' | 'assistant';
@@ -9,11 +11,13 @@ export interface ChatMessage {
     /** For the user, under the answer. */
     note?: string;
     collapsed?: boolean;
+    /** What it is, if it is only a step before the answer: a request to ASP Chef, or a draft. */
+    step?: string;
     showThinking?: boolean;
-    /** The ids of the ingredients when it was written, for the numbers in it. */
-    seen?: string[];
-    /** The ids of the ingredients that the user added from it, for each block. */
-    added?: Record<string, string[]>;
+    /** The recipe when it was written. */
+    seen?: SeenRecipe;
+    /** What the user accepted of it, for each block. */
+    accepted?: Record<string, Accepted>;
 }
 
 export const TOOL = '@@ASP_CHEF_TOOL';
@@ -113,6 +117,8 @@ export interface Request {
     recipe: (max_text: number) => Promise<string>;
     /** The input of the recipe; undefined to leave it out. */
     input?: string;
+    /** There is an input, that the user does not send. */
+    has_hidden_input?: boolean;
     /** The models that arrive to the assistant (the first 3 with their atoms); undefined if it was not reached, null if unknown. */
     models: string[][] | undefined | null;
     errors: string[];
@@ -130,7 +136,7 @@ const PROSE = 3.5;
 const CODE = 1.8;
 
 /** The messages for the model. `shortened`: something of the recipe or of the chat was left out. */
-export async function request_messages({system, history, recipe, input, models, errors, help = [], context_size, max_tokens, scale = 1}: Request) {
+export async function request_messages({system, history, recipe, input, has_hidden_input = false, models, errors, help = [], context_size, max_tokens, scale = 1}: Request) {
     const available = Math.max((context_size - Math.min(max_tokens, context_size / 2)) * scale - system.length / PROSE, 300);
     let shortened = false;
 
@@ -153,16 +159,18 @@ export async function request_messages({system, history, recipe, input, models, 
     const room = Math.max((available - Math.min(used, available / 2)) * CODE, 200);
 
     let yaml = '';
+    let text_limit = 0;
     for (const max_text of [Infinity, 4000, 1500, 600, 250, 100]) {
         yaml = await recipe(max_text);
         if (yaml.length <= room * 0.4) {
+            text_limit = max_text;
             break;
         }
         shortened = true;
     }
     yaml = shorten(yaml, room * 0.4);
 
-    const parts = [...(input === undefined ? [] : [`--- INPUT OF THE RECIPE ---\n${shorten(input.trim(), room * 0.1) || '(empty)'}`]),
+    const parts = [...(input === undefined ? has_hidden_input ? [`--- INPUT OF THE RECIPE ---\n(There are facts in input, not shown to you: the first ingredient receives them. Use the predicates that the user names. Never write facts in the recipe in their place, not even as an example. Only if you cannot answer without them, request the lines of the input.)`] : [] : [`--- INPUT OF THE RECIPE ---\n${shorten(input.trim(), room * 0.1) || '(empty)'}`]),
         `--- RECIPE ABOVE THE ASSISTANT (YAML) ---\n${yaml.trim() || '(no ingredients)'}`,
         ...(models === null ? [] : [models ? `--- MODELS ---\n${models_text(models, room * 0.1)}` : '--- MODELS ---\nThe recipe stopped before the assistant.'])];
     if (errors.length > 0) {
@@ -178,6 +186,8 @@ export async function request_messages({system, history, recipe, input, models, 
         : `--- WHAT YOU ASKED TO ASP CHEF ---\n${shorten(last.content, available * PROSE / 2)}\n\n--- QUESTION, TO ANSWER NOW ---\n${shorten(question, available * PROSE / 4)}`;
     return {
         shortened,
+        /** The longest text of the recipe that was surely given as it is. */
+        text_limit,
         messages: [
             {role: 'system' as const, content: system},
             ...kept.slice(0, -1).map(({role, content}) => ({role, content: without_thoughts(content)})),
@@ -226,8 +236,13 @@ export function tool_call(answer: string, operations: string[]): ToolCall | null
     const names = request.replace(/^DOC\b/i, '').split(',').map(name => name.replace(/[<>`"'*]/g, '').trim()).filter(name => name !== '');
     return names.length === 0 ? null : {
         type: 'doc',
-        operations: [...new Set(names.map(name => operations.find(operation => plain(operation) === plain(name)) ?? name))].slice(0, 3),
+        operations: [...new Set(names.map(name => known_operation(name, operations)))].slice(0, 3),
     };
+}
+
+/** The operation that is meant, also with other capital letters or quotes. */
+export function known_operation(name: string, operations: string[]): string {
+    return operations.find(operation => plain(operation) === plain(name)) ?? name;
 }
 
 /** Known operations with a word of `name`, for a name that does not exist. */

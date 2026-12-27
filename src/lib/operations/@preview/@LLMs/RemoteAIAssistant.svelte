@@ -24,10 +24,10 @@
     import {onDestroy, tick} from "svelte";
     import {recipe} from "$lib/stores";
     import {secrets_of} from "$lib/core/secrets";
-    import {describe_operations, find_help, recipe_context} from "./assistant_context";
+    import {answer_requests, check_of, describe_operations, find_help, recipe_context, requests_text} from "./assistant_context";
     import {operations_list, request_messages, without_thoughts} from "./local_assistant_prompt";
     import {paced} from "./chat_view";
-    import {HOW_TO_SUGGEST} from "./suggested_ingredients";
+    import {HOW_TO_CHANGE, HOW_TO_SUGGEST} from "./suggested_ingredients";
     import {RemoteError, host_of, needs_key, read_answer, send} from "./remote_llm";
 
     const REGISTER = '@LLMs/Register API Key';
@@ -69,7 +69,6 @@
     let userInput = $state.raw("");
     let isGenerating = $state.raw(false);
     let isSystemWorking = $state.raw(false);
-    let interactionCount = $state.raw(0);
     let chatContainer = $state();
     let isUserScrolling = $state.raw(false);
     let editingIndex = $state.raw(-1);
@@ -108,11 +107,12 @@
     async function send_message() {
         const result = await cl.send_message();
         if (result) {
-            ({ messages, userInput, interactionCount } = result);
+            ({ messages, userInput } = result);
             await generate_response();
         }
     }
 
+    const MAX_STEPS = 6;        // then it has to answer
     let descriptions;
     let data_to;        // the server that can have the input and the models, and whether the user wants (the option can come with a recipe)
 
@@ -155,8 +155,12 @@
     /** The answer to the messages, with less of the recipe if the server says that they are too many. */
     async function start_answer(api_key, signal) {
         descriptions ??= await describe_operations();
-        const help = await find_help(messages.at(-2)?.content ?? '', descriptions);
-        const {how_many, input, models, ...context} = recipe_context(index, options.context_ingredients, arrived);
+        // the same for all the steps to the answer
+        const question = messages.findLast(({role, content}) => role === 'user' && !content.startsWith('SYSTEM:'))?.content ?? '';
+        const help = await find_help(question, descriptions, index, 8);
+        const documented = new Set([...help.map(text => text.split('\n')[0]),
+            ...messages.flatMap(({content}) => content.startsWith('SYSTEM:') ? [...content.matchAll(/^(?:SYSTEM: )?Documentation for "(.+?)":$/gm)].map(([, name]) => name) : [])]);
+        const {how_many, seen, input, models, ...context} = recipe_context(index, options.context_ingredients, arrived);
         const send_data = await can_send_data();
         if (!await check_secrets(how_many, send_data, context.errors)) {
             throw new RemoteError('Nothing was sent.');
@@ -164,10 +168,10 @@
         let last_length = Infinity;
         let refusal;
         for (let scale = 1; ; scale /= 2) {
-            const {messages: request, shortened} = await request_messages({
+            const {messages: request, shortened, text_limit} = await request_messages({
                 ...context,
-                ...(send_data ? {input, models} : {models: null}),
-                system: `${options.system_prompt}\n\n### AVAILABLE OPERATIONS\n\nThis is the operation list: it is available, do not request it. Use only the options that are listed, with their exact names.\n\n${operations_list(descriptions, operation => Recipe.operation_options(operation))}\n\n### NEW INGREDIENTS\n\n${HOW_TO_SUGGEST}`,
+                ...(send_data ? {input, models} : {models: null, has_hidden_input: input.trim() !== ''}),
+                system: `${options.system_prompt}\n\n### AVAILABLE OPERATIONS\n\nThis is the operation list: it is available, do not request it. Use only the options that are listed, with their exact names.\n\n${operations_list(descriptions, operation => Recipe.operation_options(operation))}\n\n### REQUESTS\n\nAsk for the documentation of all the operations that you need in one request, up to 8; not for those whose documentation you have. Then answer.\n\n### NEW INGREDIENTS\n\n${HOW_TO_SUGGEST}\n\n${HOW_TO_CHANGE}`,
                 history: messages.slice(0, -1),
                 help,
                 context_size: 100000,       // the servers do not tell it
@@ -183,7 +187,7 @@
             }
             last_length = length;
             try {
-                return {response: await send(options, api_key, request, signal), shortened};
+                return {response: await send(options, api_key, request, signal), shortened, documented, seen: seen.with_limit(text_limit)};
             } catch (error) {
                 refusal = error;
                 if (!error.too_long) {
@@ -207,14 +211,17 @@
 
         let stop_showing;       // what is still to be shown, before the error under it
         try {
-            const asked = new Set();        // by the model, for this question
+            const lines_asked = new Set();
+            let steps = 0;                  // the requests of the model, for this question
+            let checked = false;            // what it suggests
             for (let go_on = true; go_on && !signal.aborted;) {
                 go_on = false;
-                messages = [...messages, { role: "assistant", content: "", showThinking: false, seen: $recipe.map(ingredient => ingredient.id) }];
+                messages = [...messages, { role: "assistant", content: "", showThinking: false }];
                 const api_key = needs_key(options) || LLMs.has_api_key(options.server)
                     ? await LLMs.access_api_key(options.server, Utils.ask).catch(reason => { throw new RemoteError(String(reason)); })
                     : undefined;
-                const {response, shortened} = await start_answer(api_key, signal);
+                const {response, shortened, documented, seen} = await start_answer(api_key, signal);
+                change({seen});
                 isSystemWorking = false;
 
                 let thoughts = "";
@@ -242,24 +249,32 @@
                 shown.flush();
                 if (signal.aborted) break;
 
-                const toolCall = AIAssistantUtils.parseAssistantToolCall(answer);
-                if (toolCall) {
-                    const again = asked.has(JSON.stringify(toolCall));
-                    asked.add(JSON.stringify(toolCall));
-                    const allowed = again || toolCall.type !== 'input' || await can_send_data()
-                        || await Utils.ask(`The assistant asks for the lines ${toolCall.start}-${toolCall.end} of the input. Send them to ${host_of(options.server)}?`);
-                    const result = again
-                        ? {...await AIAssistantUtils.confirmToolStep(interactionCount), systemMessage: {role: 'user', content: 'SYSTEM: The answer to this request is above: do not repeat it.', collapsed: true}}
-                        : allowed
-                        ? await AIAssistantUtils.handleAssistantToolCall(toolCall, interactionCount, ui.recipe_input, false)
-                        : {interactionCount, systemMessage: {role: 'user', content: 'SYSTEM: The user does not send the input: answer without it.', collapsed: true}};
-                    if (signal.aborted) break;
-                    if (result && !result.stop) {
-                        interactionCount = result.interactionCount;
-                        isSystemWorking = true;
-                        messages = [...messages, result.systemMessage];
-                        go_on = true;
+                const calls = AIAssistantUtils.parseAssistantToolCalls(answer);
+                if (calls.length > 0) {
+                    steps++;
+                    if (steps > MAX_STEPS + 1) {
+                        change({error: 'The model keeps on asking for documentation, and does not answer: try with other words, or with fewer things at once.'});
+                        break;
                     }
+                    const content = steps > MAX_STEPS
+                        ? 'SYSTEM: No more requests for this question: answer it now with what you have, and say what is missing.'
+                        : await answer_requests(calls, shortened ? new Set() : documented, lines_asked, async (start, end) => await can_send_data()
+                            || await Utils.ask(`The assistant asks for the lines ${start}-${end} of the input. Send them to ${host_of(options.server)}?`));
+                    if (signal.aborted) break;
+                    change({step: requests_text(calls), collapsed: true});
+                    isSystemWorking = true;
+                    messages = [...messages, {role: 'user', content, collapsed: true}];
+                    go_on = true;
+                    continue;
+                }
+                const check = !checked && !/length|max_tokens/.test(reason) ? await check_of(without_thoughts(answer), seen, documented) : undefined;
+                if (signal.aborted) break;
+                if (check) {
+                    checked = true;
+                    change({step: 'First draft', collapsed: true});
+                    isSystemWorking = true;
+                    messages = [...messages, {role: 'user', content: check, collapsed: true}];
+                    go_on = true;
                     continue;
                 }
                 const notes = [
@@ -291,7 +306,7 @@
             }
         }
     }
-    let cl = $derived(AIAssistantUtils.common_logic(messages, userInput, isGenerating, interactionCount, generate_response));
+    let cl = $derived(AIAssistantUtils.common_logic(messages, userInput, isGenerating));
 
     const fields = $derived([
         {key: 'server', label: 'Server URL', wide: true, disabled: isGenerating, placeholder: 'https://api.groq.com/openai/v1'},

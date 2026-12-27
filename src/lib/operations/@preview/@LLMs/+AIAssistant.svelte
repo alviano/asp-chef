@@ -6,7 +6,6 @@
     import { render_message } from "./chat_view";
     import { split_suggestions } from "./suggested_ingredients";
     import SuggestedIngredients from "./+SuggestedIngredients.svelte";
-    import { recipe } from "$lib/stores";
     import { Button, Icon } from "$lib/ui";
     import HeightGrip from "$lib/HeightGrip.svelte";
 
@@ -125,6 +124,14 @@
                     <div class="chat-content">{@html render_message(msg.content.replace(/^SYSTEM:\s*/, ''))}</div>
                 {/if}
             </div>
+        {:else if msg.step && msg.collapsed}
+            <div class="chat-note">
+                <div class="chat-title">
+                    <button type="button" class="chat-toggle" aria-expanded="false" onclick={() => { msg.collapsed = false; messages = [...messages]; }}>
+                        <Icon name="chevron-right" aria-hidden="true" /> {msg.step}
+                    </button>
+                </div>
+            </div>
         {:else}
             <div class={['chat-message', msg.role === 'user' && 'chat-question']}>
                 <div class="chat-title">
@@ -159,12 +166,12 @@
                         {:else if msg.role === 'assistant'}
                             {const pieces = $derived(split_suggestions(part.content))}
                             {#each pieces as piece, piece_index (piece_index)}
-                                {#if piece.type === 'recipe'}
+                                {#if piece.type === 'recipe' && msg.seen}
                                     {const key = $derived(`${item_index}.${piece_index}`)}
-                                    <SuggestedIngredients code={piece.content} {assistant} seen={msg.seen ?? $recipe.map(({id}) => id)} added={msg.added?.[key]}
+                                    <SuggestedIngredients code={piece.content} {assistant} seen={msg.seen} accepted={msg.accepted?.[key]}
                                                           disabled={isGenerating} onask={onAsk}
                                                           main={piece_index === pieces.findLastIndex(({type}) => type === 'recipe')}
-                                                          onadd={ids => { msg.added = {...msg.added, [key]: ids}; messages = [...messages]; }} />
+                                                          onaccept={accepted => { msg.accepted = {...msg.accepted, [key]: accepted}; messages = [...messages]; }} />
                                 {:else}
                                     <div class="chat-content">{@html render_message(piece.content || (isGenerating && i === messages.length - 1 ? "..." : ""))}</div>
                                 {/if}

@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {HOW_TO_SUGGEST, can_suggest, place_of, quote_texts, read_suggestions, split_suggestions} from './suggested_ingredients';
+import {HOW_TO_CHANGE, HOW_TO_SUGGEST, SeenRecipe, can_suggest, changed_lines, check_request, content_of, place_of, quote_texts, read_suggestions, split_suggestions} from './suggested_ingredients';
 
 const ALL: Record<string, Record<string, unknown>> = {
     'Search Models': {rules: '', number: 1, raises: true},
@@ -10,7 +10,13 @@ const ALL: Record<string, Record<string, unknown>> = {
 const kitchen = {
     operations: Object.keys(ALL),
     defaults: (operation: string) => ({show: true, stop: false, ...ALL[operation]}),
-    common: ['show', 'stop'],
+    common: ['show', 'stop', 'readonly'],
+    ingredients: new Map([
+        [2, {operation: 'Search Models', options: {show: true, rules: 'a.\nb.', number: 1, raises: true}}],
+        [3, {operation: 'Select Predicates', options: {predicates: ['a'], echo: false}}],
+        [4, {operation: 'Search Models', options: {readonly: true, rules: '', number: 1, raises: true}}],
+    ]),
+    text_limit: Infinity,
 };
 const read = (yaml: string) => read_suggestions(yaml, kitchen);
 const block = (code: string, language = 'recipe') => `\`\`\`${language}\n${code}\n\`\`\``;
@@ -42,14 +48,13 @@ describe('the ingredients in an answer', () => {
 
     it('are read as the model is told to write them', async () => {
         const [, example] = split_suggestions(HOW_TO_SUGGEST);
-        expect(await read(example.content)).toEqual({after: 2, ingredients: [
-            {operation: 'Search Models', options: {rules: 'reach(X,Y) :- link(X,Y).'}, problem: undefined, warning: undefined}]});
+        expect(await read(example.content)).toEqual({ingredients: [
+            {kind: 'add', after: 2, operation: 'Search Models', options: {rules: 'reach(X,Y) :- link(X,Y).'}, problem: undefined, warning: undefined}]});
     });
 
     it('have only the options that change something, not the common ones', async () => {
-        const {ingredients, after} = await read('- after: 2\n  operation: search models\n  options:\n    rules: 1\n    number: "0"\n    raises: true\n    show: false\n    on_error: continue');
-        expect(after).toBe(2);
-        expect(ingredients[0]).toMatchObject({operation: 'Search Models', options: {rules: '1', number: 0}});
+        const {ingredients} = await read('- after: 2\n  operation: search models\n  options:\n    rules: 1\n    number: "0"\n    raises: true\n    show: false\n    on_error: continue');
+        expect(ingredients[0]).toMatchObject({kind: 'add', after: 2, operation: 'Search Models', options: {rules: '1', number: 0}});
         expect(ingredients[0].problem).toBeUndefined();
     });
 
@@ -116,4 +121,92 @@ it('the place is the one that the model saw, also if the recipe has changed', ()
 it('small local models are not told of the blocks', () => {
     expect(['Qwen3.5-4B-q4f16_1-MLC', 'gemma-2-9b-it-q4f16_1-MLC', 'Llama-3.1-8B-Instruct-q4f32_1-MLC-1k'].filter(can_suggest)).toHaveLength(3);
     expect(['Qwen3.5-2B-q4f16_1-MLC', 'Qwen3.5-0.8B-q4f16_1-MLC', 'Llama-3.2-3B-Instruct-q4f16_1-MLC', 'unknown'].filter(can_suggest)).toEqual([]);
+});
+
+describe('changes to the ingredients that are there', () => {
+    const one = async (yaml: string, more = {}) => (await read_suggestions(yaml, {...kitchen, ...more})).ingredients[0];
+
+    it('are read as the model is told to write them', async () => {
+        const [, example] = split_suggestions(HOW_TO_CHANGE);
+        expect((await read(example.content.replace('change: 1', 'change: 2'))).ingredients).toMatchObject([
+            {kind: 'change', target: 2, operation: 'Search Models', options: {number: 0}},
+            {kind: 'remove', target: 3, operation: 'Select Predicates', options: {}}]);
+        expect(split_suggestions(block('- remove: 3', 'yaml'))[0].type).toBe('recipe');
+        expect(split_suggestions(block('remove: something', 'yaml'))[0].type).toBe('text');
+    });
+
+    it('have only what becomes different, also to a default', async () => {
+        expect(await one('- change: 3\n  options:\n    predicates: []\n    echo: false')).toMatchObject({kind: 'change', options: {predicates: []}, problem: undefined});
+        expect(await one('- change: "#2"\n  operation: search models\n  options:\n    rules: |\n      a.\n      c.')).toMatchObject({kind: 'change', target: 2, options: {rules: 'a.\nc.'}});
+        expect((await one('- change: 2\n  options:\n    number: 0\n    rules: null')).options).toEqual({number: 0});
+        expect((await one('- change: 2\n  options:\n    number: 1')).problem).toBe('#2 is already like this');
+    });
+
+    it('are not stopped by what stays as it is', async () => {
+        const {ingredients} = await read('- change: 2\n- operation: Search Models\n  after: 2\n  options: {rules: c.}\n- change: 3');
+        expect(ingredients.map(({kind, problem}) => [kind, problem])).toEqual([['add', undefined]]);
+        expect((await read('- change: 2\n- change: 3')).ingredients.map(({problem}) => problem)).toEqual(['#2 is already like this', '#3 is already like this']);
+    });
+
+    it('add ingredients one after the other, also if the model counts those just added', async () => {
+        const places = async (...after: number[]) => (await read(after.map(n => `- operation: Search Models\n  after: ${n}`).join('\n'))).ingredients.map(({after}) => after);
+        expect(await places(0, 1, 2)).toEqual([0, undefined, undefined]);
+        expect(await places(2, 2)).toEqual([2, undefined]);
+        expect(await places(0, 3)).toEqual([0, 3]);
+    });
+
+    it('tell of an error that is probably not wanted', async () => {
+        const doubts = async (yaml: string) => (await read(yaml)).ingredients[0].doubt;
+        expect(await doubts('- change: 2\n  options: {number: 0}')).toContain('raises must be false');
+        expect(await doubts('- change: 2\n  options: {number: 0, raises: false}')).toBeUndefined();
+        expect(await doubts('- change: 2\n  options: {number: 3}')).toBeUndefined();
+        expect(check_request(await read('- change: 2\n  options: {number: 0}\n- change: 9'), ['DOCS'])).toMatch(/no ingredient #9[^]*raises must be false[^]*DOCS/);
+    });
+
+    it('replace an ingredient, with another operation', async () => {
+        expect(await one('- change: 3\n  operation: Search Models\n  options:\n    rules: c.\n    number: 1')).toMatchObject(
+            {kind: 'replace', target: 3, operation: 'Search Models', options: {rules: 'c.'}, problem: undefined});
+        expect(await one('- change: 3\n  options:\n    operation: Search Models\n    rules: c.')).toMatchObject({kind: 'replace', operation: 'Search Models', options: {rules: 'c.'}, problem: undefined});
+        expect(await one('- change: 3\n  options:\n    operation: Search Models\n    options:\n      rules: c.')).toMatchObject({kind: 'replace', operation: 'Search Models', options: {rules: 'c.'}, problem: undefined});
+        expect(await one('- change: 5\n  operation: Search Models\n  options:\n    rules: c.')).toMatchObject({kind: 'add', options: {rules: 'c.'}, problem: undefined});
+        expect(await one('- replace: 2\n  operation: Select Predicates')).toMatchObject({kind: 'replace', operation: 'Select Predicates', options: {}, problem: undefined});
+    });
+
+    it('remove some at once', async () => {
+        expect((await read('- remove: [2, 3]')).ingredients.map(({kind, target}) => `${kind} ${target}`)).toEqual(['remove 2', 'remove 3']);
+        expect((await read('- remove: 2\n- change: 2\n  options: {number: 0}')).problem).toBe('#2 is changed twice');
+    });
+
+    it('are refused where they cannot be done', async () => {
+        expect((await one('- remove: 1')).problem).toContain('no ingredient #1');
+        expect((await one('- change: 9\n  options: {number: 0}')).problem).toContain('no ingredient #9');
+        expect((await one('- remove: 4')).problem).toBe('#4 is read-only');
+        expect((await one('- change: 3\n  options: {rules: a.}')).problem).toContain('no option "rules"');
+    });
+
+    it('do not lose what the model has not seen', async () => {
+        const change = '- change: 2\n  options:\n    rules: c.';
+        expect((await one(change, {text_limit: 4})).problem).toContain('only a part of rules in #2');
+        expect((await one(change, {text_limit: 5})).problem).toBeUndefined();
+        expect((await one('- change: 2\n  options:\n    number: 0', {text_limit: 0})).problem).toBeUndefined();
+        expect((await one('- operation: Search Models\n  options:\n    rules: |\n      a.\n      [... 30 characters left out ...]')).problem).toContain('only a part');
+    });
+});
+
+it('the recipe seen by the model has numbers, and tells what was edited later', () => {
+    const ingredient = (id: string, options = {}) => ({id, operation: 'Unique', options: {show: true, ...options}});
+    const seen = new SeenRecipe([ingredient('a'), ingredient('b'), ingredient('c'), ingredient('AI')], 2, 3);
+    expect([...seen.given].map(([number, {id}]) => `${number}${id}`)).toEqual(['2b', '3c']);
+    expect(seen.with_limit(7)).toMatchObject({first: 2, last: 3, text_limit: 7});
+    expect(content_of(ingredient('b', {show: false}), ['show'])).toBe(content_of(seen.ingredients[1], ['show']));
+    expect(content_of(ingredient('b', {x: 1}), ['show'])).not.toBe(content_of(seen.ingredients[1], ['show']));
+});
+
+it('the changed lines are shown with those around them', () => {
+    const show = (before: string, after: string) => changed_lines(before, after, 1).map(({kind, text}) => `${{same: ' ', old: '-', new: '+', gap: '~'}[kind]}${text}`);
+    expect(show('1\n2\n3\n4\n5\n6', '1\n2\n3\nx\n5\n6')).toEqual(['~', ' 3', '-4', '+x', ' 5', '~']);
+    expect(show('a', 'a\nb')).toEqual([' a', '+b']);
+    expect(show('', 'a')).toEqual(['+a']);
+    expect(show('a\nb', '')).toEqual(['-a', '-b']);
+    expect(show('x\n'.repeat(2000), 'y\n'.repeat(2000)).length).toBe(4002);
 });

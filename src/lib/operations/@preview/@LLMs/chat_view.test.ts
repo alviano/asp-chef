@@ -4,16 +4,27 @@ import {paced} from './chat_view';
 
 describe('requests of a remote model', () => {
     const doc = '{"system_call":{"type":"doc","operations":["Graph"]}}';
-    it.each([doc, `\`\`\`json\n${doc}\n\`\`\``, `I read it first.\n${doc}`, `<think>hm</think>\n${doc}\nThen I answer.`])('are found in %s', answer => {
-        expect(AIAssistantUtils.parseAssistantToolCall(answer)).toEqual({type: 'doc', operations: ['Graph']});
+    const input = '{"system_call":{"type":"input","start":1,"end":80}}';
+    const requests = (answer: string) => AIAssistantUtils.parseAssistantToolCalls(answer);
+    it.each([doc, `\`\`\`json\n${doc}\n\`\`\``, `I read it first.\n${doc}`, `<think>hm</think>\n${doc}\nThen I answer.`, '@@ASP_CHEF_TOOL DOC Graph'])('are found in %s', answer => {
+        expect(requests(answer)).toEqual([{type: 'doc', operations: ['Graph']}]);
     });
 
     it('are not the examples of a long answer', () => {
-        expect(AIAssistantUtils.parseAssistantToolCall(`${'Words of an answer. '.repeat(20)}${doc}`)).toBeNull();
+        expect(requests(`${'Words of an answer. '.repeat(20)}${doc}`)).toEqual([]);
     });
 
-    it('have at most 3 operations', () => {
-        expect(AIAssistantUtils.parseAssistantToolCall('{"system_call":{"type":"doc","operations":["a","b","c","d"]}}')?.operations).toEqual(['a', 'b', 'c']);
+    it('can be the last lines of a long answer', () => {
+        expect(requests(`${'Let me think. '.repeat(50)}\n${doc}`)).toMatchObject([{type: 'doc'}]);
+        expect(requests(`${'Let me think. '.repeat(50)}\n${input}\n${doc}`)).toMatchObject([{type: 'input'}, {type: 'doc'}]);
+        expect(requests(`${doc}${' So it is.'.repeat(50)}`)).toEqual([]);
+        expect(requests(`${'Let me think. '.repeat(50)}\n\`\`\`recipe\n- remove: 1\n\`\`\`\n${doc}`)).toEqual([]);
+    });
+
+    it('can be more than one', () => {
+        const table = '{"system_call":{"type":"doc","operations":["Table", "Graph", "a", "b"]}}';
+        expect(requests(`${doc}\n${input}\n${table}\n${input}`)).toEqual([{type: 'input', start: 1, end: 80}, {type: 'doc', operations: ['Graph', 'Table', 'a', 'b']}]);
+        expect(requests(`${doc}\n{"system_call":{"type":"input","start":9,"end":1}}`)).toEqual([{type: 'doc', operations: ['Graph']}]);
     });
 });
 

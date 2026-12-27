@@ -8,9 +8,8 @@
 <script>
     import {ui} from "$lib/state.svelte";
     import {Recipe} from "$lib/recipe";
-    import {recipe} from "$lib/stores";
     import {AIAssistantUtils} from "./ai_assistant";
-    import {describe_operations, find_help, recipe_context} from "./assistant_context";
+    import {describe_operations, find_help, recipe_context, requests_text} from "./assistant_context";
     import {LOCAL_SYSTEM_PROMPT, OLD_LOCAL_SYSTEM_PROMPT} from "./ai_assistant_options";
     import * as engine from "./local_engine";
     import {available_models as availableModels, kitchenState} from "./local_engine";
@@ -41,7 +40,6 @@
     let userInput = $state.raw("");
     let isGeneratingLocally = $state.raw(false);
     let isSystemWorking = $state.raw(false);
-    let interactionCount = $state.raw(0);
     let pendingClear = false;
     let chatContainer = $state();
     let isUserScrolling = $state.raw(false);
@@ -138,8 +136,9 @@
 
     async function prepare_request(scale, help) {
         const prompt = !options.system_prompt || options.system_prompt === OLD_LOCAL_SYSTEM_PROMPT ? LOCAL_SYSTEM_PROMPT : options.system_prompt;
-        return await request_messages({
-            ...recipe_context(index, options.context_ingredients, arrived),
+        const {seen, ...context} = recipe_context(index, options.context_ingredients, arrived);
+        const request = await request_messages({
+            ...context,
             system: `${system_message(prompt, operations_list(await operations_described()))}${can_suggest(options.model) ? `\n\n${HOW_TO_SUGGEST}` : ''}`,
             history: messages.slice(0, -1),
             help,
@@ -147,13 +146,14 @@
             max_tokens: options.max_tokens,
             scale,
         });
+        return {...request, seen: seen.with_limit(request.text_limit)};
     }
 
     /** The answer to the messages, with less of the recipe if they do not fit (only the model can count its tokens). */
     async function start_stream() {
-        const help = await find_help(messages.at(-2)?.content ?? '', await operations_described());
+        const help = await find_help(messages.at(-2)?.content ?? '', await operations_described(), index, 3);
         for (let scale = 1; ; scale /= 2) {
-            const {messages: request, shortened} = await prepare_request(scale, help);
+            const {messages: request, shortened, seen} = await prepare_request(scale, help);
             try {
                 const response = await (await engine.connect()).chat.completions.create({
                     messages: request,
@@ -166,7 +166,7 @@
                     ...(/^Qwen3/.test($kitchenState.activeModel) ? {extra_body: {enable_thinking: options.thinking === true}} : {}),
                 });
                 const chunks = response[Symbol.asyncIterator]();
-                return {first: await chunks.next(), chunks, shortened};     // the prompt is read before the first word
+                return {first: await chunks.next(), chunks, shortened, seen};     // the prompt is read before the first word
             } catch (error) {
                 if (!explain(error).too_long || scale < 0.1) {
                     throw error;
@@ -222,10 +222,12 @@
         const result = await cl.send_message();
 
         if (result) {
-            ({ messages, userInput, interactionCount } = result);
+            ({ messages, userInput } = result);
             await generate_response();
         }
     }
+
+    const MAX_STEPS = 3;        // requests for a question, then it has to answer
 
     async function generate_response() {
         if (!$kitchenState.activeModel || isGeneratingLocally || $kitchenState.isBusy) return;
@@ -238,10 +240,12 @@
         let stop_showing;       // what is still to be shown, before the error under it
 
         try {
+            let steps = 0;      // the requests of the model, for this question
             for (let go_on = true; go_on;) {
                 go_on = false;
-                messages = [...messages, { role: "assistant", content: "", showThinking: false, seen: $recipe.map(ingredient => ingredient.id) }];
-                const {first, chunks, shortened} = await start_stream();
+                messages = [...messages, { role: "assistant", content: "", showThinking: false }];
+                const {first, chunks, shortened, seen} = await start_stream();
+                if (messages.length > 0) last_message({seen});
                 isSystemWorking = false;
 
                 let answer = "";
@@ -272,14 +276,19 @@
 
                 const request = reason === 'abort' ? null : tool_call(answer, names);
                 if (request) {
-                    const result = await AIAssistantUtils.handleAssistantToolCall(request, interactionCount, ui.recipe_input, true);
-                    if (pendingClear) break;
-                    if (result && !result.stop) {
-                        interactionCount = result.interactionCount;
-                        isSystemWorking = true;
-                        messages = [...messages, result.systemMessage];
-                        go_on = true;
+                    steps++;
+                    if (steps > MAX_STEPS + 1) {
+                        last_message({error: 'The model keeps on asking for documentation, and does not answer: try with other words, or with a larger model.'});
+                        break;
                     }
+                    const {systemMessage} = steps > MAX_STEPS
+                        ? {systemMessage: {role: 'user', content: 'SYSTEM: No more requests: answer now with what you have.', collapsed: true}}
+                        : await AIAssistantUtils.handleAssistantToolCall(request, ui.recipe_input);
+                    if (pendingClear) break;
+                    last_message({step: requests_text([request]), collapsed: true});
+                    isSystemWorking = true;
+                    messages = [...messages, systemMessage];
+                    go_on = true;
                     continue;
                 }
                 const notes = [
@@ -314,7 +323,7 @@
             }
         }
     }
-    let cl = $derived(AIAssistantUtils.common_logic(messages, userInput, isGeneratingLocally, interactionCount, generate_response));
+    let cl = $derived(AIAssistantUtils.common_logic(messages, userInput, isGeneratingLocally));
 
     const ready = $derived(!!$kitchenState.activeModel && $kitchenState.activeModel === options?.model && !$kitchenState.isLoading);
 

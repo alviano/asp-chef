@@ -1062,6 +1062,17 @@ export class Recipe {
         return true;
     }
 
+    /** Another operation in the place of an ingredient, with the options that every ingredient has (e.g., skipped). */
+    static replace_operation(index: number, operation: string, options: Ingredient['options']) {
+        this.invalidate_cached_output(index);
+        const the_recipe = this.recipe as Ingredient[];
+        const {stop, apply, show, readonly, hide_header, on_error} = the_recipe[index].options;
+        remember_operation(operation);
+        the_recipe[index].operation = operation;
+        the_recipe[index].options = snapshot({...options, stop, apply, show, readonly, hide_header, ...(on_error === undefined ? {} : {on_error})});
+        recipe.set(the_recipe);
+    }
+
     static fix_operation(id: string, index: number, operation: string) {
         this.invalidate_cached_output(index);
         const the_recipe = this.recipe;
