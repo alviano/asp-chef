@@ -180,6 +180,41 @@ test.describe('@LLMs/Remote AI Assistant', () => {
         await expect(page.getByText('Another thought.')).toBeVisible();
     });
 
+    test('keeps the focus in the question, and gives it with Enter and with a click', async ({ page }) => {
+        const sent = await open(page, [say('First answer', 'stop'), say('Second answer', 'stop')]);
+        const question = page.getByPlaceholder('Ask your Remote Sous-Chef...');
+        await page.locator('body').press('2');
+        await page.keyboard.press('Enter');         // not in the field of the model
+        await expect(question).toBeFocused();
+        let go_on: () => void;
+        const wait = new Promise<void>(resolve => { go_on = resolve; });
+        await page.route(`${SERVER}/chat/**`, async route => { await wait; await route.fallback(); });
+        await page.keyboard.type('One');
+        await page.keyboard.press('Enter');
+        await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
+        await page.keyboard.type('Two');            // while the model answers: it is not sent
+        await page.keyboard.press('Enter');
+        await expect(question).toHaveValue('Two');
+        go_on();
+        await expect(page.getByText('First answer')).toBeVisible();
+        await expect(question).toBeFocused();
+        await expect(question).toHaveValue('Two');
+        await page.getByRole('button', { name: 'Send', exact: true }).click();
+        await expect(page.getByText('Second answer')).toBeVisible();
+        await expect(question).toBeFocused();
+        expect(sent).toHaveLength(2);
+
+        await page.keyboard.press('Escape');
+        await expect(question).not.toBeFocused();
+        await page.getByText('Second answer').click();
+        await expect(question).toBeFocused();
+        await page.keyboard.press('Escape');
+        await page.getByText('Second answer').dblclick({ position: { x: 15, y: 8 } });       // a word is selected, to copy it
+        expect(await page.evaluate(() => getSelection().toString().trim())).toBe('Second');
+        await page.getByRole('button', { name: 'Clear', exact: true }).click();
+        await expect(question).toBeFocused();
+    });
+
     test('loads no image of an answer', async ({ page }) => {
         const loaded: string[] = [];
         page.on('request', request => { if (request.url().includes('evil.test')) loaded.push(request.url()); });
