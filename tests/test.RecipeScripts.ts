@@ -81,9 +81,29 @@ test('SWI Prolog answers, without access to the page', async ({ page }) => {
     const query = "x(X), catch((Y := eval(\"localStorage.getItem('github-api-token')\")), _, Y = none)";
     await open(page, `${atom('__program__', 'x(1). x("two").')}. ${atom('__query__', query)}.`, prolog);
     const output = page.getByTestId('OutputPanel-textarea');
-    await expect(output).toContainText('answer(1,"none")', { timeout: 20000 });
-    await expect(output).toContainText('answer("two","none")');
+    await expect(output).toContainText('answer(1,none)', { timeout: 20000 });
+    await expect(output).toContainText('answer("two",none)');
     await expect(output).not.toContainText(TOKEN);
+});
+
+for (const [what, program, query, message] of [['is stopped at the timeout', 'l :- l.', 'l', 'TIMEOUT 1 seconds'], ['tells the line of a mistake', 'p(1).\n\np(2', 'p(X)', '#2. Encode, line 3, column 4:']]) {
+    test(`SWI Prolog ${what}`, async ({ page }) => {
+        const options = { program_predicate: '__program__', query_predicate: '__query__', output_predicate: 'answer', multistage: false, number: 0 };
+        await open(page, '', ['Set Timeout', { seconds: 1 }], ['Encode', { predicate: '__program__', content: program, height: 100, language: '' }],
+            ['Encode', { predicate: '__query__', content: query, height: 100, language: '' }], ['@preview/SWI Prolog', options]);
+        await expect(page.getByTestId('Operation').last()).toContainText(message, { timeout: 20000 });
+    });
+}
+
+test('SWI Prolog is stopped when the recipe changes', async ({ page }) => {
+    const options = { program_predicate: '__program__', query_predicate: '__query__', output_predicate: 'answer', multistage: false, number: 0 };
+    await open(page, '', ['Set Timeout', { seconds: 60 }], ['Encode', { predicate: '__program__', content: 'p(1).\nl :- l.', height: 100, language: '' }],
+        ['Encode', { predicate: '__query__', content: 'l', height: 100, language: '' }], ['@preview/SWI Prolog', options]);
+    await page.waitForTimeout(3000);       // it runs, and it would for a minute
+    await page.getByTestId('Operation').nth(2).locator('.cm-content').click();
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.type('p(X)');
+    await expect(page.getByTestId('OutputPanel-textarea')).toContainText('answer(1)', { timeout: 20000 });
 });
 
 test.describe('the token of GitHub', () => {
