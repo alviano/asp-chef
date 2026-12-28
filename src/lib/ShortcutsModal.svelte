@@ -50,7 +50,7 @@
             ['Enter', 'Edit the selected one'],
             ['Shift+Backspace', 'Remove the selected one, or the last one in use'],
             ['Esc', 'Leave the selected one: G selects it again'],
-            ['Shift (hold)', 'Show the buttons to remove them'],
+            ['Shift (hold)', 'Show the buttons to remove them, and to clear the input'],
         ]},
     ];
 

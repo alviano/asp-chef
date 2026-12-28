@@ -1,6 +1,7 @@
 import {test} from '@playwright/test';
 import {TestRecipe} from "./utils.js";
 import {expect} from '@playwright/test';
+import {compress} from 'dumbo-svelte/compress';
 
 test.describe("Markdown", () => {
     let recipe;
@@ -62,5 +63,16 @@ __base64__("IyBGaXJzdCBsZXZlbCB0aXRsZQoKe3s9IChZLFgpIDogZm9vKFksWCkgfX0gCgp8IEZv
             await expect(image).toHaveJSProperty('naturalWidth', 200);
         });
     });
+});
 
+test("Markdown shows more than 1000 models, each with its query", async ({ page }) => {
+    const options = { stop: false, apply: true, show: true, readonly: false, hide_header: false };
+    const recipe = [
+        { id: 'S', operation: 'Search Models', options: { ...options, rules: '{p(1..1100)} = 1.', number: 0, raises: false, input_as_constraints: false, decode_predicate: '__base64__', echo_encoded_content: false, height: 100 } },
+        { id: 'E', operation: 'Encode', options: { ...options, predicate: '__base64__', content: 'Number {{= X : p(X) }}', height: 100 } },
+        { id: 'M', operation: 'Markdown', options: { ...options, predicate: '__base64__', echo: false } },
+    ];
+    await page.addInitScript(() => localStorage.setItem('privacy-policy', 'accepted'));
+    await page.goto(`/#${compress({ version: 2, input: [''], recipe })}%21`);
+    await expect(page.getByText(/^Number \d+$/)).toHaveCount(1100, { timeout: 25000 });
 });

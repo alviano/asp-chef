@@ -1,6 +1,6 @@
-// Updates of the registered JavaScript operations and recipes. They come from the web, and they read the models of the user:
+// Updates of the registered operations (JavaScript, Python) and recipes. They come from the web, and they read the models of the user:
 // the saved copy is used until the user accepts another one. Used by RegisteredUpdates.svelte.
-import {Recipe, type RegisteredJavascript, type RegisteredRecipe} from "$lib/recipe";
+import {Recipe, type RegisteredCode, type RegisteredRecipe} from "$lib/recipe";
 import {settings} from "$lib/state.svelte";
 import {Utils} from "$lib/utils";
 
@@ -26,7 +26,7 @@ export function fingerprint(code: string) {
 }
 
 /** The update of an operation, if there is one the user was not asked about. */
-async function update_of(operation: string, {url, code, with_token, fixed, skipped}: RegisteredJavascript): Promise<RegisteredUpdate | undefined> {
+async function update_of(operation: string, {url, code, with_token, fixed, skipped}: RegisteredCode): Promise<RegisteredUpdate | undefined> {
     if (fixed || !/^https?:/.test(url)) {
         return undefined;
     }
@@ -60,18 +60,18 @@ async function recipe_update_of(operation: string, remote: RegisteredRecipe): Pr
 
 export const is_recipe = ({operation}: RegisteredUpdate) => Recipe.is_remote_recipe_operation(operation);
 
-function decide(update: RegisteredUpdate, choice: Pick<RegisteredJavascript, 'with_token' | 'fixed' | 'skipped'>) {
+function decide(update: RegisteredUpdate, choice: Pick<RegisteredCode, 'with_token' | 'fixed' | 'skipped'>) {
     if (is_recipe(update)) {
         Recipe.set_remote_recipe_operation(update.operation, choice);
     } else {
-        Recipe.set_remote_javascript_operation(update.operation, choice);
+        Recipe.set_remote_code_operation(update.operation, choice);
     }
 }
 
 /** Look for updates, with no question: only the token of files that were registered with it is used. */
 export async function look_for_updates() {
     const updates = await Promise.all([
-        ...Recipe.remote_javascript_operations().map(([operation, value]) => update_of(operation, value)),
+        ...Recipe.remote_code_operations().map(([operation, value]) => update_of(operation, value)),
         ...Recipe.remote_recipe_operations().map(([operation, value]) => recipe_update_of(operation, value)),
     ]);
     registered.updates = updates.filter(update => update !== undefined);
@@ -83,7 +83,7 @@ function done({operation}: RegisteredUpdate) {
 
 export async function accept(update: RegisteredUpdate) {
     const operation = is_recipe(update) ? Recipe.update_remote_recipe_operation(update.operation, update.code) :
-        await Recipe.update_remote_javascript_operation(update.operation, update.code);
+        await Recipe.update_remote_code_operation(update.operation, update.code);
     done(update);
     return operation;
 }
@@ -109,7 +109,7 @@ export async function check_with_token(update: RegisteredUpdate) {
     }
     decide(update, {with_token: true});
     const found = is_recipe(update) ? await recipe_update_of(update.operation, Recipe.get_remote_recipe_operation(update.operation)) :
-        await update_of(update.operation, Recipe.get_remote_javascript_operation(update.operation));
+        await update_of(update.operation, Recipe.get_remote_code_operation(update.operation));
     registered.updates = registered.updates.flatMap(other => other.operation !== update.operation ? [other] : found ? [found] : []);
     return found !== undefined;
 }

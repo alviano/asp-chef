@@ -87,3 +87,5 @@ An error stops the recipe, and its line is marked in the code. If the code retur
 Each run has new variables, but the modules imported before are the same, with what the code changed in them.
 
 The result is reused until something changes in the ingredient or above it. If the code reads data from the web, or uses random numbers or the current time, add **Invalidate Cache** above it.
+
+To use the same code in many recipes as an operation with its own name, see **@config/Register Python**.

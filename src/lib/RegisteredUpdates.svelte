@@ -1,5 +1,5 @@
 <script lang="ts">
-    // Registered JavaScript operations and recipes that changed: nothing changes until the user accepts (see registered.svelte.ts)
+    // Registered operations (JavaScript, Python) and recipes that changed: nothing changes until the user accepts (see registered.svelte.ts)
     import {updated} from "$app/state";
     import {is_phone} from "$lib/phone.svelte";
     import {accept, changes_url, check_with_token, is_recipe, keep, registered, type RegisteredUpdate, skip} from "$lib/registered.svelte";

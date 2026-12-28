@@ -1,6 +1,6 @@
-// Whether Shift is held: the buttons to remove the ingredients are shown (see IngredientHeader.svelte).
+// Whether Shift is held: the buttons to remove the ingredients, and to clear the input, are shown (see ShiftBin.svelte).
 export const shift = $state({
-    down: false,        // the ingredient under the pointer has the button
+    down: false,        // the bar under the pointer has the button
     everywhere: false,  // all of them
 });
 
