@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {explain, f32_version} from './local_model_errors';
-import {clean_answer, compact_options, models_text, operations_list, relevant_operations, request_messages, shorten, similar_operations, system_message, tool_call, type ChatMessage} from './local_assistant_prompt';
+import {clean_answer, compact_options, models_text, operations_list, relevant_operations, request_messages, shorten, similar_operations, system_message, tool_call, type ChatMessage, predicates_of} from './local_assistant_prompt';
 
 describe('errors of the local model', () => {
     it('are explained also when they are text, as those of the service worker', () => {
@@ -108,6 +108,11 @@ describe('what the model is told', () => {
         expect(list).not.toMatch(/dumbo|mine/);
         expect(list.length).toBeLessThan(200);
         expect(system_message('You are.', list)).toContain(list);
+        const long_list = operations_list({'Select Model': 'Selects one model', '@dumbo/X': 'x', '@deprecated/Y': 'y', '&r/mine': 'm'}, () => []);
+        expect(long_list).toMatch(/There are also these.*: @dumbo\/X$/);
+        const descriptions = {Graph: 'Shows a graph', '@LLMs/Register API Key': 'Registers a key', '@LLMs/Config': 'c'};
+        expect(relevant_operations('add "register api key" to the graph', descriptions)).toEqual(['@LLMs/Register API Key', 'Graph']);
+        expect(relevant_operations('add a key', descriptions)).toEqual([]);
     });
 
     it('models: the first ones', () => {
@@ -122,4 +127,11 @@ describe('what the model is told', () => {
         expect(compact_options(`Text\n\n\`\`\`json\n${json}\n\`\`\``)).toBe('Text\n\n- number (default 1): How many\n- at.pred (default "@x"): Name');
         expect(compact_options('Text\n\n```json\nundefined\n```')).toBe('Text\n\n```json\nundefined\n```');
     });
+});
+
+it('the predicates of the models have no values', () => {
+    const atom = (predicate: string, ...terms: string[]) => ({str: '', predicate, terms});
+    expect(predicates_of([[atom('link', 'secret', 'b'), atom('link', 'b', 'c')], [atom('a'), {...atom('n', 'x'), strongly_negated: true}, {}]])).toEqual(['link/2', 'a/0', '-n/1']);
+    expect(predicates_of([Array.from({length: 45}, (_, i) => atom(`p${i}`))])).toHaveLength(41);
+    expect(predicates_of([])).toEqual([]);
 });

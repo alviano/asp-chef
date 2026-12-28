@@ -1,22 +1,30 @@
-The **Remove Empty Models** operation discards empty models.
+The **Remove Empty Models** operation drops the models without atoms.
 
-A list of predicates can be ignored, and a model is discarded if it is empty after discarding instances of the ignored predicates.
+**Excluded predicates** (none by default) are not counted: a model that has only atoms of these predicates is empty, and is dropped with them. The models that remain are not changed.
+
+If all the models are dropped, the next ingredients have no input, and give nothing.
+
+[Open an example](/example/RemoveEmptyModels)
 
 §§§§
 
-This operation is a stream-cleaning tool used to filter out models that contain no relevant information.
+#### Example
 
-#### How it works
+With `day` in **Excluded predicates**, the models
+```asp
+day(monday). task(paint).
+§
+day(tuesday).
+```
+become
+```asp
+day(monday).
+task(paint).
+```
 
-The operation examines each model in the input stream. If a model has zero atoms, it is removed. If you specify **Excluded predicates**, the operation first filters out those predicates and then checks if the remaining model is empty.
+#### When to use it
 
-#### Use Cases: Cleaning Up Solver Output
+- After **Filter**, **Select Predicates**, **Show** or **Split**, which can leave empty models.
+- Before a chart or a table, to have a drawing only for the models with some data.
 
-- **Filtered Results**: If you use a **Show** or **Select Predicates** operation that might leave some models empty (because no atoms matched the criteria), use **Remove Empty Models** to keep the pipeline clean.
-- **Incoherent Results**: Sometimes a search might lead to an "empty" stable model that is technically valid but not useful for your visualization.
-- **Ignoring Metadata**: Frequently, models contain internal tracking facts (like `__costs__` or `__base64__`). By adding these to the **Excluded predicates** list, you can ensure that a model is considered "empty" if it only contains those metadata facts and no actual domain facts.
-
-#### Why use it?
-
-Removing empty models prevents visualization components (like **Table**, **Graph**, or **Chart.js**) from attempting to render empty frames or displaying "No data" messages for solutions that are effectively blank.
-
+No models and an empty model are different: from an empty model, **Search Models** computes the answer sets of its rules; from no models, it computes nothing. To start again from an empty model, use **Clear**.

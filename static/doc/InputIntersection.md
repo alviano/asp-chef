@@ -1,26 +1,36 @@
-The **Input Intersection** operation computes the intersection of the models in input.
+The **Input Intersection** operation gives a single model, with the atoms that are in all the models in input.
+
+If the models are all the solutions of a problem, it tells what cannot change.
+
+It compares the models that you already have. To know what is true in every answer set of a program, **Intersection** is faster: it does not need all of them. With no models in input, the recipe stops with the error `NO MODEL`.
+
+[Open an example](/example/InputIntersection)
 
 §§§§
 
-This operation finds the set of atoms that are present in **every** model currently in the input.
+#### Example
 
-#### How it works
+When is everybody free? With a model for each person,
+```asp
+free(monday,9). free(monday,15). free(friday,11).
+§
+free(monday,15). free(friday,11).
+§
+free(monday,9). free(friday,11).
+```
+the output is
+```asp
+free(friday,11).
+```
 
-If you have three models:
-- Model 1: `{ a., b., c. }`
-- Model 2: `{ a., b., d. }`
-- Model 3: `{ a., e. }`
+If nothing is common to all the models, the output is an empty model.
 
-The **Input Intersection** will produce a single model:
-- Result: `{ a. }`
+#### Common mistakes
 
-If the computation fails, the error is not reported as an error of the ingredient: the output is a single model containing the error message (in place of the atoms).
+- **Search Models** gives one model by default, and its intersection is the model itself: set the number of models to 0 to have them all.
+- Atoms are compared with all their arguments: remove times and identifiers first, with **Project Argument** or **Show**.
 
-#### Use Case: Model Consensus
+#### Other operations
 
-This is particularly useful when you have multiple solutions from an ASP solver (for example, after a **Search Models** operation with the number of models set to 0, i.e., all models) and you want to see which facts are "true in all solutions" (cautious consequences).
-
-#### Comparison with Intersection Operation
-
-While the **Intersection** operation computes the intersection within a *single* model by executing rules and finding cautious consequences, **Input Intersection** works *across* different models in the current ingredient's input stream.
-
+- **Input Union** gives the atoms that are in at least one model.
+- **Merge** allows rules as "in at least half of the models".

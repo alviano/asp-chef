@@ -1,0 +1,19 @@
+{
+    "name": "How many literals each rule has",
+    "input": "",
+    "recipe": [
+        {
+            "operation": "Reify Program",
+            "options": {
+                "rules": "{ rain }.\n{ umbrella }.\nwet :- rain, not umbrella.\ncold :- wet."
+            }
+        },
+        {
+            "operation": "Search Models",
+            "options": {
+                "rules": "name(A,X) :- output(X,B), literal_tuple(B,A).\nliterals(X,N) :- rule(disjunction(H),normal(B)), atom_tuple(H,A), name(A,X), N = #count{L : literal_tuple(B,L)}.\n#show literals/2."
+            }
+        }
+    ],
+    "output": "literals(wet,2).\nliterals(cold,1)."
+}

@@ -82,6 +82,7 @@ describe('files on GitHub when its API refuses', () => {
             [`https://raw.githubusercontent.com/user/repo/HEAD/${path}`]: 'https://asp-chef.alviano.net/#recipe!',
         });
         expect(await expand_short_link('https://asp-chef.alviano.net/s/tutorials/a%20b@c#user/repo', net, '')).toBe('/#recipe!');
+        expect(await expand_short_link('https://asp-chef.alviano.net/v2/s/tutorials/a%20b@c#user/repo', net, '')).toBe('/#recipe!');
         await expect(expand_short_link('https://asp-chef.alviano.net/s/x#user/repo',
             network({ 'https://api.github.com/repos/user/repo/contents/x.url': 403 }))).rejects.toThrow('try again in one hour');
     });

@@ -1,41 +1,36 @@
-The **Split** operation reverses the **Merge** operation.
+The **Split** operation divides a model into many: one for each `__model__(INDEX)`, with the atoms of `__model__(INDEX, ATOM)`.
 
-Atoms in input of the form
-```asp
-__model__(INDEX, ATOM).
-```
-are mapped to model #`INDEX`, for each `INDEX` occurring in an atom `__model__(INDEX)`.
+It is the inverse of **Merge**, but it works with any index: by rules that give `__model__(red)` and `__model__(red, player(ann))`, you have a model for each team.
 
-The name of the predicate `__model__` can be specified in the recipe.
+All the other atoms are dropped, and **an index without its atom `__model__(INDEX)` gives no model**. The order of the models can change. The name `__model__` can be changed.
 
-The order of models is not necessarily preserved.
+[Open an example](/example/Split)
 
 §§§§
 
-This operation "unwraps" a set of models that have been merged into a single model, restoring them as distinct entities in the ASP-chef pipeline.
+#### Example
 
-#### Reversing the Merge
-
-When models are merged (e.g., to perform cross-model reasoning), they are usually wrapped in a `__model__(INDEX, ATOM)` structure. **Split** looks for these specific atoms and uses the `INDEX` to group the `ATOM`s back into their original (or new) separate models.
-
-#### How it works
-
-The operation uses an internal ASP search to efficiently group and extract the atoms.
-Each input model is split on its own: for each unary atom `__model__(INDEX)` in the model, a new model is created in the output stream, containing every `ATOM` of the atoms `__model__(INDEX, ATOM)`.
-Binary atoms whose `INDEX` has no unary atom are ignored, as well as all other atoms in the input.
-**Merge** produces both kinds of atoms.
-
-#### Use Case: Grouping by Property
-
-You can use **Split** even if you didn't use **Merge** first. If you have a single model where some atoms are tagged with an identifier:
+To have a model for each team, from
 ```asp
-__model__(1). __model__(2).
-__model__(1, person(alice)).
-__model__(1, age(30)).
-__model__(2, person(bob)).
-__model__(2, age(25)).
+plays(alice,red). plays(bob,blue). plays(carla,red).
 ```
-Applying **Split** with the predicate `__model__` will result in two separate models:
-- Model 1: `{ person(alice). age(30). }`
-- Model 2: `{ person(bob). age(25). }`
+use a **Search Models** with
+```asp
+__model__(T) :- plays(_,T).
+__model__(T, player(P)) :- plays(P,T).
+```
+Then **Split** gives two models, in this or in the other order:
+```asp
+player(bob).
+§
+player(alice).
+player(carla).
+```
 
+#### Details
+
+- An index with no atoms gives an empty model.
+- If there is no atom `__model__(INDEX)` at all, the model disappears, without an error.
+- The index is not in the output: if you need it, add it as an atom, e.g., `__model__(T, team(T)) :- plays(_,T).`
+- If there are many models in input, each of them is split on its own.
+- To sort the models, put **Sort Canonical** and **Sort Models Canonically** after this ingredient.

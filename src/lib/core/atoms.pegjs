@@ -25,7 +25,7 @@ string_id
 = prefix:[_']* head:[a-z] tail:[A-Za-z0-9'_]* { return prefix.join("") + head + tail.join(""); }
 
 quoted_string
-= '"' str:('\\"' / [^"§])* '"' { return str.join(""); }
+= '"' str:$('\\' [^§] / [^"\\§])* '"' { return str; }
 
 number
 // decimals of clingo 6 (1.0 is not 1) and big integers keep their text; `number` is the nearest number of JavaScript

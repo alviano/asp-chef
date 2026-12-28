@@ -2,6 +2,7 @@
  * Run recipes in Node: the logic of the operations (Name.logic.ts) with clingo (WebAssembly), no UI.
  * Used by the command-line runner (cli.ts) and by tests. Needs Vite to be built or run (import.meta.glob, $lib).
  */
+import { PrologRunner } from '$lib/operations/@preview/prolog';
 import { fileURLToPath } from 'node:url';
 import { setFlagsFromString } from 'node:v8';
 import { Worker } from 'node:worker_threads';
@@ -25,17 +26,18 @@ export function default_wasm_path(name = 'clingo') {
 /** Run clingo, stopping it after `timeout` seconds (none if not given). */
 export type NodeClingoRun = (program: string, number?: number, options?: string[], timeout?: number) => Promise<ClingoOutput>;
 
-/** The worker running clingo: next to the bundle of the command line, or bundled now from the sources (tests). */
-async function clingo_worker_source(): Promise<{ source: string | URL, eval: boolean }> {
+/** The code of a worker: next to the bundle of the command line, or bundled now from the sources (tests). */
+async function worker_source(name: 'clingo' | 'prolog'): Promise<{ source: string | URL, eval: boolean }> {
     if (!import.meta.url.endsWith('.ts')) {
-        return { source: new URL('./clingo-worker.js', import.meta.url), eval: false };
+        return { source: new URL(`./${name}-worker.js`, import.meta.url), eval: false };
     }
     // bundled by Vite, as for the command line (CommonJS: workers given as code are scripts)
     const { build } = await import('vite');
     const bundle = await build({
         configFile: false, logLevel: 'silent',
+        resolve: { alias: { $lib: fileURLToPath(new URL('..', import.meta.url)) } },
         build: {
-            ssr: fileURLToPath(new URL('./clingo.worker.ts', import.meta.url)), write: false, minify: false,
+            ssr: fileURLToPath(new URL(`./${name}.worker.ts`, import.meta.url)), write: false, minify: false,
             rollupOptions: { output: { format: 'cjs' } },
         },
     }) as { output: { code: string }[] };
@@ -49,7 +51,7 @@ async function clingo_worker_source(): Promise<{ source: string | URL, eval: boo
 export async function node_clingo_run(wasm_path = default_wasm_path()): Promise<NodeClingoRun> {
     // V8 of Node 24 may crash when workers with WebAssembly are stopped (https://github.com/nodejs/node/issues/66366)
     setFlagsFromString('--no-wasm-code-gc');
-    const { source, eval: is_eval } = await clingo_worker_source();
+    const { source, eval: is_eval } = await worker_source('clingo');
     let worker: Worker | null = null;
     const start = () => {
         const the_worker = new Worker(source, { eval: is_eval, workerData: { wasm_path } });
@@ -97,6 +99,18 @@ export async function node_clingo_run(wasm_path = default_wasm_path()): Promise<
         queue = result.catch(() => undefined);
         return result;
     };
+}
+
+/** SWI Prolog in a worker thread, as in the web worker of the browser (Utils.run_prolog). */
+async function node_prolog(): Promise<PrologRunner> {
+    const { source, eval: is_eval } = await worker_source('prolog');
+    return new PrologRunner((on_message, on_error) => {
+        const worker = new Worker(source, { eval: is_eval });
+        worker.on('message', on_message);
+        worker.on('error', on_error);
+        worker.on('exit', () => on_error(new Error('SWI Prolog ended before its answers')));
+        return { send: task => worker.postMessage(task), stop: () => { void worker.terminate(); }, busy: busy => { if (busy) worker.ref(); else worker.unref(); } };
+    });
 }
 
 // the code of a JavaScript operation, as in the web worker of the browser (javascript.worker.ts)
@@ -184,6 +198,8 @@ export interface NodeRunnerOptions {
      * Node it runs with the rights of the user (files, network, processes): allow it only for recipes you trust.
      */
     allow_javascript?: boolean;
+    /** No requests to the network: those of the ingredients fail. */
+    no_network?: boolean;
 }
 
 /** Run a recipe in Node. */
@@ -206,6 +222,7 @@ export async function run_recipe_in_node(data: RecipeData, options: NodeRunnerOp
     };
     const notifications: string[] = [];
     const stored = new Map<string, Model[]>();
+    let prolog: Promise<PrologRunner> | undefined;      // for all the models of the recipe
     const clingo_options = new Map<string, string>();
     const run: ClingoRun = (program, number, extra = []) =>
         options.clingo_run(program, number, [...extra, ...Array.from(clingo_options, ([key, value]) => `${key}${value}`)],
@@ -222,6 +239,9 @@ export async function run_recipe_in_node(data: RecipeData, options: NodeRunnerOp
     };
     // Node's fetch has no HTTP cache: the cache policy is ignored
     const node_fetch = (url: string, init: RequestInit = {}) => {
+        if (options.no_network) {
+            return Promise.reject(new Error(`No network here: ${url} is not requested`));
+        }
         const { cache: _cache, ...rest } = init;
         return fetch(url, rest);
     };
@@ -264,7 +284,7 @@ export async function run_recipe_in_node(data: RecipeData, options: NodeRunnerOp
                 }
                 return node_javascript_run(code, input, javascript_options, config.clingo_timeout);
             },
-            run_prolog: async (program, query) => (await import('$lib/operations/@preview/prolog')).answer(program, query),
+            run_prolog: async task => (await (prolog ??= node_prolog())).run(task, config.clingo_timeout),
             load_minizinc,
             api_key: async (server) => {
                 const key = options.api_keys?.[server];

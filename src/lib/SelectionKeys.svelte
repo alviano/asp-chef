@@ -1,6 +1,6 @@
 <script lang="ts">
     // The keys that select an ingredient, when no field is in use: G, J, K, its number, + or - and how many, Enter, Shift+Backspace and Esc.
-    import {current_index, edit_selected, ingredient_around, jump_is_complete, jump_target, outlined_index, select, select_next, selected_index,
+    import {current_index, edit_clicked, edit_selected, ingredient_around, jump_is_complete, jump_target, outlined_index, select, select_next, selected_index,
         selection, type_jump} from "$lib/selection.svelte";
     import {end_step} from "$lib/history.svelte";
     import {INTERCEPTOR} from "$lib/insertion";
@@ -159,6 +159,8 @@
         if (id !== undefined && !is_phone() && !ui.readonly_ingredients) {
             (document.activeElement as HTMLElement | null)?.blur();
             selection.id = selection.last = id;
+        } else if (!(event instanceof PointerEvent && event.pointerType === 'touch')) {
+            edit_clicked(element);
         }
     }
 </script>

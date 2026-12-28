@@ -9,8 +9,10 @@
 <script lang="ts">
     import {track} from "$lib/track";
     import {Recipe} from "$lib/recipe";
-    import { Button, Input, InputGroup, InputGroupText, Collapse } from '$lib/ui';
+    import { Button } from '$lib/ui';
     import Operation from '$lib/Operation.svelte';
+    import Options from '$lib/Options.svelte';
+    import AssistantStatus from '$lib/operations/@preview/@LLMs/+AssistantStatus.svelte';
     import { onDestroy, tick, untrack } from 'svelte';
     import { recipe as recipeStore } from '$lib/stores';
     import { ui } from '$lib/state.svelte';
@@ -36,7 +38,7 @@
     let connected_url = '';      // the options can change while connected (e.g., another recipe is opened)
     let allowed_url = '';        // the last server, not on this computer, the user agreed to use
     let destroyed = false;
-    let isTuningOpen = $state.raw(false);
+    let unreachable = $state.raw(false);     // the server on this computer did not answer
 
     const syncChannel = new BroadcastChannel('asp-chef-mcp-exclusive-connection');
 
@@ -115,8 +117,10 @@
         }
     }
 
+    let results: { request_id: string, refused?: string }[] = [];      // of the commands, to tell the server
+
     /** Send the recipe, with its errors; `refused`: the commands that were not executed. */
-    async function syncRecipe(refused: string[] = []) {
+    async function syncRecipe(refused: string[] = [], running = false) {
         if (status !== 'Connected' || asking) return;
 
         try {
@@ -130,9 +134,15 @@
             }
             if (status !== 'Connected') return;
 
+            const told = results;
+            results = [];
             await post('sync', {
                 recipe,
                 input: ui.recipe_input,
+                encode_input: ui.encode_input,
+                context_start: start_index,
+                results: told,
+                running,
                 connector_index: num_ingredients,
                 connector_id: id,
                 errors: [...refused, ...errors],
@@ -376,7 +386,8 @@
 
     let commands: any[] = [];
     let executing = false;
-    const RESULT_MS = 2500;     // the server waits 3 seconds for the result of a command
+    const RESULT_MS = 2500;     // a server that does not say how long it waits (`wait_ms`) waits 3 seconds for a result
+    const MAX_RESULT_MS = 60000;
 
     function dispatch(raw: string) {
         let data: any;
@@ -395,23 +406,34 @@
         executing = true;
         const refused: string[] = [];
         const start = performance.now();
+        let wait: number | undefined;       // as the server says
+        let running = false;
         try {
             for (;;) {
                 while (commands.length > 0) {
                     const data = commands.shift();
+                    let problem: string | undefined;
+                    if (typeof data.wait_ms === 'number') {
+                        wait = Math.min(Math.max(wait ?? 0, data.wait_ms), MAX_RESULT_MS);
+                    }
                     try {
                         await (Object.hasOwn(ACTION_HANDLERS, data.action) ? ACTION_HANDLERS[data.action](data) : refuse(`unknown action "${data.action}"`));
                     } catch (err) {
                         const message = err instanceof Error ? err.message : String(err);
                         addLog(message.startsWith(data.action) ? message : `${data.action} failed: ${message}`, false);
                         refused.push(`${data.action} was not executed: ${message}`);
+                        problem = message;
+                    }
+                    if (typeof data.request_id === 'string') {
+                        results.push({ request_id: data.request_id, refused: problem });
                     }
                     await tick();       // the position of this ingredient, for the next command
                 }
                 await Utils.delay(50);
                 if (destroyed || (commands.length === 0 && !Recipe.run_pending)) break;
-                if (commands.length === 0 && performance.now() - start > RESULT_MS) {
-                    if (refused.length === 0) {
+                if (commands.length === 0 && performance.now() - start > (wait ?? RESULT_MS)) {
+                    running = true;
+                    if (refused.length === 0 && wait === undefined) {
                         await Utils.delay(700);     // it is not known if it works: the server says so
                     }
                     break;
@@ -423,7 +445,7 @@
         if (commands.length > 0) {
             execute();
         }
-        await syncRecipe(refused);
+        await syncRecipe(refused, running);
     }
 
     async function connect() {
@@ -459,6 +481,7 @@
 
         eventSource.onopen = async () => {
             status = 'Connected';
+            unreachable = false;
             consecutiveErrors = 0;
             addLog('SSE connected ✓');
             Recipe.set_errors_at_index(index, undefined);
@@ -467,12 +490,17 @@
         };
 
         eventSource.addEventListener('command', (e: MessageEvent) => dispatch(e.data));
+        eventSource.addEventListener('replaced', () => {
+            addLog('Connection closed: another page connected to the server', false);
+            disconnect();       // without connecting again: the two pages would take turns
+        });
         eventSource.onmessage = (e: MessageEvent) => dispatch(e.data);
 
         eventSource.onerror = () => {
             addLog('SSE error — disconnected', false);
+            unreachable = status === 'Connecting...' && is_local_server(connected_url);
             status = 'Error';
-            Recipe.set_errors_at_index(index, 'SSE error — disconnected from ' + url);
+            Recipe.set_errors_at_index(index, `SSE error — disconnected from ${url}`);
             eventSource?.close();
             eventSource = null;
 
@@ -513,72 +541,45 @@
         disconnect();
         syncChannel.close();
     });
-</script>
 
-<style>
-    .status-pill {
-        font-size: 0.7rem;
-        letter-spacing: 0.5px;
-        text-transform: uppercase;
-    }
-</style>
+    const STATES = {Connected: 'on', 'Connecting...': 'waiting', Error: 'error', Disconnected: 'off'} as const;
+
+    // the context is decided when the connection starts
+    const fields = $derived([
+        {key: 'server_url', label: 'Server URL', main: true, wide: true, disabled: ['Connected', 'Connecting...'].includes(status), placeholder: 'http://localhost:8100'},
+        {key: 'auto_reconnect', label: 'Automatic reconnection', help: "If the connection is lost"},
+        {key: 'context_ingredients', label: 'Ingredients to share', disabled: status !== 'Disconnected', min: 0, max: index,
+            help: `How many above this one; 0 for all${status !== 'Disconnected' ? ' (disconnect to change it)' : ''}`},
+    ]);
+</script>
 
 <Operation {id} {operation} {options} {index} {default_extra_options} {add_to_recipe} {keybinding}>
     {#if options}
-        <div data-theme="chef" class="paper p-3 border-0 rounded-3 bg-white shadow-sm overflow-hidden" style="border: 1px solid #e2e8f0 !important;">
-            <div class="mb-3 p-2 bg-light border rounded-pill d-flex justify-content-between align-items-center px-3">
-                <div class="d-flex align-items-center gap-2">
-                    <div class="rounded-circle bg-{status === 'Connected' ? 'success' : status === 'Connecting...' ? 'warning' : status === 'Error' ? 'danger' : 'secondary'}"
-                         style="width: 8px; height: 8px; box-shadow: 0 0 5px {status === 'Connected' ? '#198754' : status === 'Connecting...' ? '#ffc107' : status === 'Error' ? '#dc3545' : '#6c757d'}"></div>
-                    <span class="small fw-bold text-muted status-pill">MCP Server: {status}</span>
-                </div>
+        <AssistantStatus state={STATES[status]}>
+            {#snippet text()}MCP Server: {status}{/snippet}
+            <Button color={status === 'Disconnected' ? 'primary' : 'danger'} outline={status === 'Disconnected' ? undefined : true} size="sm"
+                    onclick={() => { unreachable = false; if (status === 'Disconnected') connect(); else disconnect(); }}>
+                {status === 'Disconnected' ? 'Connect' : 'Disconnect'}
+            </Button>
+        </AssistantStatus>
+        {#if unreachable}
+            <!-- browsers ask the user before a site reaches a program on the same computer: a refusal is an error as any other -->
+            <div class="alert alert-warning" role="alert">
+                Is the server running? If it is, let this site access the apps on this device, in the settings of the browser for this site.
             </div>
+        {/if}
 
-            <div class="d-flex gap-2 mb-3">
-                <InputGroup size="sm" class="shadow-sm rounded">
-                    <InputGroupText class="bg-white border-end-0">🌐</InputGroupText>
-                    <Input type="text" bind:value={options.server_url} oninput={edit} disabled={status === 'Connected' || status === 'Connecting...'} class="border-start-0 border-end-0" placeholder="http://localhost:8100" />
-                    <Button color={status === 'Disconnected' ? 'success' : 'danger'} size="sm" onclick={() => status === 'Disconnected' ? connect() : disconnect()}>
-                        {status === 'Disconnected' ? 'Connect' : 'Disconnect'}
-                    </Button>
-                    <Button color="outline-secondary" size="sm" class="rounded-end shadow-sm" onclick={() => (isTuningOpen = !isTuningOpen)}>⚙️ Settings</Button>
-                </InputGroup>
-            </div>
+        <Options {id} bind:options defaults={default_extra_options} {fields} onedit={edit} />
 
-            <Collapse isOpen={isTuningOpen}>
-                <div class="p-3 mb-3 border rounded-3 bg-white shadow-inner" style="border-style: dashed !important; border-color: #cbd5e0 !important;">
-                    <div class="row g-3">
-                        <div class="col-12">
-                            <div class="form-check form-switch">
-                                <input class="form-check-input" type="checkbox" role="switch" id="autoReconnectSwitch" bind:checked={options.auto_reconnect} onchange={edit} />
-                                <label class="small fw-bold text-muted" for="autoReconnectSwitch">AUTO-RECONNECT</label>
-                            </div>
-                        </div>
-                        <div class="col-12 mt-2">
-                            <!-- svelte-ignore a11y_label_has_associated_control -->
-                            <label class="small fw-bold text-muted d-flex justify-content-between mb-1">
-                                <span>CONTEXT INGREDIENTS</span>
-                                <span>{options.context_ingredients === 0 ? 'ALL' : options.context_ingredients}</span>
-                            </label>
-                            <input type="range" class="form-range" min="0" max={index} step="1" bind:value={options.context_ingredients} onchange={() => { edit(); set_context(); }} />
-                        </div>
-                    </div>
+        {#if log.length > 0}
+            <details class="assistant-log">
+                <summary>Activity log ({log.length})</summary>
+                <div>
+                    {#each log as entry, item_index (item_index)}
+                        <div class={{'text-danger': !entry.ok}}><span>{entry.ts}</span> {entry.msg}</div>
+                    {/each}
                 </div>
-            </Collapse>
-
-            {#if log.length > 0}
-                <details class="mt-1">
-                    <summary class="small text-muted" style="cursor:pointer">Activity log ({log.length})</summary>
-                    <div class="mt-1 p-1 border rounded bg-white" style="max-height:120px;overflow-y:auto;font-size:0.75rem;font-family:monospace;">
-                        {#each log as entry, item_index (item_index)}
-                            <div class={{'text-danger': !entry.ok}}>
-                                <span class="text-muted">[{entry.ts}]</span>
-                                {entry.msg}
-                            </div>
-                        {/each}
-                    </div>
-                </details>
-            {/if}
-        </div>
+            </details>
+        {/if}
     {/if}
 </Operation>

@@ -1,80 +1,60 @@
-The **TreeSpider** operation shows input models in trees powered by the TreeSpider framework.
+The **TreeSpider** operation draws trees of people or things from the atoms of each model, as the chart of an organization, with the TreeSpider library.
 
-Trees are obtained from instances of `__tree__/1` (which can be echoed in the output).
+The configuration is the object given to TreeSpider, Base64-encoded in an atom of **Predicate** (default `__tree__`): write it with **Encode**, with that predicate. It can be relaxed JSON (keys without quotes, comments), and take the data from the model with mustache queries.
 
-The term of each `__tree__/1` instance is a Base64-encoded string, possibly including mustache queries.
-It will be interpreted as a (relaxed) JSON object, and used to configure the TreeSpider object.
+The nodes are in `tree_data`, with `id`, `parentId`, `name`, `role` and `location`. Only one node, the root, has `parentId: null`.
 
-The input is echoed in output, except for the `__tree__` atoms (they are echoed too if **Echo** is enabled).
-Mustache queries can be expanded repeatedly (**Multi-Stage** option, off by default).
-It's possible to show/hide the index of the model above each chart.
+The configuration is removed from the output, unless **Echo** is on; the other atoms are forwarded.
 
-Check https://paulosabayomi.github.io/treespider-doc/docs/basic-usage for possible values and for taking inspiration!
+[Open an example](/example/TreeSpider)
 
 §§§§
 
-An easy way to go is to start with an example from the TreeSpider website.
+#### Example
 
-We have to provide a configuration object with `tree_data` and possibly other options:
-```javascript
-{
-  tree_data:  [
-    {
-        id: "1",
-        name: "Abayomi Amusa",
-        role: "CEO",
-        location: "Lagos, Nigeria"
-    },
-    {
-        id: "2",
-        parentId: "1",
-        name: "Trey Anderson",
-        role: "Product Manager",
-        location: "California, United States"
-    },
-    {
-        id: "3",
-        parentId: "1",
-        name: "Troy Manuel",
-        role: "Software Developer",
-        location: "Alberta, Canada"
-    },
-  ],
-  tree_type: "cellar",
-  chart_head_type: "landscape",
-  backgroundPattern: "blurry",
-  width: "100%",
-}
-```
-If we provide the above content in an **Encode** ingredient with predicate `__tree__`, and after that we add a **TreeSpider** ingredient, we obtain a nice visualization.
-
-However, it can be more interesting to take data from the input model.
-Let's say we have the following input:
+The input has id, id of the head, name and role:
 ```asp
-% node(ID, PARENT_ID, NAME, ROLE, LOCATION)
-node(1, null, "Abayomi Amusa", "CEO", "Lagos, Nigeria").
-node(2, 1, "Trey Anderson", "Product Manager", "California, United States").
-node(3, 1, "Troy Manuel", "Software Developer", "Alberta, Canada").
+staff(1,null,"Marta Greco","Owner").
+staff(2,1,"Luca Serra","Chef").
+staff(3,1,"Nadia Ferri","Head waiter").
+staff(4,2,"Omar Conti","Sous-chef").
+staff(5,2,"Rita Villa","Pastry chef").
+staff(6,3,"Ivo Longo","Waiter").
 ```
-
-Modify the **Encode** ingredient as follows: 
+This content in **Encode**, with predicate `__tree__`, gives the tree:
 ```javascript
+{{+ separator(", ") }}
 {
   tree_data: [
     {{= {{f"{
-      id: ${ID},
-      parentId: ${PARENT_ID},
-      name: "${NAME}",
-      role: "${ROLE}",
-      location: "${LOCATION}",
-    }"}} : node(ID, PARENT_ID, NAME, ROLE, LOCATION) }}
+      id: '${ID}', parentId: ${HEAD}, name: '${NAME}', role: '${ROLE}', location: ''
+    }"}} : staff(ID, HEAD, NAME, ROLE) }}
   ],
-  tree_type: "cellar",
-  chart_head_type: "landscape",
-  backgroundPattern: "blurry",
+  tree_type: "hSpider",
+  tree_level_step: 3,
+  backgroundPattern: "none",
   width: "100%",
-  color_range: ['orange', 'purple']
+  height: "560px",
 }
 ```
+The query writes an object for each atom, with a comma between them. The queries are described in **Expand Mustache Queries**.
 
-Note that we are using the `null` value for the parent of the root node.
+#### Settings of the tree
+
+- `tree_type`: `"default"`, `"cellar"` (the root is at the bottom), `"goldenRod"`, `"hSpider"` (from left to right), `"hSpiderWalk"`, `"radialSpiderLeg"` or `"vSpiderWalk"`.
+- `chart_head_type`: the shape of nodes, `"default"`, `"landscape"` or `"rounded"`.
+- `tree_level_step` (default 2): how many levels are open at first. The others open with a click on the circle of a node.
+- `backgroundPattern`: `"none"`, `"default"`, `"blurry"`, `"leaves"` and others.
+- `color_range`: a list of colours, such as `["orange", "purple"]`.
+- `width` and `height`: for example `"100%"` and `"560px"`.
+
+Each node can have an `image` (an address) too. The whole list is in https://paulosabayomi.github.io/treespider-doc/docs/basic-usage.
+
+#### Options
+
+- **Predicate** (default `__tree__`): its atoms contain the configuration.
+- **Multi-Stage** (default off): expands also the queries that come from other queries.
+- **Echo** (default off): leaves the configuration in the output.
+- **Model Index** (default off): writes the number of the model above its trees.
+
+For a graph that is not a tree, use **Graph** or **@vis.js/Network**.

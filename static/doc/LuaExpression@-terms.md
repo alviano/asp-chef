@@ -1,75 +1,69 @@
-The **Lua Expression @-terms** operation extends models in input with some encoded Lua content.
+The **Lua Expression @-terms** operation adds the terms `@expr(...)` and `@exprf(...)` to each model, to calculate with the mathematical functions of Lua in the rules below.
 
-The definitions are base64 encoded and wrapped by predicate `__base64__`.
+The arguments of `@expr` are joined in one expression: `@expr("math.sqrt(", X, ")")` is `1.4142135623731` if `X` is `2`. `@exprf` takes a format, then the values: `@exprf("%d^2 + %d^2", X, Y)`.
 
-The name of the unary predicate `__base64__` can be specified in the recipe. 
-Moreover, the prefix of the @-terms defined by this operation can be customized.
+Add it above the **Search Models** that uses these terms. Results are integers, decimals, strings, or `true` and `false`. For sums, products and comparisons, also of decimals, plain rules are enough and exact.
 
-The provided @-terms target (arithmetic) expressions.
-Details are provided in the extended documentation.
+[Open an example](/example/LuaExpression@-terms)
 
 §§§§
 
-#### Implemented @-terms
+#### The @-terms
 
-##### Expression Evaluation
-* `@expr(...)` - concatenates the arguments to obtain an expression, and returns its evaluation
-* `@exprf(format, ...)` - evaluates the format string to obtain an expression, whose evaluation is returned
+- `@expr(...)`: joins the arguments in an expression, and gives its value
+- `@exprf(format, ...)`: the expression is written with a format (`%d` integer, `%s` any value, `%.2f` two decimals), and gives its value
+- `@expr_string(...)` and `@exprf_string(format, ...)`: only the expression, as a string, to see what is evaluated
 
-##### Expressions as Strings
-* `@expr_string(...)` - returns the string evaluated by `@expr(...)`
-* `@exprf_string(format, ...)` - returns the string evaluated by `@exprf(format, ...)`
+| Term | Value |
+|---|---|
+| `@expr("2^10")` | `1024` |
+| `@expr("7 % 3")` | `1` |
+| `@expr("1/4")` | `0.25` |
+| `@expr("math.floor(", 2.7, ")")` | `2` |
+| `@expr("1 < 2")` | `true` |
+| `@exprf("%d * %d + 1", 3, 4)` | `13` |
+| `@expr_string("1+", 2, "*", 3)` | `"1+2*3"` |
 
+An expression can use:
+- `math`: `math.sqrt`, `math.abs`, `math.floor`, `math.ceil`, `math.min`, `math.max`, `math.sin`, `math.log`, `math.pi`...
+- `string`: `string.upper`, `string.sub`, `string.byte`...
+- `tostring` and `tonumber`
 
-Expressions are evaluated in a restricted environment.
-The following functions and modules are accessible:
-* `tostring()` - converts its argument to a string
-* `tonumber()` - converts its argument to a number 
-* `math` - built-in module for mathematics, including (among other functions)
-  * `math.abs(x)` - returns the absolute value of `x`
-  * `math.acos(x)` - returns the arc cosine of `x` in radians
-  * `math.ceil(x)` - returns the smallest integer greater than or equal to `x`
-* `string` - built-in module for strings, including (among other functions)
-  * `string.byte(s, i, j)` - returns the ASCII code of characters in string `s` from index `i` to `j`
-  * `string.char(...)` - converts ASCII codes into a string
-  * `string.reverse(s)` - reverses the string `s`
-  * `string.sub(s, i, j)` - extracts a substring from `s` starting at `i` and ending at `j`
-  * `string.upper(s)` - converts all characters in `s` to uppercase
- 
-##### Numbers
+Other modules of Lua, as `os`, are not available. For texts, **Lua String @-terms** is simpler.
 
-Results that are not integers are decimals, with up to 15 digits, that rules can compare and sum as any other number:
-`@expr("1/4")` is `0.25`, and `@expr(21.5, "/2")` is `10.75`.
+#### Numbers
+
+Results that are not integers are decimals, with up to 15 digits, that rules can compare and sum as any other number: `@expr(21.5, "/2")` is `10.75`.
 
 Results that are integers are:
-* decimals, if there is a decimal among the arguments: `@expr(21.5, "*2")` is `43.0`, as `21.5*2` in a rule (but `math.floor`, `math.ceil` and `//` between integers give integers);
-* integers, otherwise: `@expr("6/2")` is `3`.
+- decimals, if there is a decimal among the arguments: `@expr(21.5, "*2")` is `43.0`, as `21.5*2` in a rule (but `math.floor` and `math.ceil` give integers);
+- integers, otherwise: `@expr("6/2")` is `3`.
 
-For example, the following program
+The rules calculate exactly, Lua with about 15 digits: do not use `=` for the results of functions, but a small difference. The program
 ```asp
 pi(@expr("math.pi")).
 two_pi(@expr("2 * math.pi")).
 greater :- pi(PI), two_pi(PI2), PI2 > PI.
-equal :- pi(PI), two_pi(PI2), @expr("math.abs(2 * ", PI, " - ", PI2, ") <= 0.000001") == true.
-
-% strict equality is usually not a good idea with the results of these functions
-equal'(@exprf("%.9f == 2 * %.9f", PI2, PI)) :- pi(PI), two_pi(PI2).
+equal :- pi(PI), two_pi(PI2), @expr("math.abs(2 * ", PI, " - ", PI2, ") <= 0.000001") = true.
 ```
-has answer set
+gives
 ```asp
-pi(3.14159265358979).
-two_pi(6.28318530717959).
-greater.
-equal.
-equal'(false).
+pi(3.14159265358979). two_pi(6.28318530717959). greater. equal.
 ```
 
-Expressions are evaluated with the numbers of Lua, that have about 15 digits.
-The operations of rules are exact, instead: prefer `X*2` to `@expr(X, "*2")` if there is no need of the functions of Lua.
-An integer with more than 64 bits among the arguments is an error.
+#### Options
 
-##### Recipes of version 1
+- **Encode predicate** (default `__base64__`): the predicate of the encoded functions. If you change it, change also the **Decode predicate** of the ingredients that use them.
+- **Prefix** (default `expr`): the start of the names. With `calc`, they are `@calc`, `@calcf`, `@calc_string` and `@calcf_string`.
 
-In version 1 of ASP Chef decimals were given as `real("21.5")`. They are still accepted, and give results of the same kind:
-`@expr(real("21.5"), "/2")` is `real("10.75")`. Rules cannot compare or sum them without `@expr`.
-The results without a decimal value are still `real("inf")`, `real("-inf")` and `real("nan")`.
+#### Common mistakes
+
+- `unexpected symbol near <eof>`: the expression is not complete. Look at it with `@expr_string`.
+- A negative value needs care: `@expr(X, "^2")` with `X = -3` is `-3^2`, that is `-9` for Lua. Write `@expr("(", X, ")^2")`.
+- A name that Lua does not know gives `"nil"`: `@expr("foo")`. Write constants in quotes: `'foo'`.
+- An integer with more than 64 bits among the arguments is an error.
+- A division by zero gives `real("inf")` or `real("-inf")`; `0/0` gives `real("-nan")` or `real("nan")`.
+
+#### Recipes of version 1
+
+In version 1 of ASP Chef decimals were given as `real("21.5")`. They are still accepted, and give results of the same kind: `@expr(real("21.5"), "/2")` is `real("10.75")`. Rules cannot compare or sum them.

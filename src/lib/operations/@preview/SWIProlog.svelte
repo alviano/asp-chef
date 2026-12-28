@@ -8,8 +8,8 @@
 
 <script>
     import {Recipe} from "$lib/recipe";
-    import {Button, Input, InputGroup, InputGroupText} from "$lib/ui";
     import Operation from "$lib/Operation.svelte";
+    import Options from "$lib/Options.svelte";
 
     let {
         id,
@@ -23,17 +23,15 @@
         Recipe.edit_operation(id, index, options);
     }
 
+    const fields = [
+        {key: 'number', label: 'Answers to find', help: "0 finds all of them", min: 0, main: true, testid: 'SWIProgram-number'},
+        {key: 'program_predicate', label: 'Program predicate', help: "Its content is the program; the other atoms are its facts", placeholder: 'predicate', testid: 'SWIProgram-program_predicate'},
+        {key: 'query_predicate', label: 'Query predicate', help: "Its content is the query", placeholder: 'predicate', testid: 'SWIProgram-query_predicate'},
+        {key: 'output_predicate', label: 'Output predicate', help: "One atom for each answer, with the values of the variables in alphabetical order", placeholder: 'predicate', testid: 'SWIProgram-output_predicate'},
+        {key: 'multistage', label: 'Expand queries again', help: "Also the {{ }} queries that come from other queries"},
+    ];
 </script>
 
 <Operation {id} {operation} {options} {index} {default_extra_options} {add_to_recipe} {keybinding}>
-    <InputGroup>
-        <InputGroupText>Program and Query Predicates</InputGroupText>
-        <Input type="text" placeholder="predicate" bind:value={options.program_predicate} oninput={edit} data-testid="SWIProgram-program_predicate" />
-        <Input type="text" placeholder="predicate" bind:value={options.query_predicate} oninput={edit} data-testid="SWIProgram-query_predicate" />
-        <Button outline={!options.multistage} onclick={() => { options.multistage = !options.multistage; edit(); }}>Multi-Stage</Button>
-    </InputGroup>
-    <InputGroup>
-        <InputGroupText>Output Predicate</InputGroupText>
-        <Input type="text" placeholder="predicate" bind:value={options.output_predicate} oninput={edit} data-testid="SWIProgram-output_predicate" />
-    </InputGroup>
+    <Options {id} bind:options defaults={default_extra_options} {fields} onedit={edit} />
 </Operation>

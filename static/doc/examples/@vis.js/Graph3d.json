@@ -1,0 +1,18 @@
+{
+    "name": "@vis.js/Graph3d: a hill",
+    "input": "size(10).",
+    "recipe": [
+        {
+            "operation": "Encode",
+            "options": {
+                "predicate": "__vis__",
+                "content": "{{+ separator(\", \") }}\n{\n  data: [\n    {{= {{f\"{ x: ${X}, y: ${Y}, z: ${Z} }\"}} : size(N), X = 0..N, Y = 0..N, Z = X*(N-X) * Y*(N-Y) / 25 }}\n  ],\n  options: {\n    width: \"100%\",\n    height: \"450px\",\n    style: \"surface\",\n    showGrid: true,\n    showPerspective: true,\n    keepAspectRatio: true,\n    verticalRatio: 0.5,\n    cameraPosition: { horizontal: 0.8, vertical: 0.4, distance: 2.1 },\n  },\n}",
+                "height": 360
+            }
+        },
+        {
+            "operation": "@vis.js/Graph3d"
+        }
+    ],
+    "output": "size(10)."
+}

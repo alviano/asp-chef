@@ -85,14 +85,16 @@
                 </button>
             {/if}
         {/each}
-        <Input type="text"
-               bind:value={new_predicate}
-               placeholder="predicate"
-               aria-label="Another predicate"
-               onkeydown={(event) => { if (event.key === 'Enter') { add_predicate(new_predicate) } }}
-        />
-        <Button size="sm" onclick={() => add_predicate(new_predicate)} title="Add as selected predicate">
-            <Icon name="plus-lg" />
-        </Button>
+        <span class="choice-new">
+            <Input type="text"
+                   bind:value={new_predicate}
+                   placeholder="predicate"
+                   aria-label="Another predicate"
+                   onkeydown={(event) => { if (event.key === 'Enter') { add_predicate(new_predicate) } }}
+            />
+            <Button size="sm" onclick={() => add_predicate(new_predicate)} title="Add as selected predicate">
+                <Icon name="plus-lg" />
+            </Button>
+        </span>
     </div>
 </Operation>

@@ -1,25 +1,41 @@
-The **Output Encoded Content** operation shows the encoded content in each model in input.
+The **Output Encoded Content** operation shows as text the Base64-encoded content of each model.
 
-The input is echoed in output, except for the encoded atoms (they are echoed too if **Keep encoded content** is enabled).
+The content is in the atoms of **Predicate** (default `__base64__`), as those written by **Encode**, **GitHub** or **Pack Program**. Use it to check a text, or a program, before the ingredient that reads it.
+
+These atoms are removed from the output, and the others are forwarded. To go on using the content, enable **Keep encoded content**.
+
+[Open an example](/example/OutputEncodedContent)
 
 §§§§
 
-This operation decodes and displays Base64-encoded content found within specific atoms. It is primarily used for debugging or previewing intermediate results that are stored in an encoded format.
+#### Example
 
-#### How it works
+With the input
+```asp
+guest("Dr. Neri",12). guest("Ms. Costa",7).
+```
+and this content in **Encode**
+```markdown
+The table is booked for these guests:
+{{ #show ul(N, {{f"seat ${S}"}}) : guest(N,S). #show sort(1). }}
+Total: {{= X : X = #count{N : guest(N,_)} }}
+```
+the ingredients **Expand Mustache Queries** and **Output Encoded Content** show
+```
+The table is booked for these guests:
+- Dr. Neri, seat 12
+- Ms. Costa, seat 7
+Total: 2
+```
+Mustache queries are not expanded by this operation: without **Expand Mustache Queries**, you see them as they are written.
 
-The operation looks for atoms matching the specified `predicate` (default: `__base64__`). It assumes the first term of the atom is a Base64-encoded string.
-It then decodes this string and displays it in a read-only code editor within the ingredient's UI.
+#### Options
 
-#### UI Controls
+- **Predicate** (default `__base64__`): its atoms contain the text to show. The texts of a model are one below the other, and `§` separates the models.
+- **Keep encoded content** (default off): leaves the encoded atoms in the output.
+- **Readable names** (default on): in compiled programs, long names of variables (`X` followed by a long hexadecimal code) are shown as `X1`, `X2`... Only what you see changes, not the atoms.
+- **MiniZinc names** (default off): with **Readable names**, uses names that are valid in MiniZinc.
 
-- **Height**: drag the line below the content.
-- **Keep encoded content**: If set to true, the original encoded atoms are kept in the model. If false (default), they are filtered out from the output model to keep it clean.
-- **Readable names**: If set (default), opaque compiler variables in the decoded text (e.g. SDL UUID-style `X` + hex) are rewritten to short display names (`X1`, `X2`, …). Turn it off to see the original encoding. Does not change the atoms passed downstream.
-- **MiniZinc names**: When **Readable names** is on, use MiniZinc naming rules instead of ASP.
+The height (default 200 pixels) changes by dragging the line below the text.
 
-#### Common Use Cases
-
-1.  **Inspecting Generated Programs**: If you use **Encode**, **Pack Program**, or **Predicate to Constants** to build an ASP program, use **Output Encoded Content** to verify the resulting text before passing it to a solver.
-2.  **Previewing Data**: Decodes and shows the content of data fetched from external sources like GitHub or npm before further processing.
-
+To show formatted text, use **Markdown**. To replace the models with the decoded atoms, use **Decode Input**.

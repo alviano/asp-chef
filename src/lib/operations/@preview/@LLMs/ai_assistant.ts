@@ -1,6 +1,6 @@
 import { Utils } from "$lib/utils";
 import { Recipe } from "$lib/recipe";
-import { compact_options, shorten, similar_operations } from "./local_assistant_prompt";
+import { compact_options, shorten, similar_operations, type ToolCall } from "./local_assistant_prompt";
 import { LOCAL_SYSTEM_PROMPT, REMOTE_SYSTEM_PROMPT, common_extra_options } from "./ai_assistant_options";
 
 export const AIAssistantUtils = {
@@ -111,10 +111,12 @@ export const AIAssistantUtils = {
             .trim();
     },
 
-    /** The request in JSON of an answer, also in a code block or with a few words around it. */
-    find_json_request(content: string): string {
-        const found = /\{\s*"system_call"\s*:\s*\{[^{}]*\}\s*\}/.exec(content);
-        return found && content.length - found[0].length <= 300 ? found[0] : content;
+    /** The requests in JSON of an answer: also more of them, in a code block, with a few words around them, or on the last lines of a longer one. */
+    find_json_requests(content: string): string[] {
+        const last = /(?:^|\n)[ \t`]*((?:\{\s*"system_call"\s*:\s*\{[^{}]*\}\s*\}[\s,`]*)+)$/.exec(content);
+        const text = last && !content.includes('```recipe') ? last[1] : content;
+        const found = text.match(/\{\s*"system_call"\s*:\s*\{[^{}]*\}\s*\}/g) ?? [];
+        return text.length - found.join('').length <= 300 ? found : [];
     },
 
     parseOperationNames(operationNames: string) {
@@ -125,14 +127,25 @@ export const AIAssistantUtils = {
             .map((n) => n.replace(/^[`"']|[`"']$/g, ''));
     },
 
-    parseAssistantToolCall(content: string) {
-        const cleanedContent = this.cleanAssistantToolContent(content);
+    /** What the model asks to ASP Chef, with the documentation of all the operations in one request. */
+    parseAssistantToolCalls(content: string): ToolCall[] {
+        const blocks: ToolCall[] = [];
+        const text = this.cleanAssistantToolContent(content).replace(/^[ \t]*```(run|expand)[ \t]*\n([^]*?)\n[ \t]*```[ \t]*$/gm, (_, type, program) => {
+            blocks.push({ type, program });
+            return '';
+        }).trim();
+        const json = this.find_json_requests(text);
+        const calls: ToolCall[] = [...blocks, ...(json.length > 0 ? json.map(request => this.parse_json_request(request)) : [this.parse_compact_request(text)])
+            .filter(call => call !== null)];
+        const operations = [...new Set(calls.flatMap(call => call.type === 'doc' ? call.operations : []))];
+        const others = calls.filter((call, index) => call.type !== 'doc'
+            && calls.findIndex(other => JSON.stringify(other) === JSON.stringify(call)) === index);
+        return [...others, ...(operations.length > 0 ? [{type: 'doc' as const, operations}] : [])];
+    },
 
+    parse_json_request(request: string): ToolCall | null {
         try {
-            const parsed = JSON.parse(this.find_json_request(cleanedContent));
-            const call = parsed?.system_call;
-
-            if (!call || typeof call !== 'object') return null;
+            const call = JSON.parse(request).system_call;
 
             if (call.type === 'operations_list') {
                 return { type: 'operations_list' };
@@ -141,24 +154,27 @@ export const AIAssistantUtils = {
             if (call.type === 'input') {
                 const start = Number(call.start);
                 const end = Number(call.end);
+                return Number.isInteger(start) && Number.isInteger(end) && start >= 1 && end >= start ? { type: 'input', start, end } : null;
+            }
 
-                if (!Number.isInteger(start) || !Number.isInteger(end)) return null;
-                if (start < 1 || end < start) return null;
+            if (call.type === 'templates') {
+                return { type: 'templates', search: String(call.search ?? '') };
+            }
 
-                return { type: 'input', start, end };
+            if (call.type === 'template') {
+                const names = [call.names ?? call.name ?? []].flat().map((name) => String(name).trim()).filter(Boolean);
+                return names.length > 0 ? { type: 'template', names } : null;
             }
 
             if (call.type === 'doc') {
-                const operations = Array.isArray(call.operations)
-                    ? call.operations.map((name) => String(name).trim()).filter(Boolean)
-                    : [];
-
-                if (operations.length === 0) return null;
-
-                return { type: 'doc', operations: operations.slice(0, 3) };
+                const operations = [call.operations ?? []].flat().map((name) => String(name).trim()).filter(Boolean);
+                return operations.length > 0 ? { type: 'doc', operations } : null;
             }
-        } catch { /* not JSON: it can be in the other format */ }
+        } catch { /* not valid */ }
+        return null;
+    },
 
+    parse_compact_request(cleanedContent: string): ToolCall | null {
         if (/^@@ASP_CHEF_TOOL\s+OPERATIONS\s+LIST\s*$/i.test(cleanedContent)) {
             return { type: 'operations_list' };
         }
@@ -198,7 +214,7 @@ export const AIAssistantUtils = {
         return common_extra_options();
     },
 
-    common_logic(messages, userInput, isGenerating, _interactionCount, _generate_response) {
+    common_logic(messages, userInput, isGenerating) {
         return {
             editMessage(index) {
                 return {
@@ -248,30 +264,13 @@ export const AIAssistantUtils = {
                 ];
                 return {
                     messages: newMessages,
-                    userInput: '',
-                    interactionCount: 0
+                    userInput: ''
                 };
             }
         };
     },
 
-    async confirmToolStep(interactionCount: number) {
-        const newInteractionCount = interactionCount + 1;
-        if (newInteractionCount > 3) {
-            const confirmContinue = await new Promise((resolve) => {
-                Utils.confirm({
-                    message: `The assistant has performed ${newInteractionCount - 1} autonomous research steps. Continue?`,
-                    onconfirm: () => resolve(true),
-                    oncancel: () => resolve(false)
-                });
-            });
-            if (!confirmContinue) return { stop: true, interactionCount: newInteractionCount };
-        }
-
-        return { stop: false, interactionCount: newInteractionCount };
-    },
-
-    async fetchDocumentation(operationNames: string | string[], local: boolean) {
+    async fetchDocumentation(operationNames: string | string[]) {
         const names = Array.isArray(operationNames)
             ? operationNames.map((n) => String(n).trim()).filter((n) => n.length > 0)
             : this.parseOperationNames(operationNames);
@@ -282,8 +281,7 @@ export const AIAssistantUtils = {
                     const documentation = await Recipe.operation_doc(name, false, true, true);
                     return {
                         name,
-                        // a local model has a small context
-                        documentation: local ? shorten(compact_options(documentation), 7000) : documentation,
+                        documentation: shorten(compact_options(documentation), 7000),
                         found: true
                     };
                 } catch {
@@ -295,21 +293,15 @@ export const AIAssistantUtils = {
 
     async handleAssistantToolCall(
         toolCall: any,
-        interactionCount: number,
-        input: string,
-        local: boolean
+        input: string
     ) {
         if (!toolCall) return null;
-
-        const confirmation = await this.confirmToolStep(interactionCount);
-        if (confirmation.stop) return { stop: true };
 
         if (toolCall.type === 'operations_list') {
             const operations = Recipe.operations('');
             const systemContent = `SYSTEM: Available Operations:\n\n${operations.join(', ')}`;
 
             return {
-                interactionCount: confirmation.interactionCount,
                 systemMessage: {
                     role: 'user',
                     content: systemContent,
@@ -326,7 +318,6 @@ export const AIAssistantUtils = {
             const systemContent = `SYSTEM: Input lines ${start + 1} to ${to}:\n\n${lines.slice(start, to).join('\n')}\n\n`;
 
             return {
-                interactionCount: confirmation.interactionCount,
                 systemMessage: {
                     role: 'user',
                     content: systemContent.trim(),
@@ -337,7 +328,7 @@ export const AIAssistantUtils = {
 
         if (toolCall.type === 'doc') {
             let systemContent = '';
-            const results = await this.fetchDocumentation(toolCall.operations, local);
+            const results = await this.fetchDocumentation(toolCall.operations);
 
             for (const res of results) {
                 if (res.found) {
@@ -349,7 +340,6 @@ export const AIAssistantUtils = {
             }
 
             return {
-                interactionCount: confirmation.interactionCount,
                 systemMessage: {
                     role: 'user',
                     content: systemContent.trim(),

@@ -1,25 +1,34 @@
-The **Select Predicates** operation selects some predicates from the models in input.
+The **Select Predicates** operation keeps the atoms of the selected predicates, and drops all the others.
+
+The predicates found in the input are listed: click one to include or exclude it. A predicate seen for the first time is excluded, so a new ingredient gives empty models until you select something. A predicate that is not in the input can be added by name.
+
+Predicates are selected by name only: `p` stands for `p/1`, `p/2`..., and also for the negated atoms `-p(1)`.
+
+[Open an example](/example/SelectPredicates)
 
 §§§§
 
-This operation allows you to filter the atoms in each model based on their predicate names, keeping only the ones you are interested in.
+#### The list of predicates
 
-#### How it works
+- A check marks the predicates in the output, a barred eye those that are dropped.
+- A predicate that no longer occurs in the input stays in the list; click **x** beside it to forget it.
+- Terms that are not atoms (e.g., the numbers given by `#show X : p(X).`) are listed as `CONSTANTS`. Constants and functions, as `red` and `f(1)`, are read as atoms instead.
 
-The operation presents a list of all unique predicate names found in the current input models. You can toggle each predicate to include or exclude it from the output.
-- **Checked**: Atoms with this predicate name are kept.
-- **Unchecked**: Atoms with this predicate name are discarded.
+#### Example
 
-Predicates that appear in the input for the first time start unchecked (excluded). Predicates no longer occurring in the input can be forgotten (trash icon), and a predicate can be added by name. Atoms without a predicate (e.g., numbers and strings) are matched by the name `CONSTANTS`.
+With the input
+```asp
+exam(math). at(math,2). at(latin,1). slot(1..2).
+```
+and only `at` selected, the output is
+```asp
+at(math,2).
+at(latin,1).
+```
 
-#### Use Case: Model Cleaning
+Models are kept also if they become empty: use **Remove Empty Models** to drop them.
 
-As recipes grow complex, models often become cluttered with intermediate facts, internal marker predicates (like `__base64__` or `__index__`), or debugging information. Use **Select Predicates** to "harvest" only the domain-relevant facts before passing them to a visualization ingredient like **Table** or **Graph**.
+#### Other operations
 
-#### Comparison with Show
-
-- **Select Predicates**: Provides a user-friendly UI with checkboxes to pick from predicates already present in the model.
-- **Show**: Requires writing `#show` directives but allows for more complex projections and transformations using ASP syntax.
-
-Use **Select Predicates** for quick, visual filtering of existing data.
-
+- **Filter** keeps the atoms whose text matches a regular expression.
+- **Show** distinguishes `p/1` from `p/2`, has conditions, and can change the atoms.

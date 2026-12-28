@@ -1,0 +1,10 @@
+{
+    "name": "Table: what is in the pantry",
+    "input": "item(flour,1000,g). item(sugar,250,g). item(eggs,6,pieces). item(milk,1,litre). missing(butter). missing(yeast).",
+    "recipe": [
+        {
+            "operation": "Table"
+        }
+    ],
+    "output": "item(flour,1000,g).\nitem(sugar,250,g).\nitem(eggs,6,pieces).\nitem(milk,1,litre).\nmissing(butter).\nmissing(yeast)."
+}

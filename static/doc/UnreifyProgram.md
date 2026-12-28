@@ -1,45 +1,61 @@
-The **Unreify Program** operation reverts the reification process (as much as possible).
+The **Unreify Program** operation turns the facts given by **Reify Program** back into an ASP program, encoded in an atom `__base64__`.
 
-Predicates `atom_tuple`, `literal_tuple`, `output`, `rule` and `weighted_literal_tuple` in input are mapped to a program. Rules are made of `disjunction`, `choice`, `normal` and `sum`.
+Use it after a **Search Models** that changes those facts: a **Search Models** below solves the new program, and **Output Encoded Content** shows it.
 
-The program is base64 encoded and wrapped by predicate `__base64__`. The name of the unary predicate `__base64__` can be specified in the recipe.
+The names of the atoms come from the `output` facts. Atoms without a name, and those that are always true, are written `__atom__(1)`. The program shows the original atoms with `#show` directives: add `#show.` in the **Search Models** below, or these atoms can be in the output twice.
 
-Predicates defining the program can be echoed in the output.
-
-By default, `#show` directives are included in the program (option **Show directives**); unconditional `#show` directives can also be transformed into facts (option **Unconditional Show to Facts**, off by default).
-
-Note that the operation makes an attempt to reconstruct names of atoms from output directives, but this is not always possible. Atoms without a name are identified by predicate `__atom__` (or anything else specified in the recipe).
+[Open an example](/example/UnreifyProgram)
 
 §§§§
 
-This operation is a powerful tool for meta-programming in ASP.
+#### Input and output
 
-#### What is Unreification?
+**Reify Program** with the rules
+```asp
+{ a; b }.
+c :- a, not b.
+d :- 2 { a; b; c }.
+```
+and then **Unreify Program** give the program
+```asp
+{a; b}.
+c :- not b, a.
+d :- __atom__(4).
+__atom__(4) :- #sum{1 : a; 1 : b; 1 : c} >= 2.
+#show a : a.
+#show b : b.
+#show c : c.
+#show d : d.
+```
+The program is equivalent, but it is not the text that was written: it is ground, and aggregates have their own atoms.
 
-Reification (via **Reify Program**) turns an ASP program into a set of facts. This allows you to write "meta-rules" that transform the program itself. **Unreify Program** does the reverse: it turns those facts (e.g., `rule/2`, `literal_tuple/2`, etc.) back into a parsable ASP program.
+#### Change a program
 
-#### How it works
+1. **Reify Program**: the rules become facts.
+2. **Search Models**: other rules change the facts. For example, to turn each rule with a head into a choice:
+```asp
+#show rule(choice(H),B) : rule(disjunction(H),B), atom_tuple(H,_).
+#show rule(disjunction(H),B) : rule(disjunction(H),B), not atom_tuple(H,_).
+#show rule(choice(H),B) : rule(choice(H),B).
+#show atom_tuple/1. #show atom_tuple/2.
+#show literal_tuple/1. #show literal_tuple/2.
+#show output/2.
+```
+3. **Unreify Program**: the facts become rules.
+4. **Search Models**: the new program is solved.
 
-The operation searches the input for standard reification predicates defined by the Clingo `--output=reify` format. It then reconstructs the corresponding ASP logic rules:
-- `rule(disjunction(1), normal(2))` might become `a :- b.`.
-
-#### Challenges in Unreification
-
-1.  **Atom Names**: Reification often loses the original names of the atoms (e.g., `person`, `edge`), replacing them with IDs like `1, 2, 3`. The operation uses `output/2` facts if they are present in the reified models to restore the original names.
-2.  **Fallback**: If an atom name cannot be found, it is represented as a special term (default: `__atom__(ID)`, option **Atom predicate**).
+If you only need the models, and not the program, **Meta Stable Models** is shorter.
 
 #### Options
 
-- **Encode predicate** (default `__base64__`): the predicate wrapping the Base64-encoded program.
-- **Atom predicate** (default `__atom__`): the predicate for atoms without a name.
-- **Show directives** (default on): include `#show` directives (reconstructed from `output/2`) in the program.
-- **Unconditional Show to Facts** (default off): transform unconditional `#show` directives of atoms into facts.
-- **Echo** (default off): keep the reification predicates in the output.
+- **Encode predicate** (default `__base64__`): the predicate of the encoded program.
+- **Atom predicate** (default `__atom__`): the predicate for the atoms without a name.
+- **Show directives** (default on): add to the program a `#show` for each `output` fact.
+- **Unconditional Show to Facts** (default off): what is always shown becomes a fact. Use it to have the names of the facts of the original program: `x.` instead of only `__atom__(1).`
+- **Echo** (default off): keep the facts of the reified program in the output.
 
-#### Usage Workflow: Meta-Transformation
+#### Notes
 
-1.  **Reify Program**: Turn rules into facts.
-2.  **Search Models**: Apply ASP meta-rules to modify the facts (e.g., adding symmetry).
-3.  **Unreify Program**: Turn the modified facts back into rules.
-4.  **Search Models**: Solve the transformed program.
-
+- Only rules and what is shown are turned back. Weak constraints, `#minimize`, `#external`, `#edge` and `#heuristic` are not: their facts stay in the model.
+- Other atoms of the model are kept, and they are facts for the **Search Models** below.
+- An atom is named only if it is shown by itself, as `#show a : a.`, or by default.

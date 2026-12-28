@@ -1,0 +1,27 @@
+{
+    "name": "Choose two dishes, of any course",
+    "input": "starter(soup). main(fish). main(pizza). dessert(cake).",
+    "recipe": [
+        {
+            "operation": "Wrap",
+            "options": {
+                "predicate": "dish"
+            }
+        },
+        {
+            "operation": "Search Models",
+            "options": {
+                "rules": "2 {chosen(D) : dish(D)} 2.",
+                "number": 0,
+                "raises": false
+            }
+        },
+        {
+            "operation": "Unwrap",
+            "options": {
+                "predicate": "chosen"
+            }
+        }
+    ],
+    "output": "main(pizza).\ndessert(cake).\n§\nmain(fish).\nmain(pizza).\n§\nmain(fish).\ndessert(cake).\n§\nstarter(soup).\nmain(pizza).\n§\nstarter(soup).\nmain(fish).\n§\nstarter(soup).\ndessert(cake)."
+}

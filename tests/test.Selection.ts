@@ -352,6 +352,6 @@ test.describe('Selecting ingredients with the keyboard', () => {
         await page.getByRole('menuitem', { name: 'Remove all ingredients' }).click();
         await expect(page.getByTestId('ShortcutHints')).toContainText('add the first ingredient');
         await page.keyboard.press('ControlOrMeta+z');
-        await expect(page.getByTestId('ShortcutHints')).toContainText('select an ingredient');
+        await expect_selected(page, 1);
     });
 });

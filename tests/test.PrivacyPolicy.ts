@@ -34,6 +34,16 @@ test.describe('Privacy policy', () => {
         expect(await saved(page)).toEqual({ local: null, session: null, cookie: '', caches: [], databases: [] });
     });
 
+    test("the pages to read have the logo, that goes to the app", async ({ page }) => {
+        for (const [path, title] of [['/docs', 'Documentation'], ['/privacy-policy', 'Privacy policy']]) {
+            await page.goto(path);
+            await expect(page).toHaveTitle(`${title} - ASP Chef`);
+            await expect(page.locator('main')).toHaveCSS('max-width', '832px');
+            await page.getByRole('banner').getByRole('link', { name: 'ASP Chef' }).click();
+            await expect(page.getByTestId('TopBar')).toBeVisible({ timeout: 15000 });
+        }
+    });
+
     test("the page is formatted", async ({ page }) => {     // it is written in Markdown
         await page.goto('/privacy-policy');
         await expect(page.getByRole('heading', { name: 'Privacy Policy', exact: true })).toBeVisible({ timeout: 15000 });

@@ -198,7 +198,7 @@ test.describe("Adding ingredients", () => {
         await gap.getByRole('button', { name: 'Add an ingredient after #1' }).click();
         const options = page.getByRole('option');
         expect(await options.count()).toBeGreaterThan(100);
-        await expect(options.first()).toContainText('Shows input models in charts');
+        await expect(options.first()).toContainText('Draws charts from the atoms of each model');
         await page.getByTestId('Palette-close').click();
         await expect(options).toHaveCount(0);
 
@@ -315,7 +315,7 @@ test.describe("Adding ingredients", () => {
         await expect(page.getByRole('option').first()).toContainText('Set Optimization Strategy');
         await expect(page.getByRole('option').first()).toHaveAttribute('aria-selected', 'true');
         await field.fill('opti');
-        await expect(page.getByRole('option', { name: /^Optimize/ })).toContainText('Replaces each model in input');
+        await expect(page.getByRole('option', { name: /^Optimize/ })).toContainText('Replaces each input model');
         await field.press('ArrowUp');       // the last one: a command
         await expect(page.getByRole('option', { name: /^Options/ })).toHaveAttribute('aria-selected', 'true');
         await field.press('Enter');
@@ -349,6 +349,22 @@ test.describe("Adding ingredients", () => {
         await field.fill('unique');
         await field.press('Enter');
         await expect(names(page)).toHaveText([/#1. Search Models/, /#2. Unique/, /#3. Nop/, /#4/, /#5/]);
+    });
+
+    test("who uses an ingredient without title bar adds at the end, unless it is selected", async ({ page }) => {
+        const text = { ...common, hide_header: true, content: 'read me', predicate: 'text' };
+        await open(page, { recipe: [{ id: 'text', operation: 'Encode', options: text }, ...recipe] });
+        const place = page.getByTestId('Palette-place'), editor = page.locator('.cm-content', { hasText: 'read me' });
+        await editor.click();
+        await page.keyboard.press('ControlOrMeta+k');
+        await expect(place).toHaveText('The new ingredient goes after #4. Search Models');
+        await page.keyboard.press('Escape');
+        await expect(place).toHaveCount(0);
+        await editor.click();
+        await page.keyboard.press('Escape');
+        await expect(page.locator('.ingredient-selected')).toHaveCount(1);
+        await page.keyboard.press('ControlOrMeta+k');
+        await expect(place).toHaveText('The new ingredient goes after #1. Encode');
     });
 
     test("Esc F goes to the field that finds an operation", async ({ page }) => {

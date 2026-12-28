@@ -1,59 +1,61 @@
-The **Lua @-terms** operation extends models in input with some encoded Lua content (usually functions defining @-terms or propagators).
+The **Lua @-terms** operation adds Lua functions to each model, to call them in the rules of the ingredients below.
 
-For example 
+Write the functions in the editor:
 ```lua
 function successor(x)
   return x.number + 1
 end
 ```
-to later use `@successor(1)` and obtain `2`.
+Then, in the rules of **Search Models**, `next(@successor(1)).` gives `next(2).`
 
-The content is Base64-encoded and wrapped by predicate `__base64__`.
+The functions are encoded in an atom `__base64__`, that **Search Models**, **Optimize** and similar operations add to their program. Arguments are not Lua values: use `x.number` for numbers and `x.string` for strings.
 
-The name of the unary predicate `__base64__` can be specified in the recipe.
+[Open an example](/example/Lua@-terms)
 
 §§§§
 
-This operation allows you to define custom Lua functions that can be called directly from your ASP rules using the `@` syntax.
+Use Lua for what is hard to write in rules: dates, texts, numeric functions. For common functions there is no need to write code: see **Lua String @-terms** and **Lua Expression @-terms**.
 
-#### How it works
+#### Arguments
 
-The operation takes the Lua code you provide in the editor and wraps it in a `#script (lua)` block. This block is then Base64-encoded and added to each model in the input. When a subsequent **Search Models** or **Optimize** operation runs, Clingo's internal Lua interpreter registers these functions.
+- `x.number`: the value of a number. For a decimal it is a decimal, with about 15 digits.
+- `x.string`: the text of a string, without quotes.
+- `x.name` and `x.arguments`: the name of a constant or of a term, and the list of its arguments (from 1). For `f(a,b)`, `x.name` is `"f"` and `x.arguments[1]` is `a`.
+- `tostring(x)`: any term, as it is written in ASP.
 
-#### Defining Functions
+A value that is not of the right kind is `nil`: `x.string` for `hello`, a constant and not a string, leads to an error.
 
-In the **Content** editor, you can define standard Lua functions:
+#### Results
+
+- A number or a string of Lua: `3 / 2` gives `1.5`, and `4 / 2` gives `2`.
+- A term, as one of the arguments or a new one: `clingo.Function("pair", {x, clingo.Number(1)})` gives `pair(a,1)`.
+- A list gives one value for each element, as `(1;4;9)` in a rule.
+- `nil` and booleans are errors: for true and false, return `1` and `0`, or `clingo.Function("true")`.
+
+For example, with this function the rule `s(@squares(3)).` gives `s(1). s(4). s(9).`
 ```lua
-function my_add(a, b)
-    return a.number + b.number
-end
-
-function my_greet(name)
-    return "Hello, " .. name.string
+function squares(n)
+  local res = {}
+  for i = 1, n.number do
+    res[i] = i * i
+  end
+  return res
 end
 ```
 
-#### Calling from ASP
+#### Notes
 
-Once defined, you can use these functions in your logic rules:
-```asp
-result(@my_add(10, 20)).
-greeting(@my_greet("World")).
-```
+- @-terms are evaluated while grounding: their arguments must have a value from the atoms of the body, and they cannot depend on the choices of the solver.
+- The functions must be above the ingredients that call them. The encoded atom is removed by the first **Search Models**, unless it has **Keep encoded content** on.
+- More than one ingredient of this kind can be used: give different names to the functions.
+- A function `main`, and so propagators, is not supported.
 
-#### Advanced Logic Integration
+#### Options
 
-Lua functions can be used to perform complex calculations, string manipulations, or procedural logic that is difficult to express in pure ASP.
-- **Input Types**: Arguments are clingo symbols: use `x.number` for integers, `x.string` for strings, and `x.name` and `x.arguments` for constants and functions (`tostring(x)` gives the ASP representation of any symbol).
-- **Return Types**: Lua numbers and strings are converted back to ASP integers and strings; symbols can also be returned (e.g., built with `clingo.Function`, after `clingo = require("clingo")`).
+- **Predicate** (default `__base64__`): the predicate of the encoded functions. If you change it, change also the **Decode predicate** of the ingredients that call them.
 
-#### Workflow: Library Injection
+#### Errors
 
-1.  **Lua @-terms**: Define your utility functions.
-2.  **Search Models**: Your rules now have access to these functions.
-3.  **Output**: The resulting models will contain the evaluations of your `@` calls.
-
-#### Integration with other Lua operations
-
-This operation is designed to work alongside **Lua Expression @-terms** and **Lua String @-terms**, providing a central place to define your own procedural extensions to the ASP language.
-
+- A mistake in the code is an error of the ingredient that uses the functions, with the line in this one.
+- `attempt to index a nil value (local 'b')`: the function has more arguments than those given.
+- A function that does not exist is only a warning, and its rule gives nothing: check the name if atoms are missing.

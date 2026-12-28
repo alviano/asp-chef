@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { Base64 } from 'js-base64';
 import { get_defaults } from '$lib/core/operation';
 import { compress, decode_recipe_hash, encode_recipe_json, type Ingredient, type RecipeData } from '$lib/core/recipe_format';
+import type { Model } from '$lib/core/atoms';
 import { format_decoded_models, format_models } from '$lib/core/pipeline';
 import { type LoadedOperations, load_operations, node_clingo_run, type NodeClingoRun, run_recipe_in_node } from '$lib/node/runner';
 
@@ -235,6 +236,44 @@ describe('Node runner', () => {
             '#2. Search Models: TIMEOUT 1 seconds (it can be increased with a Set Timeout ingredient)',
         ]);
     }, 20000);
+
+    describe('SWI Prolog', () => {
+        const input = (program: string, query: string, facts = '') => `__program__("${Base64.encode(program)}"). __query__("${Base64.encode(query)}"). ${facts}`;
+        const answers = (report: { output: Model[] }) => report.output.map(model => model.filter(({predicate}) => predicate === '__answer__').map(({str}) => str));
+
+        it('answers with terms of clingo, for each model', async () => {
+            const report = await run([ingredient('@preview/SWI Prolog'), ingredient('Search Models', {rules: 'found(X) :- __answer__(f(X,(1,2))).'})],
+                `${input('p(f(X,[1,2])) :- q(X).', 'p(X)', 'q(a). q("a").')} § ${input('', 'true')} § ${input('', 'fail')}`);
+            expect(report.errors).toEqual([]);
+            expect(answers(report)).toEqual([['__answer__(f(a,(1,2)))', '__answer__(f("a",(1,2)))'], ['__answer__'], []]);
+            expect(report.output[0].map(({str}) => str)).toEqual(expect.arrayContaining(['found(a)', 'found("a")']));
+        }, 20000);
+
+        it.each([['l :- l.', 'l'], ['n(0). n(X) :- n(Y), X is Y+1.', 'n(X)'], ['l :- catch(l, _, l), l.', 'l'], ['', 'repeat, fail']])('stops %s at the timeout of clingo', async (program, query) => {
+            const start = Date.now();
+            const report = await run([ingredient('Set Timeout', {seconds: 1}), ingredient('@preview/SWI Prolog')], input(program, query));
+            expect(Date.now() - start).toBeLessThan(8000);
+            expect(report.errors).toEqual(['#2. @preview/SWI Prolog: TIMEOUT 1 seconds (it can be increased with a Set Timeout ingredient)']);
+        }, 20000);
+
+        it('answers each model on its own', async () => {
+            const query = '(seen(_X) -> R = again ; R = first), assertz(seen(1))';
+            const report = await run([ingredient('@preview/SWI Prolog')], Array(4).fill(input(':- dynamic seen/1.', query)).join(' § '));
+            expect(report.errors).toEqual([]);
+            expect(answers(report)).toEqual(Array(4).fill(['__answer__(first)']));
+        }, 20000);
+
+        it('gives the first answers of a query without end, and the errors', async () => {
+            const some = await run([ingredient('@preview/SWI Prolog', {number: 2})], input('n(0). n(X) :- n(Y), X is Y+1.', 'n(X)'));
+            expect(answers(some)).toEqual([['__answer__(0)', '__answer__(1)']]);
+            const errors = async (text: string) => (await run([ingredient('@preview/SWI Prolog')], text)).errors.join();
+            expect(await errors(input('p(1).\np(2', 'p(X)'))).toContain('Syntax error');
+            expect(await errors(input('p(1).', 'zz(X)'))).toBe('#1. @preview/SWI Prolog: Unknown procedure: zz/1');
+            expect(await errors('a.')).toContain('There is no query in the model');
+            expect(await errors(`${input('p(1).', 'p(X)')} __query__("${Base64.encode('p(Y)')}").`)).toContain('There are 2 atoms __query__ in the model');
+            expect(await errors(input(':- halt.', 'true'))).not.toBe('');
+        }, 20000);
+    });
 
     it('runs JavaScript operations only if allowed', async () => {
         const code = 'return input.map(model => [...model, {str: `b(${options.value})`}]);';

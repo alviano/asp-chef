@@ -1,187 +1,79 @@
-The **Chart.js** operation shows input models in charts powered by the Chart.js framework.
+The **Chart.js** operation draws charts from the atoms of each model: bars, lines, pies, points and more, with the Chart.js library.
 
-Charts are obtained from instances of `__chart__/1` (which can be echoed in the output).
+The configuration is the object given to Chart.js, Base64-encoded in an atom of **Predicate** (default `__chart__`): write it with **Encode**, with that predicate. It can be relaxed JSON (keys without quotes, comments), and take the data from the model with mustache queries.
 
-The term of each `__chart__/1` instance is a Base64-encoded string, possibly including mustache queries.
-It will be interpreted as a (relaxed) JSON object, and used to configure the Chart.js object.
+The configuration is removed from the output, unless **Echo** is on; the other atoms are forwarded. Types and settings are in https://www.chartjs.org/docs/latest/.
 
-The input is echoed in output.
-It's possible to show/hide the index of the model above each chart.
-
-Check https://www.chartjs.org/docs/latest/ for possible values and for taking inspiration!
+[Open an example](/example/Chart.js)
 
 §§§§
 
-An easy way to go is to start with an example from the Chart.js website.
-For example, let's consider a *bar chart*:
-https://www.chartjs.org/docs/latest/charts/bar.html
+#### Example
 
-We have to adapt the `config` object.
-Let me simplify it as follows:
+The input has the expenses of some months:
+```asp
+expense("January",rent,700). expense("January",food,310). expense("January",travel,45).
+expense("February",rent,700). expense("February",food,280). expense("February",travel,190).
+expense("March",rent,700). expense("March",food,335). expense("March",travel,80).
+month(1,"January"). month(2,"February"). month(3,"March").
+```
+This content in **Encode**, with predicate `__chart__`, gives a bar for each month:
 ```javascript
+{{+ separator(", ") }}
+{{+ sort(2) }}
 {
-  type: 'bar',
+  type: "bar",
   data: {
-    labels: ["January", "February", "March", "April", "May", "June", "July"],
-    datasets: [{
-      label: 'My First Dataset',
-      data: [65, 56, 80, 81, 56, 55, 40],
-      borderWidth: 1,
-    }]
+    labels: [{{= show({{f"'${M}'"}}, I) : month(I,M) }}],
+    datasets: [
+      { label: "Rent",   data: [{{= show(V,I) : expense(M,rent,V), month(I,M) }}] },
+      { label: "Food",   data: [{{= show(V,I) : expense(M,food,V), month(I,M) }}] },
+      { label: "Travel", data: [{{= show(V,I) : expense(M,travel,V), month(I,M) }}] },
+    ],
   },
   options: {
-    scales: {
-      y: {
-        beginAtZero: true
-      }
-    }
+    aspectRatio: 2.5,
+    scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true } },
   },
 }
 ```
+The first two lines are for all the queries: a comma between values, and the order given by the second term. The query of the first dataset becomes `700, 700, 700`: without `show(V,I)`, it would be `700`, as equal values are written once.
 
-If we provide the above content in an **Encode** ingredient with predicate `__chart__`, and after that we add a **Chart.js** ingredient, we obtain a *bar chart*.
-However, it can be more interesting to take data from the input model.
-Let's say we have the following input:
+The queries are described in **Expand Mustache Queries**.
+
+#### Points and tooltips
+
+Functions are not possible in JSON. For the texts of tooltips, write the name of a property of the points in place of the function. For example, with
 ```asp
-my_first_dataset("January",65).
-my_first_dataset("February",56).
-my_first_dataset("March",80).
-my_first_dataset("April",81).
-my_first_dataset("May",56).
-my_first_dataset("June",55).
-my_first_dataset("July",40).
+point(-10,0,"foo"). point(0,10,"bar"). point(0.5,5.5,"buzz").
 ```
-
-Modify the **Encode** ingredient as follows: 
+this content shows the names when the pointer is on a point:
 ```javascript
+{{+ separator(", ") }}
 {
-  type: 'bar',
-  data: {
-    labels: [{{= Key : my_first_dataset(Key, Value) }}],
-    datasets: [{
-      label: 'My First Dataset',
-      data: [{{= show(Value, Key) : my_first_dataset(Key, Value) }}],
-      borderWidth: 1,
-    }]
-  },
-  options: {
-    scales: {
-      y: {
-        beginAtZero: true
-      }
-    }
-  },
-}
-```
-
-Note that we are using **mustache queries** to take data from the input model.
-In particular, note that the second of such queries
-```asp
-{{= show(Value, Key) : my_first_dataset(Key, Value) }}
-```
-is using the `show` function to ensure that duplicated `Value`s are included in the expansion.
-
-
-For another example, let's consider a *scatter plot*:
-https://www.chartjs.org/docs/latest/charts/scatter.html
-
-Here is a static plot:
-```javascript
-{
-  type: 'scatter',
+  type: "scatter",
   data: {
     datasets: [{
-      label: 'Scatter Dataset',
-      data: [{
-        x: -10,
-        y: 0
-      }, {
-        x: 0,
-        y: 10
-      }, {
-        x: 10,
-        y: 5
-      }, {
-        x: 0.5,
-        y: 5.5
-      }],
-      backgroundColor: 'rgb(255, 99, 132)'
+      label: "Points",
+      data: [{{= {{f"{ x: ${X}, y: ${Y}, name: '${L}' }"}} : point(X,Y,L) }}],
     }],
   },
-  options: {
-    scales: {
-      x: {
-        type: 'linear',
-        position: 'bottom'
-      }
-    }
-  }
+  options: { plugins: { tooltip: { callbacks: { label: "name" } } } },
 }
 ```
 
-Let's move the points in the input:
-```asp
-point(-10,0).
-point(0,10).
-point(10,5).
-point(real("0.5"),real("5.5")).
-```
-Note that we are using the `real` representation of non-integral numbers common in ASP Chef.
-We can now use a **mustache query** to expand points: 
-```asp
-{
-  type: 'scatter',
-  data: {
-    datasets: [{
-      label: 'Scatter Dataset',
-      data: [{{= @string_format("{x: %s, y: %s},", X, Y) : point(X,Y) }}],
-      backgroundColor: 'rgb(255, 99, 132)'
-    }],
-  },
-  options: {
-    scales: {
-      x: {
-        type: 'linear',
-        position: 'bottom'
-      }
-    }
-  }
-}
-```
+#### Options
 
+- **Predicate** (default `__chart__`): its atoms contain the configuration.
+- **Multi-Stage** (default off): expands also the queries that come from other queries.
+- **Echo** (default off): leaves the configuration in the output.
+- **Model Index** (default off): writes the number of the model above its charts.
 
-Tooltips can be also customized, but callbacks are replaced by references to properties of the data point.
-For example:
-```asp
-point(-10,0,"foo").
-point(0,10,"bar").
-point(10,5,"buzz").
-```
-combined with
-```asp
-{
-  type: 'scatter',
-  data: {
-    datasets: [{
-      label: 'Scatter Dataset',
-      data: [{{= @string_format("{x: %s, y: %s, my_label: '%s'},", X, Y, L) : point(X,Y,L) }}],
-      backgroundColor: 'rgb(255, 99, 132)'
-    }],
-  },
-  options: {
-    plugins: {
-      tooltip: {
-        callbacks: {
-          label: my_label,
-        }
-      }
-    },
-    scales: {
-      x: {
-        type: 'linear',
-        position: 'bottom'
-      }
-    }
-  }
-}
-```
+#### Common mistakes
+
+- A value is missing: the answers to a query are a set, so equal values are written once. Write `show(V,I)` in place of `V`, to have one value for each `I`.
+- The values are in the wrong order: atoms have no order. Add `sort(2)`, to sort by the second term.
+- `In the JSON, after its queries`: the text is not a valid JSON when the queries are replaced. To see it, put **Expand Mustache Queries** and **Output Encoded Content**, on the predicate `__chart__`, in place of this ingredient.
+- Nothing is drawn: is **Predicate** the same in **Encode**?
+
+The chart is as wide as the ingredient; `options.aspectRatio` changes its height (default 2: half of the width; 1 for round charts). For other libraries, see **Billboard.js** and **Vega**.

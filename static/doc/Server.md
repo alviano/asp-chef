@@ -1,35 +1,64 @@
-The **Server** operation asks a remote or local server to process the input.
+The **Server** operation sends each model to a server of yours, by HTTP, and replaces it with the models of the reply.
 
-Each model in input is sent to the server, which must reply with an array of models. Additional options can be sent to the server; it is up to the server to interpret such options. For example, a server may implement the _Search Models_ operation and accept options like a predicate to decode, the number of models to compute and so on.
+Write the address in **URL**. The server receives a JSON object with the atoms of the model (`input_part`), the decoded content of the `__base64__` atoms (`decoded_input`) and the text in **Options** (`options`), and replies with `{"models": [["a", "b(1)"], ["c"]]}`: a list of models, each one a list of atoms, without dots.
 
-Note that the result is cached (as for many other operations). In order to fetch new data even if the input didn't change, add an _Invalidate Cache_ operation.
+The result is remembered while the input does not change: add **Invalidate Cache** above to ask again at each run.
 
 §§§§
 
-This operation allows you to delegate the processing of your ASP models to an external service. This is useful when the required computation is too heavy for the browser, requires specialized hardware, or involves proprietary algorithms.
+Use it for what the browser cannot do: programs in other languages, databases, solvers with more memory. For JSON or text that is already on the web, and for programs in JavaScript, use **Javascript**.
 
-#### Communication Protocol
+#### The request
 
-The operation sends an HTTP POST request to the specified **URL** for each model in input.
-- **Body**: A JSON object with the following properties:
-  - `input_part`: the atoms of the model (an array of strings);
-  - `decoded_input`: the decoded content of the atoms of the decode predicate (default `__base64__`), an array of strings; these atoms are not included in `input_part`, unless **Echo** is enabled;
-  - `options`: the options configured in the ingredient (a string).
-- **Response**: The server is expected to return a JSON object with a property `models`, an array of models, each model being an array of atoms (strings). The models replace the input model.
+A POST request for each model, with a JSON body:
+```json
+{
+  "input_part": ["edge(1,2)", "edge(2,3)"],
+  "decoded_input": ["reach(X) :- edge(1,X)."],
+  "options": "models=0"
+}
+```
+- `input_part`: the atoms of the model, without the encoded ones, unless **Echo** is on (default off).
+- `decoded_input`: the decoded content of the atoms of the predicate in **Decode** (default `__base64__`).
+- `options`: the text in **Options**. Only your server knows what it means.
 
-- **Errors**: The server can reply with a property `error` (a string) instead of `models`: it is shown on the ingredient.
+#### The reply
 
-#### A Server on Your Computer
+- `{"models": [...]}`: these models replace the input model. An empty list removes it. The input atoms are not added: the server must send them back, if they are needed.
+- `{"error": "..."}`: the text is shown as the error of the ingredient, and the recipe stops.
 
-The first time, the browser asks for the permission to access a server on your computer (`localhost`): allow it, otherwise the server cannot be reached. The permission can be changed later in the settings of the site, next to its address.
+#### A small server
 
-#### Use Cases: Offloading Computation
+This server in Python adds to each model the number of its atoms: `a. b.` gives `a. b. size(2).` Run it, then write `http://localhost:9000` in **URL**.
+```python
+import json
+from http.server import BaseHTTPRequestHandler, HTTPServer
 
-*   **Remote Solving**: Send your program and facts to a high-performance cluster running a specialized version of Clingo or another solver.
-*   **Machine Learning Integration**: Pass your models to a Python server that applies a neural network model to the facts and returns new "inferred" facts.
-*   **Database Lookups**: Use the server as a proxy to query a SQL or NoSQL database based on the current context of your ASP models.
+class Handler(BaseHTTPRequestHandler):
+    def reply(self, content=b""):
+        self.send_response(200)
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.end_headers()
+        self.wfile.write(content)
 
-#### Security Note
+    def do_OPTIONS(self):       # the browser asks this before the first request
+        self.reply()
 
-When using a remote server, ensure that the connection is secure (HTTPS) if your models contain sensitive information. The server must also support Cross-Origin Resource Sharing (CORS) to allow requests from the ASP-chef domain.
+    def do_POST(self):
+        request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        atoms = request["input_part"]
+        reply = {"models": [atoms + [f"size({len(atoms)})"]]}
+        self.reply(json.dumps(reply).encode())
 
+HTTPServer(("localhost", 9000), Handler).serve_forever()
+```
+The headers `Access-Control-Allow-...` (CORS) are needed: without them, the browser does not give the reply to ASP Chef. Instead of `*`, write the address of ASP Chef to refuse other sites.
+
+#### Errors
+
+- `Cannot reach the server`: it is not running, the address is wrong, the CORS headers are missing, or the browser did not allow it. The first time, the browser can ask for the permission to access a server on your computer (`localhost`): allow it. You can change it later in the settings of the site, next to its address.
+- `did not reply with JSON (status 500)`: the server failed. Look at its messages.
+- `The reply of the server has no models`: the reply is JSON, but without the property `models`.
+
+A recipe from someone else can have the address of their server: look at **URL** before you use it with private data. For servers that are not on your computer, use HTTPS.

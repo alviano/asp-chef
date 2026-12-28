@@ -1,77 +1,79 @@
-The **@LLMs/Chat Completion** operation calls the chat completion endpoint of an LLM server (e.g., https://console.groq.com/docs/api-reference#chat).
+The **@LLMs/Chat Completion** operation sends messages to a large language model and adds its answer to the model.
+There is one call for each model in input.
 
-The ingredient does one call for each model in input.
+The server and the language model are read from the atoms of **@LLMs/Config**, and the key is the one given to **@LLMs/Register API Key**.
+Write a message with **Encode**, in the predicate `__user__` (or `__system__`, `__assistant__`), or as a fact `__message__(user("What is 2 + 2?"))`.
+Messages can have mustache queries on the atoms of the model.
 
-Configuration parameters are obtained by a predicate (default `__llms_config__`), which can be populated by a **@LLMs/Config** ingredient.
-
-Messages to be completed are obtained by predicates specified in the *role* options.
-
-A role predicate must have arity one.
-Arguments are Base64-encoded (e.g., they can be produced by the **Encode** operation), and can include *mustache directives* as in the **Markdown** operation.
-
-As an alternative, messages can be also given with the facts of the form `__message__(role("content"))`.
-In this case, the content is a simple double-quoted string (not Base64-encoded), and the `role` functor must be one of the accepted roles.
-
-The order of the messages is the order in which the atoms occur in the input.
-
-Role predicates (`__system__`, `__user__`, `__assistant__` by default) and the message predicate (`__message__`) can be echoed in the output (all echo toggles are off by default).
-The other atoms, including the configuration, are forwarded to the next ingredient.
-
-The answer obtained by the LLMs server is Base64-encoded in the `__base64__/1` output predicate (a different predicate name can be specified).
-
-Supported *Chat Completion* services:
-- [Groq](https://console.groq.com/docs/api-reference#chat-create)
-  - Point to https://api.groq.com/openai/v1/chat/completions
-  - Get a key from https://console.groq.com/keys
-- [Ollama](https://github.com/ollama/ollama/blob/main/docs/api.md#generate-a-chat-completion)
-  - Point to http://localhost:11434/api/chat (if you have a default local installation)
-  - Set anything for the key
-  - Set the environment variable `OLLAMA_ORIGINS='https://asp-chef.alviano.net'` before starting Ollama (unless you are running a local version of ASP Chef)
-- [OpenAI](https://platform.openai.com/docs/api-reference/chat)
-  - Point to https://api.openai.com/v1/chat/completions
-  - Get a key from https://platform.openai.com/api-keys
-- [OpenRouter](https://openrouter.ai/docs/api-reference/chat-completion)
-  - Point to https://openrouter.ai/api/v1/chat/completions
-  - Get a key from https://openrouter.ai/keys
+The answer is Base64-encoded in `__base64__/1` (option **Output**).
+The messages are removed from the output, unless you turn on the options **Keep...**; the other atoms, also those of the configuration, stay.
 
 §§§§
 
-This operation integrates Large Language Models directly into your logic pipeline, allowing for hybrid AI systems that combine symbolic reasoning (ASP) with neural generation (LLMs).
+#### A recipe
 
-#### Message Structure
+1. **@LLMs/Register API Key**, once for each browser and server.
+2. **@LLMs/Config** with the server and the model.
+3. **Encode** with the predicate `__user__` and the text of the question.
+4. **@LLMs/Chat Completion**.
+5. **Markdown** to show the answer, or **Search Models** if the answer is made of facts (it decodes `__base64__`).
 
-You can provide messages in two ways:
+#### Messages
 
-1.  **Specialized Predicates**: Use predicates for each role (e.g., `system`, `user`, `assistant`). The terms must be Base64-encoded. This is recommended for complex prompts.
-    ```asp
-    __user__("V2hhdCBpcyAyICsgMiA/"). % Base64 for "What is 2 + 2 ?"
-    ```
-2.  **Unified Message Predicate**: Use a single predicate (default `__message__`) with a functional term:
-    ```asp
-    __message__(user("What is 2 + 2 ?")).
-    ```
+There are two ways to write them:
 
-#### Template Expansion
+- A predicate for each role, with one Base64-encoded argument. Use it for long texts, with **Encode**.
+  ```asp
+  __user__("V2hhdCBpcyAyICsgMiA/"). % What is 2 + 2 ?
+  ```
+- The predicate `__message__`, with the role (`system`, `user` or `assistant`) and a text that is not encoded:
+  ```asp
+  __message__(user("What is 2 + 2 ?")).
+  ```
 
-Messages support **Mustache directives** (similar to the **Markdown** operation). This allows you to inject data from the current model directly into your prompts:
+They are sent in the order of the atoms in the model. An ingredient that solves or sorts, as **Search Models**, can change this order: add the messages after it.
+
+#### Data in the messages
+
+Mustache queries are expanded on the model, as in **Markdown**. With the facts
+
 ```asp
-% Facts in the model
 person(john). age(25).
-
-% Prompt using mustache
-__message__(user("The person {{= X : person(X) }} is {{= A : age(A) }} years old.")).
 ```
 
-#### Multi-Model Processing
+the message
 
-If the input contains multiple models, the operation performs an independent LLM call for *each* model. This is powerful for:
-- Generating explanations for different stable models.
-- Summarizing different possible solutions found by the solver.
+```asp
+__message__(user("The person {{= (X,) : person(X) }} is {{= (A,) : age(A) }} years old. Write a greeting.")).
+```
 
-#### Workflow Summary
+is sent as `The person john is 25 years old. Write a greeting.`
+A term alone must be in a tuple, `(X,)`: with `{{= X : person(X) }}` there is a warning, and the name is missing.
 
-1.  **@LLMs/Config**: Set the server, model name, and temperature.
-2.  **@LLMs/Register API Key**: Securely provide your key.
-3.  **Encode**: Prepare your prompt (optionally with data injection).
-4.  **@LLMs/Chat Completion**: Execute the call and get the results in `__base64__`.
+#### Options
 
+- **Configuration** (default `__llms_config__`): the predicate of **@LLMs/Config**.
+- **Messages** (default `__message__`), **System role** (`__system__`), **User role** (`__user__`), **Assistant role** (`__assistant__`): the predicates of the messages.
+- **Keep messages**, **Keep text for system**, **Keep text of user**, **Keep text of assistant** (off by default): leave them in the output.
+- **Output** (default `__base64__`): the predicate of the answer.
+
+#### Servers
+
+| Type | Server | Endpoint | Key |
+| :--- | :--- | :--- | :--- |
+| [Groq](https://console.groq.com/docs/api-reference#chat-create) | `https://api.groq.com/openai/v1` | `/chat/completions` | https://console.groq.com/keys |
+| [OpenAI](https://platform.openai.com/docs/api-reference/chat) | `https://api.openai.com/v1` | `/chat/completions` | https://platform.openai.com/api-keys |
+| [OpenRouter](https://openrouter.ai/docs/api-reference/chat-completion) | `https://openrouter.ai/api/v1` | `/chat/completions` | https://openrouter.ai/keys |
+| [Ollama](https://github.com/ollama/ollama/blob/main/docs/api.md#generate-a-chat-completion) | `http://localhost:11434` | `/api/chat` | any text |
+
+Other servers compatible with OpenAI, as vLLM, have the type OpenAI.
+Start Ollama with the environment variable `OLLAMA_ORIGINS='https://asp-chef.alviano.net'` (or the address of your copy of ASP Chef).
+It needs no key, but this operation wants one: register any text for its address.
+
+#### When it does not work
+
+- **No answer and no error**: the configuration has no server or no model, or its predicate is not the one in **Configuration**.
+- **No API key found for this server**: the key is registered for each address, which must be written in the same way in **@LLMs/Config** and in **@LLMs/Register API Key**.
+- **Many models in input**: there is a call for each. Use **Select Model** or **Merge** before this ingredient if you want only one.
+
+To chat about the recipe, use an assistant instead: **@preview/@LLMs/Remote AI Assistant** or **@preview/@LLMs/Local AI Assistant**.

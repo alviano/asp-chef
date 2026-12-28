@@ -1,0 +1,20 @@
+{
+    "name": "A times table as CSV",
+    "input": "n(1..4).",
+    "decode_output": true,
+    "recipe": [
+        {
+            "operation": "Search Models",
+            "options": {
+                "rules": "__cell__(1,1,\"x\").\n__cell__(1,X+1,X) :- n(X).\n__cell__(X+1,1,X) :- n(X).\n__cell__(X+1,Y+1,X*Y) :- n(X), n(Y).\n\n#show __cell__/3."
+            }
+        },
+        {
+            "operation": "Generate CSV",
+            "options": {
+                "separator": "COMMA"
+            }
+        }
+    ],
+    "output": "__base64__(\"eCwxLDIsMyw0CjEsMSwyLDMsNAoyLDIsNCw2LDgKMywzLDYsOSwxMgo0LDQsOCwxMiwxNg==\")."
+}

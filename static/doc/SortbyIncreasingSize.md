@@ -1,21 +1,36 @@
-The **Sort by Increasing Size** operation sorts the models in input by increasing size.
+The **Sort by Increasing Size** operation sorts the models by their number of atoms: those with fewer atoms come first.
 
-Models with fewer atoms will come first.
+All the atoms count: use **Select Predicates** or **Show** before this ingredient to count only those that matter. Models with the same size keep their order.
+
+With a **Select Model** after it, it is a way to find a solution with the fewest elements.
+
+[Open an example](/example/SortbyIncreasingSize)
 
 §§§§
 
-This operation is helpful when you want to find the simplest or most minimal solutions among a set of models.
+#### Example
 
-#### How it works
+```asp
+a. b. c.
+§
+a.
+§
+b. c.
+```
+becomes
+```asp
+a.
+§
+b.
+c.
+§
+a.
+b.
+c.
+```
 
-The operation counts the number of atoms in each model and reorders them starting from the model with the fewest atoms.
+#### All the models are needed
 
-#### Use Cases
+The first model is the smallest of those in input: in **Search Models**, set the number of models to 0, or a better one can be missing. They can be too many: **Optimize**, with `#minimize{1,X : chosen(X)}.`, finds the best ones without computing the others.
 
-*   **Minimal Solutions**: In problems where a smaller number of atoms often represents a "simpler" or more efficient solution (e.g., finding the shortest path expressed as a set of atoms).
-*   **Focusing on Core Facts**: Quickly identifying models that satisfy constraints with the least amount of data.
-
-#### Tip: Finding the Absolute Minimum
-
-Follow this operation with a **Select Model** ingredient (index 1) to isolate only the smallest model from your results.
-
+For the opposite order, use **Sort by Decreasing Size**.

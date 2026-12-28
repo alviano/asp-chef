@@ -61,6 +61,11 @@
             const top = rect.bottom + GAP;
             position = {top, right: Math.max(GAP, window.innerWidth - rect.right), max_height: window.innerHeight - top - GAP};
             await tick();
+            const height = menu?.offsetHeight ?? 0, above = rect.top - 2 * GAP;
+            if (menu && menu.scrollHeight > menu.clientHeight && above > position.max_height) {     // no room below
+                const needed = Math.min(menu.scrollHeight + height - menu.clientHeight, above);
+                position = {...position, top: rect.top - GAP - needed, max_height: needed};
+            }
             items()[0]?.focus();
         }
     }
@@ -248,5 +253,12 @@
         background: none;
         border: 0;
         box-shadow: none;
+    }
+
+    /* only fingers: probably there is no keyboard */
+    @media not all and (any-pointer: fine) {
+        kbd.menu-key {
+            display: none;
+        }
     }
 </style>

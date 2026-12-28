@@ -1,0 +1,18 @@
+{
+    "name": "TreeSpider: the staff of a restaurant",
+    "input": "staff(1,null,\"Marta Greco\",\"Owner\").\nstaff(2,1,\"Luca Serra\",\"Chef\").\nstaff(3,1,\"Nadia Ferri\",\"Head waiter\").\nstaff(4,2,\"Omar Conti\",\"Sous-chef\").\nstaff(5,2,\"Rita Villa\",\"Pastry chef\").\nstaff(6,3,\"Ivo Longo\",\"Waiter\").",
+    "recipe": [
+        {
+            "operation": "Encode",
+            "options": {
+                "predicate": "__tree__",
+                "content": "{{+ separator(\", \") }}\n{\n  tree_data: [\n    {{= {{f\"{\n      id: '${ID}', parentId: ${HEAD}, name: '${NAME}', role: '${ROLE}', location: ''\n    }\"}} : staff(ID, HEAD, NAME, ROLE) }}\n  ],\n  tree_type: \"hSpider\",\n  tree_level_step: 3,\n  backgroundPattern: \"none\",\n  width: \"100%\",\n  height: \"560px\",\n}",
+                "height": 330
+            }
+        },
+        {
+            "operation": "TreeSpider"
+        }
+    ],
+    "output": "staff(1,null,\"Marta Greco\",\"Owner\").\nstaff(2,1,\"Luca Serra\",\"Chef\").\nstaff(3,1,\"Nadia Ferri\",\"Head waiter\").\nstaff(4,2,\"Omar Conti\",\"Sous-chef\").\nstaff(5,2,\"Rita Villa\",\"Pastry chef\").\nstaff(6,3,\"Ivo Longo\",\"Waiter\")."
+}

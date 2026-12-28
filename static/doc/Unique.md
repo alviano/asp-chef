@@ -1,33 +1,46 @@
-The **Unique** operation removes each model that is preceded by another copy of the model.
+The **Unique** operation removes the models that are equal to a previous one.
 
-Each model is compared with previous models and provided in output only if it is unique. A list of predicates can be ignored.
+Models are compared as lists: the same atoms in a different order are a different model. **Put a Sort Canonical before this ingredient**, unless the order matters.
 
-Note that order of elements in models does matter, that is, models with the same elements but in different orders will be considered different models. A **Sort Canonical** operation can be used to make the ordering immaterial.
+**Excluded predicates** are ignored in the comparison (none by default), but are kept in the output: among the models that differ only for them, the first one is kept.
+
+[Open an example](/example/Unique)
 
 §§§§
 
-This operation ensures that only unique models pass through to subsequent ingredients.
+#### Example
 
-#### How it works
+From
+```asp
+b. a.
+§
+c.
+§
+a. b.
+```
+a **Sort Canonical** and this ingredient give
+```asp
+a.
+b.
+§
+c.
+```
+Without **Sort Canonical**, all the three models are kept.
 
-The operation keeps a history of all models seen so far in the input. For each new model, it checks if an identical model exists in its history:
-- Model 1: `{ a., b. }` (Kept)
-- Model 2: `{ c., d. }` (Kept)
-- Model 3: `{ a., b. }` (Discarded)
+#### When models are repeated
 
-#### Canonical Sorting
+Often after an ingredient that removes something from the models: a search gives different solutions, but they are equal in the predicates that you keep with **Select Predicates** or **Show**.
 
-Crucially, ASP models are sets of atoms, but they are often internally stored as ordered lists. To ensure `{ a., b. }` matches `{ b., a. }`, always place a **Sort Canonical** operation before the **Unique** operation.
+#### Excluded predicates
 
-#### Ignoring Predicates
+If `cost` is excluded, the second of these models is removed, also if its cost is lower:
+```asp
+team(ann). cost(20).
+§
+team(ann). cost(10).
+```
+Sort the models first, if you want to choose which one is kept.
 
-By specifying **Excluded predicates**, you can determine uniqueness based only on external facts, ignoring internal headers or configuration atoms:
-- Model 1: `{ a., cost(10) }`
-- Model 2: `{ a., cost(20) }`
+#### Other operations
 
-If you add `cost` to the excluded predicates, Model 2 will be discarded because it’s "redundant" (both models have `{ a. }`).
-
-#### Comparison with Unique Consecutive
-
-Unlike **Unique Consecutive**, which only checks the *last* model seen, the **Unique** operation performs a full check against the *entire* history of models. This ensures absolute uniqueness but may be slower for very large collections of models.
-
+**Unique Consecutive** compares each model only with the one just before it, to keep the changes in a sequence.

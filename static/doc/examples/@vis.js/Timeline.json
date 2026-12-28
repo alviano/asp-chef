@@ -1,0 +1,18 @@
+{
+    "name": "@vis.js/Timeline: talks of a workshop",
+    "input": "room(1,\"Main hall\"). room(2,\"Lab\").\ntalk(1,\"Welcome\",1,\"09:00\",\"09:30\").\ntalk(2,\"Rules in practice\",1,\"09:30\",\"10:30\").\ntalk(3,\"Tutorial: charts\",2,\"09:45\",\"11:15\").\ntalk(4,\"Planning trains\",1,\"11:00\",\"12:00\").\ntalk(5,\"Demo session\",2,\"11:30\",\"12:30\").",
+    "recipe": [
+        {
+            "operation": "Encode",
+            "options": {
+                "predicate": "__vis__",
+                "content": "{{+ separator(\", \") }}\n{\n  groups: [\n    {{= {{f\"{ id: ${R}, content: '${NAME}' }\"}} : room(R,NAME) }}\n  ],\n  items: [\n    {{= {{f\"{\n      id: ${ID}, group: ${R}, content: '${TITLE}',\n      start: '2026-09-14T${START}', end: '2026-09-14T${END}'\n    }\"}} : talk(ID,TITLE,R,START,END) }}\n  ],\n  options: {\n    start: \"2026-09-14T08:30\",\n    end: \"2026-09-14T13:00\",\n  },\n}",
+                "height": 400
+            }
+        },
+        {
+            "operation": "@vis.js/Timeline"
+        }
+    ],
+    "output": "room(1,\"Main hall\").\nroom(2,\"Lab\").\ntalk(1,\"Welcome\",1,\"09:00\",\"09:30\").\ntalk(2,\"Rules in practice\",1,\"09:30\",\"10:30\").\ntalk(3,\"Tutorial: charts\",2,\"09:45\",\"11:15\").\ntalk(4,\"Planning trains\",1,\"11:00\",\"12:00\").\ntalk(5,\"Demo session\",2,\"11:30\",\"12:30\")."
+}

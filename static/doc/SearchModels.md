@@ -1,40 +1,56 @@
-The **Search Models** operation replaces each model in input with a sequence of models.
+The **Search Models** operation replaces each input model with the stable models (answer sets) of an ASP program that uses it.
 
-Each model in input is used as the input of a program given in the recipe, either as facts (the defaults) or as constraints. _Weak constraints should not be included in the program; use the **Optimize** operation._
+The program is made of the rules in the editor, the atoms of the model as facts, and the content of the encoded atoms (`__base64__`), as those of **Encode** or **GitHub**.
 
-A unary predicate is decoded as part of the program (default `__base64__/1`); the encoded atom is not part of the program, unless **Keep encoded content** is enabled.
+By default it finds one model, and it is an error if there is none. For all the models, set **Models to find** to `0` and turn off **Error if the number differs** (`raises: false`). To keep only some predicates in the output, use `#show`. Weak constraints are ignored here: use **Optimize**.
 
-In addition to the rules of the program, the number of models can be specified (0 for unbounded). An error can be raised if the specified number of models is not produced (if 0, the program is expected to be incoherent).
+[Open an example](/example/SearchModels)
 
 §§§§
 
-This operation is the core solver component of ASP-chef. It allows you to execute Answer Set Programming (ASP) logic rules against your current models.
+#### Input and output
 
-#### How it works
+With input `p(1).` and the rules
+```asp
+1 { x(1..2) } 1.
+y(X+N) :- x(X), p(N).
+```
+all the models are
+```asp
+p(1). x(2). y(3).
+§
+p(1). x(1). y(2).
+```
+The symbol `§` separates models. The atoms of the input are in the output, too: `#show y/1.` leaves only those of `y/1`.
 
-For each model in the input stream, **Search Models** performs the following:
-1.  Takes the atoms of the model.
-2.  Combines them with the logic rules provided in the ingredient's editor.
-3.  Combines them with any decoded Base64 content (e.g., rules fetched from GitHub).
-4.  Invokes the Clingo solver.
-5.  Replaces the original model with the resulting stable models.
+Each input model is solved on its own: 2 input models with 3 stable models each give 6 models. An input model without stable models gives nothing.
 
-#### Input as Facts vs Constraints
+#### Options
 
-In the ingredient UI, you can toggle how the input model is treated:
-- **As Facts (Default)**: Atoms in the input model are treated as a set of facts. Your rules can reason about them directly.
-- **As Constraints** (option **Input as constraints**): each atom `p` in the input model is mapped to the integrity constraint `:- not p.`, so it must be derived by the rules. This is useful for "filtering" or checking consistency.
+- **Models to find** (default `1`): how many models, for each input model; `0` for all of them.
+- **Error if the number differs** (default on): it is an error if the models found are not exactly that number. With `0` and this option on, the program must have no models.
+- **Decode predicate** (default `__base64__`): the content of its atoms is added to the program, as rules.
+- **Keep encoded content** (default off): the encoded atoms are also facts of the program, so they are in the output.
+- **Input as constraints** (default off): each input atom `p` is the constraint `:- not p.` instead of a fact. The rules must derive it: use it to complete, or to check, a partial solution.
 
-#### Controlling the Number of Models
+For example, with **Input as constraints**, input `in(b).` and the rule `1 { in(a;b;c) } 1.`, the only model is `in(b).`
 
-Use the **Models to find** option (default `1`) to specify how many stable models you want to find:
-- `1`: Find only the first stable model.
-- `0`: Find **all** stable models.
-- `n`: Find up to `n` stable models.
+#### Numbers
 
-If **Error if the number differs** is enabled (the default), an error is reported when the number of models found differs from the specified one.
+- Decimals are numbers: with `p(1.5).`, the rule `q(X*2) :- p(X).` gives `q(3.0).`
+- The division of integers rounds down: `7/2` is `3`, and `-7/2` is `-4`.
+- To say that there is no atom with some argument, write `not p(*)`.
 
-#### Integration with Encoded Content
+#### Errors
 
-If your model contains atoms like `__base64__("...")` (e.g., from a **GitHub** or **Pack Program** ingredient), these are automatically decoded and included as rules in the solver's program. This enables dynamic loading of logic modules.
+- `Expecting 1 models, found 0`: the constraints cannot be all satisfied. Turn off **Error if the number differs** if this is a possible answer.
+- `Expecting 0 models, found 2`: you want all the models, so turn off **Error if the number differs**.
+- `TIMEOUT 5 seconds`: add **Set Timeout** above this ingredient, or make the program smaller.
+- Errors of syntax show the line and the column.
+- Atoms are missing, but there is no error: look for typing mistakes in the names of the predicates. A predicate that has no rule and no fact is not reported.
 
+#### Other operations
+
+- **Optimize**: only the best models, by weak constraints, `#minimize` or `#maximize`.
+- **Union** and **Intersection**: the atoms in some model, or in all of them, without listing the models.
+- **Set Configuration**: other settings of the solver, for hard programs.

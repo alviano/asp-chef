@@ -1,33 +1,25 @@
-The **Set Configuration** operation sets the default configuration of clingo.
+The **Set Configuration** operation chooses a ready-made configuration of clingo for the ingredients below it.
 
-Possible values:
-- `auto`: Select configuration based on problem type
-- `frumpy`: Use conservative defaults
-- `jumpy`: Use aggressive defaults
-- `tweety`: Use defaults geared towards asp problems
-- `handy`: Use defaults geared towards large problems
-- `crafty`: Use defaults geared towards crafted problems
-- `trendy`: Use defaults geared towards industrial problems
-- `many`: Use default portfolio to configure solver(s)
+The models do not change, only the time needed to find them: use it when a program is slow or ends with a `TIMEOUT`. With **Models to find** set to `1`, another configuration can find another model.
 
-Default value: `auto`
+There is no rule to know the best one: for a slow program, try `trendy`, `crafty`, `jumpy` and `handy`, and keep the fastest. The default, `auto`, uses `tweety` for ASP programs.
 
 §§§§
 
-This operation allows you to tune Clingo's internal heuristics and solving parameters using pre-defined portfolios.
+#### Values
 
-#### Why change the configuration?
+- `auto` (default): chosen by the type of the problem; for ASP programs it is `tweety`
+- `frumpy`: conservative defaults
+- `jumpy`: aggressive defaults
+- `tweety`: for ASP problems
+- `handy`: for large problems
+- `crafty`: for crafted problems, e.g. puzzles
+- `trendy`: for industrial problems
+- `many`: a set of configurations for parallel solving; here clingo runs with one thread, so it is seldom useful
 
-Different logic programs have different characteristics. A configuration that works well for a small combinatorial puzzle might not be efficient for a large industrial scheduling problem. By selecting a specialized configuration, you can significantly reduce the solving time.
+#### Notes
 
-#### Configuration Profiles
-
-*   **tweety**: Often the best starting point for standard ASP problems.
-*   **handy/trendy**: Geared towards industrial and large-scale instances where the search space is vast.
-*   **crafty**: Good for "hand-crafted" puzzles and mathematical problems.
-*   **jumpy/frumpy**: Represent different trade-offs between aggressive search and conservative memory/time usage.
-
-#### Global Impact
-
-The selected configuration is applied globally to all solver-based ingredients (like **Search Models**, **Optimize**, and **Intersection**) that follow this ingredient in the recipe. It is usually placed at the beginning of a recipe to ensure consistent performance throughout the pipeline.
-
+- It applies to the ingredients below that use clingo, as **Search Models**, **Optimize**, **Union** and **Intersection**. A second **Set Configuration** replaces the first one.
+- It has effect on the search only. If the time is spent in grounding (too many instances of the rules), no configuration helps: change the rules.
+- **Set SAT Preprocessing**, **Set Transformation of Extended Rules** and **Set Optimization Strategy** change one part of the configuration, and win over it.
+- For optimization problems, **Set Optimization Strategy** usually matters more.

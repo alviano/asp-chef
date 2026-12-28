@@ -12,10 +12,13 @@ import {Base64} from "js-base64";
 import {type Model, process_input} from "$lib/core/atoms";
 import {ClingoCalls} from "$lib/core/clingo";
 import {ClingoFailure, type ErrorPlace, explained, sources_of} from "$lib/core/clingo_errors";
+import {resolve} from "$app/paths";
+import {link_examples} from "$lib/core/doc_examples";
 import {decode_recipe_json, encode_recipe_json, expand_short_link, type Ingredient, input_of, RECIPE_FORMAT_VERSION, save_short_link} from "$lib/core/recipe_format";
 import {LLMs} from "$lib/operations/@LLMs/llms";
 import {type DefaultExtraOptions, get_defaults, Option, type OperationContext, type OperationLogic} from "$lib/core/operation";
-import {selection} from "$lib/selection.svelte";
+import {show_part} from "$lib/phone.svelte";
+import {selection, show_changed} from "$lib/selection.svelte";
 import {remember_operation} from "$lib/recent_operations";
 import {forget_history, go_back} from "$lib/history.svelte";
 import {RESTORE, restore_problem, store_above} from "$lib/stored";
@@ -79,6 +82,7 @@ export class Recipe {
     private static _remote_recipe_operations = new Map<string, RegisteredRecipe>();
     private static last_serialization = null;
     private static cached_output = [];
+    private static input_models: Model[] = [];      // what the first ingredient received
     // the smallest index invalidated since the current run started (e.g., an ingredient was edited): from there on, the
     // run computes outputs of the old recipe, which must not be cached
     private static stale_from = Infinity;
@@ -297,7 +301,7 @@ export class Recipe {
             invalidate_cached_output: () => this.clear_cached_output(index),
             rerun_every: (seconds) => this.rerun_every(id, seconds),
             run_javascript: (code, input, options) => Utils.worker_run(code, input, options, Utils.clingo_timeout),
-            run_prolog: (program, query) => Utils.run_prolog(program, query),
+            run_prolog: task => Utils.run_prolog(task),
             api_key: (server) => LLMs.access_api_key(server, Utils.ask),
             expand_short_link: (url) => Utils.remember(`link ${url}`, () => this.expand_if_short_link(url)),
             saved_recipe: (name, url) => this.saved_recipe(name, url),
@@ -396,7 +400,7 @@ export class Recipe {
         if (default_extra_options) {
             res += `\n\n### Default Extra Options\n\n\`\`\`json\n${JSON.stringify(this._operation_default_extra_options.get(this.operation_type_filename(operation)), null, 2)}\n\`\`\``;
         }
-        return markdown ? res : await Utils.render_markdown_async(res);
+        return markdown ? res : await Utils.render_markdown_async(link_examples(res, resolve('/').replace(/\/$/, '')));
     }
 
     /** The names of the options of an operation, without those of all the ingredients. */
@@ -853,6 +857,7 @@ export class Recipe {
         this.aborted = true;
         await Utils.clingo_terminate();
         await Utils.worker_terminate();
+        Utils.prolog_terminate();
     }
 
     /** The recipe (or its input) changed from `index` on: outputs are computed again, also those of the current run. */
@@ -873,9 +878,9 @@ export class Recipe {
         }
     }
 
-    /** The output of the ingredient at `index` in the last run: it changes with `ui.outputs[index]`. */
+    /** The output of the ingredient at `index` (-1 for the input) in the last run: it changes with `ui.outputs[index]`. */
     static models_after(index: number): Model[] {
-        return this.cached_output[index] ?? [];
+        return index === -1 ? this.input_models : this.cached_output[index] ?? [];
     }
 
     static async process(input: string, encode_input: boolean): Promise<Model[]> {
@@ -884,6 +889,7 @@ export class Recipe {
         ui.input_error = undefined;
         ui.stopped_at = undefined;
         Utils.reset_config();
+        Utils.prolog_terminate();       // a worker of another recipe could look at the data of this one
         const ids = new Set(this.recipe.map(ingredient => ingredient.id));
         for (const id of [...this.pending_views.keys()].filter(id => !ids.has(id))) {
             this.pending_views.delete(id);  // removed ingredients
@@ -896,7 +902,12 @@ export class Recipe {
         try {
             return await run_recipe(this.recipe, input, encode_input, {
                 clingo: Utils,
-                apply: (index, ingredient, models) => this.apply_operation_type(index, ingredient, models),
+                apply: (index, ingredient, models) => {
+                    if (index === 0) {
+                        this.input_models = models;
+                    }
+                    return this.apply_operation_type(index, ingredient, models);
+                },
                 take_errors: (index) => this.take_errors(index),
                 hooks: {
                     aborted: () => this.aborted,
@@ -1045,6 +1056,17 @@ export class Recipe {
         return true;
     }
 
+    /** Another operation in the place of an ingredient, with the options that every ingredient has (e.g., skipped). */
+    static replace_operation(index: number, operation: string, options: Ingredient['options']) {
+        this.invalidate_cached_output(index);
+        const the_recipe = this.recipe as Ingredient[];
+        const {stop, apply, show, readonly, hide_header, on_error} = the_recipe[index].options;
+        remember_operation(operation);
+        the_recipe[index].operation = operation;
+        the_recipe[index].options = snapshot({...options, stop, apply, show, readonly, hide_header, ...(on_error === undefined ? {} : {on_error})});
+        recipe.set(the_recipe);
+    }
+
     static fix_operation(id: string, index: number, operation: string) {
         this.invalidate_cached_output(index);
         const the_recipe = this.recipe;
@@ -1126,7 +1148,12 @@ export class Recipe {
 
     /** Undoes the last change of the ingredients, or does it again: see history.svelte.ts. */
     static undo(again = false) {
-        go_back(index => this.invalidate_cached_output(index), again);
+        const changed = go_back(index => this.invalidate_cached_output(index), again);
+        if (changed === 'input') {
+            void show_part('input');
+        } else if (changed !== undefined) {
+            void show_changed(changed);
+        }
     }
 
     static remove_operations(index: number, how_many = 0) {

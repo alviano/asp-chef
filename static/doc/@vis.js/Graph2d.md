@@ -1,127 +1,66 @@
-The **@vis.js/Graph2d** operation shows input models as charts on an interactive timeline using the Vis.js framework.
+The **@vis.js/Graph2d** operation draws values over time, as lines, areas or bars, from the atoms of each model, with the vis.js library.
 
-Charts are obtained from instances of `__vis__/1` (which can be echoed in the output).
+The configuration is the object given to vis.js, with `items`, `groups` and `options`,, Base64-encoded in an atom of **Predicate** (default `__vis__`): write it with **Encode**, with that predicate. It can be relaxed JSON (keys without quotes, comments), and take the data from the model with mustache queries.
 
-The term of each `__vis__/1` instance is a Base64-encoded string, possibly including mustache queries.
-It will be interpreted as a (relaxed) JSON object, and used to configure the Vis.js object.
+Each item has a date `x`, a value `y`, and a `group`. Drag to move in time, and use the wheel to zoom.
 
-The input is echoed in output, except for the `__vis__` atoms (they are echoed too if **Echo** is enabled).
-Mustache queries can be expanded repeatedly (**Multi-Stage** option, off by default).
-It's possible to show/hide the index of the model above each chart.
+The configuration is removed from the output, unless **Echo** is on; the other atoms are forwarded.
 
-Check https://visjs.org/ for possible values and for taking inspiration!
+[Open an example](/example/@vis.js/Graph2d)
 
 §§§§
 
-An easy way to go is to start with an example from the Vis.js website.
-For example, let's consider a *bar chart*:
-https://visjs.github.io/vis-timeline/examples/graph2d/12_customRange.html
+#### Example
 
-We have to adapt the `groups`, `items` and `options` objects, and include them in a single object.
-Let me report it below:
-```javascript
-{
-  groups: [
-    {id: 0, content: "group0"},
-    {id: 1, content: "group1"},
-    {id: 2, content: "group2"},
-  ],
-  items: [
-    {x: '2014-06-11', y: 10, group:0},
-    {x: '2014-06-12', y: 25, group:0},
-    {x: '2014-06-13', y: 30, group:0},
-    {x: '2014-06-14', y: 10, group:0},
-    {x: '2014-06-15', y: 15, group:0},
-    {x: '2014-06-16', y: 30, group:0},
-    {x: '2014-06-11', y: 12, group:1},
-    {x: '2014-06-12', y: 15, group:1},
-    {x: '2014-06-13', y: 34, group:1},
-    {x: '2014-06-14', y: 24, group:1},
-    {x: '2014-06-15', y: 5, group:1},
-    {x: '2014-06-16', y: 12, group:1},
-    {x: '2014-06-11', y: 22, group:2},
-    {x: '2014-06-12', y: 14, group:2},
-    {x: '2014-06-13', y: 24, group:2},
-    {x: '2014-06-14', y: 21, group:2},
-    {x: '2014-06-15', y: 30, group:2},
-    {x: '2014-06-16', y: 18, group:2}
-  ],
-  options: {
-    style:'bar',
-    barChart: {width:50, align:'center', sideBySide:true}, // align: left, center, right
-    drawPoints: true,
-    dataAxis: {
-      left: {
-        range: {min:-5, max:30}
-      },
-      right: {
-        range: {min:-5}
-      },
-      icons:true
-    },
-    orientation:'top',
-    start: '2014-06-10',
-    end: '2014-06-18',
-    height: 500,
-  },
-}
-```
-
-If we provide the above content in an **Encode** ingredient with predicate `__vis__`, and after that we add an **@vis.js/Graph2d** ingredient, we obtain a *bar chart* visualization.
-However, it can be more interesting to take data from the input model.
-Let's say we have the following input:
+The input has the level of a reservoir at some dates:
 ```asp
-% item: X, Y, GROUP
-item("2014-06-11",10,0).
-item("2014-06-12",25,0).
-item("2014-06-13",30,0).
-item("2014-06-14",10,0).
-item("2014-06-15",15,0).
-item("2014-06-16",30,0).
-item("2014-06-11",12,1).
-item("2014-06-12",15,1).
-item("2014-06-13",34,1).
-item("2014-06-14",24,1).
-item("2014-06-15",5,1).
-item("2014-06-16",12,1).
-item("2014-06-11",22,2).
-item("2014-06-12",14,2).
-item("2014-06-13",24,2).
-item("2014-06-14",21,2).
-item("2014-06-15",30,2).
-item("2014-06-16",18,2).
+level("2026-05-01",82). level("2026-05-08",79). level("2026-05-15",71). level("2026-05-22",74). level("2026-05-29",66). level("2026-06-05",58). level("2026-06-12",61).
+alarm(60).
 ```
-
-Modify the **Encode** ingredient as follows: 
+This content in **Encode**, with predicate `__vis__`, gives an area, and a line for the alarm:
 ```javascript
 {{+ separator(", ") }}
-
 {
   groups: [
-    {{= @string_format("{id: %d, content: 'group%d'}", G,G) : item(_,_,G) }}
+    { id: "level", content: "Level (%)" },
+    { id: "alarm", content: "Alarm", options: { drawPoints: false, shaded: false } },
   ],
   items: [
-    {{= @string_format("{x: '%s', y: %d, group: %d}", X,Y,G) : item(X,Y,G) }}
+    {{= {{f"{ x: '${DAY}', y: ${L}, group: 'level' }"}} : level(DAY,L) }},
+    {{= {{f"{ x: '${DAY}', y: ${A}, group: 'alarm' }"}} : level(DAY,_), alarm(A) }}
   ],
   options: {
-    style:'bar',
-    barChart: {width:50, align:'center', sideBySide:true}, // align: left, center, right
-    drawPoints: true,
-    dataAxis: {
-      left: {
-        range: {min:-5, max:30}
-      },
-      right: {
-        range: {min:-5}
-      },
-      icons:true
-    },
-    orientation:'top',
-    start: '2014-06-10',
-    end: '2014-06-18',
-    height: 500,
+    legend: { left: { position: "top-right" } },
+    shaded: true,
+    dataAxis: { left: { range: { min: 0, max: 100 } } },
+    start: "2026-04-28",
+    end: "2026-06-15",
+    height: 360,
   },
 }
 ```
+Each query writes an object for each atom, with a comma between them. Between two queries there is a comma too. The queries are described in **Expand Mustache Queries**.
 
-Note that we are using **mustache queries** to take data from the input model.
+#### Bars
+
+For bars side by side, write in `options`:
+```javascript
+style: "bar",
+barChart: { width: 50, align: "center", sideBySide: true },
+```
+
+#### Settings
+
+- `start` and `end`: the dates in view at first.
+- `dataAxis.left.range`: the least and greatest `y`.
+- `height`: in pixels.
+- `legend`: `true`, or its position.
+
+All of them are in https://visjs.github.io/vis-timeline/docs/graph2d/. `x` must be a date: for values that are not over time, use **Chart.js** or **Billboard.js**.
+
+#### Options
+
+- **Predicate** (default `__vis__`): its atoms contain the configuration.
+- **Multi-Stage** (default off): expands also the queries that come from other queries.
+- **Echo** (default off): leaves the configuration in the output.
+- **Model Index** (default off): writes the number of the model above its charts.

@@ -1,7 +1,7 @@
 <script lang="ts">
     // After removing ingredients, or after an undo, for some seconds. Ctrl+Z also undoes the other changes, and at any time.
     import {Recipe} from "$lib/recipe";
-    import {recipe_history, undo_is_for_recipe} from "$lib/history.svelte";
+    import {recipe_history, undo_is_for_recipe, watch_field} from "$lib/history.svelte";
     import {is_phone} from "$lib/phone.svelte";
     import {REDO, UNDO, undo_or_redo} from "$lib/shortcut";
     import {ui} from "$lib/state.svelte";
@@ -29,7 +29,9 @@
     }
 </script>
 
-<svelte:window {onkeydown} />
+<!-- capture: before the change that they make -->
+<svelte:window {onkeydown} onkeydowncapture={watch_field} onpointerdowncapture={watch_field} onclickcapture={watch_field}
+               onfocusincapture={watch_field} onfocusoutcapture={watch_field} oninputcapture={watch_field} onchangecapture={watch_field} />
 
 <!-- always there, as screen readers announce what is added to it -->
 <div role="status">

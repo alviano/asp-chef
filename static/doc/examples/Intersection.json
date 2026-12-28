@@ -1,0 +1,13 @@
+{
+    "name": "What is certain about the theft",
+    "input": "suspect(butler). suspect(cook). suspect(gardener).\nroom(kitchen). room(library).",
+    "recipe": [
+        {
+            "operation": "Intersection",
+            "options": {
+                "rules": "% one thief, and each suspect was in one room\n1 { thief(X) : suspect(X) } 1.\n1 { in(X,R) : room(R) } 1 :- suspect(X).\n\n% the theft was in the library\n:- thief(X), not in(X,library).\n\n% witnesses: the cook was in the kitchen, and the gardener was where the cook was\n:- not in(cook,kitchen).\n:- in(cook,R), not in(gardener,R).\n\n#show thief/1.\n#show in/2."
+            }
+        }
+    ],
+    "output": "thief(butler).\nin(butler,library).\nin(cook,kitchen).\nin(gardener,kitchen)."
+}

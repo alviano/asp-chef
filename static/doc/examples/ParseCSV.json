@@ -1,0 +1,20 @@
+{
+    "name": "Average marks from a CSV",
+    "input": "student,maths,history\nAnna,8,7.5\nBruno,6,9\nCarla,10,8.5",
+    "encode_input": true,
+    "recipe": [
+        {
+            "operation": "Parse CSV",
+            "options": {
+                "separator": "COMMA"
+            }
+        },
+        {
+            "operation": "Search Models",
+            "options": {
+                "rules": "mark(S,Subject,V) :- __cell__(1,C,Subject), __cell__(R,C,V), __cell__(R,1,S), R > 1, C > 1.\nbest(Subject,S) :- mark(S,Subject,V), V = #max{W : mark(_,Subject,W)}.\n\n#show mark/3.\n#show best/2."
+            }
+        }
+    ],
+    "output": "mark(\"Anna\",\"maths\",8).\nmark(\"Bruno\",\"maths\",6).\nmark(\"Carla\",\"maths\",10).\nmark(\"Anna\",\"history\",7.5).\nmark(\"Bruno\",\"history\",9).\nmark(\"Carla\",\"history\",8.5).\nbest(\"maths\",\"Carla\").\nbest(\"history\",\"Bruno\")."
+}

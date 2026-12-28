@@ -34,6 +34,9 @@ async function open(page, setup: Setup = {}, { rules = '{in(X)} :- node(X).', op
                     if (load_error) return reply('throw', uuid, load_error);
                     return setTimeout(() => reply('return', uuid, null), 700);
                 }
+                if (kind === 'interruptGenerate') {
+                    chunks = [{ choices: [{ delta: {}, finish_reason: 'abort' }] }];
+                }
                 if (kind === 'chatCompletionStreamInit') {
                     const answer = answers!.shift() ?? 'No more answers';
                     if (typeof answer === 'object' && 'error' in answer) {
@@ -72,7 +75,7 @@ const load = async (page) => {
 };
 const ask = async (page, question: string) => {
     await page.getByPlaceholder('Ask your Sous-Chef...').fill(question);
-    await page.getByRole('button', { name: 'SEND' }).click();
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
 };
 const requests = (page) => page.evaluate(() => (window as any).sent.filter(({ kind }) => kind === 'chatCompletionStreamInit').map(({ content }) => content.request));
 
@@ -102,10 +105,39 @@ test.describe('@LLMs/Local AI Assistant', () => {
 
     test('proposes the version of the model that the GPU can run', async ({ page }) => {
         await open(page, { gpu: 'no f16' });
-        await expect(page.getByRole('button', { name: 'Load Chef' })).toBeHidden();
+        await expect(page.getByRole('button', { name: 'Load Chef' })).toBeDisabled();
         await page.getByRole('button', { name: 'Use Qwen3.5-2B-q4f32_1-MLC' }).click();
         await expect(page.getByTestId('LocalAIAssistant-problem')).toBeHidden();
         await load(page);
+    });
+
+    test('stops a model that repeats itself', async ({ page }) => {
+        await open(page, { answers: ['The same again. '.repeat(300)] });
+        await load(page);
+        await ask(page, 'Hi');
+        await expect(page.getByText('started to repeat itself, and it was stopped')).toBeVisible();
+        expect((await page.locator('.chat-content').last().innerText()).length).toBeLessThan(100);
+    });
+
+    test('says which models can suggest ingredients, and asks only them', async ({ page }) => {
+        const hint = page.getByText('Models of 4B or more can also suggest ingredients');
+        await open(page, { answers: ['Fine.', 'Good.'] });
+        await expect(hint).toBeVisible();
+        await load(page);
+        await ask(page, 'Hi');
+        await expect(page.getByText('Fine.', { exact: true })).toBeVisible();
+        await page.getByRole('combobox', { name: 'Model', exact: true }).fill('Qwen3.5-4B-q4f16');
+        await page.getByRole('option').first().click();
+        await page.getByRole('button', { name: 'Clear', exact: true }).click();
+        await expect(page.getByText('Load the model to ask questions')).toBeVisible();
+        await expect(hint).toHaveCount(0);
+        await load(page);
+        await ask(page, 'Hi');
+        await expect(page.getByText('Good.', { exact: true })).toBeVisible();
+        const [small, large] = await requests(page);
+        expect(small.messages[0].content).not.toContain('```recipe');
+        expect(large.messages[0].content).toContain('```recipe');
+        expect(large.messages[0].content).not.toContain('- remove: 3');     // only larger models
     });
 
     test('tells the model the operations, the recipe and the models that arrive', async ({ page }) => {

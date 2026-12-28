@@ -1,0 +1,21 @@
+{
+    "name": "The cheap books in a JSON",
+    "input": "{\n    \"books\": [\n        {\n            \"title\": \"Dune\",\n            \"price\": 8\n        },\n        {\n            \"title\": \"Emma\",\n            \"price\": 5\n        },\n        {\n            \"title\": \"Ulysses\",\n            \"price\": 15\n        }\n    ]\n}",
+    "encode_input": true,
+    "recipe": [
+        {
+            "operation": "JSON Path Plus",
+            "options": {
+                "query": "$.books[?(@.price < 10)]",
+                "output_predicate": "book"
+            }
+        },
+        {
+            "operation": "Search Models",
+            "options": {
+                "rules": "cheap(T,P) :- book(title(T),price(P)).\n\n#show cheap/2."
+            }
+        }
+    ],
+    "output": "cheap(\"Dune\",8).\ncheap(\"Emma\",5)."
+}

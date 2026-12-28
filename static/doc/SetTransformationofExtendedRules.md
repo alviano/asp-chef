@@ -1,28 +1,25 @@
-The **Set Transformation of Extended Rules** operation configures handling of extended rules in clingo.
+The **Set Transformation of Extended Rules** operation sets which choices and aggregates clingo rewrites as simple rules before the search, in the ingredients below it.
 
-Default value is `all`. Possible values:
-- `all`: Transform all extended rules to basic rules
-- `choice`: Transform choice rules, but keep cardinality and weight rules
-- `card`: Transform cardinality rules, but keep choice and weight rules
-- `weight`: Transform cardinality and weight rules, but keep choice rules
-- `scc`: Transform "recursive" cardinality and weight rules
-- `integ`: Transform cardinality integrity constraints
-- `dynamic`: Transform "simple" extended rules, but keep more complex ones
-- `no`: Disable
+Extended rules are choice rules, as `{ a; b }.`, and those with cardinality or weight constraints, as `c :- 2 { a; b; d }.` The solver can handle them directly, or transform them. The models do not change, only the time needed to find them.
+
+Without this ingredient, clingo uses `dynamic` for ASP programs. A new ingredient has `all`, that can make a program with large aggregates slower.
 
 §§§§
 
-This operation allows you to control how Clingo's grounder handles complex rule types (like choice rules `{...}` or cardinality constraints `1 { ... } 1`).
+#### Values
 
-#### Why Change Transformations?
+- `all` (default): transform all extended rules to basic rules
+- `choice`: transform choice rules, but keep cardinality and weight rules
+- `card`: transform cardinality rules, but keep choice and weight rules
+- `weight`: transform cardinality and weight rules, but keep choice rules
+- `scc`: transform "recursive" cardinality and weight rules
+- `integ`: transform cardinality integrity constraints
+- `dynamic`: transform "simple" extended rules, but keep more complex ones
+- `no`: disabled
 
-While Clingo's default behavior is usually optimal, certain theoretical or performance-related scenarios might require you to explicitly basicize rules (turning them into normal ASP rules) or to keep them in their original form for the solver to process.
+#### Notes
 
-#### Usage Scenario: Debugging Grounding
-
-If you are inspecting the reified output of a program (via **Reify Program**), changing these settings will change how rules are represented in the resulting facts. Setting it to `all` will ensure that the reified output primarily contains normal rules, making it easier to reason about if your meta-rules only support basic rule structures.
-
-#### Effect on Solver
-
-This operation globally affects the Clingo configuration for all *subsequent* operations in the recipe (like **Search Models**, **Optimize**, etc.). It is often used in conjunction with **Set Configuration** to fine-tune the grounding and solving process.
-
+- Small aggregates are often faster if they are transformed, as the solver learns more from them. For large ones, the transformation adds many rules: use `dynamic` or `no`.
+- It has no effect on **Reify Program**: the reified program always has its `choice` and `sum` rules.
+- It applies to the ingredients below that use clingo. A second one replaces the first.
+- For a slow program, try **Set Configuration** first: it changes more.

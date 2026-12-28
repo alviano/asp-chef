@@ -1,0 +1,17 @@
+{
+    "name": "Orders of any kind",
+    "input": "order(pizza(margherita,2)). order(coffee). order(book(\"Emma\",austen,1815)).",
+    "recipe": [
+        {
+            "operation": "Introspection Terms"
+        },
+        {
+            "operation": "Search Models",
+            "options": {
+                "rules": "kind(X, @functor(X), @arity(X)) :- order(X).\n\n% all the arguments, whatever they are\nargument(X, I, @argument(X,I)) :- order(X), I = 1..@arity(X).\n#show kind/3.\n#show argument/3.",
+                "decode_predicate": "__at_term__"
+            }
+        }
+    ],
+    "output": "kind(pizza(margherita,2),\"pizza\",2).\nkind(coffee,\"coffee\",0).\nkind(book(\"Emma\",austen,1815),\"book\",3).\nargument(pizza(margherita,2),1,margherita).\nargument(pizza(margherita,2),2,2).\nargument(book(\"Emma\",austen,1815),1,\"Emma\").\nargument(book(\"Emma\",austen,1815),2,austen).\nargument(book(\"Emma\",austen,1815),3,1815)."
+}

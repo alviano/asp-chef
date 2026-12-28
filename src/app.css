@@ -92,6 +92,7 @@
 
 :root, [data-theme='chef'] {
   --color-field: #cfcdc4;             /* the border of what can be edited */
+  --color-control: #f3f1ea;           /* and its background, not the one of the panels */
   --color-link: #4c6b20;
   --color-link-hover: #2f4512;
   --color-code: #a3195b;
@@ -105,11 +106,13 @@
   --color-info-soft: #eaf0f9;
   --color-shadow: rgb(43 44 40 / 0.16);
   --color-placeholder: #666660;
-  --color-selection: #d5dfc4;         /* in the text editors */
+  --color-editor-placeholder: #a3a29a; /* fainter than the text of a program, to not be taken for it */
+  --color-selection: #b3d17f;         /* in the text editors */
 }
 
 [data-theme='chef-dark'] {
   --color-field: #55574e;
+  --color-control: #10110e;
   --color-link: #a9c873;
   --color-link-hover: #c9e09f;
   --color-code: #f08cb8;
@@ -123,7 +126,8 @@
   --color-info-soft: #212c3d;
   --color-shadow: rgb(0 0 0 / 0.5);
   --color-placeholder: #97968d;
-  --color-selection: #43512c;
+  --color-editor-placeholder: #6a6b63;
+  --color-selection: #506b28;
 }
 
 /* the variables that refer to others: also where the theme changes inside the page */
@@ -284,11 +288,14 @@ pre.scroll div:has(button:first-child) {
 /*
   Colors with enough contrast (WCAG AA, 4.5:1) for what comes from libraries: the placeholders.
 */
-body .cm-editor .cm-placeholder,
 body .input::placeholder,
 body .input input::placeholder,
 body .textarea::placeholder {
   color: var(--color-placeholder);
+}
+
+body .cm-editor .cm-placeholder {
+  color: var(--color-editor-placeholder);
 }
 
 /*
@@ -888,6 +895,369 @@ kbd.key {
   border-color: var(--color-secondary);
 }
 
+/* ---------------------------------------------------------------- the AI assistants */
+
+.assistant-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  min-height: 2.5rem;
+  padding: 0.25rem 1rem 0.5rem;
+  font-size: 0.8125rem;
+}
+
+.assistant-status-text {
+  flex: 1 1 6rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.assistant-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background-color: var(--color-field);
+}
+
+.assistant-dot-on { background-color: var(--color-success); }
+.assistant-dot-waiting { background-color: var(--color-warning); }
+.assistant-dot-error { background-color: var(--color-error); }
+
+/* the model, on the same line if there is space */
+.assistant-status > .model-autocomplete-wrapper { flex: 0 1 19rem; }
+
+@media (max-width: 767px) {
+  .assistant-status-text { flex-basis: calc(100% - 1rem); }
+  .assistant-status > .model-autocomplete-wrapper { flex: 1 1 11rem; }
+}
+
+.assistant-alert {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+.assistant-alert > span { flex: 1 1 14rem; overflow-wrap: anywhere; }
+
+.model-autocomplete-wrapper {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.model-autocomplete {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 0.25rem);
+  right: 0;
+  left: 0;
+  max-height: 16rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  font-size: 0.8125rem;
+  background-color: var(--color-base-100);
+  border: 1px solid var(--color-base-300);
+  border-radius: var(--radius-field);
+  box-shadow: 0 0.5rem 1.5rem var(--color-shadow);
+}
+
+.model-autocomplete-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.375rem 0.75rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.model-autocomplete-item-name {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.model-autocomplete-item.active-model { font-weight: 500; }
+
+.model-autocomplete-item:hover,
+.model-autocomplete-item.highlighted {
+  background-color: var(--color-on);
+}
+
+.model-autocomplete-loaded { color: var(--color-link); }
+
+.model-autocomplete-empty {
+  padding: 0.5rem 0.75rem;
+  color: var(--color-secondary);
+}
+
+.assistant-progress {
+  padding: 0 1rem 0.5rem;
+  font-size: 0.75rem;
+  color: var(--color-secondary);
+  overflow-wrap: anywhere;
+}
+
+.assistant-log {
+  padding: 0.25rem 1rem;
+  font-size: 0.8125rem;
+}
+
+.assistant-log > summary {
+  color: var(--color-secondary);
+  cursor: pointer;
+}
+
+.assistant-log > div {
+  max-height: 10rem;
+  margin-top: 0.25rem;
+  padding: 0.375rem 0.625rem;
+  overflow-y: auto;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+  background-color: var(--color-base-200);
+  border-radius: var(--radius-field);
+}
+
+.assistant-log > div span { color: var(--color-secondary); }
+
+.chat-box {
+  overflow-y: auto;
+  overflow-anchor: none;    /* or Safari scrolls the page back when the chat follows the answer */
+  border-top: 1px solid var(--color-base-300);
+}
+
+.chat-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+}
+
+.chat-examples {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.375rem;
+  margin-top: 0.75rem;
+}
+
+.chat-example {
+  padding: 0.25rem 0.75rem;
+  font-size: 0.8125rem;
+  color: var(--color-base-content);
+  border: 1px solid var(--color-field);
+  border-radius: 1rem;
+  cursor: pointer;
+}
+
+.chat-example:hover { background-color: var(--color-hover); }
+
+.chat-empty {
+  margin: 0.75rem auto;
+  max-width: 32rem;
+  font-size: 0.875rem;
+  color: var(--color-secondary);
+  text-align: center;
+}
+
+.chat-message { min-width: 0; }
+
+.chat-question {
+  align-self: flex-end;
+  position: relative;
+  max-width: calc(100% - 6rem);     /* its actions are on its left */
+  padding: 0.5rem 0.75rem;
+  background-color: var(--color-on);
+  border-radius: var(--radius-box);
+}
+
+.chat-note, .chat-thoughts {
+  padding: 0.125rem 0.75rem;
+  border-left: 2px solid var(--color-base-300);
+}
+
+.chat-thoughts { margin-bottom: 0.5rem; }
+
+.chat-steps { min-width: 0; }
+.chat-steps > .chat-note { margin-left: 0.4rem; }
+
+.chat-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 1.75rem;
+  font-size: 0.75rem;
+  color: var(--color-secondary);
+}
+
+.chat-question > .chat-title {
+  position: absolute;
+  top: 0.25rem;
+  right: 100%;
+  padding-right: 0.25rem;
+}
+
+/* while it is edited */
+.chat-question:has(textarea) { width: 100%; }
+
+.chat-actions {
+  display: flex;
+  opacity: 0;
+}
+
+:is(.chat-message, .chat-note):is(:hover, :focus-within) .chat-actions { opacity: 1; }
+
+@media (hover: none) {
+  .chat-actions { opacity: 1; }
+}
+
+.chat-action {
+  padding: 0.125rem 0.375rem;
+  border-radius: var(--radius-selector);
+}
+
+.chat-action:hover:not(:disabled) { background-color: var(--color-hover); color: var(--color-base-content); }
+.chat-action:disabled { opacity: 0.5; }
+
+.chat-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 1.75rem;
+  font-size: 0.75rem;
+  color: var(--color-secondary);
+}
+
+.chat-toggle > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-toggle:hover { color: var(--color-base-content); }
+
+.chat-content {
+  font-size: 0.875rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+:is(.chat-thoughts, .chat-note) .chat-content {
+  font-size: 0.8125rem;
+  color: var(--color-secondary);
+}
+
+.chat-content > :last-child { margin-bottom: 0; }
+
+.chat-content table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.chat-content :is(th, td) {
+  padding: 0.25rem 0.625rem;
+  border: 1px solid var(--color-base-300);
+}
+
+/* ingredients that can be added to the recipe */
+.chat-recipe {
+  margin: 0.5rem 0;
+  font-size: 0.8125rem;
+  border: 1px solid var(--color-base-300);
+  border-radius: var(--radius-field);
+}
+
+.chat-recipe > * { padding: 0.5rem 0.75rem; }
+.chat-recipe > * + * { border-top: 1px solid var(--color-base-300); }
+.chat-recipe > .alert { margin: 0.5rem; border: 0; }
+.chat-recipe-name { font-weight: 500; }
+.chat-recipe-option { color: var(--color-secondary); overflow-wrap: anywhere; }
+
+.chat-recipe pre {
+  max-height: 16rem;
+  margin: 0.125rem 0 0.25rem;
+  padding: 0.375rem 0.625rem;
+  overflow: auto;
+  font-size: 0.75rem;
+  background-color: var(--color-base-200);
+  border-radius: var(--radius-field);
+}
+
+.chat-recipe-error { display: block; white-space: pre-wrap; max-height: 9rem; overflow: auto; }
+.chat-recipe-place { font-weight: 400; color: var(--color-secondary); }
+
+.chat-recipe-changes .line-old { color: var(--color-error); }
+.chat-recipe-changes .line-new { color: var(--color-link); }
+.chat-recipe-changes :is(.line-same, .line-gap) { color: var(--color-secondary); }
+
+.chat-recipe-warning { color: var(--color-warning); }
+
+.chat-recipe-add {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--color-secondary);
+}
+
+.chat-recipe-add > .select {
+  width: auto;
+  min-width: 0;
+  height: 2rem;
+}
+
+.chat-working {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 1rem 0.375rem;
+  font-size: 0.8125rem;
+  color: var(--color-secondary);
+}
+
+.chat-list > .chat-working { padding: 0; }
+
+/* the question, with the buttons in the same box */
+.chat-composer {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.25rem;
+  margin: 0.25rem 1rem 0.5rem;
+  padding: 0.25rem;
+  background-color: var(--color-control);
+  border: 1px solid var(--color-field);
+  border-radius: var(--radius-field);
+  scroll-margin-bottom: 1rem;
+}
+
+.chat-composer:focus-within {
+  border-color: var(--color-primary);
+  outline: 1px solid var(--color-primary);
+}
+
+.chat-composer-disabled { background-color: transparent; }
+
+.chat-composer > textarea {
+  flex: 1;
+  min-width: 0;
+  min-height: 2rem;
+  max-height: 12rem;
+  padding: 0.3125rem 0.5rem;
+  field-sizing: content;
+  font-size: 0.875rem;
+  background: none;
+  border: 0;
+  outline: 0;
+  resize: none;
+}
+
 /* some of many (e.g., the predicates to select) */
 .choices {
   display: flex;
@@ -911,6 +1281,13 @@ kbd.key {
   font-size: 0.6875rem;
   color: var(--color-secondary);
   cursor: pointer;
+}
+
+/* the field and its button, always in the same line */
+.choice-new {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
 }
 
 .choices .input {
@@ -959,10 +1336,44 @@ kbd.key {
   border-right: 0;
 }
 
+/* it is above the selection: if it was opaque, that would not be seen */
 .cm-editor .cm-activeLine,
 .cm-editor .cm-activeLineGutter {
-  background-color: var(--color-base-200);
+  background-color: color-mix(in oklab, var(--color-base-content) 5%, transparent);
 }
+
+/* as high as its box, also with a short text: a click below the text goes to its end */
+.editor {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 100%;
+  background-color: var(--color-control);
+}
+
+.editor > *, .editor .cm-editor {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.editor .cm-scroller { flex: 1 0 auto; }
+.editor-readonly { background-color: transparent; }
+
+/* the input, down to its editor */
+.io-column > .input-place > .card { min-height: 100%; }
+.io-column > .input-place > .card > .card-body {
+  display: grid;            /* the heights in % of what is inside refer to it */
+  flex: 1 0 auto;
+  grid-template-columns: minmax(0, 1fr);
+}
+.io-column > .input-place > .card > .card-body *:has(> .editor) {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+.io-column > .input-place .editor { flex: 1 0 auto; }
 
 .cm-editor {
   font-size: 0.875rem;
@@ -987,13 +1398,17 @@ kbd.key {
   border-color: var(--color-base-300);
 }
 
-/* code in Markdown: its library has only fixed colors */
+/* code in Markdown: its library has only fixed colors, and this one is too light on our background */
+html:not([data-theme='chef-dark']) pre :is(.hljs-title, .hljs-section) {
+  color: var(--color-info);
+}
+
 [data-theme='chef-dark'] pre:not(.paper *) {
   & :is(.hljs-comment, .hljs-quote) { color: var(--color-secondary); }
   & :is(.hljs-keyword, .hljs-selector-tag, .hljs-tag, .hljs-name, .hljs-deletion) { color: var(--color-code); }
   & :is(.hljs-string, .hljs-symbol, .hljs-bullet, .hljs-addition) { color: var(--color-link); }
   & :is(.hljs-number, .hljs-literal, .hljs-type, .hljs-meta, .hljs-built_in, .hljs-params) { color: var(--color-warning); }
-  & :is(.hljs-variable, .hljs-template-variable, .hljs-regexp, .hljs-link, .hljs-attr, .hljs-attribute) { color: var(--color-variable); }
+  & :is(.hljs-variable, .hljs-template-variable, .hljs-regexp, .hljs-link, .hljs-selector-class, .hljs-attr, .hljs-attribute) { color: var(--color-variable); }
   & :is(.hljs-title, .hljs-section) { color: var(--color-info); }
 }
 
@@ -1050,6 +1465,8 @@ kbd.key {
   background-color: var(--color-warning-soft);
 }
 
+.checkbox:not(:checked, :disabled) { background-color: var(--color-control); }
+
 .operations-shortcut {
   position: absolute;
   top: 0.9375rem;
@@ -1057,7 +1474,7 @@ kbd.key {
   font-size: 0.75rem;
   line-height: 1.375rem;
   color: var(--color-secondary);
-  background-color: var(--color-base-100);
+  background-color: var(--color-control);
   cursor: pointer;
 }
 

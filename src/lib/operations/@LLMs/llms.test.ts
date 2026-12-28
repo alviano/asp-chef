@@ -16,3 +16,16 @@ describe('The base URL of chat clients', () => {
         expect(new URL(LLMs.chat_base_url('http://llm.example', endpoint)).host).toBe('llm.example');
     });
 });
+
+it.each([
+    ['https://api.groq.com/openai/v1', 'OpenAI', 'Groq'],
+    ['https://openrouter.ai/api/v1', 'Groq', 'OpenRouter'],
+    ['https://api.openai.com/v1', 'Groq', 'OpenAI'],
+    ['http://localhost:11434', 'Groq', 'Ollama'],
+    ['https://llm.example/v1', 'Groq', 'OpenAI'],
+    ['https://groq.com.example/v1', 'OpenRouter', 'OpenAI'],
+    ['https://llm.example', 'Ollama', 'Ollama'],
+    ['https:/', 'Groq', 'Groq'],
+])('The type of %s, given as %s, is %s', (server, type, right) => {
+    expect(LLMs.type_of_server(server, type)).toBe(right);
+});

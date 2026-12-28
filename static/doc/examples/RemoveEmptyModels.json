@@ -1,0 +1,15 @@
+{
+    "name": "Only the days with some work",
+    "input": "day(monday). task(paint).\n§\nday(tuesday).\n§\nday(wednesday). task(clean). task(cook).",
+    "recipe": [
+        {
+            "operation": "Remove Empty Models",
+            "options": {
+                "ignored_predicates": [
+                    "day"
+                ]
+            }
+        }
+    ],
+    "output": "day(monday).\ntask(paint).\n§\nday(wednesday).\ntask(clean).\ntask(cook)."
+}

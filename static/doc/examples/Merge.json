@@ -1,0 +1,24 @@
+{
+    "name": "How many solutions use each item",
+    "input": "item(rope,3). item(tent,5). item(stove,4). item(lamp,2).",
+    "recipe": [
+        {
+            "operation": "Search Models",
+            "options": {
+                "rules": "{take(I) : item(I,_)}.\n:- #sum{W,I : take(I), item(I,W)} > 9.\n:- #sum{W,I : take(I), item(I,W)} < 7.\n\n#show take/1.",
+                "number": 0,
+                "raises": false
+            }
+        },
+        {
+            "operation": "Merge"
+        },
+        {
+            "operation": "Search Models",
+            "options": {
+                "rules": "solutions(N) :- N = #count{S : __model__(S)}.\nused(I,N) :- __model__(_,take(I)), N = #count{S : __model__(S,take(I))}.\n\n#show solutions/1.\n#show used/2."
+            }
+        }
+    ],
+    "output": "solutions(5).\nused(rope,3).\nused(stove,3).\nused(lamp,2).\nused(tent,3)."
+}
