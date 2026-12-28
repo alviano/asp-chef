@@ -113,6 +113,9 @@ function large(x) return x.number*1e19 end
             ['syntax error', [], 'expected one of'],
             ['a.', ['--no-such-option'], 'no-such-option'],
             ['#script (lua)\nfunction f() error("boom") end\n#end.\na(@f()).', [], 'error calling f: <lua>:2: boom'],
+            ['#script (lua)\nfunction f() end\n#end.\na(@f()).', [], 'error calling f: cannot convert to value (got nil)'],
+            ['#script (lua)\nfunction f() return {1, true} end\n#end.\na(@f()).', [], 'cannot convert to value (got boolean)'],
+            ['#script (lua)\nfunction f() return 0/0 end\n#end.\na(@f()).', [], 'cannot convert to value (got nan)'],
         ] as [string, string[], string][]) {
             const result = await run(program, 1, options) as { Result: string, Error: string };
             expect(result.Result).toBe('ERROR');
