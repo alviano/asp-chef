@@ -37,6 +37,13 @@
         ...!is_phone() && !ui.readonly_ingredients && {note: 'Shift+click',
             help: 'Faster: hold Shift, and click on the bin that replaces the button of this menu.'}}]);
 
+    // who is writing goes on writing after a click on the title
+    function press_title(event) {
+        if (editor?.has_focus() && !event.target.closest('button, [role="menu"]')) {
+            event.preventDefault();
+        }
+    }
+
     const number_of_models = $derived(input_value.split(consts.SYMBOLS.MODELS_SEPARATOR).length);
 
     onMount(() => {
@@ -59,12 +66,15 @@
 
 <Card data-panel="input" class={['p-0', plain && 'plain-io']} data-testid="InputPanel">
     {#if !plain}
-    <CardHeader class="shift-area" role="presentation" onpointerleave={() => { pointed = false; }}
+    <CardHeader class="shift-area" role="presentation" onmousedown={press_title} onpointerleave={() => { pointed = false; }}
                 onpointerover={(event) => { shift.down ||= event.shiftKey; pointed = true; }}>
         <CardTitle>
             {#if ui.input_place === 'recipe'}<PlaceGrip panel="input" named />{:else}Input{/if}
             <span class="float-end">
                 <span class="me-3 count">{number_of_models} {number_of_models === 1 ? 'model' : 'models'}</span>
+                <Popover title="Add a model" value="A line with {consts.SYMBOLS.MODELS_SEPARATOR}, that separates two models, where the cursor is.">
+                    <Button size="sm" outline aria-label="Add a model" disabled={ui.encode_input} onclick={() => editor.insert_line(consts.SYMBOLS.MODELS_SEPARATOR)}>{consts.SYMBOLS.MODELS_SEPARATOR}</Button>
+                </Popover>
                 <Popover title="Encode input" value="If active, the input is Base64 encoded as a single fact.">
                     <Button size="sm" outline={!ui.encode_input} onclick={() => edit_input(() => Recipe.toggle_encode_input())}>Encode</Button>
                 </Popover>

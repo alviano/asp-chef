@@ -32,6 +32,45 @@ test.describe("Input Panel", () => {
         await check(recipe, ' input ', false, true, '__base64__("IGlucHV0IA==").');
     });
 
+    test("a button adds a model, at the cursor or at the end", async ({ page }) => {
+        const editor = page.getByTestId("InputPanel-textarea").getByRole('textbox');
+        const lines = page.getByTestId("InputPanel-textarea").locator('.cm-line');
+        const button = page.getByTestId("InputPanel").getByRole('button', { name: 'Add a model' });
+        await recipe.input('a.\nb.');
+        await editor.press('Control+End');
+        await button.click();
+        await expect(lines).toHaveText(['a.', 'b.', '§', '']);
+        await expect(editor).toBeFocused();
+        await page.keyboard.type('c.');
+        await editor.press('Control+Home');
+        await editor.press('End');
+        await button.click();
+        await expect(lines).toHaveText(['a.', '§', 'b.', '§', 'c.']);
+        await page.keyboard.type('d. ');
+        await expect(page.getByTestId("InputPanel")).toContainText('3 models');
+        await recipe.output('a.\n§\nd.\nb.\n§\nc.');
+    });
+
+    test("a click in the panel does not take the focus from the editor", async ({ page }) => {
+        const panel = page.getByTestId("InputPanel");
+        const editor = panel.getByRole('textbox');
+        await editor.click();
+        await page.keyboard.type('a.\nb.');
+        const box = (await panel.boundingBox())!;
+        // the title, the number of models, the numbers of the lines, and below the text
+        await panel.locator('.card-header').click({ position: { x: 25, y: 20 } });
+        await expect(editor).toBeFocused();
+        await panel.getByText('1 model').click();
+        await expect(editor).toBeFocused();
+        await panel.locator('.cm-gutters').click();
+        await expect(editor).toBeFocused();
+        await editor.press('Control+Home');
+        await page.mouse.click(box.x + box.width / 2, box.y + box.height - 40);
+        await expect(editor).toBeFocused();
+        await page.keyboard.type(' c.');
+        await expect(panel.locator('.cm-line')).toHaveText(['a.', 'b. c.']);
+    });
+
     test("keybinding I focuses the input editor", async ({ page }) => {
         await page.locator('body').click({ position: { x: 1, y: 1 } });
         await page.keyboard.press('Escape');
