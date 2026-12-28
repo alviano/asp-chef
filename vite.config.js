@@ -37,7 +37,7 @@ const BROWSER_ONLY_TESTS = [
     'test.Recipe.ts',    // implode/explode are buttons of the component (nested recipes: src/lib/node/runner.test.ts)
     'test.MiniZinc.ts',  // MiniZinc runs in the browser only
     'test.Javascript.ts', 'test.RegisteredUpdates.ts', 'test.RegisteredRecipes.ts',    // the web worker of the browser (in Node: src/lib/node/runner.test.ts)
-    'test.Graph.ts', 'test.ImageCapture.ts',    // the drawing
+    'test.Graph.ts', 'test.HelpPopover.ts', 'test.ImageCapture.ts',    // the drawing
     'test.SetTimeout.ts',    // an ingredient added to a recipe that already ran
     'test.Libraries.ts',     // stylesheets of the page
     'test.SurveyJS.ts',      // the form shown by the component
