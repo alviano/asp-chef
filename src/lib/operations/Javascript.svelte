@@ -7,7 +7,6 @@
 </script>
 
 <script>
-    import {Recipe} from "$lib/recipe";
     import {Utils} from "$lib/utils";
     import CodeIngredient from "$lib/CodeIngredient.svelte";
 
@@ -16,12 +15,10 @@
         options = $bindable(),
         index,
         add_to_recipe,
-        keybinding,
-        remote_name = undefined
+        keybinding
     } = $props();
 </script>
 
-<CodeIngredient {id} operation={remote_name || operation} bind:options {index} {default_extra_options} {add_to_recipe} {keybinding}
+<CodeIngredient {id} {operation} bind:options {index} {default_extra_options} {add_to_recipe} {keybinding}
                 language="Javascript" testid="Javascript-code"
-                describe={(code) => Utils.describe_ingredient(code)}
-                remote={remote_name ? Recipe.get_remote_javascript_operation(remote_name) : undefined} />
+                describe={(code) => Utils.describe_ingredient(code)} />

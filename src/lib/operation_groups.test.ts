@@ -18,9 +18,9 @@ it('has a group for each operation of the app, and no operation that does not ex
 });
 
 it('shows each operation once, those of the user first and the deprecated ones last', () => {
-    const sections = group_operations([...names, '&r/mine', '&js-me/Mine', 'Unknown'], ['solve']);
-    expect(sections.flatMap(({ operations }) => operations).sort()).toEqual([...names, '&r/mine', '&js-me/Mine', 'Unknown'].sort());
-    expect(sections[0]).toMatchObject({ title: 'Yours', operations: ['&r/mine', '&js-me/Mine'], open: false });
+    const sections = group_operations([...names, '&r/mine', '&js-me/Mine', '&py-me/Mine', 'Unknown'], ['solve']);
+    expect(sections.flatMap(({ operations }) => operations).sort()).toEqual([...names, '&r/mine', '&js-me/Mine', '&py-me/Mine', 'Unknown'].sort());
+    expect(sections[0]).toMatchObject({ title: 'Yours', operations: ['&r/mine', '&js-me/Mine', '&py-me/Mine'], open: false });
     expect(sections[1]).toMatchObject({ title: 'Solve', open: true });
     expect(sections.at(-1).title).toBe('@deprecated');
     expect(group_operations(names, []).map(({ id }) => id)).not.toContain('yours');

@@ -16,7 +16,7 @@
     import Operation from "$lib/Operation.svelte";
     import {onMount} from "svelte";
     import Popover from "$lib/Popover.svelte";
-    import Javascript from "$lib/operations/Javascript.svelte";
+    import RegisteredCode from "$lib/RegisteredCode.svelte";
     import LazyOperation from "$lib/LazyOperation.svelte";
     import Nop from "$lib/operations/Nop.svelte";
     import RecipeOperation from "$lib/operations/Recipe.svelte";
@@ -282,8 +282,8 @@
         <div >
             {#key ingredients}
                 {#each ingredients as item, item_index (item_index)}
-                    {#if Recipe.is_remote_javascript_operation(item.operation)}
-                        <Javascript remote_name={item.operation} id={item.id} options={leave_only_side_output(item.options)} {index} add_to_recipe={undefined} keybinding={undefined} />
+                    {#if Recipe.is_remote_code_operation(item.operation)}
+                        <RegisteredCode remote_name={item.operation} id={item.id} options={leave_only_side_output(item.options)} {index} add_to_recipe={undefined} keybinding={undefined} />
                     {:else if Recipe.is_remote_recipe_operation(item.operation)}
                         <RecipeOperation remote_name={item.operation} id={item.id} options={leave_only_side_output(item.options)} {index} add_to_recipe={undefined} keybinding={undefined} />
                     {:else if Recipe.has_operation_type(item.operation)}

@@ -22,7 +22,7 @@
     import EmptyRecipe from "$lib/EmptyRecipe.svelte";
     import NewVersion from "$lib/NewVersion.svelte";
     import Welcome from "$lib/Welcome.svelte";
-    import Javascript from "$lib/operations/Javascript.svelte";
+    import RegisteredCode from "$lib/RegisteredCode.svelte";
     import RecipeOperation from "$lib/operations/Recipe.svelte";
 
     function fix_ingredient(index, id) {
@@ -169,8 +169,8 @@
                     <div class="ingredient-content" bind:offsetHeight={heights[item.id]}>
                     {#if item.operation === INTERCEPTOR}
                         {#if small_bars}<InterceptorLine {index} hints={with_hints && hints_at === index} />{/if}
-                    {:else if Recipe.is_remote_javascript_operation(item.operation)}
-                        <Javascript remote_name={item.operation} id={item.id} bind:options={() => reactive_options(item.options), (options) => Recipe.edit_operation(item.id, index, options)} {index} add_to_recipe={undefined} keybinding={undefined} />
+                    {:else if Recipe.is_remote_code_operation(item.operation)}
+                        <RegisteredCode remote_name={item.operation} id={item.id} bind:options={() => reactive_options(item.options), (options) => Recipe.edit_operation(item.id, index, options)} {index} add_to_recipe={undefined} keybinding={undefined} />
                     {:else if Recipe.is_remote_recipe_operation(item.operation)}
                         <RecipeOperation remote_name={item.operation} id={item.id} bind:options={() => reactive_options(item.options), (options) => Recipe.edit_operation(item.id, index, options)} {index} add_to_recipe={undefined} keybinding={undefined} />
                     {:else if Recipe.has_operation_type(item.operation)}

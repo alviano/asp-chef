@@ -20,7 +20,7 @@
         operation,
         default_extra_options,
         language,
-        describe,       // what the code answers to "DESCRIBE"
+        describe = undefined,       // not for a registered operation: what the code answers to "DESCRIBE"
         extensions = undefined,
         testid,
         remote = undefined      // a registered operation: its code cannot be changed
