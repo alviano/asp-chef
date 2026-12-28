@@ -8,9 +8,14 @@ import {asp} from "$lib/asp_language";
 import {parse_atoms} from "$lib/core/atoms";
 
 // | is the cursor
+function at_cursor(text: string): {doc: string, pos: number} {
+    const [before, after] = text.split('|');
+    return {doc: before + after, pos: before.length};
+}
+
 function ask(text: string, data: CompletionData = {}, {explicit = false, readonly = false} = {}): CompletionResult | null {
-    const pos = text.indexOf('|');
-    const state = EditorState.create({doc: text.replace('|', ''), extensions: [asp, EditorState.readOnly.of(readonly)]});
+    const {doc, pos} = at_cursor(text);
+    const state = EditorState.create({doc, extensions: [asp, EditorState.readOnly.of(readonly)]});
     return asp_completion_source(() => data)(new CompletionContext(state, pos, explicit)) as CompletionResult | null;
 }
 
@@ -19,8 +24,8 @@ const shown = (...args: Parameters<typeof ask>) => (ask(...args)?.options ?? [])
 function accept(text: string, label: string, data: CompletionData = {}): string {
     const result = ask(text, data)!;
     const option = result.options.find(option => option.label === label) as Completion;
-    const pos = text.indexOf('|');
-    const view = new EditorView({doc: text.replace('|', '')});
+    const {doc, pos} = at_cursor(text);
+    const view = new EditorView({doc});
     if (typeof option.apply === 'function') {
         option.apply(view, option, result.from, pos);
     } else {
