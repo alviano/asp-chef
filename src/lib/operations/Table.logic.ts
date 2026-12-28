@@ -7,6 +7,7 @@ export const default_extra_options = {
     hide_search: Option(false, "Whether to hide the search bar", "boolean"),
     hide_model_index: Option(false, "Whether to hide the model index mapping", "boolean"),
     hide_sort_buttons: Option(false, "Whether to hide the column sorting buttons", "boolean"),
+    height: Option(500, "Maximum height of the tables, in pixels", "number"),
 };
 
 export async function apply(input: Model[], options: Options<typeof default_extra_options>, context: OperationContext): Promise<Model[]> {

@@ -11,6 +11,7 @@
     import {Button, ButtonGroup, Icon, Input, InputGroup, InputGroupText, Table} from "$lib/ui";
     import Operation from "$lib/Operation.svelte";
     import Options from "$lib/Options.svelte";
+    import HeightGrip from "$lib/HeightGrip.svelte";
     import {onDestroy, onMount} from "svelte";
     import Popover from "$lib/Popover.svelte";
 
@@ -67,6 +68,17 @@
     const more = $derived(rows_left > 0 ? `${rows_left} more ${rows_left === 1 ? 'row' : 'rows'}` :
         shown.length < models.length ? `${models.length - shown.length} more ${models.length - shown.length === 1 ? 'model' : 'models'}` : '');
 
+    // the tables are as tall as their rows, up to the height of the options (missing in older recipes): then they scroll
+    const MIN_HEIGHT = 120;
+    const usual_height = default_extra_options.height.default;
+    let content = $state.raw();
+    let can_resize = $state.raw(false);     // measured here: an observer that adds the grip changes what it observes
+
+    $effect(() => {
+        void [shown, options.hide_model_index, options.hide_sort_buttons];
+        can_resize = !!content && content.scrollHeight > MIN_HEIGHT;
+    });
+
     onMount(() => {
         Recipe.show_in_view(id, (input) => {
             models = input;
@@ -94,7 +106,7 @@
                     <Input type="search" placeholder="Search..." bind:value={options.search} oninput={edit} data-testid="Table-search" />
                 </InputGroup>
             {/if}
-            <div class="m-1" style="overflow-y: auto;">
+            <div class="m-1" style="max-height: {options.height || usual_height}px; overflow-y: auto;" bind:this={content} data-testid="Table-content">
                 {#each shown as atoms, model_index (model_index)}
                     {const model = $derived(models[model_index] ?? [])}
                     {#if !options.hide_model_index}
@@ -163,6 +175,9 @@
                     </div>
                 {/if}
             </div>
+            {#if can_resize}
+                <HeightGrip bind:height={options.height} usual={usual_height} min={MIN_HEIGHT} onedit={edit} readonly={options.readonly} />
+            {/if}
         </div>
     {/snippet}
 </Operation>

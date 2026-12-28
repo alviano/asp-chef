@@ -20,5 +20,6 @@ The input is forwarded unchanged: the search changes only what you see.
 - Atoms with different predicates are in the same table. To have a table for one predicate only, add **Select Predicates** before this ingredient, or search for it.
 - An empty model is shown as `EMPTY`.
 - With many atoms, the table shows the first 500 rows, and a button for more.
+- The tables scroll when they are taller than 500 pixels: drag the line below them to change this height.
 
 For other titles, filters on columns, or a file to download, use **Tabulator**. For a table in a text, use **Markdown**.

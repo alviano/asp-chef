@@ -62,6 +62,29 @@ test.describe("Adding ingredients", () => {
         expect(await page.getByTestId('Table').count()).toBeLessThan(110);
     });
 
+    test("Table scrolls when there are many models, and its height can be chosen", async ({ page }) => {
+        const errors = [];
+        await page.addInitScript(() => addEventListener('error', event => console.error(`uncaught: ${event.message}`)));
+        page.on('console', message => { if (message.text().startsWith('uncaught')) errors.push(message.text()); });
+        const table = (rules: string) => [{ id: '1', operation: 'Search Models', options: { ...common, rules, number: 0 } },
+            { id: '2', operation: 'Table', options: { ...common, height: undefined, search: '' } }];     // as in older recipes
+        await open(page, { recipe: table('{a(1..5)}.') });
+        const content = page.getByTestId('Table-content');
+        const grip = page.locator('[data-testid="Table-content"] ~ [data-testid="HeightGrip"]');
+        await expect(page.getByTestId('Table')).toHaveCount(32, { timeout: 15000 });
+        await expect(content).toHaveCSS('height', '500px');
+        await grip.press('ArrowUp');
+        await expect(content).toHaveCSS('height', '480px');
+        await grip.dblclick();
+        await expect(content).toHaveCSS('height', '500px');
+
+        await open(page, { input: [''], recipe: table('a.') });
+        await page.reload();
+        await expect(page.getByTestId('Table')).toHaveCount(1, { timeout: 15000 });
+        expect((await content.boundingBox()).height).toBeLessThan(200);     // only as tall as its rows
+        expect(errors).toEqual([]);
+    });
+
     test("many models are closed, and not all in the page", async ({ page }) => {
         await open(page, { recipe: [search('1', '{q(1..7)}.')] });
         await page.getByTestId('ModelCount').click({ timeout: 15000 });
