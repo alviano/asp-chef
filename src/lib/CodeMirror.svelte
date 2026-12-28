@@ -69,7 +69,7 @@
     <!-- in tests, a plain textarea: like the editor, it reports changes (to save them in the recipe) -->
     <textarea class="w-100 vh-100" aria-label={name} bind:this={textarea} bind:value oninput={() => props.onchange?.(value)}></textarea>
 {:else}
-    <div class="contents" role="presentation" onfocusout={give_last_change}>
+    <div class={['editor', {'editor-readonly': props.readonly}]} role="presentation" onfocusout={give_last_change}>
         <CodeMirror bind:value={() => shown_value, (text) => value = text} onready={handle_ready} extensions={all_extensions} {...props} />
     </div>
 {/if}

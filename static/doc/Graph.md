@@ -34,6 +34,8 @@ Example:
 __graph__(link(1, 2), label("friends"), directed).
 ```
 
+A node that is only in links needs no `node` atom: it is drawn with its name. Add the atom to change its label, color, and so on.
+
 #### Global Defaults
 
 Use `defaults` to set properties for all nodes and links at once:

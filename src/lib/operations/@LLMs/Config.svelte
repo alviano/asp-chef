@@ -12,6 +12,7 @@
     import { Input, InputGroup, InputGroupText } from '$lib/ui';
     import Operation from '$lib/Operation.svelte';
     import ServerModelInput from './+ServerModelInput.svelte';
+    import UnlistedModel from './+UnlistedModel.svelte';
 
     let {
         id,
@@ -20,6 +21,14 @@
         add_to_recipe,
         keybinding
     } = $props();
+
+    let model_field;
+    let other_models = $state.raw();     // those of the server, if the model in use is not there
+
+    function choose_model(model) {
+        options.model = model;
+        edit();
+    }
 
     function edit() {
         Recipe.edit_operation(id, index, options);
@@ -60,9 +69,12 @@
     </InputGroup>
     <InputGroup>
         <InputGroupText style="width: 7em;">Model</InputGroupText>
-        <ServerModelInput value={options.model} server={options.server} endpoint={options.endpoint} placeholder="llamaX.Y:70b"
-                          onchoose={model => { options.model = model; edit(); }} testid="@LLMs/Config-model" />
+        <ServerModelInput bind:this={model_field} bind:unlisted={other_models} value={options.model} server={options.server} endpoint={options.endpoint} placeholder="llamaX.Y:70b"
+                          onchoose={choose_model} testid="@LLMs/Config-model" />
     </InputGroup>
+    {#if other_models}
+        <UnlistedModel model={options.model} server={options.server} models={other_models} onchoose={choose_model} ongo={() => model_field.go()} />
+    {/if}
     <InputGroup>
         <InputGroupText style="width: 7em;">Temperature</InputGroupText>
         <Input

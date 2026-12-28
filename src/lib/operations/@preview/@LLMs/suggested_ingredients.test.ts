@@ -117,6 +117,12 @@ it('the place is the one that the model saw, also if the recipe has changed', ()
     expect(place_of(2, then, ['a', 'c', 'AI'], 'AI')).toBe(2);      // it is not there any more: the end
     expect(place_of(4, then, [...then, 'd'], 'AI')).toBe(3);        // never below the assistant
     expect(place_of(9, then, then, 'AI')).toBe(3);
+
+    // before the Interceptor: just after it is as at it, elsewhere is another place
+    const marked = ['a', 'I', 'b', 'AI'];
+    expect([undefined, 0, 1, 2, 3].map(after => place_of(after, marked, marked, 'AI', 'I'))).toEqual([1, 0, 1, 1, 3]);
+    expect(place_of(1, ['I', 'AI'], ['I', 'AI'], 'AI', 'I')).toBe(0);
+    expect(place_of(undefined, ['a', 'AI', 'I'], ['a', 'AI', 'I'], 'AI', 'I')).toBe(1);       // it is below the assistant
 });
 
 it('small local models are not told of the blocks', () => {

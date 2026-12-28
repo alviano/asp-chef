@@ -14,13 +14,14 @@
         note?: string;              // under the list, or in its place
         action?: {text: string, run: () => void};
         onopen?: () => void;
+        open?: boolean;             // the list
+        invalid?: boolean;
     }
 
-    let {value, models, onchoose, free = false, loaded, disabled = false, placeholder, testid, note, action, onopen}: Props = $props();
+    let {value, models, onchoose, free = false, loaded, disabled = false, placeholder, testid, note, action, onopen, open = $bindable(false), invalid = false}: Props = $props();
 
     const uid = $props.id();
     let input = $state.raw<HTMLInputElement>();
-    let open = $state.raw(false);
     let search = $state.raw<string>();      // what is being written: undefined shows all the models
     let highlighted = $state.raw(-1);
 
@@ -38,6 +39,12 @@
         search = undefined;
         onopen?.();
         show(models.indexOf(value));
+    }
+
+    /** The user goes to the list, from elsewhere. */
+    export function go() {
+        input?.focus();
+        open_list();
     }
 
     function close() {
@@ -61,8 +68,8 @@
 
     function choose(model: string) {
         onchoose(model);
-        close();
         input?.focus();
+        close();        // after the focus, that opens the list
     }
 
     function keydown(event: KeyboardEvent) {
@@ -86,7 +93,7 @@
 </script>
 
 <div class="model-autocomplete-wrapper">
-    <input bind:this={input} type="text" class="input w-100" value={search ?? value} {placeholder} {disabled} data-testid={testid}
+    <input bind:this={input} type="text" class={["input w-100", {"input-error": invalid}]} aria-invalid={invalid || undefined} value={search ?? value} {placeholder} {disabled} data-testid={testid}
            role="combobox" aria-label="Model" aria-expanded={open} aria-controls="{uid}-list" aria-autocomplete="list"
            aria-activedescendant={open && highlighted >= 0 ? `${uid}-${highlighted}` : undefined} autocomplete="off" spellcheck="false"
            oninput={event => write(event.currentTarget.value)} onfocus={open_list} onclick={open_list} onkeydown={keydown} onblur={close} />

@@ -522,7 +522,7 @@
     line-height: 1.375rem;
     border-color: var(--color-field);
     border-radius: var(--radius-field);
-    background-color: var(--color-base-100);
+    background-color: var(--color-control);
     box-shadow: none;
   }
   .input.input, .form-control {
@@ -542,10 +542,10 @@
   .toggle.toggle {
     --radius-selector: 1rem;
   }
-  /* Bootstrap: disabled and readonly fields are gray, with dark text (daisyUI fades them) */
+  /* disabled and readonly fields have the background of the panel, with dark text (daisyUI fades them) */
   .input.input:disabled, .input.input[readonly], .select.select:disabled, .textarea.textarea:disabled,
   .textarea.textarea[readonly] {
-    background-color: var(--color-base-200);
+    background-color: transparent;
     color: var(--color-base-content);
     opacity: 1;
     border-color: var(--color-field);

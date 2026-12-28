@@ -5,6 +5,7 @@
     import {resolve} from "$app/paths";
     import AboutModal from "$lib/AboutModal.svelte";
     import logo_mark from "$lib/images/logo-mark.webp";
+    import ReportModal from "$lib/ReportModal.svelte";
     import WhatsNew from "$lib/WhatsNew.svelte";
     import {show_error, show_ingredient} from "$lib/error_marks.svelte";
     import HiddenHeadersModal from "$lib/HiddenHeadersModal.svelte";
@@ -50,6 +51,7 @@
     let safely_open_recipe = $state(false);
     let hidden_headers = $state(false);
     let about = $state(false);
+    let report = $state(false);
     let share = $state(false);
     let show_shortcuts = $state(false);
 
@@ -179,6 +181,7 @@
 
     const FIND = 'Find an operation or a command';
     const about_entry: MenuEntry = {label: 'What is ASP Chef?', icon: 'question-circle', onclick: () => { about = true; }};
+    const report_entry: MenuEntry = {label: 'Report or suggest', icon: 'chat-left-text', onclick: () => { report = true; }, testid: 'TopBar-report'};
     const reload_entry: MenuEntry = $derived({label: 'Reload recipe', icon: 'arrow-repeat', key: 'R', onclick: shortcuts.R, help: reload_help});
 
     // the menu of a page: all that readers see of the app
@@ -188,7 +191,7 @@
             {label: 'Copy link', icon: 'clipboard-plus', key: 'C', onclick: shortcuts.C},
             {...reload_entry, help: undefined},
         ]},
-        {entries: [about_entry]},
+        {entries: [report_entry, about_entry]},
     ]);
 
     const share_commands: MenuGroup = $derived({entries: [
@@ -248,6 +251,7 @@
             // only in the site: elsewhere there is no other version
             ...(import.meta.env.VITE_ALL_VERSIONS === 'true' ? [{label: 'Open in version 1', icon: 'clock-history', onclick: open_in_v1,
                 help: 'A copy of this recipe in the previous version, in a new tab. This one does not change.'}] : []),
+            report_entry,
             about_entry,
         ]},
         {entries: [
@@ -387,6 +391,7 @@
 <SafelyLoadRecipeModal bind:open={safely_open_recipe} />
 <HiddenHeadersModal bind:open={hidden_headers} />
 <AboutModal bind:open={about} />
+<ReportModal bind:open={report} />
 <WhatsNew />
 <ShortcutsModal bind:open={show_shortcuts} />
 <ShareModal bind:open={share} {copy_link} {copy_short_link} />
