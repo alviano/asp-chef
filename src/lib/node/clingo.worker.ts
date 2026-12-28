@@ -5,7 +5,7 @@
 import child_process from 'node:child_process';
 import { parentPort, workerData } from 'node:worker_threads';
 import { readFile } from 'node:fs/promises';
-import { join, dirname } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { init } from '../clingo.module';
 
@@ -17,11 +17,16 @@ child_process.spawnSync = (() => ({ status: 126, signal: null })) as unknown as 
 
 const load_templates = async () => JSON.parse(await readFile(join(dirname(wasm_path), 'templates.json'), 'utf8'));
 
-// the Emscripten module is next to clingo.wasm: loaded by path, not bundled
-const run = Promise.all([
-    import(/* @vite-ignore */ pathToFileURL(wasm_path.replace(/wasm$/, 'js')).href),
-    readFile(wasm_path),
-]).then(([{ default: clingo }, wasmBinary]) => init(clingo, load_templates, { wasmBinary }));
+/** The Emscripten module is next to its wasm: loaded by path, not bundled. */
+async function load_engine(path: string) {
+    const { default: factory } = await import(/* @vite-ignore */ pathToFileURL(path.replace(/wasm$/, 'js')).href);
+    return { factory, params: { locateFile: () => pathToFileURL(path).href } };
+}
+// clingo.wasm and clingo-dl.wasm, or clingo64.wasm and clingo-dl64.wasm
+const load_clingo_dl = () => load_engine(join(dirname(wasm_path), basename(wasm_path).replace('clingo', 'clingo-dl')));
+
+const run = load_engine(wasm_path).then(({ factory, params }) =>
+    init(factory, { templates: load_templates, clingo_dl: load_clingo_dl }, params));
 
 parentPort!.on('message', async ({ program, number, options }) => {
     try {

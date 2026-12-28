@@ -4,6 +4,8 @@ import { gunzipSync } from 'node:zlib';
 import { beforeAll, describe, expect, it } from 'vitest';
 import clingo from './clingo6/clingo.js';
 import clingo64 from './clingo6/clingo64.js';
+import clingo_dl from './clingo6/clingo-dl.js';
+import clingo_dl64 from './clingo6/clingo-dl64.js';
 import { init, type RunFunction } from '$lib/clingo.module';
 import { parse_atom } from '$lib/core/atoms';
 import { ClingoCalls } from '$lib/core/clingo';
@@ -18,8 +20,8 @@ const cases = all_cases.filter(({ error }) => error === undefined);
 const refused = all_cases.filter(({ error }) => error !== undefined);
 
 const FLIPPED: Record<string, string> = { '=': '=', '!=': '!=', '<=': '>=', '<': '>', '>=': '<=', '>': '<' };
-/** The name of a static predicate, without the part that is generated. */
-const static_name = (atom: string) => atom.replace(/^(_static_\w+)_(h[0-9a-f]{8}|t)_(?=\d)/, '$1_ID_');
+/** The name of a static predicate, or of a local variable of a theory, without the part that is generated. */
+const static_name = (atom: string) => atom.replace(/^(_static_\w+|__value__\(__\w+)_(h[0-9a-f]{8}|t)_(?=\d)/, '$1_ID_');
 /** dumbo-asp writes #minimize and #maximize as weak constraints. */
 function weak_constraints(line: string): string[] {
     const [, sign, elements] = /^#(min|max)imize \{ (.*) \}\.$/.exec(line.trim()) ?? [];
@@ -38,15 +40,18 @@ const normal = (program: string) => program.split('\n').flatMap(weak_constraints
     .replace(/(?:(?<= )|^)(?!not )([^;:{} ][^;:{}]*?) (=|!=|<=|<|>=|>) ((?:#(?:count|sum|sum\+|min|max) )?\{[^{}]*\})(?=[;.]| :-)/g,
         (_, bound, relation, aggregate) => `${aggregate} ${FLIPPED[relation]} ${bound}`));
 
-describe.each([['clingo', clingo], ['clingo with 64-bit addresses', clingo64]])('templates in %s', (_name, factory) => {
+describe.each([['clingo', clingo, clingo_dl], ['clingo with 64-bit addresses', clingo64, clingo_dl64]])('templates in %s', (_name, factory, with_dl) => {
     let run: RunFunction;
     let calls: ClingoCalls;
     let loaded = 0;
 
     beforeAll(async () => {
-        run = await init(factory, async () => {
-            loaded++;
-            return library;
+        run = await init(factory, {
+            templates: async () => {
+                loaded++;
+                return library;
+            },
+            clingo_dl: async () => ({ factory: with_dl }),
         });
         calls = new ClingoCalls(run);
     });
@@ -66,7 +71,9 @@ describe.each([['clingo', clingo], ['clingo with 64-bit addresses', clingo64]])(
         const different: unknown[] = [];
         for (const { name, program, expansion } of cases) {
             const [ours, theirs] = [await calls.expand_templates(program), await calls.expand_templates(expansion.join('\n'))].map(normal);
-            if (JSON.stringify(ours) !== JSON.stringify(theirs)) {
+            // the options of a theory: dumbo-asp gives them apart, not in the program
+            const rules = ours.filter(rule => !/^__theory__\(\w+,/.test(rule));
+            if (JSON.stringify(rules) !== JSON.stringify(theirs)) {
                 different.push({ name, ours, theirs });
             }
         }
@@ -82,7 +89,7 @@ describe.each([['clingo', clingo], ['clingo with 64-bit addresses', clingo64]])(
             const cost = models[0]?.find(atom => atom.startsWith('__cost(('));
             const found = {
                 // each one once: they can differ on local predicates only
-                models: [...new Set(models.map(atoms => JSON.stringify(atoms.filter(atom => !/^-?__/.test(atom)).map(static_name).sort())))].sort(),
+                models: [...new Set(models.map(atoms => JSON.stringify(atoms.filter(atom => !/^-?__(?!value__)/.test(atom)).map(static_name).sort())))].sort(),
                 cost: cost ? cost.slice('__cost(('.length, -2).split(',').filter(x => x).map(Number) : [],
             };
             const expected = { models: answers.models.map(atoms => JSON.stringify(atoms.map(static_name).sort())).sort(), cost: answers.cost };
@@ -147,7 +154,8 @@ __apply_template__("copy", (q, s)). __apply_template__("copy", (q, t)).
         ['a.\n__apply_template__("@dumbo/transitive closure", (links, link)).', '<string>:2:1', 'the mapping renames links, which the template does not have'],
         ['link(1,2,3).\n__apply_template__("@dumbo/transitive closure", (relation, link)).', '<string>:2:1', 'the program has link/3'],
         ['__template__("x").\na.', '<string>:1:1', 'missing __end__ of the template x'],
-        ['__apply_template__("@dumbo/dl task times").', '<string>:1:1', 'needs a solver for a theory (dl)'],
+        ['a.\n__apply_template__("@dumbo/csp all different").', '<string>:2:1', 'needs the solver of a theory (clingcon), which is not in ASP Chef'],
+        ['a.\n__theory__(lpx).', '<string>:2:1', 'the program needs the solver of a theory (lpx), which is not in ASP Chef'],
         ['__template__("x").\nq(X) :- p.\n__end__.\n__apply_template__("x").', '<string>:2:', 'unsafe'],
         ['__apply_template__(x).', '<string>:1:1', 'expected __apply_template__("name"'],
         ['a.\n__apply_template__("x") :- a.', '<string>:2:1', '__apply_template__ must be a fact'],
@@ -197,7 +205,7 @@ describe('descriptions of templates', () => {
     });
 
     it('have the same predicates as in dumbo-asp', async () => {
-        const calls = new ClingoCalls(await init(clingo, async () => library));
+        const calls = new ClingoCalls(await init(clingo, { templates: async () => library }));
         const templates = (await core_templates()).filter(({ program }) => !program.includes('#program'));
         const found = await calls.describe_templates(templates.map(({ name, program }) =>
             `__template__(${JSON.stringify(`copy of ${name}`)}).\n${program}\n__end__.`).join('\n'));
@@ -206,7 +214,7 @@ describe('descriptions of templates', () => {
     });
 
     it.each([['32', clingo], ['64', clingo64]])('are read from a program (%s bits)', async (_, engine) => {
-        const calls = new ClingoCalls(await init(engine, async () => library));
+        const calls = new ClingoCalls(await init(engine, { templates: async () => library }));
         const text = 'Says "hi" \\ è\tthere';
         expect(await calls.describe_templates(`a. b :- a.
 __template__("mine \\"1\\""). __doc__("Says \\"hi\\" \\\\ è\tthere", "Second line."). __input__(p(X), "the input"). q(X) :- p(X), not __x(X). __x(1). __end__.

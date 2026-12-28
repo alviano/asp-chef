@@ -1,0 +1,877 @@
+diff --git a/lib/c-api/src/clingo-dl.cc b/lib/c-api/src/clingo-dl.cc
+index 901abd9..3db4530 100644
+--- a/lib/c-api/src/clingo-dl.cc
++++ b/lib/c-api/src/clingo-dl.cc
+@@ -132,12 +132,12 @@ class PropagatorFacade {
+ //!
+ //! Values that do not fit are represented by symbols, which have to be released
+ //! by the receiver of the value.
+-void set_value(Clingo::Library const &lib, clingo_theory_value_t &variant, int64_t value) {
+-    if (std::in_range<int>(value)) {
++void set_value(Clingo::Library const &lib, clingo_theory_value_t &variant, int64_t value, uint32_t scale) {
++    if (scale == 0 && std::in_range<int>(value)) {
+         variant.type = clingo_theory_value_type_int;
+         variant.int_number = static_cast<int>(value); // NOLINT
+     } else {
+-        auto sym = to_symbol(lib, value);
++        auto sym = to_symbol(lib, value, scale);
+         variant.type = clingo_theory_value_type_symbol;
+         variant.symbol = c_cast(sym); // NOLINT
+         clingo_symbol_acquire(variant.symbol);
+@@ -145,7 +145,8 @@ void set_value(Clingo::Library const &lib, clingo_theory_value_t &variant, int64
+ }
+ 
+ //! Set variant to a double value.
+-void set_value([[maybe_unused]] Clingo::Library const &lib, clingo_theory_value_t &variant, double value) {
++void set_value([[maybe_unused]] Clingo::Library const &lib, clingo_theory_value_t &variant, double value,
++               [[maybe_unused]] uint32_t scale) {
+     variant.type = clingo_theory_value_type_double;
+     variant.double_number = value; // NOLINT
+ }
+@@ -153,8 +154,8 @@ void set_value([[maybe_unused]] Clingo::Library const &lib, clingo_theory_value_
+ //! High level interface to use the DL propagator.
+ template <typename T> class DLPropagatorFacade : public PropagatorFacade {
+   public:
+-    DLPropagatorFacade(clingo_lib_t *lib, clingo_control_t *control, PropagatorConfig const &conf)
+-        : lib_{lib, true}, prop_{lib_, step_, conf} {
++    DLPropagatorFacade(clingo_lib_t *lib, clingo_control_t *control, PropagatorConfig const &conf, uint32_t scale = 0)
++        : lib_{lib, true}, prop_{lib_, step_, conf, scale}, scale_{scale} {
+         // NOTE: the struct is copied and depends on the configuration
+         auto prop = clingo_propagator_t{
+             init<T>, nullptr,  propagate<T>,
+@@ -179,7 +180,7 @@ template <typename T> class DLPropagatorFacade : public PropagatorFacade {
+ 
+     void get_value(uint32_t thread_id, size_t index, clingo_theory_value_t &value) override {
+         assert(index > 0 && index <= prop_.num_vertices());
+-        set_value(lib_, value, prop_.lower_bound(thread_id, numeric_cast<vertex_t>(index - 1)));
++        set_value(lib_, value, prop_.lower_bound(thread_id, numeric_cast<vertex_t>(index - 1)), scale_);
+     }
+ 
+     auto next(uint32_t thread_id, size_t &current) -> bool override {
+@@ -253,6 +254,7 @@ template <typename T> class DLPropagatorFacade : public PropagatorFacade {
+     Statistics step_;      //!< Per step statistics.
+     Statistics accu_;      //!< Accumulated statistics over all steps.
+     DLPropagator<T> prop_; //!< The underlying difference logic propagator.
++    uint32_t scale_;       //!< The digits after the point of the values.
+ };
+ 
+ //! Ascii tolower conversion.
+@@ -770,7 +772,18 @@ struct clingodl_theory {
+                                          "functions in scripts, and custom solve calls");
+             }
+             if (theory->clingodl == nullptr) {
++                auto scale = uint32_t{0};
+                 if (!theory->rdl) {
++                    for (auto atom : Clingo::Control{control, true}.base().theory()) {
++                        if (is_diff(atom)) {
++                            scale = std::max(scale, digits(theory->lib, atom));
++                        }
++                    }
++                }
++                if (scale > 0) {
++                    theory->clingodl = std::make_unique<DLPropagatorFacade<int64_t>>(c_cast(theory->lib), control,
++                                                                                     theory->config, scale);
++                } else if (!theory->rdl) {
+                     theory->clingodl =
+                         std::make_unique<DLPropagatorFacade<int>>(c_cast(theory->lib), control, theory->config);
+                 } else {
+diff --git a/lib/solver/CMakeLists.txt b/lib/solver/CMakeLists.txt
+index 36a1f67..87b0666 100644
+--- a/lib/solver/CMakeLists.txt
++++ b/lib/solver/CMakeLists.txt
+@@ -2,6 +2,7 @@
+ set(ide_header_group "Header Files")
+ set(header-group-clingo-dl
+     "include/clingo-dl/config.hh"
++    "include/clingo-dl/decimal.hh"
+     "include/clingo-dl/graph.hh"
+     "include/clingo-dl/optimizer.hh"
+     "include/clingo-dl/parsing.hh"
+@@ -19,6 +20,7 @@ set(header
+ # [[[source: src
+ set(ide_source_group "Source Files")
+ set(source-group
++    "src/decimal.cc"
+     "src/graph.cc"
+     "src/optimizer.cc"
+     "src/parsing.cc"
+diff --git a/lib/solver/include/clingo-dl/decimal.hh b/lib/solver/include/clingo-dl/decimal.hh
+new file mode 100644
+index 0000000..9d93f11
+--- /dev/null
++++ b/lib/solver/include/clingo-dl/decimal.hh
+@@ -0,0 +1,74 @@
++#ifndef CLINGODL_DECIMAL_HH
++#define CLINGODL_DECIMAL_HH
++
++#include <clingo-dl/util.hh>
++
++#include <cstdint>
++#include <optional>
++#include <string>
++#include <string_view>
++
++namespace ClingoDL {
++
++//! The exact decimals of the clingo of ASP Chef: an integer divided by a power of ten.
++//!
++//! The integers have scale 0, and decimals at least 1: 2 and 2.0 are different. Operations that would need more than 64
++//! bits throw an exception.
++class Decimal {
++  public:
++    Decimal(int64_t value = 0) : value_{value} {} // NOLINT
++    //! Construct from an integer and the number of its digits that are after the point.
++    Decimal(int64_t value, uint32_t scale);
++
++    //! Read an integer (12) or a decimal (-1.50).
++    [[nodiscard]] static auto parse(std::string_view str) -> std::optional<Decimal>;
++    //! Does the name of a theory term stand for a decimal? Clingo has only integers there.
++    [[nodiscard]] static auto is_decimal(std::string_view name) -> bool;
++
++    //! The digits after the point.
++    [[nodiscard]] auto scale() const -> uint32_t { return scale_; }
++    //! The number times ten to the power of n, that is at least the scale.
++    [[nodiscard]] auto scaled(uint32_t n) const -> int64_t;
++    [[nodiscard]] auto to_string() const -> std::string;
++
++    //! Compares values: 2 and 2.0 are equal.
++    friend auto operator==(Decimal const &a, Decimal const &b) -> bool;
++
++    friend auto add(Decimal const &a, Decimal const &b) -> Decimal;
++    friend auto mul(Decimal const &a, Decimal const &b) -> Decimal;
++    //! Integers round down; decimals are rounded to 10 digits, half away from zero.
++    friend auto div(Decimal const &a, Decimal const &b) -> Decimal;
++    friend auto inv(Decimal const &a) -> Decimal;
++    //! The value of an integer, for operations that decimals do not have.
++    [[nodiscard]] auto integer(char const *op) const -> int64_t;
++
++  private:
++    int64_t value_;
++    uint32_t scale_{0};
++};
++
++template <typename T, std::enable_if_t<std::is_same_v<T, Decimal>, int> = 0> auto safe_add(T a, T b) -> T {
++    return add(a, b);
++}
++template <typename T, std::enable_if_t<std::is_same_v<T, Decimal>, int> = 0> auto safe_sub(T a, T b) -> T {
++    return add(a, inv(b));
++}
++template <typename T, std::enable_if_t<std::is_same_v<T, Decimal>, int> = 0> auto safe_mul(T a, T b) -> T {
++    return mul(a, b);
++}
++template <typename T, std::enable_if_t<std::is_same_v<T, Decimal>, int> = 0> auto safe_div(T a, T b) -> T {
++    return div(a, b);
++}
++template <typename T, std::enable_if_t<std::is_same_v<T, Decimal>, int> = 0> auto safe_mod(T a, T b) -> T {
++    return safe_mod<int64_t>(a.integer("\\"), b.integer("\\"));
++}
++template <typename T, std::enable_if_t<std::is_same_v<T, Decimal>, int> = 0> auto safe_pow(T a, T b) -> T {
++    return safe_pow<int64_t>(a.integer("**"), b.integer("**"));
++}
++template <typename T, std::enable_if_t<std::is_same_v<T, Decimal>, int> = 0> auto safe_inv(T a) -> T {
++    return inv(a);
++}
++
++} // namespace ClingoDL
++
++#endif
+diff --git a/lib/solver/include/clingo-dl/impl/util.hh b/lib/solver/include/clingo-dl/impl/util.hh
+index 5bfd2f0..7d75e08 100644
+--- a/lib/solver/include/clingo-dl/impl/util.hh
++++ b/lib/solver/include/clingo-dl/impl/util.hh
+@@ -96,9 +96,17 @@ template <class C> void ensure_index(C &c, size_t index) {
+     }
+ }
+ 
++// reading the time is slow in WebAssembly, and each propagation reads it twice
++#ifdef CLINGODL_NO_TIMERS
++inline Timer::Timer(Duration &elapsed) : elapsed_(elapsed) {}
++#else
+ inline Timer::Timer(Duration &elapsed) : elapsed_(elapsed), start_(std::chrono::steady_clock::now()) {}
++#endif
+ 
+ inline void Timer::stop() {
++#ifdef CLINGODL_NO_TIMERS
++    stopped_ = true;
++#endif
+     if (!stopped_) {
+         elapsed_ += std::chrono::steady_clock::now() - start_;
+         stopped_ = true;
+diff --git a/lib/solver/include/clingo-dl/parsing.hh b/lib/solver/include/clingo-dl/parsing.hh
+index 3526437..c64da23 100644
+--- a/lib/solver/include/clingo-dl/parsing.hh
++++ b/lib/solver/include/clingo-dl/parsing.hh
+@@ -25,6 +25,7 @@
+ #ifndef CLINGODL_PARSING_HH
+ #define CLINGODL_PARSING_HH
+ 
++#include <clingo-dl/decimal.hh>
+ #include <clingo-dl/theory.hh>
+ 
+ #include <clingo/ast.hh>
+@@ -72,6 +73,12 @@ void rewrite(Clingo::Library &lib, Clingo::AST::Node ast, NodeCallback const &cb
+ //! Return true if the given theory term matches the given signature.
+ [[nodiscard]] auto match(Clingo::TheoryTerm const &term, std::string_view name, size_t arity) -> bool;
+ 
++//! Is the given theory atom a difference constraint?
++[[nodiscard]] auto is_diff(Clingo::TheoryAtom const &atom) -> bool;
++
++//! Get the digits after the point needed by the constants of a difference constraint, zero if they are integers.
++[[nodiscard]] auto digits(Clingo::Library &lib, Clingo::TheoryAtom const &atom) -> uint32_t;
++
+ //! Parse a theory atom for a difference constraint.
+ template <class N>
+ [[nodiscard]] auto parse(Clingo::Library &lib, Clingo::TheoryAtom const &atom,
+diff --git a/lib/solver/include/clingo-dl/propagator.hh b/lib/solver/include/clingo-dl/propagator.hh
+index 1c5385f..7b12c1c 100644
+--- a/lib/solver/include/clingo-dl/propagator.hh
++++ b/lib/solver/include/clingo-dl/propagator.hh
+@@ -59,17 +59,22 @@ struct Statistics {
+ 
+ //! Convert an integer to a number.
+ [[nodiscard]] auto to_symbol(Clingo::Library const &lib, int64_t value) -> Clingo::Symbol;
++//! Convert an integer to the decimal with the given number of digits after the point (zero: to a number).
++[[nodiscard]] auto to_symbol(Clingo::Library const &lib, int64_t value, uint32_t scale) -> Clingo::Symbol;
+ //! Convert a floating point number to a string.
+ [[nodiscard]] auto to_symbol(Clingo::Library const &lib, double value) -> Clingo::Symbol;
+ 
+ //! A propagator for difference constraints.
++//!
++//! With type int64_t, the numbers are decimals multiplied by a power of ten: their variables have at most as many digits
++//! after the point as the given scale, and x < y means that x is smaller at least by the last digit.
+ template <typename T> class DLPropagator : public Clingo::Heuristic {
+   public:
+     using value_t = T;
+     using sum_t = Sum<value_t>;
+ 
+     // construction
+-    DLPropagator(Clingo::Library lib, Statistics &stats, PropagatorConfig conf);
++    DLPropagator(Clingo::Library lib, Statistics &stats, PropagatorConfig conf, uint32_t scale = 0);
+     DLPropagator(DLPropagator &&other) = delete;
+     ~DLPropagator() override;
+ 
+@@ -109,12 +114,12 @@ template <typename T> class DLPropagator : public Clingo::Heuristic {
+     //! Vector of coefficients and variables.
+     using CoVarVec = ClingoDL::CoVarVec<value_t>;
+     //! Mapping from literals to edge indices.
+-    using LitEdgeMap = std::unordered_multimap<literal_t, edge_t>;
++    using LitEdgeMap = EdgeLists<literal_t, edge_t>;
+     using SymVertexMap = std::unordered_map<Clingo::Symbol, vertex_t>;
+     using VertexInfoVec = std::vector<VertexInfo>;
+     using ThreadStateVec = std::vector<ThreadState>;
+     using FactStateVec = std::vector<FactState>;
+-    using AdjacencyMap = std::unordered_multimap<vertex_t, vertex_t>;
++    using AdjacencyMap = EdgeLists<vertex_t, edge_t>;
+ 
+     // initialization functions
+     //! Map a symbol to an integer.
+@@ -171,6 +176,8 @@ template <typename T> class DLPropagator : public Clingo::Heuristic {
+     Statistics &stats_;            //!< Statistics for the propagator.
+     PropagatorConfig conf_;        //!< Configuration of the propagator.
+     bool disable_edges_{false};    //!< Whether to disable edges.
++    uint32_t scale_;               //!< The digits after the point.
++    int64_t total_{0};             //!< The sum of the absolute values of the weights with 64 bits.
+ };
+ 
+ } // namespace ClingoDL
+diff --git a/lib/solver/include/clingo-dl/util.hh b/lib/solver/include/clingo-dl/util.hh
+index fe7d437..34d271a 100644
+--- a/lib/solver/include/clingo-dl/util.hh
++++ b/lib/solver/include/clingo-dl/util.hh
+@@ -58,6 +58,25 @@ template <class K, class V> auto operator<<(std::ostream &out, std::pair<K, V> c
+ //! Helper to ensure that a resizable container can hold the given index.
+ template <class C> void ensure_index(C &c, size_t index);
+ 
++//! Map from literals or vertices to edges, in the order of their insertion.
++//!
++//! It replaces an unordered multimap: to insert in that of libc++ is linear in
++//! the number of elements with the same key, and all edges of facts have the
++//! same literal. The order of these edges matters for the propagation.
++template <class K, class V> class EdgeLists {
++  public:
++    void insert(K key, V value) { map_[key].emplace_back(value); }
++    void clear(K key) { map_.erase(key); }
++    [[nodiscard]] auto operator[](K key) const -> std::vector<V> const & {
++        static std::vector<V> const empty;
++        auto it = map_.find(key);
++        return it != map_.end() ? it->second : empty;
++    }
++
++  private:
++    std::unordered_map<K, std::vector<V>> map_;
++};
++
+ //! Duration used by the Timer class.
+ using Duration = std::chrono::duration<double>;
+ 
+diff --git a/lib/solver/src/decimal.cc b/lib/solver/src/decimal.cc
+new file mode 100644
+index 0000000..630e133
+--- /dev/null
++++ b/lib/solver/src/decimal.cc
+@@ -0,0 +1,139 @@
++#include <clingo-dl/decimal.hh>
++
++#include <charconv>
++#include <stdexcept>
++
++namespace ClingoDL {
++
++namespace {
++
++__extension__ using int128 = __int128;
++
++constexpr uint32_t DIVISION_DIGITS = 10;
++
++[[noreturn]] void too_large() {
++    throw std::overflow_error("a number of &diff is too large, or has too many digits (use @round(X,N) to have less)");
++}
++
++auto narrow(int128 x) -> int64_t {
++    if (x > std::numeric_limits<int64_t>::max() || x < -std::numeric_limits<int64_t>::max()) {
++        too_large();
++    }
++    return static_cast<int64_t>(x);
++}
++
++auto times_pow10(int128 x, uint32_t n) -> int128 {
++    for (; n > 0 && x != 0; --n) {
++        if (__builtin_mul_overflow(x, int128{10}, &x)) {
++            too_large();
++        }
++    }
++    return x;
++}
++
++auto is_digit(char c) -> bool { return c >= '0' && c <= '9'; }
++
++} // namespace
++
++Decimal::Decimal(int64_t value, uint32_t scale) : value_{value}, scale_{scale} {
++    while (scale_ > 1 && value_ % 10 == 0) {
++        value_ /= 10;
++        --scale_;
++    }
++}
++
++auto Decimal::parse(std::string_view str) -> std::optional<Decimal> {
++    auto digits = std::string{str};
++    uint32_t scale = 0;
++    if (auto pos = digits.find('.'); pos != std::string::npos) {
++        digits.erase(pos, 1);
++        scale = static_cast<uint32_t>(digits.size() - pos);
++        if (scale == 0) {
++            return std::nullopt;
++        }
++    }
++    int64_t value = 0;
++    auto const *end = digits.data() + digits.size(); // NOLINT
++    auto [ptr, err] = std::from_chars(digits.data(), end, value);
++    if (err == std::errc::result_out_of_range) {
++        too_large();
++    }
++    if (err != std::errc{} || ptr != end) {
++        return std::nullopt;
++    }
++    return Decimal{value, scale};
++}
++
++auto Decimal::is_decimal(std::string_view name) -> bool {
++    return !name.empty() && (is_digit(name[0]) || (name[0] == '-' && name.size() > 1 && is_digit(name[1])));
++}
++
++auto Decimal::scaled(uint32_t n) const -> int64_t {
++    assert(n >= scale_);
++    return narrow(times_pow10(value_, n - scale_));
++}
++
++auto Decimal::to_string() const -> std::string {
++    auto res = std::to_string(value_);
++    if (scale_ > 0) {
++        auto start = static_cast<size_t>(value_ < 0 ? 1 : 0);
++        if (auto digits = res.size() - start; digits <= scale_) {
++            res.insert(start, scale_ + 1 - digits, '0');
++        }
++        res.insert(res.size() - scale_, 1, '.');
++    }
++    return res;
++}
++
++auto Decimal::integer(char const *op) const -> int64_t {
++    if (scale_ > 0) {
++        throw std::runtime_error(std::string{"the operator "} + op + " of &diff is not defined for decimals");
++    }
++    return value_;
++}
++
++auto operator==(Decimal const &a, Decimal const &b) -> bool {
++    auto n = std::max(a.scale_, b.scale_);
++    return times_pow10(a.value_, n - a.scale_) == times_pow10(b.value_, n - b.scale_);
++}
++
++auto add(Decimal const &a, Decimal const &b) -> Decimal {
++    auto n = std::max(a.scale_, b.scale_);
++    // NOTE: the scaled values have 64 bits
++    return {narrow(int128{a.scaled(n)} + b.scaled(n)), n};
++}
++
++auto mul(Decimal const &a, Decimal const &b) -> Decimal {
++    auto value = int128{a.value_} * b.value_;
++    auto scale = a.scale_ + b.scale_;
++    for (; scale > 1 && value % 10 == 0; --scale) {
++        value /= 10;
++    }
++    return {narrow(value), scale};
++}
++
++auto div(Decimal const &a, Decimal const &b) -> Decimal {
++    if (a.scale_ == 0 && b.scale_ == 0) {
++        return safe_div<int64_t>(a.value_, b.value_);
++    }
++    if (b.value_ == 0) {
++        throw std::runtime_error("division by zero");
++    }
++    auto num = times_pow10(a.value_, DIVISION_DIGITS + b.scale_);
++    auto den = times_pow10(b.value_, a.scale_);
++    auto res = num / den;
++    auto rem = num % den;
++    auto abs = [](int128 x) -> int128 { return x < 0 ? -x : x; };
++    if (abs(rem) >= abs(den) - abs(rem)) {
++        res += (num < 0) == (den < 0) ? 1 : -1;
++    }
++    auto scale = DIVISION_DIGITS;
++    for (; scale > 1 && res % 10 == 0; --scale) {
++        res /= 10;
++    }
++    return {narrow(res), scale};
++}
++
++auto inv(Decimal const &a) -> Decimal { return {narrow(-int128{a.value_}), a.scale_}; }
++
++} // namespace ClingoDL
+diff --git a/lib/solver/src/graph.cc b/lib/solver/src/graph.cc
+index fd17967..ea12e5e 100644
+--- a/lib/solver/src/graph.cc
++++ b/lib/solver/src/graph.cc
+@@ -1244,6 +1244,7 @@ template <typename T> auto Graph<T>::current_decision_level_() -> level_t {
+ }
+ 
+ template class Graph<int>;
++template class Graph<int64_t>;
+ template class Graph<double>;
+ 
+ } // namespace ClingoDL
+diff --git a/lib/solver/src/parsing.cc b/lib/solver/src/parsing.cc
+index 81e51e5..e3e3d38 100644
+--- a/lib/solver/src/parsing.cc
++++ b/lib/solver/src/parsing.cc
+@@ -213,6 +213,11 @@ constexpr int INVALID_VAR{std::numeric_limits<int>::max()};
+ 
+ //! Parse a string to a number.
+ template <class T> [[nodiscard]] auto parse_number(std::string_view name) -> std::optional<T> {
++    if constexpr (std::is_same_v<T, Decimal>) {
++        // NOTE: "1.5" is the name of a variable, as with integers
++        auto val = parse_number<int>(name);
++        return val ? std::optional{Decimal{*val}} : std::nullopt;
++    } else {
+ #ifdef _LIBCPP_VERSION
+     auto res = T{};
+     auto iss = std::istringstream{std::string{name}};
+@@ -230,10 +235,16 @@ template <class T> [[nodiscard]] auto parse_number(std::string_view name) -> std
+     }
+     return res;
+ #endif
++    }
+ }
+ 
+ //! Convert a symbol to a double or integer.
+ template <class T> [[nodiscard]] auto to_number(Clingo::Symbol const &a) -> T {
++    if constexpr (std::is_same_v<T, Decimal>) {
++        if (a.type() == Clingo::SymbolType::number) {
++            return Decimal::parse(a.to_string()).value();
++        }
++    }
+     if (a.type() == Clingo::SymbolType::number) {
+         return static_cast<T>(a.number());
+     }
+@@ -261,6 +272,19 @@ template <class N, class F>
+     return Clingo::Number(std::forward<F>(f)(to_number<N>(ea), to_number<N>(eb)));
+ }
+ 
++//! Evaluate two theory terms involved involved in a binary operation to a decimal or an integer.
++template <class N, class F>
++[[nodiscard]] auto evaluate_binary(Clingo::Library &lib, Clingo::TheoryTerm const &a, Clingo::TheoryTerm const &b,
++                                   F &&f) -> Clingo::Symbol
++    requires(std::is_same_v<N, Decimal>)
++{
++    auto ea = evaluate<N>(lib, a);
++    check_syntax(ea.type() == Clingo::SymbolType::number);
++    auto eb = evaluate<N>(lib, b);
++    check_syntax(eb.type() == Clingo::SymbolType::number);
++    return Clingo::Number(lib, std::forward<F>(f)(to_number<N>(ea), to_number<N>(eb)).to_string());
++}
++
+ //! Evaluate two theory terms involved involved in a binary operation to a floating point number.
+ template <class N, class F>
+ [[nodiscard]] auto evaluate_binary(Clingo::Library &lib, Clingo::TheoryTerm const &a, Clingo::TheoryTerm const &b,
+@@ -275,8 +299,8 @@ template <class N, class F>
+ template <class N> auto evaluate(Clingo::Library &lib, Clingo::TheoryTerm const &term) -> Clingo::Symbol {
+     if (term.type() == Clingo::TheoryTermType::symbol) {
+         auto name = term.name();
+-        if (name.starts_with('"') || name.starts_with('#')) {
+-            return Clingo::parse_term(lib, name); // strings, #inf, and #sup
++        if (name.starts_with('"') || name.starts_with('#') || Decimal::is_decimal(name)) {
++            return Clingo::parse_term(lib, name); // strings, #inf, #sup, and decimals
+         }
+         return Clingo::Function(lib, name, {});
+     }
+@@ -307,6 +331,9 @@ template <class N> auto evaluate(Clingo::Library &lib, Clingo::TheoryTerm const
+     if (match(term, "-", 1)) {
+         auto ea = evaluate<N>(lib, term.arguments().front());
+         if (ea.type() == Clingo::SymbolType::number) {
++            if constexpr (std::is_same_v<N, Decimal>) {
++                return Clingo::Number(lib, inv(to_number<N>(ea)).to_string());
++            }
+             return Clingo::Number(safe_inv(ea.number()));
+         }
+         if (ea.type() == Clingo::SymbolType::function) {
+@@ -419,6 +446,14 @@ void parse_elem(Clingo::Library &lib, Clingo::TheoryTerm const &term,
+         parse_constant(lib, term, map_vert, res, safe_mod<N>);
+     } else if (match(term, "**", 2)) {
+         parse_constant(lib, term, map_vert, res, safe_pow<N>);
++    } else if (term.type() == Clingo::TheoryTermType::symbol && Decimal::is_decimal(term.name())) {
++        if constexpr (std::is_same_v<N, Decimal>) {
++            res.emplace_back(Decimal::parse(term.name()).value(), INVALID_VAR);
++        } else if constexpr (std::is_floating_point_v<N>) {
++            res.emplace_back(std::stod(std::string{term.name()}), INVALID_VAR);
++        } else {
++            throw_syntax_error("Invalid Syntax: unexpected decimal");
++        }
+     } else if (term.type() == Clingo::TheoryTermType::symbol) {
+         auto name = evaluate_name<N>(lib, term);
+         auto val = name.type() == Clingo::SymbolType::string ? parse_number<N>(name.string()) : std::nullopt;
+@@ -434,6 +469,18 @@ void parse_elem(Clingo::Library &lib, Clingo::TheoryTerm const &term,
+     }
+ }
+ 
++//! Check if there are decimals in a term.
++auto has_decimal(Clingo::TheoryTerm const &term) -> bool {
++    if (term.type() == Clingo::TheoryTermType::symbol) {
++        return Decimal::is_decimal(term.name());
++    }
++    if (term.type() == Clingo::TheoryTermType::number) {
++        return false;
++    }
++    auto args = term.arguments();
++    return std::any_of(args.begin(), args.end(), [](auto const &arg) -> bool { return has_decimal(arg); });
++}
++
+ //! Simplify the given vector of terms.
+ template <class N> [[nodiscard]] auto simplify(CoVarVec<N> &vec) -> N {
+     static thread_local std::unordered_map<int, typename CoVarVec<N>::iterator> seen;
+@@ -485,6 +532,22 @@ void rewrite(Clingo::Library &lib, Clingo::AST::Node ast, NodeCallback const &cb
+     }
+ }
+ 
++auto is_diff(Clingo::TheoryAtom const &atom) -> bool {
++    auto term = atom.name();
++    return match(term, "__diff_h", 0) || match(term, "__diff_b", 0);
++}
++
++auto digits(Clingo::Library &lib, Clingo::TheoryAtom const &atom) -> uint32_t {
++    auto guard = atom.guard();
++    auto found = guard && has_decimal(guard->second);
++    for (auto const &element : atom.elements()) {
++        auto tuple = element.tuple();
++        found = found || std::any_of(tuple.begin(), tuple.end(), [](auto const &x) -> bool { return has_decimal(x); });
++    }
++    // NOTE: a decimal can be in the name of a variable, and an expression can have more digits than its numbers
++    return found ? parse<Decimal>(lib, atom, [](Clingo::Symbol const &) -> int { return 0; }).rhs.scale() : 0;
++}
++
+ template <class N>
+ auto parse(Clingo::Library &lib, Clingo::TheoryAtom const &atom,
+            std::function<int(Clingo::Symbol const &)> const &map_vert) -> EdgeAtom<N> {
+@@ -523,6 +586,8 @@ auto parse(Clingo::Library &lib, Clingo::TheoryAtom const &atom,
+ 
+ template EdgeAtom<int> parse<int>(Clingo::Library &lib, Clingo::TheoryAtom const &,
+                                   std::function<int(Clingo::Symbol const &)> const &);
++template EdgeAtom<Decimal> parse<Decimal>(Clingo::Library &lib, Clingo::TheoryAtom const &,
++                                          std::function<int(Clingo::Symbol const &)> const &);
+ template EdgeAtom<double> parse<double>(Clingo::Library &lib, Clingo::TheoryAtom const &,
+                                         std::function<int(Clingo::Symbol const &)> const &);
+ 
+diff --git a/lib/solver/src/propagator.cc b/lib/solver/src/propagator.cc
+index 61c6ab4..f2999fe 100644
+--- a/lib/solver/src/propagator.cc
++++ b/lib/solver/src/propagator.cc
+@@ -37,6 +37,10 @@ auto to_symbol(Clingo::Library const &lib, int64_t value) -> Clingo::Symbol {
+     return Clingo::Number(lib, std::to_string(value));
+ }
+ 
++auto to_symbol(Clingo::Library const &lib, int64_t value, uint32_t scale) -> Clingo::Symbol {
++    return scale == 0 ? to_symbol(lib, value) : Clingo::Number(lib, Decimal{value, scale}.to_string());
++}
++
+ auto to_symbol(Clingo::Library const &lib, double value) -> Clingo::Symbol {
+     return Clingo::String(lib, std::to_string(value));
+ }
+@@ -67,6 +71,18 @@ void Statistics::accu(Statistics const &x) {
+     }
+ }
+ 
++namespace {
++
++//! Convert a constant into a weight.
++template <class T> auto to_weight_(int64_t value) -> T {
++    if (!std::in_range<T>(value)) {
++        throw std::overflow_error("a number of &diff is too large: integers must have 32 bits");
++    }
++    return static_cast<T>(value);
++}
++
++} // namespace
++
+ //! Struct to store vertex specific information.
+ template <typename T> struct DLPropagator<T>::VertexInfo {
+     explicit VertexInfo(Clingo::Symbol symbol) : symbol{std::move(std::move(symbol))} {}
+@@ -106,8 +122,8 @@ template <typename T> struct DLPropagator<T>::FactState {
+ };
+ 
+ template <typename T>
+-DLPropagator<T>::DLPropagator(Clingo::Library lib, Statistics &stats, PropagatorConfig conf)
+-    : lib_{std::move(lib)}, stats_{stats}, conf_{std::move(conf)} {
++DLPropagator<T>::DLPropagator(Clingo::Library lib, Statistics &stats, PropagatorConfig conf, uint32_t scale)
++    : lib_{std::move(lib)}, stats_{stats}, conf_{std::move(conf)}, scale_{scale} {
+     zero_vertices_.emplace_back(map_vertex_(Clingo::Number(0)));
+     cc_reset_();
+ }
+@@ -148,7 +164,11 @@ template <typename T> void DLPropagator<T>::extend_model(Clingo::Model &model) {
+             auto zero_vertex = zero_vertices_[vertex_info_[idx].cc];
+             sum_t adjust = state.graph.has_value(zero_vertex) ? state.graph.get_value(zero_vertex) : 0;
+             params.emplace_back(vertex_info_[idx].symbol);
+-            params.emplace_back(to_symbol(lib_, state.graph.get_value(idx) - adjust));
++            if constexpr (std::is_integral_v<T>) {
++                params.emplace_back(to_symbol(lib_, state.graph.get_value(idx) - adjust, scale_));
++            } else {
++                params.emplace_back(to_symbol(lib_, state.graph.get_value(idx) - adjust));
++            }
+             vec.emplace_back(Function(lib_, "__dl", params));
+         }
+     }
+@@ -173,8 +193,8 @@ template <typename T> void DLPropagator<T>::do_init(Clingo::Assignment ass, Clin
+     AdjacencyMap outgoing;
+     AdjacencyMap incoming;
+     for (edge_t edge_id = 0, size = numeric_cast<edge_t>(edges_.size()); edge_id < size; ++edge_id) {
+-        outgoing.emplace(std::make_pair(edges_[edge_id].from, edge_id));
+-        incoming.emplace(std::make_pair(edges_[edge_id].to, edge_id));
++        outgoing.insert(edges_[edge_id].from, edge_id);
++        incoming.insert(edges_[edge_id].to, edge_id);
+     }
+ 
+     cc_calculate_(outgoing, incoming);
+@@ -239,9 +259,22 @@ template <typename T> auto DLPropagator<T>::map_vertex_(Clingo::Symbol const &sy
+ template <typename T>
+ auto DLPropagator<T>::add_constraints_(Clingo::Assignment ass, Clingo::PropagateInit init) -> bool {
+     for (auto atom : init.base().theory()) {
+-        auto term = atom.name();
+-        if (match(term, "__diff_h", 0) || match(term, "__diff_b", 0)) {
+-            auto edge = parse<T>(lib_, atom, [this](Clingo::Symbol const &sym) -> auto { return map_vertex_(sym); });
++        if (is_diff(atom)) {
++            auto map = [this](Clingo::Symbol const &sym) -> auto { return map_vertex_(sym); };
++            auto edge = EdgeAtom<T>{};
++            if constexpr (std::is_integral_v<T>) {
++                auto exact = parse<Decimal>(lib_, atom, map);
++                if (exact.rhs.scale() > scale_) {
++                    throw std::runtime_error("a &diff of a later step has more digits after the point than those of the first");
++                }
++                edge = {{}, exact.rel, to_weight_<T>(exact.rhs.scaled(scale_)), exact.literal, exact.strict};
++                for (auto const &[co, var] : exact.lhs) {
++                    // NOTE: any other coefficient is refused below
++                    edge.lhs.emplace_back(co == 1 ? 1 : co == -1 ? -1 : 2, var);
++                }
++            } else {
++                edge = parse<T>(lib_, atom, map);
++            }
+             literal_t lit = init.solver_literal(atom.literal());
+             if (!normalize_constraint_(ass, init, lit, edge.lhs, edge.rel, edge.rhs, edge.strict)) {
+                 return false;
+@@ -421,9 +454,18 @@ void DLPropagator<T>::add_edges_(Clingo::PropagateInit init, vertex_t u_id, vert
+ template <typename T>
+ void DLPropagator<T>::add_edge_(Clingo::PropagateInit init, vertex_t u_id, vertex_t v_id, value_t weight,
+                                 literal_t lit) {
++    if constexpr (sizeof(value_t) == sizeof(int64_t) && std::is_integral_v<value_t>) {
++        // NOTE: the propagator sums up the weights of up to three simple paths
++        constexpr auto limit = int64_t{1} << 60;
++        if (weight > limit || weight < -limit || (total_ += std::abs(weight)) > limit) {
++            throw std::overflow_error("the numbers of &diff are too large: the sum of their absolute values has to be below "
++                                      "1.1e18 / 10^" + std::to_string(scale_) + " because there are up to " +
++                                      std::to_string(scale_) + " digits after the point (use @round(X,N) to have less)");
++        }
++    }
+     auto id = numeric_cast<edge_t>(edges_.size());
+     edges_.push_back({u_id, v_id, weight, lit});
+-    lit_to_edges_.emplace(lit, id);
++    lit_to_edges_.insert(lit, id);
+     init.add_watch(lit);
+     for (id_t i = 0; i < init.number_of_threads(); ++i) {
+         if (conf_.get_propagate_mode(i) >= PropagationMode::Zero || conf_.get_propagate_root(i) > 0 ||
+@@ -473,17 +515,15 @@ template <typename T> void DLPropagator<T>::cc_calculate_(AdjacencyMap &outgoing
+         while (!vertex_stack.empty()) {
+             auto vertex = vertex_stack.back();
+             vertex_stack.pop_back();
+-            auto edges = outgoing.equal_range(vertex);
+-            for (auto edge = edges.first; edge != edges.second; ++edge) {
+-                auto add_vertex = edges_[edge->second].to;
++            for (auto edge : outgoing[vertex]) {
++                auto add_vertex = edges_[edge].to;
+                 if (!cc_visited_(add_vertex)) {
+                     vertex_info_[add_vertex].set_visited(cc, true);
+                     vertex_stack.emplace_back(add_vertex);
+                 }
+             }
+-            edges = incoming.equal_range(vertex);
+-            for (auto edge = edges.first; edge != edges.second; ++edge) {
+-                auto add_vertex = edges_[edge->second].from;
++            for (auto edge : incoming[vertex]) {
++                auto add_vertex = edges_[edge].from;
+                 if (!cc_visited_(add_vertex)) {
+                     vertex_info_[add_vertex].set_visited(cc, true);
+                     vertex_stack.emplace_back(add_vertex);
+@@ -504,25 +544,27 @@ template <typename T> void DLPropagator<T>::cc_calculate_(AdjacencyMap &outgoing
+     std::vector<std::pair<vertex_t, vertex_t>> outgoing_change;
+     std::vector<std::pair<vertex_t, vertex_t>> incoming_change;
+     for (auto zero_vertex : zero_vertices_) {
+-        auto range = outgoing.equal_range(zero_vertex);
+-        for (auto edge = range.first; edge != range.second; ++edge) {
+-            auto &e = edges_[edge->second];
++        for (auto edge : outgoing[zero_vertex]) {
++            auto &e = edges_[edge];
+             auto cc = vertex_info_[e.to].cc;
+             e.from = zero_vertices_[cc];
+-            outgoing_change.emplace_back(zero_vertices_[cc], edge->second);
++            outgoing_change.emplace_back(zero_vertices_[cc], edge);
+         }
+-        outgoing.erase(range.first, range.second);
+-        range = incoming.equal_range(zero_vertex);
+-        for (auto edge = range.first; edge != range.second; ++edge) {
+-            auto &e = edges_[edge->second];
++        outgoing.clear(zero_vertex);
++        for (auto edge : incoming[zero_vertex]) {
++            auto &e = edges_[edge];
+             auto cc = vertex_info_[e.from].cc;
+             e.to = zero_vertices_[cc];
+-            incoming_change.emplace_back(zero_vertices_[cc], edge->second);
++            incoming_change.emplace_back(zero_vertices_[cc], edge);
+         }
+-        incoming.erase(range.first, range.second);
++        incoming.clear(zero_vertex);
++    }
++    for (auto [vertex, edge] : outgoing_change) {
++        outgoing.insert(vertex, edge);
++    }
++    for (auto [vertex, edge] : incoming_change) {
++        incoming.insert(vertex, edge);
+     }
+-    outgoing.insert(outgoing_change.begin(), outgoing_change.end());
+-    incoming.insert(incoming_change.begin(), incoming_change.end());
+ }
+ 
+ template <typename T>
+@@ -564,9 +606,7 @@ void DLPropagator<T>::calculate_mutexes_(Clingo::Assignment ass, Clingo::Propaga
+         for (index_t queue_offset = 0; queue_offset < numeric_cast<index_t>(queue.size()); ++queue_offset) {
+             auto rs_state = queue[queue_offset];
+             auto rs = edges_[rs_state.id];
+-            auto out = outgoing.equal_range(rs.to);
+-            for (auto it = out.first; it != out.second; ++it) {
+-                auto st_id = it->second;
++            for (auto st_id : outgoing[rs.to]) {
+                 auto &st = edges_[st_id];
+                 auto st_truth = ass.value(st.lit);
+                 if ((st_id > start_id && !st_truth.has_value()) || (st_truth.has_value() && !*st_truth)) {
+@@ -630,9 +670,9 @@ template <typename T> void DLPropagator<T>::initialize_states_(Clingo::Propagate
+ 
+ template <typename T> void DLPropagator<T>::disable_edge_by_lit(ThreadState &state, literal_t lit) {
+     if (disable_edges_) {
+-        for (auto it = lit_to_edges_.find(-lit), ie = lit_to_edges_.end(); it != ie && it->first == -lit; ++it) {
+-            if (state.graph.edge_is_enabled(it->second)) {
+-                state.graph.disable_edge(it->second);
++        for (auto edge : lit_to_edges_[-lit]) {
++            if (state.graph.edge_is_enabled(edge)) {
++                state.graph.disable_edge(edge);
+             }
+         }
+     }
+@@ -668,8 +708,16 @@ template <typename T> auto DLPropagator<T>::cost_(SortMode mode, Graph const &gr
+ }
+ 
+ template <typename T> void DLPropagator<T>::sort_edges(SortMode mode, ThreadState &state) {
+-    std::sort(state.todo_edges.begin(), state.todo_edges.end(),
+-              [&](edge_t l, edge_t r) -> auto { return cost_(mode, state.graph, l) < cost_(mode, state.graph, r); });
++    // NOTE: many edges at once are usually those of facts, often with the same cost. To add those of a long path from its
++    //       end is quadratic: libstdc++ happens to shuffle them, libc++ does not, so it is done here. The product with
++    //       an odd number is different for each edge.
++    auto shuffle = state.todo_edges.size() > 64;
++    auto rank = [](edge_t x) -> uint32_t { return static_cast<uint32_t>(x) * uint32_t{2654435769}; };
++    std::sort(state.todo_edges.begin(), state.todo_edges.end(), [&](edge_t l, edge_t r) -> bool {
++        auto cost_l = cost_(mode, state.graph, l);
++        auto cost_r = cost_(mode, state.graph, r);
++        return cost_l < cost_r || (shuffle && cost_l == cost_r && rank(l) < rank(r));
++    });
+ }
+ 
+ template <typename T>
+@@ -690,14 +738,12 @@ void DLPropagator<T>::propagate_(Clingo::Assignment ass, Clingo::PropagateContro
+     // fill the todo queue
+     state.todo_edges.clear();
+     for (auto lit : changes) {
+-        auto it = lit_to_edges_.find(lit);
+-        auto ie = lit_to_edges_.end();
+         if (state.graph.can_propagate()) {
+             disable_edge_by_lit(state, lit);
+         }
+-        for (; it != ie && it->first == lit; ++it) {
+-            if (state.graph.edge_is_enabled(it->second)) {
+-                state.todo_edges.push_back(it->second);
++        for (auto edge : lit_to_edges_[lit]) {
++            if (state.graph.edge_is_enabled(edge)) {
++                state.todo_edges.push_back(edge);
+             }
+         }
+     }
+@@ -729,18 +775,19 @@ template <typename T> auto DLPropagator<T>::do_decide(Clingo::Assignment ass, li
+     }
+     bool phase = conf_.decision_mode == DecisionMode::MinConflict;
+     ThreadState &state = states_[ass.thread_id()];
+-    auto it = lit_to_edges_.find(fallback);
+-    if (it != lit_to_edges_.end() && state.graph.edge_is_negative(it->second) == phase) {
++    auto const &edges = lit_to_edges_[fallback];
++    if (!edges.empty() && state.graph.edge_is_negative(edges.front()) == phase) {
+         return -fallback;
+     }
+-    it = lit_to_edges_.find(-fallback);
+-    if (it != lit_to_edges_.end() && state.graph.edge_is_negative(it->second) != phase) {
++    auto const &inverse = lit_to_edges_[-fallback];
++    if (!inverse.empty() && state.graph.edge_is_negative(inverse.front()) != phase) {
+         return -fallback;
+     }
+     return fallback;
+ }
+ 
+ template class DLPropagator<int>;
++template class DLPropagator<int64_t>;
+ template class DLPropagator<double>;
+ 
+ } // namespace ClingoDL
+diff --git a/lib/solver/src/theory.cc b/lib/solver/src/theory.cc
+index 71eb4d3..4a28dbc 100644
+--- a/lib/solver/src/theory.cc
++++ b/lib/solver/src/theory.cc
+@@ -52,6 +52,7 @@ template <class T>
+ template <class T> auto epsilon() -> T { return epsilon_<T>(); }
+ 
+ template int epsilon<int>();
++template int64_t epsilon<int64_t>();
+ template double epsilon<double>();
+ 
+ } // namespace ClingoDL

@@ -61,6 +61,28 @@ So a `reach/2` computed here does not change if an ingredient below adds a `link
 
 **@dumbo/Template Documentation** has the list of the templates, and the documentation of **@dumbo/Expand Templates** says how to write yours.
 
+#### Times and differences
+
+With `&diff`, the solver finds the value of variables that are not atoms, for example the start of each task. The program does not list the possible values, so it stays small also with large numbers:
+```asp
+&diff{ 0 - start(T) } <= 0 :- task(T, D).
+&diff{ start(T) - start(S) } <= -D :- before(T, S), task(T, D).
+```
+The first rule says `0 - start(T) <= 0`, that is, no task starts before 0; the second one that `S` starts at least `D` after `T`. A constraint is always a difference of two terms, or of a term and 0, compared with a number by `<=`, `<`, `>=`, `>`, `=` or `!=`. It can be the head of a rule, or be in the body.
+
+With input `task(a,3). task(b,1.5). before(a,b).` the output also has `__value__(start(a),0.0). __value__(start(b),3.0).`
+
+- The values are the smallest ones, and always in the output: `#show` does not hide them. The rules of the same program cannot read them: read `__value__(X,V)` in an ingredient below.
+- The values of an ingredient above are facts like others, and stay in the output: remove them before asking for new ones, e.g., with **Select Predicates**.
+- If one of the numbers of the constraints is a decimal, all the values are decimals, with as many digits as the most precise number: with `1.5`, times go by 0.1, and `< 1.5` is `<= 1.4`. The calculation is exact.
+- A lower total time cannot be asked with `#minimize` on the values. Limit it: `1 { bound(1..20) } 1. &diff{ start(T) - 0 } <= B-D :- task(T,D), bound(B). #minimize{ B : bound(B) }.`
+- **Union** and **Intersection** use the constraints, but have no values, as each model has its own.
+- `__theory__(dl, "--propagate=full").` gives an option to the solver, clingo-dl.
+
+It is downloaded the first time that a program needs it. The templates of `@dumbo` whose names start with `@dumbo/dl` use it. Those for clingcon (`&sum`) and clingo-lpx are not supported yet.
+
+[Open an example](/example/TimesofTasks)
+
 #### Strings and functions
 
 Some functions are always there, for what is hard to write in rules:

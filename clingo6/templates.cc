@@ -453,7 +453,7 @@ struct Template {
     std::string documentation;
     bool shared_costs = false;
     std::vector<Declared> interface;
-    std::set<std::string> theories;
+    std::map<std::string, std::set<std::string>> theories;     //!< with their options
     Nodes rules;                    //!< null: #program with the part where the template is applied
     std::set<Predicate> predicates; //!< of the rules
     std::set<Predicate> theory_variables;
@@ -544,7 +544,7 @@ void check_arities(Nodes const &rules, std::vector<Application> const &applicati
 class Expander {
   public:
     Expander(clingo_lib_t *lib, clingo_control_t *control, clingo_logger_t *logger, TemplateOptions const &options, std::string prefix)
-        : lib_{lib}, control_{control}, logger_{logger}, solve_{options.solve}, prefix_{std::move(prefix)} {
+        : lib_{lib}, control_{control}, logger_{logger}, solve_{options.solve}, solver_{options.solver}, solver_options_{options.solver_options}, prefix_{std::move(prefix)} {
         base_ = parse("#program base.");
         not_debug_off_ = children(parse(":- not __debug_off__."), clingo_ast_attribute_body)[0];
     }
@@ -681,8 +681,9 @@ class Expander {
         } else if (name == "__apply_template__") {
             apply(node, arguments);
         } else if (name == "__theory__" && !reading_) {
-            require(!arguments.empty() && arguments[0].is_constant(), "expected __theory__(name)");
-            check_theories("the program", {arguments[0].text});
+            std::map<std::string, std::set<std::string>> theories;
+            add_theory(theories, arguments);
+            check_theories("the program", theories);
         } else if (name == "__test__" || name == "__example__") {
             require(name == "__test__" || reading_, "__example__ is only for templates");
             block_ = name == "__test__" ? "test" : "example";
@@ -738,8 +739,7 @@ class Expander {
             require(from_library_ && arguments.size() == 1, "unexpected __static_id__");
             read.static_id = arguments[0].text;
         } else if (name == "__theory__") {
-            require(!arguments.empty() && arguments[0].is_constant(), "expected __theory__(name)");
-            read.theories.insert(arguments[0].text);
+            add_theory(read.theories, arguments);
         } else if (name == "__input__" || name == "__output__" || name == "__variable__") {
             // __input__(link(From,To), "description", optional), or __input__(link, 2, "description", optional)
             bool const by_arity = arguments.size() > 1 && arguments[1].type == Term::number;
@@ -757,9 +757,45 @@ class Expander {
         }
     }
 
-    void check_theories(std::string const &who, std::set<std::string> const &theories) const {
-        require(!solve_ || theories.empty(), who + " needs a solver for a theory (" + join(theories, [](auto const &x) { return x; }) +
-            "), which is not in ASP Chef");
+    //! __theory__(name, "--option=value", ...)
+    static void add_theory(std::map<std::string, std::set<std::string>> &theories, std::vector<Term> const &arguments) {
+        require(!arguments.empty() && arguments[0].is_constant(), "expected __theory__(name)");
+        auto const &name = arguments[0].text;
+        require(name == "dl" || name == "clingcon" || name == "lpx", "unknown theory " + name + ": expected one of dl, clingcon, lpx");
+        auto &options = theories[name];
+        for (size_t i = 1; i < arguments.size(); ++i) {
+            require(arguments[i].type == Term::string, "options of a theory are given as strings: __theory__(" + name + ", \"--option=value\")");
+            auto const &option = arguments[i].text;
+            auto const key = option.substr(0, option.find('='));
+            require(key.size() > 2 && key.starts_with("--") && key.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789-") == std::string::npos,
+                    "malformed theory option " + option + ": expected --flag or --key=value");
+            options.insert(option);
+        }
+    }
+
+    //! If the program is only expanded, who solves it still needs the options.
+    void check_theories(std::string const &who, std::map<std::string, std::set<std::string>> const &theories) {
+        if (!solve_) {
+            for (auto const &[name, options] : theories) {
+                for (auto const &option : options) {
+                    std::string text;
+                    for (char const c : option) { text += c == '"' || c == '\\' ? std::string{'\\', c} : c == '\n' ? "\\n" : std::string{c}; }
+                    if (theory_options_.emplace(name, option).second) { add(parse("__theory__(" + name + ",\"" + text + "\").")); }
+                }
+            }
+            return;
+        }
+        for (auto const &[name, options] : theories) {
+            require(name == solver_, who + " needs the solver of a theory (" + name + (name == "dl" ? "), which has not been loaded"
+                : "), which is not in ASP Chef: it has only clingo-dl, for &diff (dl)"));
+            for (auto const &option : options) {
+                auto const key = option.substr(0, option.find('='));
+                for (auto const &other : *solver_options_) {
+                    require(other == option || other.substr(0, other.find('=')) != key, "conflicting theory options " + other + " and " + option);
+                }
+                solver_options_->insert(option);
+            }
+        }
     }
 
     static auto mapping_of(std::vector<Term> const &arguments) -> Names {
@@ -787,7 +823,7 @@ class Expander {
         auto const mapping = mapping_of(arguments);
         (reading_ ? reading_->applications : applications_).push_back({&applied, mapping, node});
         if (reading_) {
-            reading_->read.theories.insert(applied.theories.begin(), applied.theories.end());
+            for (auto const &[name, options] : applied.theories) { reading_->read.theories[name].insert(options.begin(), options.end()); }
         } else {
             check_theories("the template " + applied.name, applied.theories);
         }
@@ -855,6 +891,9 @@ class Expander {
     clingo_control_t *control_;
     clingo_logger_t *logger_;
     bool solve_;
+    std::string solver_;
+    std::set<std::string> *solver_options_;
+    std::set<std::pair<std::string, std::string>> theory_options_;     // already in the expanded program
     std::string prefix_;
     size_t ids_ = 0;
     size_t instantiated_ = 0;
@@ -908,7 +947,8 @@ auto digest(std::string const &text) -> std::string {
 } // namespace
 
 auto may_have_templates(std::string const &program) -> bool {
-    return program.find("__apply_template__") != std::string::npos || program.find("__template__") != std::string::npos;
+    auto const has = [&program](char const *name) { return program.find(name) != std::string::npos; };
+    return has("__apply_template__") || has("__template__") || has("__theory__");
 }
 
 //! Reads the program, and gives the reader to `use`; the errors of templates go to the logger.

@@ -11,7 +11,7 @@ function link_of(input: string, recipe: unknown[] = []) {
     return compress({ version: 1, input: [input], recipe }) + '%21';
 }
 
-const CLINGO_WASM = /\/clingo[^/]*\.wasm/;    // its name has a hash in the build
+const CLINGO_WASM = /\/clingo[^/]*\.wasm(?!.*\burl\b)/;    // its name has a hash in the build; ?url: the development server gives the address of a file
 
 async function expect_output(page, output: string | RegExp, timeout = 15000) {
     await with_d_test_elements(page.getByTestId("OutputPanel-textarea"), async location => {

@@ -15,7 +15,9 @@ export const HOW_TO_USE_TEMPLATES = `There are also templates of dumbo-asp, that
 {"system_call":{"type":"template","names":["@dumbo/transitive closure"]}} gives the predicates and the rules of some.
 A program applies a template with the line that is given with it. By default the predicates have the names of the template; each pair (NAME IN THE TEMPLATE, NAME IN THE PROGRAM) changes one: \`__apply_template__("@dumbo/transitive closure", (relation, link), (closure, reach)).\` reads link/2 and computes reach/2. A \`run\` block can have it, and an \`expand\` block, written as the \`run\` one, gives the expanded rules.
 
-In the recipe, write that line in the \`rules\` of Search Models, Optimize, Union or Intersection, with your other rules: they expand it. No other ingredient is needed. Write the expanded rules instead only if the user wants to see or to change them.`;
+In the recipe, write that line in the \`rules\` of Search Models, Optimize, Union or Intersection, with your other rules: they expand it. No other ingredient is needed. Write the expanded rules instead only if the user wants to see or to change them.
+
+For times and schedules, a program can have the difference constraints of clingo-dl, only on differences of two variables or of a variable and 0: \`&diff{ start(T) - start(S) } <= -D :- before(T,S), duration(T,D).\`, and \`&diff{ 0 - start(T) } <= 0 :- task(T).\` for no negative time. Do not declare them with #theory. The values are atoms \`__value__(start(a),3)\` of the output, that only the ingredients below can read. To minimize the total time, choose a bound with a rule, limit each end by it, and minimize the bound. The templates "@dumbo/dl ..." use them. \`&sum\` of clingcon and clingo-lpx are not available.`;
 
 export interface Template {
     name: string;

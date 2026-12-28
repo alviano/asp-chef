@@ -56,4 +56,4 @@ export async function templates_for(program: string, load: () => Promise<Templat
 
 /** A program written by clingo 6, for a server with clingo 5: `not p(*)` is `not p(_)`. */
 export const to_clingo_5 = (program: string) =>
-    program.replace(/"(?:\\.|[^"\\])*"|(?<=[(,;]\s*)\*(?=\s*[),;])/g, text => text === '*' ? '_' : text);
+    program.replace(/"(?:\\.|[^"\\])*?"|(?<=[(,;]\s*)\*(?=\s*[),;])/g, text => text === '*' ? '_' : text);

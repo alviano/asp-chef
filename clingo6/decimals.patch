@@ -1468,10 +1468,9 @@ index 0404bbe..6a22d3a 100644
  
  auto TermBinary::do_rename(SymbolStore &store, RenameMode mode, String const *name, size_t *vars) const -> UTerm {
 diff --git a/lib/input/src/parse/lexer_impl.xch b/lib/input/src/parse/lexer_impl.xch
-index 5309fed..c743ca2 100644
 --- a/lib/input/src/parse/lexer_impl.xch
 +++ b/lib/input/src/parse/lexer_impl.xch
-@@ -24,6 +24,7 @@ namespace CppClingo::Input::Parse {
+@@ -24,6 +24,7 @@
      OCT        = "0o"([0-7]+);
      BIN        = "0b"([0-1]+);
      NUMBER     = DEC | HEX | OCT | BIN;
@@ -1479,11 +1478,11 @@ index 5309fed..c743ca2 100644
      WS         = [\t\r\n ]*;
      IDENTIFIER = [_']*[a-z]['A-Za-z0-9_]*;
      VARIABLE   = [_']*[A-Z]['A-Za-z0-9_]*;
-@@ -129,6 +130,7 @@ auto ParserState::lex_() -> TokenType {
+@@ -129,6 +130,7 @@
              <normal,theory> IDENTIFIER     { return TokenType::id; }
              <normal,theory> INF            { return TokenType::inf; }
              <normal,theory> NUMBER         { return TokenType::num; }
-+            <normal> DECIMAL               { return TokenType::num; }
++            <normal,theory> DECIMAL        { return TokenType::num; }
              <normal,theory,include> STRING { return check_escapes_(TokenType::str); }
              <normal,theory> SUP            { return TokenType::sup; }
              <normal,theory> VARIABLE       { return TokenType::var; }
@@ -2000,8 +1999,25 @@ index 21cc361..104ab91 100644
  
      void do_str(prg_id_t id, std::string_view str) override { log_call_("str", id, ",", str); }
  
+diff --git a/lib/output/include/clingo/output/backend.hh b/lib/output/include/clingo/output/backend.hh
+--- a/lib/output/include/clingo/output/backend.hh
++++ b/lib/output/include/clingo/output/backend.hh
+@@ -41,6 +41,14 @@
+     //! @return the term id
+     auto num(prg_weight_t num) -> prg_id_t;
+ 
++    //! Add a decimal, or an integer.
++    //!
++    //! Theories have only integers: a decimal is a string term without quotes, as 1.5.
++    //!
++    //! @param num the number
++    //! @return the term id
++    auto dec(Number const &num) -> prg_id_t;
++
+     //! Add a string term.
+     //!
+     //! @param str the string
 diff --git a/lib/output/src/backend.cc b/lib/output/src/backend.cc
-index 76c6478..946351d 100644
 --- a/lib/output/src/backend.cc
 +++ b/lib/output/src/backend.cc
 @@ -1,3 +1,8 @@
@@ -2013,7 +2029,7 @@ index 76c6478..946351d 100644
  #include <clingo/output/backend.hh>
  
  #include <clingo/util/algorithm.hh>
-@@ -90,6 +95,33 @@ auto num_to_int(Number const &num) -> int32_t {
+@@ -90,6 +95,33 @@
      throw std::range_error("number out of range");
  };
  
@@ -2047,7 +2063,7 @@ index 76c6478..946351d 100644
  //! Helper to compare symbols in forward order.
  //!
  //! Extends the symbol with a neutral value.
-@@ -594,8 +626,13 @@ template <class Sym> class BuilderMinMax {
+@@ -594,8 +626,13 @@
          auto bounds = Util::interval_set<Sym>{};
          auto range = typename Util::interval_set<Sym>::interval{{lower, true}, {upper, true}};
          bounds.add(range);
@@ -2062,7 +2078,7 @@ index 76c6478..946351d 100644
              switch (rel) {
                  case Relation::greater_equal: {
                      bounds.remove({{lower, true}, {guard, false}});
-@@ -840,21 +877,21 @@ class BuilderSum {
+@@ -840,21 +877,21 @@
                  for (auto const &[weight, clit] : elems) {
                      auto &nlit = *it++;
                      if (weight > 0) {
@@ -2088,7 +2104,7 @@ index 76c6478..946351d 100644
              };
  
              // translate all bounds of an aggregate
-@@ -943,6 +980,28 @@ class BuilderSum {
+@@ -943,6 +980,28 @@
      //! @return the range, bounds, and cycles to consider for depencies
      auto analyze_(BuilderBase &bld, OutputStm::BdElemSpan elems, OutputStm::GuardSpan guards)
          -> std::tuple<NumberSet::interval, NumberSet, CycleType> {
@@ -2117,7 +2133,7 @@ index 76c6478..946351d 100644
          // simplify the aggregate
          auto fixed = Number(0);
          elems_.clear();
-@@ -951,7 +1010,7 @@ class BuilderSum {
+@@ -951,7 +1010,7 @@
          cond_map_.reserve(elems.size());
          for (auto const &[tup, conds] : elems) {
              if (!tup.empty() && tup.front().type() == SymbolType::number && tup.front().num() != 0) {
@@ -2126,7 +2142,7 @@ index 76c6478..946351d 100644
                  if (conds.empty()) {
                      fixed += num;
                  } else {
-@@ -978,6 +1037,10 @@ class BuilderSum {
+@@ -978,6 +1037,10 @@
                  lower += num;
              }
          }
@@ -2137,7 +2153,7 @@ index 76c6478..946351d 100644
          // compute the bounds of the aggregate
          auto bounds = Util::interval_set<Number>{};
          auto range = Util::interval_set<Number>::interval{{lower, true}, {upper, true}};
-@@ -986,7 +1049,7 @@ class BuilderSum {
+@@ -986,7 +1049,7 @@
              // Note: workaround for buggy clang-tidy diagnostic
              auto adjust = [&, &g = guard] {
                  if (g.type() == SymbolType::number) {
@@ -2146,7 +2162,7 @@ index 76c6478..946351d 100644
                  }
                  if (g > upper) {
                      return upper + 1;
-@@ -1391,7 +1454,7 @@ class BuilderMinimize {
+@@ -1391,7 +1454,7 @@
      //! @param weight the weight
      //! @param prio the priority
      //! @param terms the tuple (without weight and priority)
@@ -2155,7 +2171,7 @@ index 76c6478..946351d 100644
          auto [it, ins] = tuples_.try_emplace(std::tuple(weight, prio, SharedSymbolVec{terms.begin(), terms.end()}));
          if (!it.value()) {
              if (!ins) {
-@@ -1404,11 +1467,11 @@ class BuilderMinimize {
+@@ -1404,11 +1467,11 @@
          if (lits.empty()) {
              if (old != 0) {
                  auto lit = bld.negate(old);
@@ -2169,7 +2185,7 @@ index 76c6478..946351d 100644
              }
              // mark tuple as fact (ignored if enqueued)
              it.value().reset();
-@@ -1441,7 +1504,7 @@ class BuilderMinimize {
+@@ -1441,7 +1504,7 @@
                  auto inc = bld.clause(conds, ClauseType::disjunctive);
                  conds.clear();
                  bld.mark(inc, EQType::implication);
@@ -2178,7 +2194,7 @@ index 76c6478..946351d 100644
                  // the literal capturing whether the tuple holds in any step so far
                  if (old != 0) {
                      inc = bld.clause(std::array{old, inc}, ClauseType::disjunctive);
-@@ -1451,6 +1514,52 @@ class BuilderMinimize {
+@@ -1451,6 +1514,52 @@
              }
          }
          delayed_.clear();
@@ -2231,7 +2247,7 @@ index 76c6478..946351d 100644
      }
  
      //! Simplify (disjunctive) clauses of stored tuples.
-@@ -1472,7 +1581,10 @@ class BuilderMinimize {
+@@ -1472,7 +1581,10 @@
  
    private:
      IndexVec delayed_;
@@ -2243,7 +2259,7 @@ index 76c6478..946351d 100644
                        std::optional<std::pair<prg_lit_t, PrgLitVec>>>
          tuples_;
      PrgLitVec lits_;
-@@ -1676,7 +1788,8 @@ class OutputBackend : public OutputStm, OutputTheory {
+@@ -1676,7 +1788,8 @@
      }
  
      void do_weak_constraint(Number const &weight, Number const *prio, SymbolSpan terms) override {
@@ -2253,6 +2269,35 @@ index 76c6478..946351d 100644
      }
  
      void do_heuristic([[maybe_unused]] Symbol atom, size_t uid, Number const &weight, Number const *prio,
+@@ -1833,7 +1946,7 @@
+ 
+     auto do_str(String val) -> size_t override { return theory_->str(val); }
+ 
+-    auto do_num(Number const &val) -> size_t override { return theory_->num(num_to_int(val)); }
++    auto do_num(Number const &val) -> size_t override { return theory_->dec(val); }
+ 
+     auto do_fun(String name, IndexSpan args) -> size_t override {
+         return theory_->fun(name, Util::to_vec<TheoryData::IdVec>(args, uid_to_id));
+@@ -1898,6 +2011,10 @@
+     return it.value();
+ }
+ 
++auto TheoryData::dec(Number const &num) -> prg_id_t {
++    return num.is_decimal() ? str(*store_->string(num.as_string())) : this->num(num_to_int(num));
++}
++
+ auto TheoryData::str(String str) -> prg_id_t {
+     auto [it, ins] = insert_(strings_, str);
+     if (ins) {
+@@ -1960,7 +2077,7 @@
+             return tup(TheoryTermTupleType::tuple, args);
+         }
+         case SymbolType::number: {
+-            return num(num_to_int(sym.num()));
++            return dec(sym.num());
+         }
+     }
+     Util::unreachable();
 diff --git b/third_party/clasp/clasp/cost_scale.h b/third_party/clasp/clasp/cost_scale.h
 new file mode 100644
 index 0000000..ad274ef

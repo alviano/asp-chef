@@ -1,0 +1,15 @@
+{
+    "name": "Times of tasks",
+    "input": "task(glue,0.5). task(paint,1.25). task(sand,2).",
+    "recipe": [
+        {
+            "operation": "Optimize",
+            "options": {
+                "rules": "% each task on the only machine: one before the other\n1 { before(T,S); before(S,T) } 1 :- task(T,_), task(S,_), T < S.\n\n% no task starts before 0, or before the end of those before it\n&diff{ 0 - start(T) } <= 0 :- task(T,_).\n&diff{ start(T) - start(S) } <= -D :- before(T,S), task(T,D).\n\n% the glue dries: the paint starts at least 4 hours and a half after it\n&diff{ start(glue) - start(paint) } <= -4.5.\n\n% the shortest total time\n1 { total(1..20) } 1.\n&diff{ start(T) - 0 } <= B-D :- task(T,D), total(B).\n#minimize{ B : total(B) }.\n\n#show total/1.",
+                "number": 0,
+                "raises": false
+            }
+        }
+    ],
+    "output": "total(6).\n__value__(start(glue),0.0).\n__value__(start(paint),4.5).\n__value__(start(sand),0.5).\n__costs__((6,))."
+}
