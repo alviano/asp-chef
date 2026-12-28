@@ -27,7 +27,7 @@
     import {look_for_updates} from "$lib/registered.svelte";
     import RegisteredUpdates from "$lib/RegisteredUpdates.svelte";
     import UpdatedNotice from "$lib/UpdatedNotice.svelte";
-    import {replaceState} from "$app/navigation";
+    import {goto} from "$app/navigation";
     import {page} from "$app/state";
     import {onDestroy, onMount, untrack} from "svelte";
     import {load_markdown} from "$lib/markdown.svelte";
@@ -305,7 +305,7 @@
 
         reload_recipe();
         if (page.url.searchParams.has('tour')) {    // from the navigation bar: in a new tab, without a recipe
-            replaceState(location.pathname + location.hash, {});     // not in the links to the recipe
+            void goto(location.pathname + location.hash, {shallow: true, replace: true});     // not in the links to the recipe
             ui.tour = Recipe.number_of_ingredients === 0 && ui.recipe_input === '';
         }
         // Markdown is not needed to start: load it now, before the user hovers on help or adds a Markdown ingredient
