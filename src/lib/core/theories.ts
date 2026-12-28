@@ -16,7 +16,7 @@ const DEFINED = new RegExp(`&\\s*(${ATOMS.join('|')})\\s*/\\s*0\\s*:`, 'g');
 const MAY_USE = new RegExp(`&\\s*(${ATOMS.join('|')})|__theory__`);
 
 /** The program with nothing in its strings, comments and scripts (*? in strings: see to_clingo_6). */
-const only_code = (program: string) => program.replace(/#script\b[\s\S]*?#end\b|%\*[\s\S]*?\*%|%.*|"(?:\\.|[^"\\])*?"/g,
+export const only_code = (program: string) => program.replace(/#script\b[\s\S]*?#end\b|%\*[\s\S]*?\*%|%.*|"(?:\\.|[^"\\])*?"/g,
     text => text.startsWith('"') ? '""' : ' ');
 
 /**

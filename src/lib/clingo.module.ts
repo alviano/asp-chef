@@ -4,6 +4,7 @@
  * in clingo 6 is changed here. The Emscripten module is given by the caller.
  */
 import { costs_as_text, options_of_clingo_6, reified_as_in_clingo_5, to_clingo_6 } from './core/clingo6';
+import { incremental } from './core/incremental';
 import { DESCRIBE_TEMPLATES, only_on_templates, templates_for, type TemplateLibrary } from './core/templates';
 import { take_cost, take_exact_cost, THEORIES, theory_of, type Theory } from './core/theories';
 import type clingo_factory from './clingo6/clingo.js';
@@ -107,6 +108,11 @@ export async function init(factory: ClingoFactory, loaders: Loaders = {}, params
         if (theory && is_text) {
             return error(`A program with ${THEORIES[theory].what} cannot be reified: only their solver knows what they mean.`);
         }
+        const steps = is_on_templates || is_text ? undefined : incremental(program, templates);
+        if (steps) {
+            program += steps.include;
+            options.unshift(...steps.options);      // those that are given are after them
+        }
         if (theory && options.includes('--opt-mode=optN')) {
             options.push('--probe-objective');      // without solving, if it needs what is done below
         }
@@ -163,11 +169,11 @@ export async function init(factory: ClingoFactory, loaders: Loaders = {}, params
                     const costs = cost ? [cost.cost] : take_cost(witness.Value);
                     if (costs) witness.Costs = result.Models.Costs = costs;
                 }
-                if (result.Call.length > 1 && result.Models.Number > 0) {
-                    // clingo-dl improves a model by other calls, and the last one has none; incremental programs have one for each step
+                if (theory !== 'dl' && result.Call.length > 1) in_steps.add(Warnings);
+                if (theory === 'dl' && result.Call.length > 1 && result.Models.Costs) {
+                    // clingo-dl improves a model by other calls, and the last one has none
                     const Witnesses = (result as ClingoResult).Call.flatMap(call => call.Witnesses ?? []);
                     result.Call = [{ Witnesses }];
-                    if (theory !== 'dl') in_steps.add(Warnings);
                     result.Result = 'SATISFIABLE';
                     result.Models.Number = Math.max(result.Models.Number, Witnesses.length);
                 }
