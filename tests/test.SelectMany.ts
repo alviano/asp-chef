@@ -317,13 +317,35 @@ test.describe('Selecting many ingredients', () => {
         await paste(page, link);
         await expect(question).toContainText('Add 2 ingredients from a link?');
         await expect(question).toContainText('Operations: Search Models, unknown. The input of the link is not added.');
-        await question.getByRole('button', { name: 'Cancel' }).click();
+        await expect(question.getByRole('button', { name: 'Cancel' })).toBeFocused();
+        await page.keyboard.press('Escape');
+        await expect(question).toHaveCount(0);
         await expect_order(page, 1, 2);
         await paste(page, link);
-        await question.getByRole('button', { name: 'OK' }).click();
+        await question.getByRole('button', { name: 'Add the ingredients' }).click();
         await expect_order(page, 1, 7, 2);
         await expect(page.locator('#recipe_ingredients > *')).toHaveCount(4);
         await expect(page.getByTestId('InputPanel-textarea')).not.toContainText('secret');
+    });
+
+    test("a link is added as one Recipe, if the user prefers it", async ({ page }) => {
+        await open(page, { recipe: six.slice(0, 2) });
+        const recipe = `${compress({ version: 2, input: ['secret.'], recipe: [search('7'), search('8')] })}!`;
+        const url = page.getByTestId('Recipe-url');
+        for (const [link, saved] of [[`https://example.org/#${recipe}`, `https://example.org/#${recipe}`], [`https://example.org/open#${compress({ input: 'b.' })};${recipe}`, undefined]]) {
+            await paste(page, link);
+            await page.getByRole('dialog').getByRole('button', { name: 'Add as one Recipe' }).click();
+            await expect(title(page, 2)).toContainText('Recipe');
+            await expect_selected(page, 2);
+            await (saved ? expect(url).toHaveValue(saved) : expect(url).not.toHaveValue(/;/));
+            await expect(page.locator('#recipe_ingredients > *').nth(1)).toContainText('2 ingredients');
+            for (const atom of ['r1.', 'r7.', 'r8.', 'r2.']) {
+                await expect(output(page)).toContainText(atom);
+            }
+            await expect(output(page)).not.toContainText('secret');
+            await page.keyboard.press('Shift+Backspace');
+            await expect(page.locator('#recipe_ingredients > *')).toHaveCount(2);
+        }
     });
 
     test("other texts are not pasted, and fields have their own clipboard", async ({ page }) => {

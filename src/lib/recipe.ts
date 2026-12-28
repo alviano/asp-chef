@@ -1295,13 +1295,18 @@ export class Recipe {
         return inside.length;
     }
 
+    /** An ingredient Recipe with this link. */
+    static nested_recipe(url: string, id: string = uuidv4()): Ingredient {
+        return {id, operation: 'Recipe', options: {...this.common_default_options(), name: '', url, locked: false, predicate_mapping: []}};
+    }
+
     /** An ingredient Recipe takes their place. */
     static group_many(first: number, last: number) {
         const before = this.recipe as Ingredient[], id = uuidv4();
         const inside = new Set(before.slice(first, last + 1).filter(is_ingredient).map(ingredient => ingredient.id));
         const [input_inside, output_inside] = [inside.has(ui.input_after), inside.has(ui.output_after)];
         const restores = restores_outside(before, first, last);
-        const group: Ingredient = {id, operation: 'Recipe', options: {...this.common_default_options(), name: '', url: '', locked: false, predicate_mapping: []}};
+        const group = this.nested_recipe('', id);
         this.change_many(first, last, 'grouped', the_recipe => grouped(the_recipe, first, last, group, link_of));
         // the panels that were after one of them
         if (input_inside) {

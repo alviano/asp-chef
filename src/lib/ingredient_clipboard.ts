@@ -47,7 +47,8 @@ export const is_short = (url: URL) => [consts.DOMAIN, consts.SHORT_LINKS_DEFAULT
     /^(\/v\d+)?\/s\/./.test(url.pathname);
 
 /** The ingredients of a link that is not short, and whether it has an input too. */
-export function ingredients_in(link: string): {ingredients: Ingredient[], has_input: boolean} {
-    const {recipe, input} = decode_recipe_hash(new URL(link).hash);
-    return {ingredients: recipe.filter(is_ingredient), has_input: input.trim() !== ''};
+export function ingredients_in(link: string): {ingredients: Ingredient[], has_input: boolean, replaces_input: boolean} {
+    const {hash} = new URL(link), {recipe, input} = decode_recipe_hash(hash);
+    // an ingredient Recipe cannot use a link with an input before the recipe (/open)
+    return {ingredients: recipe.filter(is_ingredient), has_input: input.trim() !== '', replaces_input: hash.includes(';')};
 }

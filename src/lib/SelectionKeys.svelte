@@ -9,9 +9,10 @@
     import {is_phone} from "$lib/phone.svelte";
     import {Recipe} from "$lib/recipe";
     import {copy_ingredients} from "$lib/copy_ingredients";
-    import {ingredients_in, is_short, link_in, was_copied_here} from "$lib/ingredient_clipboard";
+    import {ingredients_in, is_short, link_in, link_of, was_copied_here} from "$lib/ingredient_clipboard";
     import {Utils} from "$lib/utils";
     import {is_ingredient} from "$lib/selected";
+    import PasteQuestion, {type PasteChoice, type PastedLink} from "$lib/PasteQuestion.svelte";
     import SelectionBar from "$lib/SelectionBar.svelte";
     import {release_shift} from "$lib/shift.svelte";
     import {move_step} from "$lib/shortcut";
@@ -152,6 +153,8 @@
         }
     }
 
+    let question = $state.raw<PastedLink | undefined>();
+
     async function paste(event: ClipboardEvent) {
         if (!for_ingredients() || ui.readonly_ingredients) {
             return;
@@ -173,23 +176,30 @@
             Utils.snackbar("Cannot paste the ingredients of this link", {body: String(error), color: 'error'});
             return;
         }
-        const {ingredients, has_input} = found, length = ingredients.length;
-        if (length === 0) {
+        const {ingredients, has_input, replaces_input} = found;
+        if (ingredients.length === 0) {
             Utils.snackbar("There are no ingredients in this link");
             return;
         }
-        if (!await was_copied_here(text) && !await Utils.ask(`Add ${length === 1 ? 'an ingredient' : `${length} ingredients`} from a link? ` +
-            `${length === 1 ? 'It was' : 'They were'} not copied in this browser, and will work on the data of this recipe: go on only if you trust who made the link. ` +
-            `Operations: ${operations_of(ingredients)}.${has_input ? ' The input of the link is not added.' : ''}`)) {
-            return;
+        let added = ingredients;
+        const near = $recipe[place_index()]?.id;    // now: the question takes the focus
+        if (!await was_copied_here(text)) {
+            const choice = await new Promise<PasteChoice | undefined>(resolve => {
+                question = {how_many: ingredients.length, operations: operations_of(ingredients), has_input, onchoice: resolve};
+            });
+            question = undefined;
+            await tick();
+            if (choice === undefined || ui.readonly_ingredients) {
+                return;
+            }
+            if (choice === 'recipe') {
+                added = [Recipe.nested_recipe(replaces_input ? link_of(ingredients) : text)];   // a short link is still short
+            }
         }
-        if (ui.readonly_ingredients) {      // while the question was there
-            return;
-        }
-        const place = place_index(), index = insertion_index($recipe, place === -1 ? undefined : place + 1);
-        const added = Recipe.paste(index, ingredients);
+        const place = $recipe.findIndex(({id}) => id === near), index = insertion_index($recipe, place === -1 ? undefined : place + 1);
+        const how_many = Recipe.paste(index, added);
         await tick();
-        select_range(index, index + added - 1);
+        select_range(index, index + how_many - 1);
     }
 
     /** Their names, if they are known: what is in a link can be any text. */
@@ -346,6 +356,9 @@
 <div role="status" class="sr-only">{many ? `Selected from ${name(many.first)} to ${name(many.last)}` : selected === -1 ? '' : `${name(selected)} selected`}</div>
 {#if many && !ui.readonly_ingredients && selection.jump === ''}
     <SelectionBar {...many} ongroup={() => group(many)} onskip={() => Recipe.skip_many(many.first, many.last)} onduplicate={() => duplicate(many)} oncopy={() => copy_ingredients(many.first, many.last)} onremove={remove} />
+{/if}
+{#if question}
+    <PasteQuestion {...question} />
 {/if}
 {#if selection.jump !== ''}
     <div class="jump d-print-none" data-testid="SelectionKeys-jump">
