@@ -905,6 +905,12 @@ export class Recipe {
 
     private static last_ids = new Set<string>();     // the ingredients of the last run
 
+    /** The models that reached the ingredient `id` in the last run; none if it is not in this recipe (e.g., in a nested one). */
+    static models_before(id: string): Model[] {
+        const index = this.recipe.findIndex(ingredient => ingredient.id === id);
+        return index === -1 ? [] : this.models_after(index - 1);
+    }
+
     static async process(input: string, encode_input: boolean): Promise<Model[]> {
         this.aborted = false;
         this.stale_from = Infinity;
