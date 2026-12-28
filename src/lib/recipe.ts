@@ -432,8 +432,8 @@ export class Recipe {
         this._operation_types.set(operation, this._operation_types.get("Javascript"));
         this._operation_doc.set(operation, doc);
         this._operation_default_extra_options.set(this.operation_type_filename(operation), Object.fromEntries((remote.options ?? []).map(option => {
-            const [label, type, name, value] = Utils.split_with_limit(option, '|', 4);
-            return [name, Option(value, label, type)];
+            const [name, type, placeholder, value] = Utils.split_with_limit(option, '|', 4);
+            return [name, Option(value, placeholder, type)];
         })));
 
         return operation;
@@ -582,7 +582,7 @@ export class Recipe {
             throw new Error("Expecting a remote Javascript operation");
         }
         this._remote_javascript_operations.delete(operation);
-        this._operation_components.delete(operation);
+        this._operation_components.delete(this.operation_type_filename(operation));
         this._operation_types.delete(operation);
 
         if (update_store) {
@@ -595,7 +595,7 @@ export class Recipe {
             throw new Error("Expecting a remote Recipe operation");
         }
         this._remote_recipe_operations.delete(operation);
-        this._operation_components.delete(operation);
+        this._operation_components.delete(this.operation_type_filename(operation));
         this._operation_types.delete(operation);
 
         if (update_store) {

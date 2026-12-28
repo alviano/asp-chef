@@ -684,8 +684,7 @@ kbd.key {
   padding-bottom: 0.5rem;
 }
 
-.ingredient-body > .alert-danger,
-.ingredient-body > .alert-warning {
+:is(.ingredient-body, .ingredient-output) > :is(.alert-danger, .alert-warning) {
   margin: 0.25rem 1rem 0.5rem;
   border-radius: var(--radius-field);
   font-size: 0.875rem;
@@ -777,18 +776,18 @@ kbd.key {
 }
 
 /* a field or a button alone in an ingredient */
-.ingredient-body > .input {
+:is(.ingredient-body, .ingredient-output) > .input {
   width: calc(100% - 2rem);
   margin: 0.25rem 1rem;
 }
 
-.ingredient-body > .btn {
+:is(.ingredient-body, .ingredient-output) > .btn {
   margin: 0.25rem 1rem;
 }
 
 /* the rows of options of an ingredient */
-.ingredient-body > .input-group,
-.ingredient-body > div > .input-group {
+:is(.ingredient-body, .ingredient-output) > .input-group,
+:is(.ingredient-body, .ingredient-output) > div > .input-group {
   padding: 0.25rem 1rem;
 }
 

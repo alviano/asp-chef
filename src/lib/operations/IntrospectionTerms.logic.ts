@@ -19,7 +19,11 @@ export async function apply(input: Model[], options: Options<typeof default_extr
     const content = Base64.encode(`
 #script (lua)
 
-function ${options.at_terms.error}(details)
+function ${options.at_terms.error}(details, ...)
+  -- called from a rule, the details are symbols, and not a table
+  if type(details) ~= "table" or details.type ~= nil then
+details = {details, ...}
+  end
   return clingo.Function("${options.at_terms.error}", details)
 end
 

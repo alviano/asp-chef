@@ -4,7 +4,7 @@ The content is Base64-encoded in an atom of **Predicate** (default `__base64__`)
 
 The URL has the form `https://cdn.jsdelivr.net/npm/package@version/file`: write package, version and file in **Make URL**, and press **Use**. Write the version, or the recipe may change when the package does.
 
-If the file does not exist there is no error: the content is the message of jsDelivr.
+If the file does not exist, the recipe stops with an error.
 
 [Open an example](/example/npm)
 

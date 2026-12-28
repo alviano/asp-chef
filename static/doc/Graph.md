@@ -65,7 +65,7 @@ The properties of a node, or of a link, can be in more than one atom. An unknown
 ```asp
 __graph__(defaults, node_radius(15), node_color(orange), undirected).
 ```
-The names begin with `node_` or `link_`: `node_color`, `node_text_color`, `node_font`, `node_radius`, `node_shape` (`circle` or `square`), `node_undraggable`, `link_color`, `link_text_color` (a string, as `"black"`), and `directed` or `undirected`. Images, polygons and opacity must be written in each node or link.
+The names begin with `node_` or `link_`: `node_color`, `node_text_color`, `node_font`, `node_radius`, `node_shape`, `node_image`, `node_opacity`, `node_undraggable`, `link_color`, `link_text_color`, `link_opacity`, and `directed` or `undirected`.
 
 #### Search and positions
 
@@ -78,6 +78,5 @@ The names begin with `node_` or `link_`: `node_color`, `node_text_color`, `node_
 #### Common mistakes
 
 - `has no atoms __graph__: there is nothing to show`: a `#show` in **Search Models** hides them. As atoms have 1, 2, 3 or more terms, there must be a `#show` for each number of terms.
-- A link from a node to itself is not drawn well.
 
 For levels, curved links and other styles, use **@vis.js/Network**.

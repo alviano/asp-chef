@@ -29,10 +29,11 @@ describe('files on GitHub when its API refuses', () => {
     });
 
     it.each([403, 429])('%i: the file is taken from raw, without the token', async (status) => {
-        const net = network({ [API]: status, [RAW]: 'raw' });
+        const [api, raw] = [`${API}?ref=main`, RAW.replace('HEAD', 'main')];
+        const net = network({ [api]: status, [raw]: 'raw' });
         const content = await fetch_github_content({ ...net, github_api_token: 'secret' }, 'https://github.com/user/repo/blob/main/a/file.txt');
         expect(Base64.decode(content)).toBe('raw');
-        expect(net.urls()).toEqual([API, RAW]);
+        expect(net.urls()).toEqual([api, raw]);
         expect(JSON.stringify(net.requests[0])).toContain('secret');
         expect(JSON.stringify(net.requests[1])).not.toContain('secret');
     });
@@ -41,6 +42,12 @@ describe('files on GitHub when its API refuses', () => {
         const net = network({ [API]: 403, [CDN]: 'cdn' });
         expect(await (await fetch_github(net, API)).text()).toBe('cdn');
         expect(net.urls()).toEqual([API, RAW, CDN]);
+    });
+
+    it('of the same version', async () => {
+        const net = network({ [`${API}?ref=v1`]: 403, [CDN.replace('/repo/', '/repo@v1/')]: 'cdn' });
+        expect(await (await fetch_github(net, `${API}?ref=v1`)).text()).toBe('cdn');
+        expect(net.urls()[1]).toBe(RAW.replace('HEAD', 'v1'));
     });
 
     it('the answer of the API is given when nobody has the file', async () => {

@@ -80,8 +80,8 @@
                     }
 
                     for (const { ownerId, propName, propId } of has_property) {
+                        result[ownerId] ??= new Set();      // also for a model without writable properties
                         if (writable_ids.has(propId)) {
-                            if (!result[ownerId]) result[ownerId] = new Set();
                             result[ownerId].add(propName);
                         }
                     }
@@ -599,7 +599,7 @@
                         onclick={() => {
                             exportCSVAll();
                             exportMenuOpen = false;
-                        }}>Download CSV (tutti)</button
+                        }}>Download CSV (all)</button
                     >
                     <button
                         class="dropdown-item"
@@ -607,7 +607,7 @@
                         onclick={() => {
                             exportCSVFiltered();
                             exportMenuOpen = false;
-                        }}>Download CSV (filtrati)</button
+                        }}>Download CSV (filtered)</button
                     >
                     <button
                         class="dropdown-item"
@@ -615,7 +615,7 @@
                         onclick={() => {
                             exportJSONAll();
                             exportMenuOpen = false;
-                        }}>Download JSON (tutti)</button
+                        }}>Download JSON (all)</button
                     >
                     <button
                         class="dropdown-item"
@@ -623,7 +623,7 @@
                         onclick={() => {
                             exportJSONFiltered();
                             exportMenuOpen = false;
-                        }}>Download JSON (filtrati)</button
+                        }}>Download JSON (filtered)</button
                     >
                 </div>
             {/if}
@@ -1121,10 +1121,10 @@
     </ModalBody>
     <ModalFooter>
         <Button color="secondary" onclick={() => (confirmModalOpen = false)} disabled={isLoading}
-            >Annulla</Button
+            >Cancel</Button
         >
         <Button color="primary" onclick={confirmPush} disabled={isLoading}>
-            {#if isLoading}<Spinner size="sm" /> Invio...{:else}Conferma push{/if}
+            {#if isLoading}<Spinner size="sm" /> Sending...{:else}Confirm push{/if}
         </Button>
     </ModalFooter>
 </Modal>

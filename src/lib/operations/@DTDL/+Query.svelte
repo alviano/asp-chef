@@ -43,11 +43,11 @@
 
 	// Example queries for user reference
 	const exampleQueries = [
-		'Quali interfacce hanno sensori di temperatura?',
-		'Trova tutte le interfacce che possono comunicare con SoilMoistureSensor',
-		'Elenca le proprietà scrivibili di ogni interfaccia',
-		'Quali interfacce hanno più di 3 relationships?',
-		'Mostra tutti i comandi disponibili nel modello',
+		'Which interfaces have temperature sensors?',
+		'Find all the interfaces that can communicate with SoilMoistureSensor',
+		'List the writable properties of each interface',
+		'Which interfaces have more than 3 relationships?',
+		'Show all the commands of the model',
 		'Find interfaces with writable properties',
 		'Show all telemetries with their schemas'
 	];

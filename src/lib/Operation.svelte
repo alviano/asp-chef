@@ -69,7 +69,9 @@
                 {#if !ui.readonly_ingredients && !options.readonly}
                     {@render children?.()}
                 {/if}
-                {@render output?.()}
+                {#if output}
+                    <div class="ingredient-output">{@render output()}</div>
+                {/if}
                 {#if ui.errors_at_index[index]}
                     <div class="alert-danger p-3">
                         <h5 class="alert-heading">Errors</h5>

@@ -43,7 +43,7 @@
 
     async function disable_all() {
         Utils.confirm({
-            message: `Disable ${Object.keys(api_keys).length} API keys?`,
+            message: `Disable ${Object.keys(session_api_keys).length} API keys?`,
             onconfirm: () => {
                 Object.keys(session_api_keys).forEach((server) => {
                     LLMs.remove_api_key_from_session_storage(server);

@@ -40,7 +40,7 @@
                bind:value={options.prefix}
                placeholder="string_"
                oninput={edit}
-               data-testid="LuaExpression@-terms-prefix}"
+               data-testid="LuaExpression@-terms-prefix"
         />
     </InputGroup>
 </Operation>

@@ -32,4 +32,4 @@ To remove more arguments, use more ingredients: after the first one, the next ar
 
 #### Limits
 
-The minus of negated atoms is lost (`-p(1,2)` becomes `p(2)`), and tuples given by `#show (X,Y) : ...` are not supported.
+Negated atoms keep their minus: `-p(1,2)` becomes `-p(2)`. Tuples given by `#show (X,Y) : ...` are not supported.

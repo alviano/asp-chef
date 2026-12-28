@@ -78,6 +78,9 @@ export async function apply(input: Model[], options: Options<typeof default_extr
                     if (terms.length !== 3) {
                         throw Error('Error: expecting 3 arguments, found ' + terms.length);
                     }
+                    if (![terms[0], terms[1]].every(term => Number.isInteger(term.number) && term.number > 0)) {
+                        throw Error(`Error: rows and columns must be integers from 1, found ${atom.str}`);
+                    }
                     aoa.set([atom.terms[0].number, atom.terms[1].number], term2text(atom.terms[2]));
                     return options.echo_input ? mapper(atom) : '';
                 }

@@ -39,6 +39,7 @@ Search and replace (`pattern` is a pattern of Lua: `%d` is a digit, `%a` a lette
 | `@string_find(s, pattern, start)` | `@string_find("hello", "l", 1)` | `3` |
 | `@string_match(s, pattern, start)` | `@string_match("ab12", "%d+", 1)` | `"12"` |
 | | `@string_match("k=v", "(%w+)=(%w+)", 1)` | `"k"` |
+| `@string_gmatch(s, pattern)` | `@string_gmatch("one two", "%a+")` | `"one"` and `"two"`: a term for each match, and none is not an error |
 | `@string_gsub(s, pattern, new)` | `@string_gsub("a-b-c", "-", "+")` | `"a+b+c"` |
 
 Convert:

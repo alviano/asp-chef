@@ -77,7 +77,6 @@ A type with a structure and without `@id` is named by the pair of its owner and 
 
 - The JSON can be relaxed (comments, a comma after the last item), but its content must follow the [definition of DTDL v4](https://github.com/Azure/opendigitaltwins-dtdl/blob/master/DTDL/v4/DTDL.v4.md). Otherwise the error is a list, where `instancePath` says where the problem is: for example, `must have required property '@id'`.
 - `@context` must be `dtmi:dtdl:context;4`, alone or as the first of a list: models of version 2 or 3 are refused.
-- `unit` must be a text, as `"unit": "degreeCelsius"`, and not an object.
 - A relationship to an interface that is not in the list is not an error here: use **@DTDL/Debug** to find it.
 
 #### What next
