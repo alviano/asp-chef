@@ -1363,6 +1363,8 @@ kbd.key {
 }
 
 .editor .cm-scroller { flex: 1 0 auto; }
+.editor .cm-content { align-self: stretch; }
+.editor .cm-gutters.cm-gutters { align-self: stretch; height: auto; }
 .editor-readonly { background-color: transparent; }
 
 /* the input, down to its editor */
@@ -1622,9 +1624,9 @@ html:not([data-theme='chef-dark']) pre :is(.hljs-title, .hljs-section) {
   color: var(--color-warning);
 }
 
-/* where clingo found an error, in the editors */
+/* where clingo found an error, in the editors: also this is above the selection */
 .cm-editor .error-line {
-  background-color: var(--color-error-soft);
+  background-color: color-mix(in oklab, var(--color-error) 14%, transparent);
 }
 .cm-editor .error-mark {
   text-decoration: underline wavy var(--color-error);
