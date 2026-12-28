@@ -3,6 +3,7 @@
     // Also the keyboard shortcuts of these commands.
     import { supports_64_bits } from '$lib/core/clingo6';
     import {resolve} from "$app/paths";
+    import {version, version_text} from "$lib/app_version";
     import AboutModal from "$lib/AboutModal.svelte";
     import logo_mark from "$lib/images/logo-mark.webp";
     import ReportModal from "$lib/ReportModal.svelte";
@@ -181,7 +182,8 @@
     };
 
     const FIND = 'Find an operation or a command';
-    const about_entry: MenuEntry = {label: 'What is ASP Chef?', icon: 'question-circle', onclick: () => { about = true; }};
+    const about_entry: MenuEntry = {label: 'What is ASP Chef?', icon: 'question-circle', note: version, onclick: () => { about = true; },
+        help: `${version_text}.`};
     const report_entry: MenuEntry = {label: 'Report or suggest', icon: 'chat-left-text', onclick: () => { report = true; }, testid: 'TopBar-report'};
     const reload_entry: MenuEntry = $derived({label: 'Reload recipe', icon: 'arrow-repeat', key: 'R', onclick: shortcuts.R, help: reload_help});
 
@@ -192,7 +194,7 @@
             {label: 'Copy link', icon: 'clipboard-plus', key: 'C', onclick: shortcuts.C},
             {...reload_entry, help: undefined},
         ]},
-        {entries: [report_entry, about_entry]},
+        {entries: [report_entry, {...about_entry, help: undefined}]},
     ]);
 
     const share_commands: MenuGroup = $derived({entries: [

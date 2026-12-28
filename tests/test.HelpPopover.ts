@@ -91,9 +91,11 @@ test.describe("Help of the operations", () => {
             }
         }
         expect(described).toBeGreaterThan(10);
-        await menu.getByRole('menuitem', { name: 'What is ASP Chef?' }).hover();     // its name is enough
+        await menu.getByRole('menuitem', { name: 'Report or suggest' }).hover();     // its name is enough
         await page.waitForTimeout(400);
         await expect(popover).toHaveCount(0);
+        await menu.getByRole('menuitem', { name: 'What is ASP Chef?' }).hover();
+        await expect(popover).toContainText(/Version \d\S+, build \w+\./);
 
         await menu.getByRole('menuitem', { name: 'Remove all ingredients' }).hover();
         await expect(popover).toContainText('The input is not removed. You can undo it.');
