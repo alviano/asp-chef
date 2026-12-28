@@ -33,7 +33,7 @@ access the apps on your device, allow it): the assistant can work on the ingredi
 Server URL of the ingredient), and accepts only pages of <https://asp-chef.alviano.net> and of your computer
 (`--allow-origin` adds another site).
 
-The recipes that the assistant runs have no network and no JavaScript, do not get your keys, and are stopped after a
+The recipes that the assistant runs have no network, no JavaScript and no Python, do not get your keys, and are stopped after a
 minute.
 
 ## What does not run
@@ -43,7 +43,8 @@ need a user or a page (e.g., Image Capture). `@dumbo` and `@opa` operations need
 `Timer` gives the time once. MiniZinc runs too, in WebAssembly.
 
 JavaScript operations run only with `--allow-javascript`: their code is not confined as in the browser, and can access your
-files and the network. Allow it only for recipes you trust.
+files and the network. Allow it only for recipes you trust. The same for Python operations, with `--allow-python`: Python runs in
+WebAssembly (nothing to install), and the libraries that the code imports are downloaded and kept in `~/.cache/asp-chef`.
 The programs of a recipe (clingo with Lua, SWI Prolog) cannot run commands or read your files.
 
 The GitHub token and the API keys that you give in the environment are used by the recipe without asking: with a recipe you

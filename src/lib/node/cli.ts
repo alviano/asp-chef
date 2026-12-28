@@ -33,6 +33,8 @@ Options:
   -m, --more-memory      let clingo use up to 16 GB of memory instead of 4 (a bit slower; it needs Node 24 or later)
   --allow-javascript     run the code of JavaScript operations: it runs with your rights (files, network...),
                          not confined as in the browser; allow it only for recipes you trust
+  --allow-python         the same for the code of Python operations; the libraries it imports are downloaded,
+                         and kept in ~/.cache/asp-chef
   -v, --verbose          report the operations that cannot run in Node, and the warnings of clingo
   -h, --help             print this help
   --version              print the version
@@ -133,6 +135,7 @@ async function main(): Promise<number> {
             timeout: { type: 'string', short: 't' },
             'more-memory': { type: 'boolean', short: 'm' },
             'allow-javascript': { type: 'boolean' },
+            'allow-python': { type: 'boolean' },
             verbose: { type: 'boolean', short: 'v' },
             help: { type: 'boolean', short: 'h' },
             version: { type: 'boolean' },
@@ -181,6 +184,7 @@ async function main(): Promise<number> {
         server_url: values['server-url'],
         clingo_timeout,
         allow_javascript: values['allow-javascript'] ?? false,
+        allow_python: values['allow-python'] ?? false,
         api_keys: JSON.parse(process.env.ASP_CHEF_API_KEYS || '{}'),
     });
     for (const notification of report.notifications) {

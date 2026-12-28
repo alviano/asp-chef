@@ -63,6 +63,7 @@ export function test_context(overrides: Partial<OperationContext> = {}): TestCon
         },
         invalidate_cached_output: () => { /* nothing is cached in tests */ },
         run_javascript: unavailable('JavaScript (a web worker)'),
+        run_python: unavailable('Python (a web worker)'),
         run_prolog: unavailable('SWI Prolog (a web worker)'),
         api_key: unavailable('API keys'),
         expand_short_link: async (url) => url,

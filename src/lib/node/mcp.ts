@@ -224,7 +224,7 @@ export function create_mcp_server({ version, bridge, operations, documentation, 
 
     server.registerTool('run_recipe', {
         description: 'Run a recipe without a page, and give its output: the recipe in the page of the user (the default), or the one ' +
-            'given here, to try something without changing the page. It has no network and does not run JavaScript.',
+            'given here, to try something without changing the page. It has no network and does not run JavaScript or Python.',
         inputSchema: z.object({
             recipe: z.array(z.object({
                 operation: z.string(),
