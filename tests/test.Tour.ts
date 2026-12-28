@@ -110,6 +110,8 @@ test.describe("Tour", () => {
         await page.evaluate(() => { localStorage.clear(); localStorage.setItem('privacy-policy', 'accepted'); localStorage.setItem('tour', 'done'); });
         await open(page);
         await page.getByTestId('NewVersion').getByRole('button', { name: "See what's new" }).click();
+        await expect(page.getByTestId('WhatsNew-moved')).toBeHidden();
+        await page.getByText('Where did it go?').click();
         await expect(page.getByTestId('WhatsNew-moved')).toBeVisible();
         await page.getByRole('dialog').getByText('Close', { exact: true }).click();
         await expect(page.getByTestId('WhatsNew-moved')).toHaveCount(0);
@@ -119,7 +121,7 @@ test.describe("Tour", () => {
         await expect(page.getByTestId('NewVersion')).toHaveCount(0);
         await page.getByRole('button', { name: 'Recipe menu' }).click();      // it is still in the menu
         await page.getByRole('menuitem', { name: "What's new in version 2" }).click();
-        await expect(page.getByTestId('WhatsNew-moved')).toBeVisible();
+        await expect(page.getByText('Where did it go?')).toBeVisible();
     });
 
     test("the news are not for a first visit", async ({ page }) => {

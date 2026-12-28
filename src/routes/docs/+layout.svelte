@@ -1,16 +1,9 @@
 <script>
-  import {Col, Row} from "$lib/ui";
-  /**
-   * @typedef {Object} Props
-   * @property {import('svelte').Snippet} [children]
-   */
+    import ReadingPage from "$lib/ReadingPage.svelte";
 
-  /** @type {Props} */
-  let { children } = $props();
+    let { children } = $props();
 </script>
 
-<Row class="vw-100 vh-100" style="overflow: hidden;">
-  <Col class="vw-100 vh-100" style="overflow-y: scroll; margin-left: 1em;">
+<ReadingPage title="Documentation">
     {@render children?.()}
-  </Col>
-</Row>
+</ReadingPage>

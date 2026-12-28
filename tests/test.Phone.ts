@@ -59,10 +59,30 @@ test.describe("On a phone", () => {
         await expect(ingredient(page, 3).getByText('#3. Nop')).toBeInViewport();
         await expect(tab(page, 'Recipe')).toHaveAttribute('aria-current', 'true');
 
-        await page.getByRole('button', { name: 'Add an ingredient after #1' }).tap();
+        await page.getByRole('button', { name: 'Add or change after #1' }).tap();
+        await page.getByRole('menuitem', { name: 'Add an ingredient' }).tap();
         await page.getByTestId('Palette-search').fill('nop');
         await page.getByRole('option', { name: /^Nop/ }).tap();
         await expect(ingredient(page, 2).getByText('#2. Nop')).toBeVisible();
+    });
+
+    test("one button between two ingredients, with a menu that is all on the screen", async ({ page }) => {
+        await open(page, { recipe: ['1', '2', '3', '4', '5', '6'].map(id => ({ id, operation: 'Nop', options: common })) });
+        const gaps = page.getByTestId('IngredientGap');
+        await expect(gaps.nth(0).getByTestId('IngredientGap-menu')).toHaveCount(1);
+        await expect(gaps.nth(0).getByRole('button', { name: /Swap|Store|New ingredients/ })).toHaveCount(0);
+        await page.getByRole('button', { name: 'Add or change after #1' }).tap();
+        await page.getByRole('menuitem', { name: 'Store the models' }).tap();
+        await expect(ingredient(page, 2).getByText('#2. Store')).toBeVisible();
+        // near the bottom the menu opens above its button
+        const last = page.getByRole('button', { name: 'Add or change after #6' });
+        await last.evaluate(button => button.scrollIntoView({ block: 'end' }));
+        await last.tap();
+        for (const entry of await page.getByRole('menuitem').all()) {
+            await expect(entry).toBeInViewport({ ratio: 1 });
+        }
+        await page.getByRole('menuitem', { name: 'Swap #6 and #7' }).tap();
+        await expect(page.getByRole('menu')).toHaveCount(0);
     });
 
     test("skip and stop are in the menu of an ingredient", async ({ page }) => {
