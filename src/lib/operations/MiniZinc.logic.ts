@@ -230,7 +230,9 @@ export async function apply(input: AtomModel[], options: Options<typeof default_
             }, timeout * 1000);
             try {
                 const {status} = await solve;
-                timed_out ||= optimize && status === 'SATISFIED';    // stopped by its limit: the last solution may not be the best
+                // MiniZinc can stop at its own limit, before the timer: no answer, or not all that was asked (or not the best one)
+                const complete = !optimize && options.number > 0 && solutions.length >= options.number;
+                timed_out ||= !failure_of_model && (status === 'UNKNOWN' || (status === 'SATISFIED' && !complete));
                 if (timed_out) {
                     throw new Error('stopped');
                 }
