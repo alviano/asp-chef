@@ -5,6 +5,8 @@
     import {consts} from "$lib/consts";
     import {error_marks, errors_in, mark_errors} from "$lib/error_marks.svelte";
     import {currentCompletions} from "@codemirror/autocomplete";
+    import {is_written} from "$lib/ingredient_errors.svelte";
+    import {ingredient_around} from "$lib/selection.svelte";
     import {tick} from "svelte";
 
     // no default value: binding a missing option (as in old links) would be an error
@@ -87,7 +89,7 @@
     <!-- in tests, a plain textarea: like the editor, it reports changes (to save them in the recipe) -->
     <textarea class="w-100 vh-100" aria-label={name} bind:this={textarea} bind:value oninput={() => props.onchange?.(value)}></textarea>
 {:else}
-    <div class={['editor', {'editor-readonly': props.readonly}]} role="presentation" onfocusout={give_last_change} onkeydowncapture={see_escape} onkeydown={keep_escape}>
+    <div class={['editor', {'editor-readonly': props.readonly}]} role="presentation" onfocusin={(event) => is_written(ingredient_around(event.currentTarget))} onfocusout={give_last_change} onkeydowncapture={see_escape} onkeydown={keep_escape}>
         <CodeMirror bind:value={() => shown_value, (text) => value = text} onready={handle_ready} extensions={all_extensions} {...props} />
     </div>
 {/if}
