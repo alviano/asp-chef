@@ -5,6 +5,7 @@
  */
 import { costs_as_text, options_of_clingo_6, reified_as_in_clingo_5, to_clingo_6 } from './core/clingo6';
 import { DESCRIBE_TEMPLATES, only_on_templates, templates_for, type TemplateLibrary } from './core/templates';
+import { needs_clingo_dl } from './core/theories';
 import type clingo_factory from './clingo6/clingo.js';
 
 type ClingoFactory = typeof clingo_factory;
@@ -40,30 +41,40 @@ export type RunFunction = (program: string, models?: number, options?: string[])
 // exit codes of failed runs (clasp/cli/clasp_app.h): a wrong option, out of memory, internal error, syntax error
 const ERROR_STATUS = [1, 33, 65, 128];
 
-/**
- * Load clingo (it fails if the wasm cannot be loaded), and return the function to run it. `load_templates` gives the core
- * templates of dumbo-asp, for the programs that apply them.
- */
-export async function init(factory: ClingoFactory, load_templates?: () => Promise<TemplateLibrary>, params: Record<string, unknown> = {}): Promise<RunFunction> {
+/** What is loaded only by the programs that need it. */
+export interface Loaders {
+    /** The core templates of dumbo-asp. */
+    templates?: () => Promise<TemplateLibrary>;
+    /** The engine with clingo-dl, and the parameters of its Emscripten module. */
+    clingo_dl?: () => Promise<{ factory: ClingoFactory, params?: Record<string, unknown> }>;
+}
+
+/** Load clingo (it fails if the wasm cannot be loaded), and return the function to run it. */
+export async function init(factory: ClingoFactory, loaders: Loaders = {}, params: Record<string, unknown> = {}): Promise<RunFunction> {
     let library: Promise<TemplateLibrary> | undefined;
-    const load_library = () => library ??= (load_templates?.() ?? Promise.reject(new Error('they are not available here'))).catch((error) => {
+    const load_library = () => library ??= (loaders.templates?.() ?? Promise.reject(new Error('they are not available here'))).catch((error) => {
         library = undefined;    // the next run tries again
         throw error;
     });
     let output: string[] = [];
     let errors: string[] = [];
-    const load = () => factory({
+    const load = (the_factory = factory, the_params = params) => the_factory({
         print: (line: string) => output.push(line),
         printErr: (line: string) => errors.push(line),
-        ...params,
+        ...the_params,
     } as Parameters<ClingoFactory>[0]);
 
     let clingo: Promise<ClingoModule> = load();
     await clingo;
+    let clingo_dl: Promise<ClingoModule> | undefined;
+    const load_clingo_dl = () => clingo_dl ??= (loaders.clingo_dl?.() ?? Promise.reject(new Error('it is not available here')))
+        .then(({ factory, params }) => load(factory, params)).catch((error) => {
+            clingo_dl = undefined;      // the next run tries again
+            throw error;
+        });
 
     return async (program, models = 1, given_options = []) => {
         const options = options_of_clingo_6(given_options);
-        const instance = await clingo;
         output = [];
         errors = [];
         // atoms in the order of the program, as in clingo 5: clingo 6 sorts them (e.g., the columns of a chart)
@@ -78,8 +89,19 @@ export async function init(factory: ClingoFactory, load_templates?: () => Promis
             return error(`Cannot load the templates of dumbo-asp (${exception}). Check your connection.`);
         }
 
-        let status: number;
         const is_on_templates = only_on_templates(options);
+        const with_theory = !is_on_templates && needs_clingo_dl(program, templates);
+        if (with_theory && is_text) {
+            return error('A program with difference constraints (&diff) cannot be reified: the constraints would be lost.');
+        }
+        let instance: ClingoModule;
+        try {
+            instance = await (with_theory ? load_clingo_dl() : clingo);
+        } catch (exception) {
+            return error(with_theory ? `Cannot load clingo-dl, for difference constraints (${exception}). Check your connection.` : `${exception}`);
+        }
+
+        let status: number;
         try {
             const the_program = instance.stringToNewUTF8(to_clingo_6(program));
             const the_templates = instance.stringToNewUTF8(templates);
@@ -89,8 +111,12 @@ export async function init(factory: ClingoFactory, load_templates?: () => Promis
                     [the_program, `--outf=${is_text ? 3 : 2} --sort-atoms=no ${options.join(' ')} ${models}`, the_templates]);
         } catch (exception) {
             // e.g., out of memory: the instance cannot be used any more
-            clingo = load();
-            clingo.catch(() => { /* reported by the next run */ });
+            if (with_theory) {
+                clingo_dl = undefined;
+            } else {
+                clingo = load();
+                clingo.catch(() => { /* reported by the next run */ });
+            }
             errors.push(`clingo crashed (${exception})`);
             return error('');
         }
@@ -107,6 +133,12 @@ export async function init(factory: ClingoFactory, load_templates?: () => Promis
         try {
             const result = JSON.parse(costs_as_text(output.join('')));
             delete result.Input;
+            if (with_theory) {
+                // a value can be already in the input, from an operation above
+                for (const witness of (result as ClingoResult).Call.flatMap(({ Witnesses }) => Witnesses ?? [])) {
+                    if (witness.Value) witness.Value = [...new Set(witness.Value)];
+                }
+            }
             return { ...result, Warnings };
         } catch (exception) {
             return error(`Cannot read the output of clingo (${exception})`);

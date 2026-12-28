@@ -5,15 +5,18 @@
 #include <clingo/control.h>
 
 #include <functional>
+#include <set>
 #include <string>
 
 struct TemplateOptions {
     std::string library;   //!< more templates (__template__("name"). ... __end__.), as those of @dumbo
     std::string prefix;    //!< of the names of local predicates (empty: a digest of the program)
-    bool solve = true;     //!< the program is going to be solved: what needs other solvers is an error
+    bool solve = true;     //!< the program is going to be solved: a theory without its solver is an error
+    std::string solver;    //!< the theory that this engine can solve, as in __theory__(name); empty: none
+    std::set<std::string> *solver_options = nullptr;   //!< where to write its options: __theory__(name, "--option=value")
 };
 
-//! Can the program have templates? The text is enough to say no.
+//! Can the program have templates, or ask for a theory? The text is enough to say no.
 auto may_have_templates(std::string const &program) -> bool;
 
 //! Gives the statements of the program, with the rules of the templates that it applies. Errors go to the logger.

@@ -1,12 +1,12 @@
 // The programs that clingo is optimized for: build.sh runs them with TRAIN=1, on an engine that counts what is executed.
-// Usage: node train.mjs clingo.js output.profraw
+// Usage: node train.mjs clingo.js output.profraw [dl]
 // They are small, and of many kinds: what is never executed here is made small instead of fast. More runs of the same kind
 // change nothing.
 import { writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const [engine, output] = process.argv.slice(2);
+const [engine, output, theory] = process.argv.slice(2);
 const lines = (n, line) => Array.from({ length: n }, (_, i) => line(i)).join('\n');
 const JSON_OUTPUT = '--outf=2 --sort-atoms=no';
 
@@ -43,8 +43,23 @@ const PROGRAMS = [
     // templates
     ['__template__("reachable"). __reach(X) :- from(X). __reach(Y) :- __reach(X), link(X,Y). reachable(X) :- __reach(X). __end__. ' +
         '__apply_template__("reachable", (from, first), (link, edge), (reachable, seen)). first(1). edge(X,X+1) :- X = 1..40.'],
+    // atoms of a theory
+    ['#theory t { term { + : 1, binary, left; - : 1, binary, left; - : 3, unary }; &before/0 : term, {<=,>=}, term, any }. ' +
+        'task(1..60). len(T,T*0.5) :- task(T). &before{ start(X) - start(Y) } <= -D :- task(X), len(X,D), Y = X+1, task(Y). &before{ 0 - start(T) } <= 0 :- task(T).'],
     // reified programs
     ['{a(1..60)}. b(X) :- a(X), not a(X+1). :- #count{X : a(X)} > 9.', '1 --outf=3 --convert=reify'],
+];
+// only for the engine with clingo-dl: schedules with integers and decimals, long chains, all the relations, values of many models
+const schedule = (jobs, machines, bound, decimal = '') => lines(jobs * machines, i => {
+    const [job, step] = [i / machines | 0, i % machines];
+    return `t(${job},${step},${(step * (job % 3 + 1) + job) % machines},${(i * 37) % 23 + 5}${decimal}).`;
+}) + `\n&diff{ 0 - s(J,I) } <= 0 :- t(J,I,_,_). &diff{ s(J,I) - s(J,I+1) } <= -D :- t(J,I,_,D), t(J,I+1,_,_).
+    1 {b(J,I,K,L); b(K,L,J,I)} 1 :- t(J,I,M,_), t(K,L,M,_), J < K. &diff{ s(J,I) - s(K,L) } <= -D :- b(J,I,K,L), t(J,I,_,D).
+    &diff{ s(J,I) - 0 } <= ${bound}-D :- t(J,I,_,D). #show b/4.`;
+const PROGRAMS_DL = [
+    [schedule(8, 7, 150)], [schedule(8, 7, 110)], [schedule(7, 5, '100.5', '.25')], [schedule(4, 3, 90), '500'],
+    ['n(1..2000). &diff{ x(N) - x(N+1) } <= -1 :- n(N). &diff{ 0 - x(1) } <= 0.'],
+    ['{a(1..6)}. &diff{ x(I) - x(I+1) } < 3 :- a(I). &diff{ x(I) - x(J) } != 1 :- not a(I), J = I+2, a(J). b(I) :- a(I), &diff{ x(I) - 0 } >= 2. &diff{ x(1) - 0 } = 4.', '200'],
 ];
 const ERRORS = ['a(X) :- not b(X).', 'a :- b(X, .', 'a(X+1) :- b(X). b("text"). {c}. d :- #sum{1.5 : c} = 2.'];
 
@@ -53,7 +68,7 @@ const instance = await clingo({ print() { /* not needed */ }, printErr() { /* no
 const run = (program, options = '1') => instance.ccall('run', 'number', ['pointer', 'string', 'pointer'],
     [instance.stringToNewUTF8(program), `${options.includes('--outf') ? '' : JSON_OUTPUT} ${options}`, 0]);
 
-for (const [program, options] of PROGRAMS) {
+for (const [program, options] of [...PROGRAMS, ...(theory === 'dl' ? PROGRAMS_DL : [])]) {
     const status = run(program, options);
     if (![10, 20, 30].includes(status)) {      // satisfiable, unsatisfiable, all the models found
         throw new Error(`status ${status} for ${program.slice(0, 200)}`);
@@ -62,7 +77,7 @@ for (const [program, options] of PROGRAMS) {
 ERRORS.forEach(program => run(program));
 // most programs of recipes are small: the start counts too
 for (let i = 0; i < 300; i++) {
-    run(`a(${i}). b(X) :- a(X), not c(X). #show b/1.`);
+    run(`a(${i}). b(X) :- a(X), not c(X). #show b/1.${theory === 'dl' ? ' &diff{ 0 - x(X) } <= -X :- a(X).' : ''}`);
 }
 if (instance.___llvm_profile_write_file() !== 0) {
     throw new Error('cannot write the profile');

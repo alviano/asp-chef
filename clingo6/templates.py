@@ -2,6 +2,7 @@
 
     PYTHONPATH=<folder of dumbo-asp> python clingo6/templates.py
 
+It needs also clingo-dl, for the answer sets of the templates on it.
 Run it when dumbo-asp changes its templates. The rules of a template are already expanded: each one is enough by itself.
 """
 import gzip
@@ -11,6 +12,7 @@ from pathlib import Path
 
 import clingo
 import dumbo_asp
+from dumbo_asp.primitives import theories
 from dumbo_asp.primitives.programs import SymbolicProgram
 from dumbo_asp.primitives.templates import Template
 
@@ -25,14 +27,15 @@ def block(template: Template) -> str:
     """The template as clingo6/templates.cc reads it: with the id of its static predicates, and its interface."""
     lines = [f"__template__({string(str(template.name))}).", f"__static_id__({string(template.static_id)})."]
     lines += ["__shared_costs__."] if template.shared_costs else []
-    lines += [f"__theory__({theory})." for theory in template.theories]
+    lines += [f"__theory__({', '.join([theory, *map(string, template.theory_options)])})." for theory in template.theories]
     lines += [f"__{x.role}__({x.name},{x.arity},{string(x.description)}{',optional' if x.optional else ''})."
               for x in template.metadata.interface]
     return "\n".join([*lines, *(str(rule) for rule in template.program), "__end__."])
 
 
 def expansion(program: str) -> list[str]:
-    return [str(rule) for rule in Template.expand_program(SymbolicProgram.parse(program), prefix="t")]
+    rules, _, _ = Template.expand_program_with_theories(SymbolicProgram.parse(program), prefix="t")
+    return [str(rule) for rule in rules]
 
 
 templates = {name: Template.core_template(name) for name in Template.core_template_names()}
@@ -47,20 +50,32 @@ library = {"dumbo_asp": version, "templates": {
 MAX_MODELS = 2000
 
 
-def answers(rules: list[str]) -> dict | None:
-    """The answer sets (the optimal ones, if there are costs) on the predicates that are not local, and their cost."""
+def answers(program: str, rules: list[str]) -> dict | None:
+    """The answer sets (the optimal ones, if there are costs) on the predicates that are not local, and their cost. The
+    values of the variables of clingo-dl are the atoms __value__(Variable,Value)."""
     text = "\n".join(rules)
-    if "#external __query" in text or "__max_steps__" in text or "#program" in text or "&" in text:
-        return None     # grounded step by step, or for the solver of a theory
+    if "#external __query" in text or "__max_steps__" in text or "#program" in text:
+        return None     # grounded step by step
+    _, names, options = Template.expand_program_with_theories(SymbolicProgram.parse(program), prefix="t")
+    if names not in [(), ("dl",)] or ("&" in text and not names):
+        return None     # for a solver that is not in ASP Chef
     control = clingo.Control([f"--models={MAX_MODELS + 1}", "--opt-mode=optN", "--warn=none"])
-    control.add("base", [], text)
+    theory = theories.load_theory("dl") if names else None
+    if theory:
+        theories.configure(theory, "dl", options)
+        theory.register(control)
+    theories.add_program(control, theory, text)
     control.ground([("base", [])])
+    if theory:
+        theory.prepare(control)
     found = []
     with control.solve(yield_=True) as handle:
         for model in handle:
             if model.cost and not model.optimality_proven:
                 continue
-            found.append((sorted(str(x) for x in model.symbols(shown=True) if not str(x).lstrip("-").startswith("__")), list(model.cost)))
+            values = theories.value_atoms(theory, model) if theory else ()
+            atoms = [x for x in map(str, model.symbols(shown=True)) if not x.lstrip("-").startswith("__")]
+            found.append((sorted([*atoms, *map(str, values)]), list(model.cost)))
     if len(found) > MAX_MODELS:
         return None
     return {"models": sorted({tuple(atoms) for atoms, _ in found}), "cost": found[0][1] if found else []}
@@ -120,6 +135,13 @@ tag(node(1)). vertex(2). __apply_template__("t", (node, vertex)).""", None),
     ("a template defined twice", '__template__("t"). a. __end__. __template__("t"). b. __end__.', "the template t is already defined"),
     ("a template defined inside of another", '__template__("t"). a. __template__("u"). b. __end__. __end__.', "a template cannot be inside of another"),
     ("__end__ without a template", '__template__("t"). a. __end__. __end__.', "__template__ is missing"),
+    ("a theory, and its variables renamed", """__theory__(dl). __template__("after"). __theory__(dl, "--propagate=full"). &diff{ x(B) - x(A) } >= 2 :- r(A,B).
+&diff{ 0 - x(A) } <= 0 :- r(A,_). &diff{ x(A) - __last } <= 0 :- r(_,A). __end__.
+{r(1,2); r(2,1); r(2,3)}. __apply_template__("after", (x, time)). ok :- &diff{ time(3) - time(1) } >= 3.""", None),
+    ("options of a theory that are not strings", "__theory__(dl, full).", "options of a theory are given as strings"),
+    ("a malformed option of a theory", '__theory__(dl, "full").', "malformed theory option full"),
+    ("two values of an option of a theory", '__theory__(dl, "--propagate=full"). __theory__(dl, "--propagate=no").', "conflicting theory options"),
+    ("an unknown theory", "__theory__(smt).", "unknown theory smt"),
     ("shared costs outside of a template", '__template__("t"). a. __end__. __shared_costs__.', "__template__ is missing"),
 ]
 
@@ -132,10 +154,10 @@ def expansion_case(name: str, program: str, error: str | None) -> dict:
         assert error is not None, f"{name}: dumbo-asp refuses it: {exception}"
         return {**case, "error": error}
     assert error is None, f"{name}: dumbo-asp accepts it"
-    return {**case, "expansion": rules, "answers": answers(rules)}
+    return {**case, "expansion": rules, "answers": answers(program, rules)}
 
 
-cases = [{"name": f"{name}: {kind}", "program": program, "expansion": rules, "answers": answers(rules)}
+cases = [{"name": f"{name}: {kind}", "program": program, "expansion": rules, "answers": answers(program, rules)}
          for name, x in templates.items()
          for kind, program in [("example", x.metadata.example), *((test.name or "test", test.program) for test in x.metadata.tests)]
          if program for rules in [expansion(program)]]

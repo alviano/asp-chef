@@ -4,7 +4,8 @@
  */
 export function to_clingo_6(program: string): string {
     // what is copied as it is, or a negation with the start of the arguments
-    const token = /#script\b[\s\S]*?#end\b|%\*[\s\S]*?\*%|%.*|"(?:\\.|[^"\\])*"|\bnot\s+-?_*[a-z][\w']*\s*\(|[()]|(?<![\w'])_(?![\w'])/g;
+    // (*? also in strings: a greedy loop remembers each character, and fails on a string of some MB)
+    const token = /#script\b[\s\S]*?#end\b|%\*[\s\S]*?\*%|%.*|"(?:\\.|[^"\\])*?"|\bnot\s+-?_*[a-z][\w']*\s*\(|[()]|(?<![\w'])_(?![\w'])/g;
     let depth = 0;      // of the parentheses, inside a negated atom (0: outside)
     return program.replace(token, (text) => {
         if (depth === 0) {

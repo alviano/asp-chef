@@ -241,6 +241,7 @@ export class Utils {
     }
 
     static async clingo_terminate(message = 'Error: terminated.') {
+        clearTimeout(this._clingo_timer);   // the run that is stopped never ends: its timeout would stop another run
         this._clingo_discard_worker();
         const reject = this._clingo_reject;
         this._clingo_reject = null;
@@ -340,10 +341,13 @@ export class Utils {
         }));
     }
 
+    private static _clingo_timer: ReturnType<typeof setTimeout> | undefined;
+
     private static _start_clingo_timeout(seconds: number) {
-        return setTimeout(() => this.clingo_terminate(
+        this._clingo_timer = setTimeout(() => this.clingo_terminate(
             `Error: TIMEOUT ${seconds} seconds (it can be increased with a Set Timeout ingredient)`
         ), seconds * 1000);
+        return this._clingo_timer;
     }
 
     private static async _clingo_run_on_server(program: string, number: number, options: string[], timeout: number) {
@@ -370,12 +374,22 @@ export class Utils {
 
     private static async _clingo_run_in_worker(program: string, number: number, options: string[], timeout: number) {
         const worker = await this._clingo_loaded_worker();
-        // the timeout starts when clingo is loaded
-        const timeout_ref = this._start_clingo_timeout(timeout);
+        // the timeout starts when clingo is loaded, and again after what only this program needs (templates, clingo-dl)
+        let timeout_ref = this._start_clingo_timeout(timeout);
         try {
             const result: any = await new Promise((resolve, reject) => {
-                worker.onmessage = ({ data }) => data.type === 'result' ? resolve(data.result) :
-                    reject(new Error(`clingo failed (${data.error})`));
+                worker.onmessage = ({ data }) => {
+                    if (data.type === 'loading') {
+                        clearTimeout(timeout_ref);
+                    } else if (data.type === 'loaded') {
+                        clearTimeout(timeout_ref);
+                        timeout_ref = this._start_clingo_timeout(timeout);
+                    } else if (data.type === 'result') {
+                        resolve(data.result);
+                    } else {
+                        reject(new Error(`clingo failed (${data.error})`));
+                    }
+                };
                 worker.onerror = (event) => {
                     this._clingo_discard_worker();
                     reject(new Error(`clingo failed (${event.message || 'the web worker failed'})`));
