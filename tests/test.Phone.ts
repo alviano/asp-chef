@@ -147,4 +147,27 @@ test.describe("On a phone", () => {
         }
         await expect(tour).toContainText('Bon appétit');
     });
+
+    test("a notification does not cover the buttons of the tour", async ({ page }) => {
+        const warnings: string[] = [];
+        page.on('console', message => message.type() === 'warning' && warnings.push(message.text()));
+        await page.addInitScript(() => localStorage.setItem('privacy-policy', 'accepted'));
+        await page.goto('/?tour');
+        const tour = page.getByTestId('Tour');
+        await expect(tour).toContainText('The input', { timeout: 15000 });
+        await expect(page).toHaveURL(url => !url.search.includes('tour'));
+        expect(warnings.filter(text => text.includes('deprecated'))).toEqual([]);
+
+        await tour.getByRole('button', { name: 'Next' }).click();
+        await expect(tour).toContainText('The operations');
+        await page.evaluate(() => console.warn('a long warning '.repeat(20)));
+        const toast = page.locator('[data-sonner-toast]').filter({ hasText: 'a long warning' });
+        await expect(toast).toBeVisible();
+        await expect.poll(async () => {     // when it is in its place, it is where the card is
+            const [card, box] = [await tour.boundingBox(), await toast.boundingBox()];
+            return box.y < card.y + card.height && card.y < box.y + box.height;
+        }).toBe(true);
+        await tour.getByRole('button', { name: 'Next' }).click({ timeout: 3000 });
+        await expect(tour).toContainText('The recipe');
+    });
 });
