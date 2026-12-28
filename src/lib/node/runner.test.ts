@@ -35,9 +35,9 @@ function ingredient(operation: string, options: Record<string, unknown> = {}): I
     };
 }
 
-function run(recipe: Ingredient[], input = '', encode_input = false, clingo_timeout?: number, allow_javascript = false) {
+function run(recipe: Ingredient[], input = '', encode_input = false, clingo_timeout?: number, allow_javascript = false, allow_python = false) {
     const data: RecipeData = {recipe, input, encode_input, decode_output: false};
-    return run_recipe_in_node(data, {clingo_run, operations: loaded.operations, clingo_timeout, allow_javascript});
+    return run_recipe_in_node(data, {clingo_run, operations: loaded.operations, clingo_timeout, allow_javascript, allow_python});
 }
 
 describe('Node runner', () => {
@@ -449,7 +449,80 @@ describe('Node runner', () => {
 
     it('reports errors of JavaScript operations', async () => {
         const report = await run([ingredient('Javascript', {code: 'throw new Error("boom")'})], 'a.', false, undefined, true);
-        expect(report.errors).toEqual(['#1. Javascript: Error: boom']);
+        expect(report.errors).toEqual(['#1. Javascript: Line 1, column 7:\n    throw new Error("boom")\n          ^^^\nError: boom']);
+    });
+
+    describe('Python', () => {
+        const python = (code: string, input = 'a.', { options = {}, timeout = undefined as number | undefined } = {}) =>
+            run([ingredient('Set Timeout', {seconds: timeout ?? 5}), ingredient('@preview/Python', {code, options})], input, false, undefined, false, true);
+        const output = async (...args: Parameters<typeof python>) => {
+            const report = await python(...args);
+            expect(report.errors).toEqual([]);
+            return format_models(report.output);
+        };
+        const error = async (code: string, timeout?: number) => (await python(code, 'a.', {timeout})).errors.join().replace(/^#2\. @preview\/Python: /, '');
+
+        it('runs only if allowed', async () => {
+            const report = await run([ingredient('@preview/Python', {code: 'return input'})], 'a.', false, undefined, true);
+            expect(report.errors[0]).toMatch(/^#1\. @preview\/Python: Python operations run in Node only if allowed/);
+        });
+
+        it('gets atoms and terms, with their numbers', async () => {
+            const code = [
+                'def show(term):',
+                '    return f"{type(term.number).__name__}:{term.number}" if term.number is not None else term.string or term["functor"]',
+                'text = """two',
+                'lines"""',
+                'assert text == "two\\nlines"',
+                'return [[{"str": f\'got("{" ".join(show(t) for t in atom.terms)}",{len(model)})\'} for atom in model] for model in input]',
+            ].join('\n');
+            expect(await output(code, 'p(1,"b",1.0,f(c)). § q(123456789012345678901).'))
+                .toBe('got("int:1 b float:1.0 f",1).\n§\ngot("int:123456789012345678901",1).');
+        }, 30000);
+
+        it('takes tuples, sets and generators, and can wait', async () => {
+            expect(await output('import asyncio\nawait asyncio.sleep(0)\nreturn ((atom for atom in model) for model in input)')).toBe('a.');
+            expect(await output('return {}.values()')).toBe('');
+        }, 30000);
+
+        it('downloads the libraries that the code imports', async () => {
+            expect(await output('import networkx as nx\nreturn [[{"str": f"n({len(nx.path_graph(3))})"}]]')).toBe('n(3).');
+        }, 60000);
+
+        it('leaves no variables for the next run', async () => {
+            const code = 'global x\ntry:\n    x += 1\nexcept NameError:\n    x = 1\nreturn [[{"str": f"x({x})"}]]';
+            const report = await run([ingredient('@preview/Python', {code}), ingredient('@preview/Python', {code})], '', false, undefined, false, true);
+            expect(format_models(report.output)).toBe('x(1).');
+        }, 30000);
+
+        it('gets the default values of the options that the recipe does not have', async () => {
+            const code = 'if options == "DESCRIBE":\n    return {"name": "N", "options": ["A|number||10", "B|bool||true", "C|text||c"]}\n' +
+                'return [[{"str": f\'o("{options["A"]}","{options["B"]}","{options["C"]}")\'}]]';
+            expect(await output(code, '', {options: {C: 'mine'}})).toBe('o("10","True","mine").');
+        }, 30000);
+
+        it('tells where the errors are', async () => {
+            expect(await error('x = 1\ny = "è" + foo(x)')).toBe('Line 2, column 11:\n    y = "è" + foo(x)\n              ^^^\nNameError: name \'foo\' is not defined');
+            expect(await error('x = 1\nreturn x +')).toMatch(/^Line 2, column 1\d:\n {4}return x \+\n +\^+\nSyntaxError: invalid syntax/);
+            expect(await error('import json\n\njson.loads("{")')).toMatch(/^Line 3, column 1:\n[^\n]*\n[^\n]*\n(json\.decoder\.)?JSONDecodeError/);
+            expect(await error('input')).toBe('The code returned nothing (is a return statement missing?)');
+            expect(await error('return input[0]')).toContain('model 1 is the atom a (to give one model');
+            expect(await error('yield input')).toContain('not yield them');
+            expect(await error('raise SystemExit(3)')).toContain('SystemExit: 3');
+            expect(await error('def f(): return f()\nf()')).toContain('RecursionError');
+        }, 60000);
+
+        it('is stopped at the timeout, that does not count its start', async () => {
+            expect(await error('while True: pass', 0.5)).toBe('TIMEOUT 0.5 seconds (it can be increased with a Set Timeout ingredient)');
+        }, 30000);
+    });
+
+    it('gives JavaScript the default values of the options that the recipe does not have', async () => {
+        const code = 'if (options === "DESCRIBE") return ["A|number||10", "B|bool||true", "C|text||c"];\n' +
+            'return [[{str: `o("${options.A}","${options.B}","${options.C}")`}]];';
+        const report = await run([ingredient('Javascript', {code, options: {C: 'mine'}})], '', false, undefined, true);
+        expect(report.errors).toEqual([]);
+        expect(format_models(report.output)).toBe('o("10","true","mine").');
     });
 
     it('expands Mustache queries', async () => {

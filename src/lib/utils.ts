@@ -1,10 +1,14 @@
 import type {PrologRunner, PrologTask} from "$lib/operations/@preview/prolog";
+import type {PythonRunner} from "$lib/operations/@preview/python";
 import { consts } from '$lib/consts';
 import { Base64 } from 'js-base64';
 import { BROWSER_CACHE_POLICY_VALUES, fetch_github_api, fetch_github_content, lua_lib, lua_lib_expression, lua_lib_string, parse_relaxed_json, public_url_github, public_url_github_from_jsDelivr, public_url_hack_md, split_with_limit } from '$lib/core/helpers';
 import type { GitHubEnvironment } from '$lib/core/helpers';
 import { expand_short_link } from '$lib/core/recipe_format';
 import { ClingoCalls } from '$lib/core/clingo';
+import { CodeError } from '$lib/core/code_error';
+import { javascript_problem } from '$lib/core/code_operation';
+import { TaskStopped, timeout_message } from '$lib/core/task_runner';
 import type { ClingoFailure } from '$lib/core/clingo_errors';
 import { RecentDownloads } from '$lib/core/recent';
 import { secrets_warning } from '$lib/core/secrets';
@@ -96,72 +100,78 @@ export class Utils {
         });
     }
 
-    /** Stop the JavaScript code that is running, if any: its `worker_run` fails. */
+    /** Stop the JavaScript code that is running, if any, also to say its options. */
     static worker_terminate() {
+        this._describing.forEach(stop => stop());
+        this.stop_worker_run();
+    }
+
+    private static stop_worker_run() {
         this._worker?.terminate();
         this._worker = null;
         this._worker_reject?.(new Error('Terminated'));
         this._worker_reject = null;
     }
 
-    /**
-     * Run JavaScript code in a web worker (one at a time: code still running is stopped), for at most `timeout` seconds.
-     * The default is for code that describes itself ('DESCRIBE'), which may first import libraries from a CDN.
-     */
-    static async worker_run(code: string, input, options, timeout = 30) {
-        this.worker_terminate();
-        const worker = new JavascriptWorker();
-        this._worker = worker;
+    /** What JavaScript code returns, in a web worker, in at most `timeout` seconds. */
+    private static javascript_result(worker: Worker, task: { code: string, input: Model[], options: unknown }, timeout: number,
+        message: string, on_start?: (reject: (error: Error) => void) => void): Promise<unknown> {
         let timeout_ref: ReturnType<typeof setTimeout>;
-        let res;
-        try {
-            res = await new Promise<any>((resolve, reject) => {
-                this._worker_reject = reject;
-                worker.onmessage = ({ data }) => data.err ? reject(new Error(data.err)) : resolve(data.res);
-                worker.onerror = (event) => reject(new Error(event.message || 'the web worker failed'));
-                worker.postMessage({ code, input, options });
-                timeout_ref = setTimeout(() => reject(new Error(
-                    `TIMEOUT ${timeout} seconds` + (options !== 'DESCRIBE' ? ' (it can be increased with a Set Timeout ingredient)' : '')
-                )), timeout * 1000);
-            });
-        } finally {
+        return new Promise<unknown>((resolve, reject) => {
+            on_start?.(reject);
+            worker.onmessage = ({ data }) => data.err !== undefined ? reject(new CodeError(javascript_problem(data, task.code))) : resolve(data.res);
+            worker.onerror = (event) => reject(new Error(event.message || 'the web worker failed'));
+            worker.postMessage(task);
+            timeout_ref = setTimeout(() => reject(new Error(message)), timeout * 1000);
+        }).finally(() => {
             clearTimeout(timeout_ref);
             worker.terminate();
+        });
+    }
+
+    /** What JavaScript code returns for the input (one at a time: code still running is stopped), in at most `timeout` seconds. */
+    static async worker_run(code: string, input: Model[], options: unknown, timeout: number): Promise<unknown> {
+        this.stop_worker_run();
+        const worker = this._worker = new JavascriptWorker();
+        try {
+            return await this.javascript_result(worker, { code, input, options }, timeout, timeout_message(timeout),
+                reject => { this._worker_reject = reject; });
+        } finally {
             if (this._worker === worker) {
                 this._worker = null;
                 this._worker_reject = null;
             }
         }
-        if (res === undefined) {
-            throw new Error('The code returned nothing (is a return statement missing?)');
-        }
-        return options !== 'DESCRIBE'
-            ? res.map((part) => part.map((atom) => Utils.parse_atom(atom.str)))
-            : res;
     }
 
     /**
-     * What the code of an operation says of itself. In its own worker: the one of `worker_run` is stopped by the recipe,
-     * and stops it.
+     * What JavaScript code says of itself, that may first import libraries from a CDN. In its own worker: the one of
+     * `worker_run` is stopped by the recipe, and stops it.
      */
-    static async describe_code(code: string, timeout = 30): Promise<{ name: string, doc: string, options: string[] }> {
-        const worker = new JavascriptWorker();
-        let timeout_ref: ReturnType<typeof setTimeout>;
+    static describe_javascript(code: string, timeout: number): Promise<any> {
+        return this.javascript_result(new JavascriptWorker(), { code, input: [], options: 'DESCRIBE' }, timeout, `TIMEOUT ${timeout} seconds`);
+    }
+
+    private static readonly _describing = new Set<() => void>();
+
+    /** As `describe_javascript`, for an ingredient: the recipe waits for it, and stops it (`worker_terminate`) if it is changed. */
+    static async describe_ingredient(code: string): Promise<any> {
+        let stop: () => void;
         try {
-            const res = await new Promise<any>((resolve, reject) => {
-                worker.onmessage = ({ data }) => data.err ? reject(new Error(data.err)) : resolve(data.res);
-                worker.onerror = (event) => reject(new Error(event.message || 'the web worker failed'));
-                worker.postMessage({ code, input: [], options: 'DESCRIBE' });
-                timeout_ref = setTimeout(() => reject(new Error(`TIMEOUT ${timeout} seconds`)), timeout * 1000);
-            });
-            if (!res?.name) {
-                throw new Error('The code does not give its name (see the documentation of @config/Register Javascript)');
-            }
-            return res;
+            return await this.javascript_result(new JavascriptWorker(), { code, input: [], options: 'DESCRIBE' }, this.clingo_timeout,
+                timeout_message(this.clingo_timeout), reject => { this._describing.add(stop = () => reject(new TaskStopped())); });
         } finally {
-            clearTimeout(timeout_ref);
-            worker.terminate();
+            this._describing.delete(stop!);
         }
+    }
+
+    /** As `describe_javascript`, for an operation to register: it must have a name. */
+    static async describe_code(code: string, timeout = 30): Promise<{ name: string, doc: string, options: string[] }> {
+        const res = await this.describe_javascript(code, timeout);
+        if (!res?.name) {
+            throw new Error('The code does not give its name (see the documentation of @config/Register Javascript)');
+        }
+        return res;
     }
 
     private static _prolog?: PrologRunner;
@@ -181,6 +191,30 @@ export class Utils {
 
     static prolog_terminate() {
         this._prolog?.stop();
+    }
+
+    private static _python?: PythonRunner;
+
+    /** What Python code returns, in a web worker (see python.ts), in at most `timeout` seconds. */
+    static async run_python(code: string, input: Model[], options: unknown, timeout = this.clingo_timeout): Promise<unknown> {
+        const { python_worker, PythonRunner } = await import('$lib/operations/@preview/python');
+        this._python ??= new PythonRunner((on_message, on_error) => {
+            // Pyodide needs a module: with ?worker, it is one only in the development server
+            const worker = new Worker(new URL('./operations/@preview/python.worker.ts', import.meta.url), { type: 'module' });
+            worker.onmessage = ({ data }) => on_message(data);
+            worker.onerror = event => on_error(new Error(event.message || 'the web worker failed'));
+            return python_worker(message => worker.postMessage(message), () => worker.terminate());
+        });
+        return this._python.run({ code, input, options }, timeout);
+    }
+
+    /** Stop the Python code that is running, if any; Python itself, slow to start, is kept if not `also_idle`. */
+    static python_terminate(also_idle = false) {
+        if (also_idle) {
+            this._python?.stop();
+        } else {
+            this._python?.stop_tasks();
+        }
     }
 
     static get clingo_timeout() {

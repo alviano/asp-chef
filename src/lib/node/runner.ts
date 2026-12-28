@@ -3,12 +3,19 @@
  * Used by the command-line runner (cli.ts) and by tests. Needs Vite to be built or run (import.meta.glob, $lib).
  */
 import { PrologRunner } from '$lib/operations/@preview/prolog';
+import { python_worker, PythonRunner } from '$lib/operations/@preview/python';
+import { createRequire } from 'node:module';
+import { homedir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setFlagsFromString } from 'node:v8';
 import { Worker } from 'node:worker_threads';
 import { v4 as uuidv4 } from 'uuid';
-import { type Model, parse_atom } from '$lib/core/atoms';
+import type { Model } from '$lib/core/atoms';
 import { explained, sources_of } from '$lib/core/clingo_errors';
+import { CodeError, thrown } from '$lib/core/code_error';
+import { javascript_problem } from '$lib/core/code_operation';
+import { timeout_message } from '$lib/core/task_runner';
 import { ClingoCalls, type ClingoOutput, type ClingoRun } from '$lib/core/clingo';
 import { fetch_github_api, fetch_github_content } from '$lib/core/helpers';
 import { expand_mustache_queries } from '$lib/core/mustache';
@@ -27,7 +34,7 @@ export function default_wasm_path(name = 'clingo') {
 export type NodeClingoRun = (program: string, number?: number, options?: string[], timeout?: number) => Promise<ClingoOutput>;
 
 /** The code of a worker: next to the bundle of the command line, or bundled now from the sources (tests). */
-async function worker_source(name: 'clingo' | 'prolog'): Promise<{ source: string | URL, eval: boolean }> {
+async function worker_source(name: 'clingo' | 'prolog' | 'python'): Promise<{ source: string | URL, eval: boolean }> {
     if (!import.meta.url.endsWith('.ts')) {
         return { source: new URL(`./${name}-worker.js`, import.meta.url), eval: false };
     }
@@ -86,7 +93,7 @@ export async function node_clingo_run(wasm_path = default_wasm_path()): Promise<
                 done();
                 worker = null;
                 void the_worker.terminate();
-                reject(new Error(`TIMEOUT ${timeout} seconds (it can be increased with a Set Timeout ingredient)`));
+                reject(new Error(timeout_message(timeout)));
             }, timeout * 1000) : undefined;
             the_worker.on('message', on_message);
             the_worker.on('error', on_error);
@@ -113,42 +120,55 @@ async function node_prolog(): Promise<PrologRunner> {
     });
 }
 
+/** Python in a worker thread, as in the web worker of the browser (Utils.run_python). Not a sandbox (see `allow_python`). */
+async function node_python(): Promise<PythonRunner> {
+    const { source, eval: is_eval } = await worker_source('python');
+    const config = {
+        indexURL: dirname(createRequire(import.meta.url).resolve('pyodide/package.json')),
+        packageCacheDir: join(homedir(), '.cache', 'asp-chef', 'pyodide'),      // the libraries, downloaded when they are needed
+    };
+    return new PythonRunner((on_message, on_error) => {
+        const worker = new Worker(source, { eval: is_eval, workerData: config });
+        worker.on('message', on_message);
+        worker.on('error', on_error);
+        worker.on('exit', () => on_error(new Error('Python ended before its answer')));
+        return { ...python_worker(message => worker.postMessage(message), () => { void worker.terminate(); }), busy: busy => { if (busy) worker.ref(); else worker.unref(); } };
+    });
+}
+
 // the code of a JavaScript operation, as in the web worker of the browser (javascript.worker.ts)
 const JAVASCRIPT_WORKER = `
 const { parentPort, workerData } = require('node:worker_threads');
 const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
+const thrown = ${thrown};
 (async () => {
     try {
         const res = await new AsyncFunction('input', 'options', workerData.code)(workerData.input, workerData.options);
         parentPort.postMessage({ res });
-    } catch (err) {
-        parentPort.postMessage({ res: [], err });
+    } catch (error) {
+        parentPort.postMessage(thrown(error));
     }
 })();
 `;
 
 /**
- * Run the code of a JavaScript operation in a worker thread, as the browser does in a web worker; the worker is
+ * What the code of a JavaScript operation returns, in a worker thread, as the browser does in a web worker; the worker is
  * stopped after `timeout` seconds. Not a sandbox: the code runs with the rights of the user (see `allow_javascript`).
  */
-export function node_javascript_run(code: string, input: Model[], options: unknown, timeout: number): Promise<Model[]> {
+export function node_javascript_run(code: string, input: Model[], options: unknown, timeout: number): Promise<unknown> {
     return new Promise((resolve, reject) => {
         const worker = new Worker(JAVASCRIPT_WORKER, { eval: true, workerData: { code, input, options } });
         const timer = setTimeout(() => {
             void worker.terminate();
-            reject(new Error(`TIMEOUT ${timeout} seconds (it can be increased with a Set Timeout ingredient)`));
+            reject(new Error(timeout_message(timeout)));
         }, timeout * 1000);
         const finish = () => { clearTimeout(timer); void worker.terminate(); };
-        worker.on('message', ({ res, err }) => {
+        worker.on('message', (message) => {
             finish();
-            if (err) {
-                reject(new Error(err));     // as the browser (Utils.worker_run)
+            if (message.err !== undefined) {
+                reject(new CodeError(javascript_problem(message, code)));
             } else {
-                try {
-                    resolve(options !== 'DESCRIBE' ? res.map((part: Model) => part.map(atom => parse_atom(atom.str))) : res);
-                } catch (error) {       // not a list of models, or not atoms: thrown here, it would stop Node
-                    reject(new Error(`the code must return a list of models, each a list of atoms (${(error as Error).message})`));
-                }
+                resolve(message.res);
             }
         });
         worker.on('error', (error) => { finish(); reject(error); });
@@ -202,6 +222,8 @@ export interface NodeRunnerOptions {
      * Node it runs with the rights of the user (files, network, processes): allow it only for recipes you trust.
      */
     allow_javascript?: boolean;
+    /** The same for the code of Python operations, that can reach JavaScript. */
+    allow_python?: boolean;
     /** No requests to the network: those of the ingredients fail. */
     no_network?: boolean;
 }
@@ -227,6 +249,7 @@ export async function run_recipe_in_node(data: RecipeData, options: NodeRunnerOp
     const notifications: string[] = [];
     const stored = new Map<string, Model[]>();
     let prolog: Promise<PrologRunner> | undefined;      // for all the models of the recipe
+    let python: Promise<PythonRunner> | undefined;
     const clingo_options = new Map<string, string>();
     const run: ClingoRun = (program, number, extra = []) =>
         options.clingo_run(program, number, [...extra, ...Array.from(clingo_options, ([key, value]) => `${key}${value}`)],
@@ -287,6 +310,13 @@ export async function run_recipe_in_node(data: RecipeData, options: NodeRunnerOp
                         'the code would run with your rights, allow it only for recipes you trust');
                 }
                 return node_javascript_run(code, input, javascript_options, config.clingo_timeout);
+            },
+            run_python: async (code, input, python_options) => {
+                if (!options.allow_python) {
+                    throw new Error('Python operations run in Node only if allowed (--allow-python): ' +
+                        'the code would run with your rights, allow it only for recipes you trust');
+                }
+                return (await (python ??= node_python())).run({ code, input, options: python_options }, config.clingo_timeout);
             },
             run_prolog: async task => (await (prolog ??= node_prolog())).run(task, config.clingo_timeout),
             load_minizinc,

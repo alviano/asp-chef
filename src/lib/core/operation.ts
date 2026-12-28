@@ -123,8 +123,10 @@ export interface OperationContext {
     };
     /** Don't reuse the cached output of this ingredient and of the following ones in the next run. */
     invalidate_cached_output(): void;
-    /** Run JavaScript code (of a Javascript operation) on the input, isolated from the page (a web worker). */
-    run_javascript(code: string, input: Model[], options: any): Promise<Model[]>;
+    /** What JavaScript code (of a Javascript operation) returns for the input, isolated from the page (a web worker). */
+    run_javascript(code: string, input: Model[], options: unknown): Promise<unknown>;
+    /** The same for Python code. The first run waits for Python, and its time does not count. */
+    run_python(code: string, input: Model[], options: unknown): Promise<unknown>;
     /**
      * Run the recipe again from this ingredient every `seconds` (null: no longer), as Timer does. Missing where a
      * recipe runs once (the command line).

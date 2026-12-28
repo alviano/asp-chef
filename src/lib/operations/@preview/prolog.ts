@@ -5,6 +5,7 @@
 
 import type { Atom } from '$lib/core/atoms';
 import { computed2term } from '$lib/core/decimals';
+import { type TaskMessage, TaskRunner } from '$lib/core/task_runner';
 
 export interface PrologTask {
     program: string;
@@ -23,8 +24,7 @@ export interface PrologProblem {
     column?: number;
 }
 
-/** What a worker says: it is ready (the time starts), then the answers or the problem. */
-export type PrologMessage = { ready: true } | { answers: string[][] } | { problem: PrologProblem };
+export type PrologMessage = TaskMessage<string[][], PrologProblem>;
 
 export class PrologError extends Error {
     readonly problem: PrologProblem;
@@ -32,13 +32,6 @@ export class PrologError extends Error {
     constructor(problem: PrologProblem) {
         super(problem.message);
         this.problem = problem;
-    }
-}
-
-/** The task was stopped by who started it: there is no answer to wait for. */
-export class PrologStopped extends Error {
-    constructor() {
-        super('Terminated');
     }
 }
 
@@ -306,76 +299,9 @@ export async function answer_in_worker(task: PrologTask, post: (message: PrologM
     }
 }
 
-/** A worker that answers the tasks it receives (`answer_in_worker`). */
-export interface PrologWorker {
-    send(task: PrologTask): void;
-    stop(): void;
-    /** It has something to do, or not: in Node, an idle worker does not keep the process alive. */
-    busy?(busy: boolean): void;
-}
-
-const IDLE = 1000;      // ms
-
-/**
- * Runs tasks in a worker, one at a time: a task still running is stopped, by stopping the worker. The worker is kept for the
- * next models, as its start takes longer than most programs, and stopped when it has nothing to do for a while.
- */
-export class PrologRunner {
-    private worker?: PrologWorker;
-    private fail?: (error: Error) => void;
-    private idle?: ReturnType<typeof setTimeout>;
-    private readonly start: (on_message: (message: PrologMessage) => void, on_error: (error: Error) => void) => PrologWorker;
-    private on_message: (message: PrologMessage) => void = () => { /* no task */ };
-
-    constructor(start: PrologRunner['start']) {
-        this.start = start;
-    }
-
-    /** Stop the worker, and its task if there is one. */
-    stop(error: Error = new PrologStopped()) {
-        clearTimeout(this.idle);
-        this.worker?.stop();
-        this.worker = undefined;
-        this.fail?.(error);
-    }
-
-    async run(task: PrologTask, timeout: number): Promise<string[][]> {
-        if (this.fail) {
-            this.stop();
-        }
-        clearTimeout(this.idle);
-        let timer: ReturnType<typeof setTimeout>;
-        let fail: PrologRunner['fail'];
-        try {
-            return await new Promise<string[][]>((resolve, reject) => {
-                this.fail = fail = reject;
-                this.on_message = message => {
-                    if ('ready' in message) {
-                        timer = setTimeout(() => this.stop(new Error(`TIMEOUT ${timeout} seconds (it can be increased with a Set Timeout ingredient)`)), timeout * 1000);
-                    } else if ('problem' in message) {
-                        reject(new PrologError(message.problem));
-                    } else {
-                        resolve(message.answers);
-                    }
-                };
-                if (this.worker === undefined) {
-                    const worker: PrologWorker = this.worker = this.start(
-                        message => { if (this.worker === worker) this.on_message(message); },
-                        error => { if (this.worker === worker) this.stop(error); });
-                }
-                this.worker.busy?.(true);
-                this.worker.send(task);
-            });
-        } finally {
-            clearTimeout(timer);
-            if (this.fail === fail) {       // otherwise another task has taken the place of this one
-                this.fail = undefined;
-                if (this.worker) {
-                    this.worker.busy?.(false);
-                    this.idle = setTimeout(() => this.stop(), IDLE);
-                    (this.idle as { unref?: () => void }).unref?.();
-                }
-            }
-        }
+/** Runs programs in a worker (`answer_in_worker`), that is stopped when it has nothing to do for a second. */
+export class PrologRunner extends TaskRunner<PrologTask, string[][], PrologProblem> {
+    constructor(start: ConstructorParameters<typeof TaskRunner<PrologTask, string[][], PrologProblem>>[0]) {
+        super(start, problem => new PrologError(problem), 1000);
     }
 }

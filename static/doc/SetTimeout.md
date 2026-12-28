@@ -1,4 +1,4 @@
-The **Set Timeout** operation sets how many seconds clingo, MiniZinc, SWI Prolog and Javascript can run in the ingredients below it.
+The **Set Timeout** operation sets how many seconds clingo, MiniZinc, SWI Prolog, Javascript and Python can run in the ingredients below it.
 
 Without it, the limit is 5 seconds. A new ingredient starts with 30 seconds: move the sliders for seconds, minutes and hours.
 
@@ -10,7 +10,7 @@ The limit is for each run, not for the whole recipe: an ingredient that solves t
 
 The program is stopped and the recipe stops at that ingredient, with an error. The models already found by that run are lost. The button **Go on without the models that failed**, in the error, lets the recipe continue with the other models.
 
-The loading of clingo, MiniZinc or SWI Prolog does not count.
+The loading of clingo, MiniZinc, SWI Prolog or Python does not count.
 
 #### Notes
 

@@ -45,7 +45,7 @@ describe('examples of the documentation', () => {
         if (example.output === null) {
             return;
         }
-        const report = await run_recipe_in_node(data, { clingo_run, operations: loaded.operations, no_network: true, allow_javascript: true });
+        const report = await run_recipe_in_node(data, { clingo_run, operations: loaded.operations, no_network: true, allow_javascript: true, allow_python: true });
         expect(report.errors).toEqual([]);
         expect(format_models(report.output)).toBe(example.output);
     }, 20000);
