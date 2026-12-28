@@ -25,6 +25,20 @@ test.describe("Javascript", () => {
         await expect(output).toContainText('my error', { timeout: 15000 });
     });
 
+    test("the code gets the default values of its options, as they are shown", async ({ page }) => {
+        const code = 'if (options === "DESCRIBE") return ["Factor|number|n|10", "Flag|bool||true"];\n' +
+            'return [[{ str: `got("${options.Factor}","${options.Flag}")` }]];';
+        const recipe = [{ id: 'js', operation: 'Javascript', options: { ...COMMON_OPTIONS, height: 200, code, options: {} } }];
+        const hash = compress({ version: 1, input: ['a.'], recipe });
+        await page.goto(`/headless#${hash}%21`);
+        await expect(page.getByTestId('Headless-output')).toHaveText('got("10","true").', { timeout: 15000 });
+        await page.goto(`/#${hash}%21`);
+        await expect(page.getByPlaceholder('n', { exact: true })).toHaveValue('10', { timeout: 15000 });
+        await expect(page.getByText('got("10","true")').first()).toBeAttached({ timeout: 15000 });
+        await page.getByPlaceholder('n', { exact: true }).fill('11');
+        await expect(page.getByText('got("11","true")').first()).toBeAttached({ timeout: 15000 });
+    });
+
     test("code without a return statement is reported", async ({ page }) => {
         const output = await run(page, 'input.length;');
         await expect(output).toContainText('The code returned nothing', { timeout: 15000 });

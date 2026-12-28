@@ -4,7 +4,6 @@
 
     const operation = logic.operation;
     export const default_extra_options = logic.default_extra_options;
-    const TYPES = logic.TYPES;
 </script>
 
 <script>
@@ -40,41 +39,23 @@
         edit();
     }
 
-    // the value of a bool option: "true" is true, anything else (e.g., "false" or no value) is false
-    function to_bool(value) {
-        return typeof value === "boolean" ? value : String(value ?? "").trim().toLowerCase() === "true";
-    }
-
+    // the fields show the default values, that the code gets also if they are not in the recipe yet (see Javascript.logic.ts)
     function set_options(describe) {
-        the_options = describe.map(option => {
-            const [name, type, placeholder, value] = Utils.split_with_limit(option, '|', 4);
-            if (!(name in options.options)) {
-                options.options[name] = type !== "bool" ? value : to_bool(value);
-            } else if (type === "bool" && typeof options.options[name] !== "boolean") {
-                options.options[name] = to_bool(options.options[name]);
-            }
-            return {
-                name,
-                type: TYPES.includes(type) ? type : "text",
-                placeholder,
-                default: type !== "bool" ? value : to_bool(value)
-            };
-        });
+        the_options = logic.declared_options(describe);
+        Object.assign(options.options, logic.with_defaults(options.options, the_options));
     }
 
     async function listener() {
         try {
             // the recipe waits for this: the same time limit as the execution
-            let describe = await Utils.worker_run(options.code, [], "DESCRIBE", Utils.clingo_timeout);
+            const describe = await Utils.worker_run(options.code, [], "DESCRIBE", Utils.clingo_timeout);
             name = describe.name;
             doc = describe.doc;
-            if ("options" in describe) {
-                describe = describe.options;
-            }
             set_options(describe);
         } catch (error) {
             console.log("Error in Javascript DESCRIBE:", index, error);
         }
+        return the_options;
     }
 
     function toggle_show_remote_code() {
