@@ -21,6 +21,7 @@
     import SystemPrompt from "./+SystemPrompt.svelte";
     import ServerModelInput from "$lib/operations/@LLMs/+ServerModelInput.svelte";
     import UnlistedModel from "$lib/operations/@LLMs/+UnlistedModel.svelte";
+    import {REMOTE_SYSTEM_PROMPT} from "./ai_assistant_options";
     import {has_read_input} from "./input_text";
     import {calls_text, tools_for} from "./tools";
     import AIAssistantChat from "./+AIAssistant.svelte";
@@ -205,7 +206,7 @@
                 ...context,
                 ...(send_data ? {input, models} : input.trim() === '' ? {input, models: null}
                     : {models: null, has_hidden_input: true, has_read: has_read_input(input, chat.map(({content}) => content))}),
-                system: `${options.system_prompt}\n\n### AVAILABLE OPERATIONS\n\nThis is the operation list: it is available, do not request it. Use only the options that are listed, with their exact names.\n\n${operations_list(descriptions, operation => Recipe.operation_options(operation))}\n\n### REQUESTS\n\nAsk for the documentation of all the operations that you need in one request, up to 8; not for those whose documentation you have. Then answer.\n\n### PROGRAMS\n\n${HOW_TO_TRY}${with_templates ? `\n\n### TEMPLATES\n\n${HOW_TO_USE_TEMPLATES}` : ''}\n\n### NEW INGREDIENTS\n\n${HOW_TO_SUGGEST}\n\n${HOW_TO_CHANGE}`,
+                system: `${options.system_prompt || REMOTE_SYSTEM_PROMPT}\n\n### AVAILABLE OPERATIONS\n\nThis is the operation list: it is available, do not request it. Use only the options that are listed, with their exact names.\n\n${operations_list(descriptions, operation => Recipe.operation_options(operation))}\n\n### REQUESTS\n\nAsk for the documentation of all the operations that you need in one request, up to 8; not for those whose documentation you have. Then answer.\n\n### PROGRAMS\n\n${HOW_TO_TRY}${with_templates ? `\n\n### TEMPLATES\n\n${HOW_TO_USE_TEMPLATES}` : ''}\n\n### NEW INGREDIENTS\n\n${HOW_TO_SUGGEST}\n\n${HOW_TO_CHANGE}`,
                 history: messages.slice(0, -1),
                 help,
                 context_size: 100000,       // the servers do not tell it
