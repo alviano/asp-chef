@@ -59,6 +59,14 @@ test.describe('@LLMs/Remote AI Assistant', () => {
         expect(last(sent[0])).toMatch(/Input: from_the_names\/1, other\/0\nAfter #1: [^\n]*b\/0/);
     });
 
+    test('sends the usual instructions if the recipe has none', async ({ page }) => {
+        const sent = await open(page, [say('Fine')], { options: { system_prompt: undefined } });
+        await ask(page, 'How?');
+        await expect(page.getByText('Fine', { exact: true })).toBeVisible();
+        expect(sent[0].messages[0].content).toMatch(/^You are the "ASP Chef Sous-Chef"/);
+        expect(sent[0].messages[0].content).not.toMatch(/^undefined/m);
+    });
+
     test('sends the input and the models if the user wants', async ({ page }) => {
         const sent = await open(page, [say('Fine')], { options: { send_data: true } });
         await ask(page, 'How?');

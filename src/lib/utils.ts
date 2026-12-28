@@ -1,5 +1,6 @@
 import type {PrologRunner, PrologTask} from "$lib/operations/@preview/prolog";
 import type {PythonRunner} from "$lib/operations/@preview/python";
+import type {CodeLanguage} from "$lib/recipe";
 import { consts } from '$lib/consts';
 import { Base64 } from 'js-base64';
 import { BROWSER_CACHE_POLICY_VALUES, fetch_github_api, fetch_github_content, lua_lib, lua_lib_expression, lua_lib_string, parse_relaxed_json, public_url_github, public_url_github_from_jsDelivr, public_url_hack_md, split_with_limit } from '$lib/core/helpers';
@@ -167,13 +168,16 @@ export class Utils {
         }
     }
 
-    /** As `describe_javascript`, for an operation to register: it must have a name. */
-    static async describe_code(code: string, timeout = 30): Promise<{ name: string, doc: string, options: string[] }> {
-        const res = await this.describe_javascript(code, timeout);
-        if (!res?.name) {
-            throw new Error('The code does not give its name (see the documentation of @config/Register Javascript)');
+    /** What the code of an operation to register says of itself: it must have a name. */
+    static async describe_code(language: CodeLanguage, code: string, timeout = 30): Promise<{ name: string, doc: string, options: string[] }> {
+        const res = await (language === 'Python' ? this.describe_python(code, timeout) : this.describe_javascript(code, timeout)).catch(error => {
+            const line = error instanceof CodeError ? error.problem.line : undefined;
+            throw line === undefined ? error : new Error(`${error.message} (line ${line} of the code)`, { cause: error });
+        }) as any;
+        if (!res?.name || typeof res.name !== 'string') {
+            throw new Error(`The code does not give its name (see the documentation of @config/Register ${language})`);
         }
-        return res;
+        return { ...res, doc: res.doc ?? '', options: res.options ?? [] };
     }
 
     private static _prolog?: PrologRunner;
@@ -197,17 +201,32 @@ export class Utils {
 
     private static _python?: PythonRunner;
 
-    /** What Python code returns, in a web worker (see python.ts), in at most `timeout` seconds. */
-    static async run_python(code: string, input: Model[], options: unknown, timeout = this.clingo_timeout): Promise<unknown> {
+    private static async new_python(): Promise<PythonRunner> {
         const { python_worker, PythonRunner } = await import('$lib/operations/@preview/python');
-        this._python ??= new PythonRunner((on_message, on_error) => {
+        return new PythonRunner((on_message, on_error) => {
             // Pyodide needs a module: with ?worker, it is one only in the development server
             const worker = new Worker(new URL('./operations/@preview/python.worker.ts', import.meta.url), { type: 'module' });
             worker.onmessage = ({ data }) => on_message(data);
             worker.onerror = event => on_error(new Error(event.message || 'the web worker failed'));
             return python_worker(message => worker.postMessage(message), () => worker.terminate());
         });
+    }
+
+    /** What Python code returns, in a web worker (see python.ts), in at most `timeout` seconds. */
+    static async run_python(code: string, input: Model[], options: unknown, timeout = this.clingo_timeout): Promise<unknown> {
+        const python = await this.new_python();
+        this._python ??= python;        // the worker starts with the first task
         return this._python.run({ code, input, options }, timeout);
+    }
+
+    /** What Python code says of itself, apart from the recipe: they do not stop each other, and share nothing. */
+    private static async describe_python(code: string, timeout: number): Promise<unknown> {
+        const python = await this.new_python();
+        try {
+            return await python.run({ code, input: [], options: 'DESCRIBE' }, timeout);
+        } finally {
+            python.stop();
+        }
     }
 
     /** Stop the Python code that is running, if any; Python itself, slow to start, is kept if not `also_idle`. */

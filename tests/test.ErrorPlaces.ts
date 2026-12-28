@@ -81,6 +81,21 @@ test.describe('Places of errors', () => {
         });
     }
 
+    test('the selection is visible on a line with an error', async ({ page }) => {
+        await open(page, 'n(1).', [['Search Models', { ...SEARCH, rules: '{a; b}.\nc :- d e.' }]]);
+        const line = page.getByTestId('Operation').first().locator('.error-line');
+        await expect(line).toHaveText('c :- d e.', { timeout: 15000 });
+        // the selection is drawn below the text: the background of the line must let it be seen
+        const alpha = await line.evaluate(element => {
+            const context = document.createElement('canvas').getContext('2d')!;
+            context.fillStyle = getComputedStyle(element).backgroundColor;
+            context.fillRect(0, 0, 1, 1);
+            return context.getImageData(0, 0, 1, 1).data[3];
+        });
+        expect(alpha).toBeGreaterThan(0);
+        expect(alpha).toBeLessThan(128);
+    });
+
     test('an error in a program encoded above is there', async ({ page }) => {
         await open(page, 'n(1).', [
             ['Encode', { ...OPTIONS, predicate: '__base64__', language: '', content: 'a(1).\nb(X) :- a(X)\nc(1).' }],

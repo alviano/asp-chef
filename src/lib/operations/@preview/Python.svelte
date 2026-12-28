@@ -1,12 +1,10 @@
 <script module>
     // the logic of the operation is in Python.logic.ts
     import * as logic from "./Python.logic";
-    import {python} from "@codemirror/lang-python";
-    import {indentUnit} from "@codemirror/language";
+    import {python_extensions} from "$lib/python_language";
 
     const operation = logic.operation;
     export const default_extra_options = logic.default_extra_options;
-    const extensions = [python(), indentUnit.of("    ")];
 </script>
 
 <script>
@@ -23,5 +21,5 @@
 </script>
 
 <CodeIngredient {id} {operation} bind:options {index} {default_extra_options} {add_to_recipe} {keybinding}
-                language="Python" testid="Python-code" {extensions}
+                language="Python" testid="Python-code" extensions={python_extensions}
                 describe={(code) => Utils.run_python(code, [], "DESCRIBE")} />
