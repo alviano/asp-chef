@@ -7,10 +7,11 @@
     import CodeMirror from "$lib/CodeMirror.svelte";
     import {onDestroy, onMount} from "svelte";
     import {v4 as uuidv4} from "uuid";
-    import {edit_input} from "$lib/history.svelte";
+    import {clear_input, edit_input} from "$lib/history.svelte";
     import {ui} from "$lib/state.svelte";
     import {Recipe} from "$lib/recipe";
-    import {show_part} from "$lib/phone.svelte";
+    import {is_phone, show_part} from "$lib/phone.svelte";
+    import {shift} from "$lib/shift.svelte";
     import {recipe} from "$lib/stores";
     import {position_of, show_line} from "$lib/places.svelte";
     import PlaceGrip from "$lib/PlaceGrip.svelte";
@@ -23,14 +24,18 @@
 
     const keydown_uuid = uuidv4();
 
-    function clear_input() {
+    let pointed = $state(false);
+
+    function ask_to_clear() {
         Utils.confirm({
             message: "Remove input content?",
-            onconfirm: () => {
-                edit_input(() => { input_value = ''; });
-            }
+            onconfirm: clear_input,
         })
     }
+
+    const commands = $derived([{label: 'Clear input', icon: 'trash', danger: true, onclick: ask_to_clear,
+        ...!is_phone() && !ui.readonly_ingredients && {note: 'Shift+click',
+            help: 'Faster: hold Shift, and click on the bin that replaces the button of this menu.'}}]);
 
     const number_of_models = $derived(input_value.split(consts.SYMBOLS.MODELS_SEPARATOR).length);
 
@@ -54,7 +59,8 @@
 
 <Card data-panel="input" class={['p-0', plain && 'plain-io']} data-testid="InputPanel">
     {#if !plain}
-    <CardHeader>
+    <CardHeader class="shift-area" role="presentation" onpointerleave={() => { pointed = false; }}
+                onpointerover={(event) => { shift.down ||= event.shiftKey; pointed = true; }}>
         <CardTitle>
             {#if ui.input_place === 'recipe'}<PlaceGrip panel="input" named />{:else}Input{/if}
             <span class="float-end">
@@ -62,7 +68,7 @@
                 <Popover title="Encode input" value="If active, the input is Base64 encoded as a single fact.">
                     <Button size="sm" outline={!ui.encode_input} onclick={() => edit_input(() => Recipe.toggle_encode_input())}>Encode</Button>
                 </Popover>
-                <PlaceMenu panel="input" commands={[{label: 'Clear input', icon: 'trash', danger: true, onclick: clear_input}]} />
+                <PlaceMenu panel="input" {commands} {pointed} clear={ui.readonly_ingredients ? undefined : clear_input} />
             </span>
         </CardTitle>
     </CardHeader>

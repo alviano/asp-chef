@@ -6,9 +6,11 @@
     import {Icon, Menu} from "$lib/ui";
     import type {MenuEntry} from "$lib/ui/Menu.svelte";
     import type {Place} from "$lib/view";
+    import ShiftBin from "$lib/ShiftBin.svelte";
     import {tick} from "svelte";
 
-    let {panel, commands = []}: {panel: Panel, commands?: MenuEntry[]} = $props();
+    let {panel, commands = [], clear = undefined, pointed = false}:
+        {panel: Panel, commands?: MenuEntry[], clear?: () => void, pointed?: boolean} = $props();    // clear: with Shift (see ShiftBin.svelte)
 
     const position = $derived(position_of(panel, $recipe));
     const the_place = $derived(place_of(panel));
@@ -43,4 +45,12 @@
     ]);
 </script>
 
-<Menu label="{NAMES[panel]} menu" {groups} size="sm" data-testid="PlaceMenu-{panel}"><Icon name="three-dots" /></Menu>
+{#snippet menu()}
+    <Menu label="{NAMES[panel]} menu" {groups} size="sm" data-testid="PlaceMenu-{panel}"><Icon name="three-dots" /></Menu>
+{/snippet}
+
+{#if clear}
+    <ShiftBin title="Clear" label="Clear {NAMES[panel]}" testid="PlaceMenu-{panel}-shift-clear" {pointed} onclick={clear}>{@render menu()}</ShiftBin>
+{:else}
+    {@render menu()}
+{/if}

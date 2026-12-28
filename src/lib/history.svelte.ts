@@ -213,6 +213,22 @@ export function edit_input(change: () => void) {
     }
 }
 
+/** Removes the input: a step by itself, with a notice to undo it. */
+export function clear_input() {
+    end_step();
+    end_visit();
+    const before = input_now(), ids = ids_of(known), here = places();
+    if (before.text === '') {
+        return;
+    }
+    ui.recipe_input = '';
+    if (!ui.readonly_ingredients) {
+        push({label: 'cleared Input', before: ids, after: ids, changed: new Map(), places: {before: here, after: here}, contents: true,
+            input: {before, after: input_now()}});
+        recipe_history.notice = 'Cleared Input';
+    }
+}
+
 /** The input has already changed again. */
 function end_visit_before(input: Input) {
     if (visit?.input) {
