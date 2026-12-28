@@ -107,8 +107,12 @@
 
   // the selection of the text can end out of the popover
   function on_release(event: PointerEvent) {
-    if (interactive && active && !box?.contains(event.target as Node) && !target?.contains(event.target as Node)) {
-      hide_soon();
+    if (interactive && active) {
+      // not the target of the event: for Firefox it is where the selection started
+      const under = document.elementFromPoint(event.clientX, event.clientY);
+      if (!box?.contains(under) && !target?.contains(under)) {
+        hide_soon();
+      }
     }
   }
 
