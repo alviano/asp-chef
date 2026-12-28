@@ -1,0 +1,18 @@
+{
+    "name": "GitHub: ten queens, with the rules of a file",
+    "recipe": [
+        {
+            "operation": "GitHub",
+            "options": {
+                "url": "https://github.com/potassco/clingo/blob/master/examples/gringo/queens/queens1.lp"
+            }
+        },
+        {
+            "operation": "Search Models",
+            "options": {
+                "height": 60
+            }
+        }
+    ],
+    "output": null
+}

@@ -1,54 +1,41 @@
-The **@dumbo/PyQASP** operation invokes the [PyQASP](https://github.com/MazzottaG/PyQASP) solver with the program Base64-encoded in `__program__/1`.
+The **@dumbo/PyQASP** operation finds the answer sets of a program with quantifiers, using the [PyQASP](https://github.com/MazzottaG/PyQASP) solver.
 
-This operation requires the [ASP Chef CLI](https://github.com/alviano/asp-chef-cli) and a local server (e.g., `python -m asp_chef_cli server`).
-The binary `pyqasp` must be in the PATH.
+The program is divided in parts by the comments `%@exists`, `%@forall` and `%@constraint`. The program is the Base64-encoded text in `__program__` (use **Encode**). Each answer set is a model in output, with also the atoms in input. By default there is only one: turn on **Enumerate** to have all of them.
+
+It needs the server of [ASP Chef CLI](https://github.com/alviano/asp-chef-cli) (`python -m asp_chef_cli server`), at the address in **Server** of the options of ASP Chef. The command `pyqasp` must be installed there.
 
 §§§§
 
-A simple way to go is to use an __Encode__ operation to store the program in the `__program__` _Predicate_.
-An example is shown below.
+#### Example
 
-We are defending a web server against the following attack vectors:
-- Brute Force: causes high volume of requests.
-- SQL Injection: sends malicious payloads.
-- Phishing: Stealing credentials via email.
+A web server can be attacked in three ways: `brute_force`, `sqli` and `phishing`. Three defenses are available: `rate_limit` stops the first attack, `waf` the second, `zero_trust` the first and the third.
+The attackers never use all the three attacks at once, because they would be discovered.
+Which sets of defenses make the server secure, whatever the attackers do?
 
-We have the following defenses:
-- Rate Limiting: blocks IPs after a number of failed attempts (mitigates Brute Force).
-- WAF (Web Application Firewall): blocks suspicious SQL patterns (mitigates SQL Injection).
-- Zero-Trust Identity Proxy: every single request must be authenticated and authorized (mitigates Phishing and Brute Force).
-
-**Assumption:** hackers want to remain stealthy.
-No hacker can successfully coordinate a massive brute force, a complex SQLi, and a phishing campaign simultaneously without the SOC (Security Operations Center) instantly blacklisting the entire subnet.
-
-**Question:** Which set of defenses makes the web server secure?
-
-We can encode the above scenario as follows:
+Write this program in an **Encode** ingredient with `__program__` as **Predicate**:
 ```asp
 %@exists
 {defense(Defense)} :- mitigates(Defense, _).
 
-% copy atoms from the interpretation in input
-mitigates(rate_limit,brute_force).
-mitigates(waf,sqli).
-mitigates(zero_trust,brute_force).
-mitigates(zero_trust,phishing).
+mitigates(rate_limit, brute_force).
+mitigates(waf, sqli).
+mitigates(zero_trust, brute_force).
+mitigates(zero_trust, phishing).
 
 mitigated(Attack) :- defense(Defense), mitigates(Defense, Attack).
-
 
 %@forall
 {attack(Attack)} :- mitigates(_, Attack).
 
-% soc trigger(s)
+% not all of them
 :- attack(brute_force), attack(sqli), attack(phishing).
-
 
 %@constraint
 :- attack(X), not mitigated(X).
 ```
 
-If we pack a recipe with the above program in an **Encode** ingredient (with _Predicate_ `__program__`) followed by **@dumbo/PyQASP** (with _Enumerate_ active), and use **Select Predicates** to keep `defense/1`, we obtain the following answer sets:
+The program says: *there is* a set of defenses such that, *for all* sets of attacks, the constraint holds.
+Add **@dumbo/PyQASP** with **Enumerate** on, and **Select Predicates** for `defense`. The output is
 ```asp
 defense(waf).
 defense(zero_trust).
@@ -58,42 +45,34 @@ defense(waf).
 defense(zero_trust).
 ```
 
-We can also interleave an **Expand Mustache Queries** to combine facts in the interpretations in input with the program given in the Encode ingredient.
-For example, if the **Input** panel provides `mitigates/2` and SOC triggering conditions:
-```asp
-mitigates(rate_limit, brute_force).
-mitigates(waf, sqli).
-mitigates(zero_trust, brute_force).
-mitigates(zero_trust, phishing).
+#### Data from the input
 
-soc_trigger(1, brute_force).
-soc_trigger(1, sqli).
-soc_trigger(1, phishing).
+The atoms in input are not part of the program: write them in the text with Mustache queries, and add **Expand Mustache Queries** (**Predicate** `__program__`, **Expand queries again** on) between **Encode** and **@dumbo/PyQASP**.
+
+With the four facts `mitigates/2` in the input, and also
+```asp
+soc_trigger(1, brute_force). soc_trigger(1, sqli). soc_trigger(1, phishing).
 ```
-the program in the **Encode** ingredient can become
+these lines of the program take the place of the facts and of the constraint on the attacks:
 ```asp
-%@exists
-{defense(Defense)} :- mitigates(Defense, _).
-
-% copy atoms from the interpretation in input
 {{= @string_concat(mitigates(Defense, Attack), ".") : mitigates(Defense, Attack) }}
 
-mitigated(Attack) :- defense(Defense), mitigates(Defense, Attack).
-
-
-%@forall
-{attack(Attack)} :- mitigates(_, Attack).
-
-% soc trigger(s)
 {{= {{f":- {{
     #show (Attack,) : soc_trigger(${ID}, Attack).
     #show prefix("attack(").
     #show suffix(")").
     #show separator(", ").
   }}."}} : soc_trigger(ID, _) }}
-
-
-%@constraint
-:- attack(X), not mitigated(X).
 ```
-Adding **Expand Mustache Queries** with *Multi-Stage* active before **@dumbo/PyQASP** would result in the two answer sets above.
+
+#### Options
+
+- **Program** (default `__program__`): the predicate with the program. If there are several atoms, their texts are joined.
+- **Echo** (default off): keeps the atoms of the program in the output.
+- **Enumerate** (default off): all the answer sets, not only one.
+
+#### If there is no model
+
+There is no model if the program has no answer set, but also if none is found in time: the solver is stopped after 5 seconds, or the time given with **Set Timeout** above.
+
+**@dumbo/Casper** solves the same problems, with another solver.

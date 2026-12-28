@@ -1,0 +1,33 @@
+{
+    "name": "All the trips between two cities",
+    "input": "train(rome,florence,95). train(florence,bologna,40). train(bologna,milan,65).\ntrain(rome,bologna,140). train(florence,milan,120).",
+    "recipe": [
+        {
+            "operation": "Encode",
+            "options": {
+                "predicate": "__program__",
+                "content": "% the facts train(From,To,Minutes) come from the model\ntrip(X, X, [X], 0).\ntrip(X, Y, [X|Stops], Minutes) :-\n    train(X, Z, M),\n    trip(Z, Y, Stops, N),\n    Minutes is M + N.\n"
+            }
+        },
+        {
+            "operation": "Encode",
+            "options": {
+                "predicate": "__query__",
+                "content": "trip(rome, milan, Stops, Minutes).",
+                "height": 60
+            }
+        },
+        {
+            "operation": "@preview/SWI Prolog"
+        },
+        {
+            "operation": "Select Predicates",
+            "options": {
+                "predicates": [
+                    "__answer__"
+                ]
+            }
+        }
+    ],
+    "output": "__answer__(200,(rome,florence,bologna,milan)).\n__answer__(215,(rome,florence,milan)).\n__answer__(205,(rome,bologna,milan))."
+}

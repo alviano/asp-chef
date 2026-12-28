@@ -1,0 +1,27 @@
+{
+    "name": "Markdown: a receipt",
+    "input": "bought(\"Bread\",2,1.8). bought(\"Olives\",1,3.5). bought(\"Cheese\",3,4.2). discount(\"Cheese\").",
+    "recipe": [
+        {
+            "operation": "Search Models",
+            "options": {
+                "rules": "cost(P,Q*C) :- bought(P,Q,C).\ntotal(T) :- T = #sum{C,P : cost(P,C)}.",
+                "number": 1,
+                "raises": true,
+                "height": 80
+            }
+        },
+        {
+            "operation": "Encode",
+            "options": {
+                "predicate": "__base64__",
+                "content": "### Receipt\n\n{{\n  #show th(left(\"Product\"), right(\"Quantity\"), right(\"Price\"), right(\"Cost\")).\n  #show tr(P,Q,C,{{f\"**${T:%.2f}**\"}}) : bought(P,Q,C), cost(P,T).\n  #show sort(1).\n}}\n\nTotal: **{{= {{f\"${T:%.2f} €\"}} : total(T) }}**\n\nYou may have a discount next time on:\n{{ #show ul(P) : discount(P). }}\n\nThe total is \\\\(\\sum_p q_p \\cdot c_p\\\\). Show this code at the till:\n\n{{= qrcode({{f\"total ${T:%.2f}\"}}) : total(T) }}",
+                "height": 420
+            }
+        },
+        {
+            "operation": "Markdown"
+        }
+    ],
+    "output": "bought(\"Bread\",2,1.8).\nbought(\"Olives\",1,3.5).\nbought(\"Cheese\",3,4.2).\ndiscount(\"Cheese\").\ncost(\"Bread\",3.6).\ncost(\"Olives\",3.5).\ncost(\"Cheese\",12.6).\ntotal(19.7)."
+}

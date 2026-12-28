@@ -198,7 +198,7 @@ test.describe("Adding ingredients", () => {
         await gap.getByRole('button', { name: 'Add an ingredient after #1' }).click();
         const options = page.getByRole('option');
         expect(await options.count()).toBeGreaterThan(100);
-        await expect(options.first()).toContainText('Shows input models in charts');
+        await expect(options.first()).toContainText('Draws charts from the atoms of each model');
         await page.getByTestId('Palette-close').click();
         await expect(options).toHaveCount(0);
 
@@ -315,7 +315,7 @@ test.describe("Adding ingredients", () => {
         await expect(page.getByRole('option').first()).toContainText('Set Optimization Strategy');
         await expect(page.getByRole('option').first()).toHaveAttribute('aria-selected', 'true');
         await field.fill('opti');
-        await expect(page.getByRole('option', { name: /^Optimize/ })).toContainText('Replaces each model in input');
+        await expect(page.getByRole('option', { name: /^Optimize/ })).toContainText('Replaces each input model');
         await field.press('ArrowUp');       // the last one: a command
         await expect(page.getByRole('option', { name: /^Options/ })).toHaveAttribute('aria-selected', 'true');
         await field.press('Enter');

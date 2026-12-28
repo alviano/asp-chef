@@ -1,0 +1,27 @@
+{
+    "name": "Vega: when the library is full",
+    "input": "day(1,\"Mon\"). day(2,\"Tue\"). day(3,\"Wed\"). day(4,\"Thu\"). day(5,\"Fri\").\nhour(9). hour(10). hour(11). hour(12). hour(14). hour(15). hour(16).",
+    "recipe": [
+        {
+            "operation": "Search Models",
+            "options": {
+                "rules": "% some numbers to show: people in the library, for each day and hour\npeople(D,H,12 + (D*17 + H*H*5) \\ 60) :- day(D,_), hour(H).\n#show.\n#show people(Name,H,P) : people(D,H,P), day(D,Name).",
+                "number": 1,
+                "raises": true,
+                "height": 140
+            }
+        },
+        {
+            "operation": "Encode",
+            "options": {
+                "predicate": "__chart__",
+                "content": "{{+ separator(\", \") }}\n{\n  width: 420, height: 220, padding: 5,\n  data: [{\n    name: \"table\",\n    values: [{{= {{f\"{day: '${D}', hour: ${H}, people: ${P}}\"}} : people(D,H,P) }}],\n  }],\n  scales: [\n    { name: \"x\", type: \"band\", domain: { data: \"table\", field: \"hour\", sort: true }, range: \"width\", padding: 0.05 },\n    { name: \"y\", type: \"band\", domain: [\"Mon\", \"Tue\", \"Wed\", \"Thu\", \"Fri\"], range: \"height\", padding: 0.05 },\n    { name: \"color\", type: \"linear\", domain: { data: \"table\", field: \"people\" }, range: { scheme: \"blues\" }, zero: true },\n  ],\n  axes: [\n    { orient: \"bottom\", scale: \"x\", title: \"Hour\" },\n    { orient: \"left\", scale: \"y\" },\n  ],\n  legends: [{ fill: \"color\", title: \"People\" }],\n  marks: [{\n    type: \"rect\",\n    from: { data: \"table\" },\n    encode: { enter: {\n      x: { scale: \"x\", field: \"hour\" }, width: { scale: \"x\", band: 1 },\n      y: { scale: \"y\", field: \"day\" }, height: { scale: \"y\", band: 1 },\n      fill: { scale: \"color\", field: \"people\" },\n      tooltip: { signal: \"datum.people + ' people'\" },\n    } },\n  }],\n}",
+                "height": 640
+            }
+        },
+        {
+            "operation": "Vega"
+        }
+    ],
+    "output": "people(\"Mon\",9,14).\npeople(\"Mon\",10,49).\npeople(\"Mon\",11,34).\npeople(\"Mon\",12,29).\npeople(\"Mon\",14,49).\npeople(\"Mon\",15,14).\npeople(\"Mon\",16,49).\npeople(\"Tue\",9,31).\npeople(\"Tue\",10,66).\npeople(\"Tue\",11,51).\npeople(\"Tue\",12,46).\npeople(\"Tue\",14,66).\npeople(\"Tue\",15,31).\npeople(\"Tue\",16,66).\npeople(\"Wed\",9,48).\npeople(\"Wed\",10,23).\npeople(\"Wed\",11,68).\npeople(\"Wed\",12,63).\npeople(\"Wed\",14,23).\npeople(\"Wed\",15,48).\npeople(\"Wed\",16,23).\npeople(\"Thu\",9,65).\npeople(\"Thu\",10,40).\npeople(\"Thu\",11,25).\npeople(\"Thu\",12,20).\npeople(\"Thu\",14,40).\npeople(\"Thu\",15,65).\npeople(\"Thu\",16,40).\npeople(\"Fri\",9,22).\npeople(\"Fri\",10,57).\npeople(\"Fri\",11,42).\npeople(\"Fri\",12,37).\npeople(\"Fri\",14,57).\npeople(\"Fri\",15,22).\npeople(\"Fri\",16,57)."
+}

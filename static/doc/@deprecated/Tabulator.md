@@ -1,37 +1,21 @@
-**Warning!**
-Deprecated operation.
-Use the new **Tabulator** operation. 
+**Deprecated**: use **Tabulator**. Recipes that have this operation still work.
 
-----
+The **@deprecated/Tabulator** operation shows a table for each model, made with [Tabulator](https://tabulator.info/), from atoms `__tab__(...)`:
+- `__tab__((VALUE, ...))`: a row;
+- `__tab__(column(INDEX, KEY(VALUE), ...))`, or `col`: the options of a column, from 1;
+- `__tab__(config(KEY(VALUE), ...))`: the options of the table.
 
-The **@deprecated/Tabulator** operation shows input models in tables powered by the Tabulator framework.
-
-Tables are obtained from instances of `__tab__/1` (which can be echoed in the output).
-
-The term of each `__tab__/1` instance is of one of the following forms:
-- `config(terms)` to configure the table;
-- `column(index, terms)` or `col(index, terms)` to set up columns;
-- `(terms)` to provide rows.
-
-Configuration terms are `key(value)` options for the table.
-
-The first column term is the index of the column (1-indexed), and the other column terms are `key(value)` options for the column.
-
-Row terms are data to be shown in a row of the table. 
-
-Values can be (double-quoted) strings, numbers or functions.
-Some functors have a special meaning:
-- `json(content)`: the content is interpreted as a JSON object (double-quotes must be escaped);
-- `json'(content)`: single quotes in the content are first replaced by double-quotes, and the content is interpreted as a JSON object.
-
-The input is echoed in output.
-It's possible to show/hide the index of the model above each table.
-
-Check https://tabulator.info/ for possible values and for taking inspiration!
+The input is forwarded, without these atoms unless **Echo** is on. **Model Index** shows the number of the model above its table.
 
 §§§§
 
-Example input:
+Values can be double-quoted strings, numbers or functions.
+Some have a special meaning:
+- `true`, `false`, `null` and `undefined` are those of JavaScript;
+- `json(TEXT)`: the text is read as JSON (its double quotes must be escaped);
+- `json'(TEXT)`: the same, but the text has single quotes in place of double quotes.
+
+#### Example
 ```asp
 __tab__(config(
   rowHeader(undefined)  % disable row indices

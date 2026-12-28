@@ -1,40 +1,38 @@
-The **Wrap** operation considers the elements in input as terms of a unary predicate.
+The **Wrap** operation puts each atom of a model inside another predicate: `person(ann)` becomes `__atom__(person(ann))`.
 
-Each model in input is mapped to a model comprising facts of the form
-```asp
-__atom__(ATOM).
-```
-where `ATOM` is an atom in the model.
+In this way rules can use atoms of any predicate as values, e.g., `2 {chosen(A) : __atom__(A)} 2.` chooses two of them. **Unwrap** takes the atoms out again.
 
-The name of the unary predicate `__atom__` can be specified in the recipe.
+The name `__atom__` can be changed. Models with negated atoms, as `-p(1)`, are not supported: they stop the recipe with an error.
+
+[Open an example](/example/Wrap)
 
 §§§§
 
-This operation "reifies" individual atoms, literal-wrapping them into a single term.
+#### Example
 
-#### Why Use Wrap?
-
-Wrapping is the inverse of **Unwrap**. It allows you to treat entire ASP atoms as data that can be passed as arguments to other predicates.
-
-If you have:
+The model
 ```asp
-person(john, 25).
+starter(soup). main(fish). main(pizza).
 ```
-The **Wrap** operation turns it into:
+becomes
 ```asp
-__atom__(person(john, 25)).
+__atom__(starter(soup)).
+__atom__(main(fish)).
+__atom__(main(pizza)).
+```
+and a **Search Models** can reason on it:
+```asp
+atoms(N) :- N = #count{A : __atom__(A)}.
+dish(D) :- __atom__(main(D)).
 ```
 
-#### Use Cases
+#### When to use it
 
-1.  **Shielding from Operations**: Some operations (like **Intersection** or **Union**) process atoms based on their predicate names. By wrapping them in `__atom__`, you can prevent them from being processed while still carrying the data through the pipeline.
-2.  **Meta-Reasoning**: You can write rules that analyze wrapped atoms:
-    ```asp
-    is_person(ID) :- __atom__(person(ID, _)).
-    ```
-3.  **Namespace Management**: You can wrap atoms to "namespace" them before merging models, avoiding predicate name collisions.
+- To count, compare or choose atoms without writing a rule for each predicate.
+- To keep the atoms of two parts of a recipe apart, with different names (`before`, `after`), and compare them: `new(A) :- after(A), not before(A).`
+- To make atoms from terms: after a **Show** with `#show X : p(X).`, the number `1` becomes `__atom__(1)`, which the next ingredients accept.
 
-#### Predicate Customization
+#### Other operations
 
-You can change the name of the wrapper predicate (default: `__atom__`) to anything that fits your logic (e.g., `extracted`, `source_data`).
-
+- **Index** also numbers the atoms.
+- **Merge** also puts all the models in one.

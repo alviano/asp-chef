@@ -1,32 +1,36 @@
-The **@dumbo/Move Before** operation can be used to reorder the program stored in `__program__`.
+The **@dumbo/Move Before** operation moves to the top of a program the rules that contain some atoms.
 
-One or more _atom patterns_ can be specified. (Each atom pattern is terminated by a dot, as for facts, but may contain variables.) Rules matching (i.e., relaxed unifying with) any given pattern are moved up in the program.
+The program is the Base64-encoded text in `__program__` (use **Encode**); the reordered program takes its place. Write the atoms in **Patterns** as facts, with variables where any value is good: `edge(X,Y).`
+
+A rule is moved if one of its atoms matches a pattern, **in the head or in the body**. The rules that are moved, and the others, stay in their order.
+
+It needs the server of [ASP Chef CLI](https://github.com/alviano/asp-chef-cli) (`python -m asp_chef_cli server`), at the address in **Server** of the options of ASP Chef.
 
 §§§§
 
-This operation reorders the rules of an ASP program; it does not change the recipe.
-
-#### How it works
-
-For each input model, the program is decoded from the (Base64-encoded) atoms of predicate `__program__` (the predicate can be changed in the **Program** field), and sent to the Dumbo server together with the **Patterns**.
-The server moves the rules matching any of the patterns before the other rules, and returns the reordered program.
-The atoms of `__program__` are replaced by the new program (Base64-encoded); the other atoms of the model are forwarded unchanged.
-
 #### Example
 
-With the patterns
-
+With the pattern `edge(X,Y).`, the program
+```asp
+reach(X) :- start(X).
+reach(Y) :- reach(X), edge(X,Y).
+start(a).
+edge(a,b).
+edge(b,c).
 ```
-edge(X,Y).
+becomes
+```asp
+reach(Y) :- reach(X), edge(X,Y).
+edge(a,b).
+edge(b,c).
+reach(X) :- start(X).
+start(a).
 ```
 
-the rules defining `edge/2` are moved at the beginning of the program.
+The second rule is moved, too, because `edge(X,Y)` is in its body.
 
-#### Use Cases
+#### Notes
 
-*   **Readability**: Putting the definitions of the main predicates at the beginning of a long or generated program (e.g., after template expansion).
-*   **Preparation for other operations**: Some processing steps (and humans) work better if the rules of interest come first.
-
-#### Technical Note
-
-The operation requires a Dumbo server: the request is sent to `<server URL>/dumbo/move-before/`, where the server URL is the one in the **Server** field of the **Options** dialog of ASP Chef (`http://localhost:8000` by default).
+- The order of the rules does not change the answer sets. It changes how the program reads, and can change the explanation given by **@dumbo/Explanation Graph**.
+- The order of the patterns does not matter.
+- **Program** (default `__program__`) is the predicate of the program. If there are several atoms, their texts are joined. The other atoms are forwarded.

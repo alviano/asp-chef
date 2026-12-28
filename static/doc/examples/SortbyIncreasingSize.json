@@ -1,0 +1,24 @@
+{
+    "name": "The fewest cameras that watch all the corridors",
+    "input": "corridor(a,b). corridor(b,c). corridor(b,d). corridor(d,e).",
+    "recipe": [
+        {
+            "operation": "Search Models",
+            "options": {
+                "rules": "place(X) :- corridor(X,_).\nplace(X) :- corridor(_,X).\n{camera(X) : place(X)}.\n:- corridor(X,Y), not camera(X), not camera(Y).\n\n#show camera/1.",
+                "number": 0,
+                "raises": false
+            }
+        },
+        {
+            "operation": "Sort by Increasing Size"
+        },
+        {
+            "operation": "Select Model",
+            "options": {
+                "model_index": 1
+            }
+        }
+    ],
+    "output": "camera(b).\ncamera(e)."
+}

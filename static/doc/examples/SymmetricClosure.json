@@ -1,0 +1,20 @@
+{
+    "name": "Neighbours on a map",
+    "input": "border(italy,france). border(italy,austria). border(france,spain).",
+    "recipe": [
+        {
+            "operation": "Symmetric Closure",
+            "options": {
+                "input_predicate": "border",
+                "closure_predicate": "neighbour"
+            }
+        },
+        {
+            "operation": "Search Models",
+            "options": {
+                "rules": "neighbours(C,N) :- neighbour(C,_), N = #count{D : neighbour(C,D)}.\n\n#show neighbour/2.\n#show neighbours/2."
+            }
+        }
+    ],
+    "output": "neighbour(italy,france).\nneighbour(italy,austria).\nneighbour(france,spain).\nneighbour(france,italy).\nneighbour(austria,italy).\nneighbour(spain,france).\nneighbours(italy,2).\nneighbours(france,2).\nneighbours(austria,1).\nneighbours(spain,1)."
+}

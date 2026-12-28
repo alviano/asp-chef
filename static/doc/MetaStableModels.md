@@ -1,30 +1,55 @@
-The **Meta Stable Models** operation extends models in input with some encoded meta programming encoding.
+The **Meta Stable Models** operation adds to each model the rules that compute the stable models (answer sets) of a reified program.
 
-The meta encoding can be used to compute stable models of a reified program (see the **Reify Program** operation).
+These are the same models that **Search Models** gives for the program itself. The difference is that now the program is data: other rules can ask questions on it, or change it, before it is solved.
 
-The definitions are base64 encoded and wrapped by predicate `__base64__`.
+Use it between **Reify Program**, which turns the program into facts, and **Search Models**, which finds the models: there, set **Models to find** to `0` and turn off **Error if the number differs** to have all of them.
 
-The name of the unary predicate `__base64__` can be specified in the recipe.
-
-Encoding from https://teaching.potassco.org/meta/
+[Open an example](/example/MetaStableModels)
 
 §§§§
 
-This operation provides the logic rules necessary to solve a logic program that has been turned into facts (reified).
+#### An example
 
-#### What is Meta-Solving?
+**Reify Program** has the rules
+```asp
+{ sun }.
+{ holiday }.
+beach :- sun, holiday.
+museum :- holiday, not sun.
+```
+and **Search Models**, below **Meta Stable Models**, has the constraint
+```asp
+:- output(museum,B), not conjunction(B).
+```
+The only model is `holiday. museum.`: the constraint removes the models without `museum`, and the program is not changed.
 
-Standard solving involves Clingo taking a program and finding its stable models. Meta-solving involves writing a "meta-program" in ASP that takes the description of another program (as facts like `rule(...)`, `atom(...)`) and reasons about its stable models.
+#### Predicates for your rules
 
-#### How it works
+- `hold(A)`: the atom with number `A` is true.
+- `conjunction(B)`: all the literals of the tuple `B` are true.
+- `output(T,B)`: the program shows `T` if the tuple `B` is true. It connects the names to the numbers.
+- `rule(H,B)`, `atom_tuple`, `literal_tuple`...: the program, see **Reify Program**.
 
-1.  **Reify**: Use the **Reify Program** operation to turn your logic rules into facts.
-2.  **Meta Stable Models**: Add this ingredient to inject the rules that define the stable model semantics into your model.
-3.  **Search Models**: Solve the combined model. The meta-rules will "interpret" the reified facts and find the stable models of the *original* program.
+The rules added have `#show.`, so that only the atoms of the original program are in the output. To see also an atom of yours, add e.g. `#show ok/0.`
 
-#### Use Case: Meta-Reasoning and Transformations
+#### Notes
 
-Meta-solving is powerful when you want to reason about the properties of a program itself, or when you want to modify a program dynamically using ASP rules before solving it.
+- The order matters: if this ingredient is above **Reify Program**, its rules are reified with the program.
+- Grounding simplifies the program before it is reified: atoms that no rule can derive are not there. For example, nothing is left of `a :- a.`
+- Weak constraints, `#minimize` and `#maximize` are ignored. To consider them, use **Optimize** instead of **Search Models**, with the rules
+```asp
+cost(P,L,W) :- minimize(P,B), weighted_literal_tuple(B,L,W).
+:~ cost(P,L,W), L > 0, hold(L). [W@P, L]
+:~ cost(P,L,W), L < 0, not hold(-L). [W@P, L]
+```
 
-By using **Meta Stable Models**, you can find the stable models of your reified program without having to un-reify it first.
+#### Options
 
+- **Encode predicate** (default `__base64__`): the predicate of the encoded rules. If you change it, change also the **Decode predicate** of **Search Models**.
+
+#### Other operations
+
+- **Meta Supported Models**, **Meta Classical Models** and **Meta Here and There Models**: the models of other semantics.
+- **Unreify Program**: to have the program as rules again.
+
+The rules are from [potassco.org](https://teaching.potassco.org/meta/).

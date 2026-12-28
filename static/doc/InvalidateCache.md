@@ -1,31 +1,23 @@
-The **Invalidate Cache** operation does almost nothing... it just forces the next ingredient to be recomputed!
+The **Invalidate Cache** operation forces the ingredients below it to be computed at every run of the recipe.
 
-Any cached result for the ingredient following this operation is discarded.
+Usually ASP Chef keeps the output of an ingredient, and uses it again until something changes in the ingredient or above it. This is not what you want if the result also depends on something else: a page on the web, the current time, random numbers.
+
+The input is forwarded as it is.
 
 §§§§
 
-This operation is useful for forcing your recipe to always recompute a particular step, especially when that step depends on external data that might change outside of the recipe itself.
+#### Where to put it
 
-#### Why Invalidate Cache?
+All the ingredients below are computed again, not only the next one: put it as low as possible, just above the ingredient that needs it.
 
-ASP-chef normally caches the output of each ingredient for performance. However, if your recipe:
-1.  **Fetches from a URL** (via **GitHub**, **HackMD**, or **Javascript**) that might change independently of the recipe.
-2.  **Depends on a non-deterministic source** (like an LLM call or a random number generator).
+It does not start a run: the recipe runs when you change the input or an ingredient. To run it at intervals use **Timer**, to run it with a key use **Keybinding**; they already compute again what is below them.
 
-Then you might want to ensure that the next ingredient is *never* cached.
+#### Examples
 
-#### Use Case: Always Fetch Latest Rule
+- **HackMD** or **npm** below: the page is requested at each run.
+- **Javascript** below, with code that uses `Math.random()` or the current time.
+- **@LLMs/Chat Completion** below, to have a new answer at each run. Each answer can have a cost.
 
-If you are pulling a rule from a remote GitHub repository that you frequently update:
-1.  **Invalidate Cache**
-2.  **GitHub** (fetches the rule)
-3.  **Search Models** (solves with the current rule)
+#### What it does not do
 
-Without the **Invalidate Cache** step, the **GitHub** ingredient might keep returning a cached version of the rule even if the remote file has been updated.
-
-#### Summary
-
-- It doesn't modify facts or models.
-- It only affects the *caching* behavior of the recipe engine.
-- It ensures a "fresh" execution of the subsequent ingredient every time the recipe runs.
-
+It does not change how files are downloaded: the browser can still give a copy from its own cache, and files on GitHub are remembered for 5 minutes. To have the last version, add **Set HTTP Cache Policy** with `no-cache`.

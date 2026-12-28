@@ -1,43 +1,25 @@
-The __Unwrap__ operation reverses the Wrap operation.
+The **Unwrap** operation takes atoms out of a predicate: `__atom__(person(ann))` becomes `person(ann)`.
 
-Each atom in input of the form
-```asp
-__atom__(ATOM).
-```
-is replaced by
-```asp
-ATOM.
-```
+It is the inverse of **Wrap**. The name `__atom__` can be changed, so that atoms chosen by rules can be taken out, as those in `chosen(ATOM)`.
 
-The name of the unary predicate `__atom__` can be specified in the recipe.
+**All the other atoms are dropped**, including those of the same predicate with a number of arguments other than one.
 
-All other atoms are dropped.
+[Open an example](/example/Wrap)
 
 §§§§
 
-This operation "extracts" atoms that were previously wrapped into a single term.
+#### Example
 
-#### Why Use Unwrap?
-
-Wrapping and unwrapping are common patterns in ASP-chef when you need to pass "atoms as data" between different parts of a recipe.
-
-If you have:
+The model
 ```asp
-__atom__(person(john, 25)).
+__atom__(person(ann)). __atom__(rain). __atom__(a,b). city(rome).
 ```
-The **Unwrap** operation turns it into:
+becomes
 ```asp
-person(john, 25).
+person(ann).
+rain.
 ```
 
-#### Integration with Wrap
+If the argument is not an atom, the result is a term: `__atom__(3)` gives `3`. The next ingredients that run clingo do not accept it as a fact, and fail with `expected a comparison but got '.'`.
 
-- **Wrap**: Useful for "shielding" atoms from certain operations (like **Intersection**) or for collecting them into a single term for meta-reasoning.
-- **Unwrap**: Used when you are ready to "restore" those atoms back into the active model.
-
-#### Examples: Predicate Mapping
-
-Suppose you have results wrapped in `temp_result(...)` from an intermediate step:
-1.  Set the **Predicate** to `temp_result`.
-2.  The **Unwrap** operation will extract all terms contained within unary atoms of `temp_result` and place them at the top level of the model (atoms of other predicates, including non-unary atoms of `temp_result`, are dropped).
-
+To keep also the other atoms, **Store** the models before this ingredient, and add them again with **Restore**; or use a rule for each predicate in **Search Models**, as `person(X) :- __atom__(person(X)).`

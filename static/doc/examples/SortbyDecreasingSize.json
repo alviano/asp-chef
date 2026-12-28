@@ -1,0 +1,24 @@
+{
+    "name": "The largest party without quarrels",
+    "input": "guest(ann). guest(bob). guest(carl). guest(dana). quarrel(ann,bob). quarrel(bob,carl). quarrel(bob,dana).",
+    "recipe": [
+        {
+            "operation": "Search Models",
+            "options": {
+                "rules": "{invite(G) : guest(G)}.\n:- quarrel(A,B), invite(A), invite(B).\n\n#show invite/1.",
+                "number": 0,
+                "raises": false
+            }
+        },
+        {
+            "operation": "Sort by Decreasing Size"
+        },
+        {
+            "operation": "Select Model",
+            "options": {
+                "model_index": 1
+            }
+        }
+    ],
+    "output": "invite(ann).\ninvite(carl).\ninvite(dana)."
+}

@@ -1,0 +1,13 @@
+{
+    "name": "Who visited which city, on any day",
+    "input": "visit(monday,ann,rome). visit(tuesday,ann,rome). visit(tuesday,bob,paris). visit(friday,bob,rome).",
+    "recipe": [
+        {
+            "operation": "Project Argument",
+            "options": {
+                "index": 1
+            }
+        }
+    ],
+    "output": "visit(ann,rome).\nvisit(bob,paris).\nvisit(bob,rome)."
+}

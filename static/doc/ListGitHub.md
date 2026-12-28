@@ -1,46 +1,42 @@
-The **List GitHub** operation takes a URL pointing to a public directory on GitHub and fetches the list of its files (possibly via jsDelivr).
+The **List GitHub** operation lists the files in a public folder of GitHub, and adds their URLs to each model.
 
-**Important!** The URL must be in the format `https://github.com/user/repo/tree/version/directory/` (ending with a slash). Use **Set HTTP Cache Policy** to configure the cache policy. Note that the GitHub API has a rate limit, while jsDelivr may take some time to update.
+Each URL is Base64-encoded in an atom of **Predicate** (default `__base64__`). The content of the files is not read: for it, add **GitHub** with URL `*` after this ingredient.
 
-URLs can be filtered by a case-insensitive regular expression. For example, use `\.js` to select javascript files.
+The URL has the form `https://github.com/user/repo/tree/version/directory/`. With `*`, the URLs of the folders are taken from the atoms of **Predicate**.
 
-Each URL in output is base64 encoded and wrapped by predicate `__base64__`.
+**Filter** is a regular expression, and keeps only the URLs that match it: for example, `\.lp$` for the programs. Folders inside the folder are listed too, but not opened: use a filter to skip them.
 
-The name of the unary predicate `__base64__` can be specified in the recipe.
-If the wildcard `*` is used as URL, URLs are actually taken (Base64-encoded) from the `__base64__` atoms.
-
-The encoded content can be consumed by operations such as **@config/Register Javascript**.
+[Open an example](/example/ListGitHub)
 
 §§§§
 
-This operation allows you to dynamically discover and process files stored in a GitHub repository.
+#### Example
 
-#### Directory Listing and Fetching
+With URL `https://github.com/potassco/clingo/tree/master/examples/gringo/toh/` and filter `\.lp$`, there are two atoms, with the encoding of
+```
+https://github.com/potassco/clingo/blob/master/examples/gringo/toh/tohE.lp
+https://github.com/potassco/clingo/blob/master/examples/gringo/toh/tohI.lp
+```
+**Output Encoded Content** shows them as text.
 
-The operation fetches the content of a GitHub directory and extracts all file paths.
-- **Base64 Encoding**: Each discovered file's full URL is Base64-encoded.
-- **Wrapping**: The encoded URL is wrapped in a predicate (default: `__base64__`).
+#### Options
 
-#### GitHub API Token
+- **Predicate** (default `__base64__`): wraps each URL.
+- The URL (default empty): the address of a folder, or `*`. If it is empty, the input does not change.
+- **Filter** (default empty, that is, everything): upper and lower case are the same, and the whole URL is searched. So, `test` also matches a file in a folder `tests`; `/test[^/]*$` looks only at the name of the file.
 
-If GitHub refuses a request (e.g., for a private repository, or after too many requests) and there is a **GitHub API Token** in the **Options** dialog of ASP Chef, you are asked whether the recipe can use it to read that repository (set the token only on trusted browsers).
-This raises the rate limit of the GitHub API; if the GitHub API fails, the listing is obtained via jsDelivr.
-The listing is remembered for 5 minutes, or until the recipe is reloaded (keybinding `R`).
+The version in the URL is not used now: the folder is read from the default branch of the repository.
 
-#### Filtering Results
+#### What to do with the list
 
-Use the **Filter** option to specify a regular expression. This is useful for:
-- Selecting specific file types (e.g., `\.lp$`, `\.json$`).
-- Filtering files in specific subdirectories.
+- **GitHub** with URL `*`: replaces each URL with the content of the file. Folders are not files: filter them out.
+- **@config/Register Javascript**: registers the JavaScript operations in the files.
+- **Open URLs**, with the same predicate: gives a button for each file.
 
-#### Wildcard Usage
+#### Limits and cache
 
-If the URL is set to `*`, the operation will instead look for `__base64__` atoms already present in the input model. It will decode these atoms, assume they are GitHub directory URLs, and fetch the file listings for each. This allows for recursive or data-driven directory processing.
+Without a token, GitHub accepts 60 requests per hour from a network. After that, the list is taken from jsDelivr, which may be some hours behind; the URLs in the list are then of jsDelivr, and **GitHub** accepts them if it takes them from the model.
 
-#### Integration with Other Operations
+If GitHub refuses the request, and there is a **GitHub API Token** in the **Options** of ASP Chef, you are asked whether the recipe can use it to read that repository.
 
-The resulting Base64-encoded URLs can be passed to:
-1.  **GitHub**: To fetch the actual contents of the discovered files.
-2.  **@config/Register Javascript**: To automatically register multiple JavaScript operations stored in a GitHub folder.
-3.  **Markdown**: To generate a list of links or interactive buttons.
-
+The list is remembered for 5 minutes, or until you reload the recipe (key `R`). **Set HTTP Cache Policy** can change this.

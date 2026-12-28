@@ -1,0 +1,20 @@
+{
+    "name": "@DTDL/Analysis: structure of the digital twin of a car park",
+    "input": "",
+    "recipe": [
+        {
+            "operation": "Encode",
+            "options": {
+                "content": "[\n  {\n    \"@context\": \"dtmi:dtdl:context;4\",\n    \"@id\": \"dtmi:parking:CarPark;1\",\n    \"@type\": \"Interface\",\n    \"displayName\": \"Car park\",\n    \"contents\": [\n      { \"@type\": \"Property\", \"name\": \"name\", \"schema\": \"string\" },\n      { \"@type\": \"Relationship\", \"name\": \"hasGate\", \"target\": \"dtmi:parking:Gate;1\" },\n      { \"@type\": \"Relationship\", \"name\": \"hasSpot\", \"target\": \"dtmi:parking:Spot;1\" },\n      { \"@type\": \"Relationship\", \"name\": \"hasDisplay\", \"target\": \"dtmi:parking:Display;1\" }\n    ]\n  },\n  {\n    \"@context\": \"dtmi:dtdl:context;4\",\n    \"@id\": \"dtmi:parking:Gate;1\",\n    \"@type\": \"Interface\",\n    \"displayName\": \"Gate\",\n    \"contents\": [\n      { \"@type\": \"Telemetry\", \"name\": \"lastPassage\", \"schema\": \"dateTime\" },\n      { \"@type\": \"Command\", \"name\": \"open\" },\n      { \"@type\": \"Relationship\", \"name\": \"updates\", \"target\": \"dtmi:parking:Display;1\" }\n    ]\n  },\n  {\n    \"@context\": \"dtmi:dtdl:context;4\",\n    \"@id\": \"dtmi:parking:Spot;1\",\n    \"@type\": \"Interface\",\n    \"displayName\": \"Parking spot\",\n    \"contents\": [\n      { \"@type\": \"Property\", \"name\": \"number\", \"schema\": \"integer\" },\n      { \"@type\": \"Telemetry\", \"name\": \"battery\", \"schema\": \"double\" }\n    ]\n  },\n  {\n    \"@context\": \"dtmi:dtdl:context;4\",\n    \"@id\": \"dtmi:parking:Display;1\",\n    \"@type\": \"Interface\",\n    \"displayName\": \"Display\",\n    \"contents\": [\n      { \"@type\": \"Telemetry\", \"name\": \"battery\", \"schema\": \"integer\" },\n      { \"@type\": \"Property\", \"name\": \"message\", \"schema\": \"string\", \"writable\": true }\n    ]\n  },\n  {\n    \"@context\": \"dtmi:dtdl:context;4\",\n    \"@id\": \"dtmi:parking:Charger;1\",\n    \"@type\": \"Interface\",\n    \"displayName\": \"Charger\",\n    \"contents\": [\n      { \"@type\": \"Telemetry\", \"name\": \"power\", \"schema\": \"double\" },\n      { \"@type\": \"Command\", \"name\": \"start\" }\n    ]\n  }\n]",
+                "height": 300
+            }
+        },
+        {
+            "operation": "@DTDL/Parse"
+        },
+        {
+            "operation": "@DTDL/Analysis"
+        }
+    ],
+    "output": null
+}

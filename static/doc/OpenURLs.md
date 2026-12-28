@@ -1,25 +1,36 @@
-The **Open URLs** operation adds buttons to open URLs Base64-encoded in predicate `__url__`.
+The **Open URLs** operation shows a button for each URL in the models.
 
-The input is forwarded to the next ingredient.
+The URLs are Base64-encoded in the atoms of **Predicate** (default `__url__`). A click opens the page in a new tab. The input is forwarded unchanged.
+
+To write a URL that depends on the model, use **Encode** with predicate `__url__` and a mustache query, and then **Expand Mustache Queries** on the same predicate: this operation does not expand queries.
+
+[Open an example](/example/OpenURLs)
 
 §§§§
 
-This operation provides a way to interactively open external websites or resources based on the content of your ASP models.
+#### Example
 
-#### How it works
+The input has some cities:
+```asp
+city("Turin"). city("Naples"). city("Palermo").
+```
+An **Encode** adds one URL to each model. So, **Search Models** makes a model for each city:
+```asp
+% a model for each city
+{chosen(X) : city(X)} = 1.
+#show chosen/1.
+```
+The content of **Encode**, with predicate `__url__`, is
+```
+https://en.wikipedia.org/wiki/{{= X : chosen(X) }}
+```
+After **Expand Mustache Queries**, with predicate `__url__`, there are three buttons, such as **Open https://en.wikipedia.org/wiki/Turin**.
 
-The operation scans each input model for atoms of the specified predicate (default: `__url__`).
-1. It decodes the Base64 term found in the atom.
-2. It displays a button in the ingredient's UI labeled with the URL or a generic "Open URL" icon.
-3. Clicking the button opens the URL in a new browser tab.
+#### Notes
 
-#### Use Cases
+- Write the whole address, with `https://`: otherwise, it is a page of ASP Chef.
+- On the buttons, only the first 50 characters of the URL are shown.
+- The buttons of all models are in one list.
+- **List GitHub** and **List npm** give encoded URLs in the predicate `__base64__`: write it in **Predicate**.
 
-*   **Deep Linking**: If your logic identifies specific items (like a GitHub issue or a documentation page), use **Open URLs** to provide a direct link for the user to follow.
-*   **External Dashboards**: Link to pre-configured visualizations on external sites.
-*   **Search Queries**: Generate a Google or Wikipedia search URL within your ASP rules and present it as a button.
-
-#### Tip: Clean Models
-
-Since the input is forwarded to the next ingredient, **Open URLs** acts as a transparent visualization. It doesn't modify the data, so you can place it anywhere in your recipe without breaking subsequent logic.
-
+For links in a text, use **Markdown**: `[{{= X : chosen(X) }}](https://en.wikipedia.org/wiki/{{= X : chosen(X) }})`.

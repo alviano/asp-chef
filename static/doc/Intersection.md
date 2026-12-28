@@ -1,36 +1,36 @@
-The **Intersection** operation replaces each model in input with a sequence of _cautious consequences_.
+The **Intersection** operation replaces each input model with one model: the atoms that are true in all the stable models of a program (its _cautious consequences_).
 
-A unary predicate is decoded as part of the program (default `__base64__/1`).
+The program is made of the rules in the editor, the atoms of the model as facts, and the content of the encoded atoms (`__base64__`).
 
-Each model in input is used as the input of a program given in the recipe, and its cautious consequences are computed. _Weak constraints should not be included in the program; use the **Optimize** operation._
+Use it to ask what is certain: the cells of a puzzle that have only one value, what follows from some clues. It does not list the models, so it is fast also when they are too many. A program without models is an error.
+
+[Open an example](/example/Intersection)
 
 §§§§
 
-This operation finds the set of atoms that are true for all models of a given program when combined with the input.
+#### Input and output
 
-#### How it works
-
-The operation takes the current model as the input program and appends the rules specified in the **Rules** editor.
-It then finds ALL stable models of the combined program and extracts only the atoms that appear in *every* model.
-
-#### Examples
-
-Suppose we have an input model `{ a., b. }` and the following rules:
+With input `a. b.` and the rules
 ```asp
 { c }.
 d :- a.
 ```
-This program would have two possible stable models:
-1.  Model 1: `{ a., b., d. }`
-2.  Model 2: `{ a., b., c., d. }`
+the stable models are `a. b. d.` and `a. b. c. d.`, so the output is
+```asp
+a. b. d.
+```
+**Union** gives `a. b. c. d.` instead.
 
-The cautious consequences (intersection) will be `{ a., b., d. }` as `c.` is only present in one model.
+The output can be an empty model: with only `{ c }.` and no input, nothing is certain.
 
-#### Integration with Encoded Content
+#### Options
 
-Like many other operations, **Intersection** can decode and include Base64-encoded strings (often containing rules or facts) into the program it uses.
+- **Decode predicate** (default `__base64__`): the content of its atoms is added to the program.
+- **Keep encoded content** (default off): the encoded atoms are also facts of the program, so they are in the output.
 
-#### Tip: Using Weak Constraints
+#### Notes
 
-If your logic contains weak constraints (e.g., `:~ a. [1@1]`), **Intersection** is *not* the right tool because cautious consequences are computed over *all* stable models, while weak constraints are usually used to select *optimal* ones. Use the **Optimize** operation instead.
-
+- If the program has weak constraints, only its best models count: the output is what is true in all of them.
+- Choose the atoms of the output with `#show p/1.` Terms shown with a condition, as `#show f(X) : p(X).`, can be missing: write a rule for them.
+- `NO MODEL: the constraints cannot be all satisfied` means that the program has no stable models.
+- **Input Intersection** has no rules: it is for the atoms of the models that are already in the recipe.

@@ -1,29 +1,36 @@
-The **@DTDL/Config** operation injects Azure Digital Twins connection configuration into the ingredient pipeline as ASP facts.
+The **@DTDL/Config** operation adds the address of an Azure Digital Twins instance to each model in input, for **@DTDL/Instances**.
 
-The following options are available:
+- **Endpoint**: the address of the instance, for example `https://myadt.api.weu.digitaltwins.azure.net`. Other sites are refused, so that your Azure token is not sent to them.
+- **API Version** (default `2023-10-31`).
+- **Model Filter** (default empty, that is, all the twins): only the twins of a DTDL model, for example `dtmi:com:example:Thermostat;1`.
 
-- **Endpoint**: the Azure Digital Twins instance URL (e.g. `https://myadt.api.weu.digitaltwins.azure.net`). It must be on `digitaltwins.azure.net`: your Azure token is not sent to other sites.
-- **API Version**: the Azure DT REST API version to use (default: `2023-10-31`).
-- **Model Filter**: optional DTMI URI to restrict queries to twins of a specific model (e.g. `dtmi:example:Thermostat;1`). When empty, all twins are fetched.
-- **Predicate**: the ASP predicate name used for the configuration facts (default: `__dtdl_azure_config__`).
-
-The operation emits one fact per non-empty configuration value:
-
-```asp
-__dtdl_azure_config__(endpoint, "https://myadt.digitaltwins.azure.net").
-__dtdl_azure_config__(api_version, "2023-10-31").
-__dtdl_azure_config__(model_filter, "dtmi:example:Thermostat;1").
-```
-
-These facts are read by **@DTDL/Instances** to connect to Azure Digital Twins.
-The input is passed through unchanged; no existing facts are removed.
+This ingredient does not connect to Azure: a wrong address gives an error in **@DTDL/Instances**. The credentials are not here: use **@DTDL/Register Azure Key**.
 
 §§§§
 
-Place **@DTDL/Config** after **@DTDL/Register Azure Key** and before **@DTDL/Instances**:
+#### Where to put it
 
-```
-@DTDL/Register Azure Key → @DTDL/Config → [@DTDL/Parse →] @DTDL/Instances
+```text
+@DTDL/Register Azure Key → @DTDL/Config → @DTDL/Instances
 ```
 
-If you also use **@DTDL/Parse**, place it between Config and Instances so that the DTDL model facts are available for writable-property detection in the Instances panel.
+To know which properties of the twins can be changed, add also the DTDL definition: **Encode** and **@DTDL/Parse**, before **@DTDL/Instances**.
+
+#### Output
+
+There is an atom for each field with a value:
+
+```asp
+__dtdl_azure_config__(endpoint,"https://myadt.api.weu.digitaltwins.azure.net").
+__dtdl_azure_config__(api_version,"2023-10-31").
+__dtdl_azure_config__(model_filter,"dtmi:com:example:Thermostat;1").
+```
+
+The other atoms are not changed.
+
+**Predicate** (default `__dtdl_azure_config__`) is the name of these atoms. If you change it, change also the option `predicate_config` of **@DTDL/Instances**.
+
+#### The address
+
+In the Azure Portal it is the **Host name** of the resource. You can write it with or without `https://`; it must end with `.digitaltwins.azure.net`.
+The filter takes also the twins of the models that extend the given one.

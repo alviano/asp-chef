@@ -1,37 +1,41 @@
-The **Show** operation replaces each model according to the specified `#show` directives.
+The **Show** operation replaces each model with what is given by the `#show` directives of the recipe.
 
-Each model in input is used as the input of a program given in the recipe.
+The atoms of the model are the facts of a small program, together with the directives and rules in the editor. Only what a `#show` directive mentions is in the output: **with no directives, the output is an empty model**.
 
-A program can be specified in general, but the target should be the set of `#show` directives: the program is prefixed with `#show.`, so atoms not mentioned by `#show` directives are not in the output (with no `#show` directives at all, the output models are empty).
+Use `#show p/1.` to keep a predicate, and `#show q(X) : p(X,Y), Y > 1.` to give new atoms. Each input model gives one output model.
+
+[Open an example](/example/Show)
 
 §§§§
 
-This operation is a specialized version of **Search Models** focused on projecting or filtering the current model's atoms.
+#### Example
 
-#### Purpose of Show
+With the input
+```asp
+person(ann). age(ann,20). person(bob). age(bob,10).
+```
+the directives
+```asp
+#show person/1.
+#show adult(X) : person(X), age(X,Y), Y >= 18.
+```
+give
+```asp
+person(ann).
+person(bob).
+adult(ann).
+```
 
-In ASP, if a program contains no `#show` directives, the solver outputs all true atoms. As soon as you add one `#show`, the solver outputs *only* the specific atoms you've indicated. The **Show** ingredient adds an empty `#show.` directive to the program, so only the atoms indicated by your `#show` directives are in the output, and uses this behavior to let you "clean up" your models before final visualization or processing.
+Rules can be used too, e.g., to count: `#show people(N) : N = #count{X : person(X)}.`
 
-#### How it works
+#### Common mistakes
 
-The operation takes the current model as facts and appends `#show.` and the `#show` statements (or rules) you provide in the editor.
-It then runs the solver and replaces the model with the first model found (the operation is typically used for deterministic projection; an error is reported if there is no model).
+- **Terms in place of atoms.** `#show X : age(_,X).` gives `10` and `20`, which are not atoms: the next ingredients that use them as facts fail with `expected a comparison but got '.'`. Give atoms, as in `#show years(X) : age(_,X).`, or put a **Wrap** after this ingredient.
+- **More than one answer set.** With choice rules, only the first one is in the output: use **Search Models**.
+- **No answer set.** A constraint that is not satisfied stops the recipe with `NO MODEL: the constraints cannot be all satisfied`.
+- **Encoded rules** in `__base64__` are not decoded here, as **Search Models** does.
 
-#### Examples
+#### Other operations
 
-1.  **Projecting one predicate**:
-    If your model has `person(X)`, `age(X, Y)`, and `city(X, Z)`, but you only want names:
-    ```asp
-    #show person/1.
-    ```
-2.  **Creating a new view**:
-    You can also provide full rules to transform the data while filtering:
-    ```asp
-    #show adult(X) : person(X), age(X, Y), Y >= 18.
-    ```
-    The output model will *only* contain `adult/1` atoms.
-
-#### Why use Show instead of Search Models?
-
-While **Search Models** can also do this, **Show** provides a cleaner semantic intent in your recipe. Use it when you are "formatting" or "selecting" data rather than "solving" a combinatorial problem.
-
+- **Select Predicates** keeps predicates by a click, with nothing to write.
+- **Search Models** shows everything if there are no `#show` directives, and can give many models.

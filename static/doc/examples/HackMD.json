@@ -1,0 +1,15 @@
+{
+    "name": "HackMD: show a note",
+    "recipe": [
+        {
+            "operation": "HackMD",
+            "options": {
+                "url": "https://hackmd.io/features"
+            }
+        },
+        {
+            "operation": "Markdown"
+        }
+    ],
+    "output": null
+}

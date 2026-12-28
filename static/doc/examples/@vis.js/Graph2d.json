@@ -1,0 +1,18 @@
+{
+    "name": "@vis.js/Graph2d: water in a reservoir",
+    "input": "level(\"2026-05-01\",82). level(\"2026-05-08\",79). level(\"2026-05-15\",71). level(\"2026-05-22\",74). level(\"2026-05-29\",66). level(\"2026-06-05\",58). level(\"2026-06-12\",61).\nalarm(60).",
+    "recipe": [
+        {
+            "operation": "Encode",
+            "options": {
+                "predicate": "__vis__",
+                "content": "{{+ separator(\", \") }}\n{\n  groups: [\n    { id: \"level\", content: \"Level (%)\" },\n    { id: \"alarm\", content: \"Alarm\", options: { drawPoints: false, shaded: false } },\n  ],\n  items: [\n    {{= {{f\"{ x: '${DAY}', y: ${L}, group: 'level' }\"}} : level(DAY,L) }},\n    {{= {{f\"{ x: '${DAY}', y: ${A}, group: 'alarm' }\"}} : level(DAY,_), alarm(A) }}\n  ],\n  options: {\n    legend: { left: { position: \"top-right\" } },\n    shaded: true,\n    dataAxis: { left: { range: { min: 0, max: 100 } } },\n    start: \"2026-04-28\",\n    end: \"2026-06-15\",\n    height: 360,\n  },\n}",
+                "height": 430
+            }
+        },
+        {
+            "operation": "@vis.js/Graph2d"
+        }
+    ],
+    "output": "level(\"2026-05-01\",82).\nlevel(\"2026-05-08\",79).\nlevel(\"2026-05-15\",71).\nlevel(\"2026-05-22\",74).\nlevel(\"2026-05-29\",66).\nlevel(\"2026-06-05\",58).\nlevel(\"2026-06-12\",61).\nalarm(60)."
+}

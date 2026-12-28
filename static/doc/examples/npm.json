@@ -1,0 +1,22 @@
+{
+    "name": "npm: the first chemical elements",
+    "recipe": [
+        {
+            "operation": "npm",
+            "options": {
+                "url": "https://cdn.jsdelivr.net/npm/periodic-table@0.0.8/data.json"
+            }
+        },
+        {
+            "operation": "JSON Path Plus",
+            "options": {
+                "query": "$[:10].name",
+                "output_predicate": "element"
+            }
+        },
+        {
+            "operation": "Table"
+        }
+    ],
+    "output": null
+}

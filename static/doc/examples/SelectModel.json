@@ -1,0 +1,21 @@
+{
+    "name": "One of the colourings of a map",
+    "input": "border(italy,france). border(italy,austria). border(france,spain). colour(red). colour(green).",
+    "recipe": [
+        {
+            "operation": "Search Models",
+            "options": {
+                "rules": "country(C) :- border(C,_).\ncountry(C) :- border(_,C).\n1 {paint(C,X) : colour(X)} 1 :- country(C).\n:- border(A,B), paint(A,X), paint(B,X).\n\n#show paint/2.",
+                "number": 0,
+                "raises": false
+            }
+        },
+        {
+            "operation": "Select Model",
+            "options": {
+                "model_index": 2
+            }
+        }
+    ],
+    "output": "paint(italy,red).\npaint(france,green).\npaint(austria,green).\npaint(spain,red)."
+}

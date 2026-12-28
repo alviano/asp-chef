@@ -1,0 +1,18 @@
+{
+    "name": "Billboard.js: temperature and rain of a week",
+    "input": "weather(1,18,0). weather(2,19,2). weather(3,15,14). weather(4,14,9). weather(5,17,1). weather(6,20,0). weather(7,21,0).",
+    "recipe": [
+        {
+            "operation": "Encode",
+            "options": {
+                "predicate": "__chart__",
+                "content": "{{+ separator(\", \") }}\n{{+ sort(2) }}\n{\n  data: {\n    x: \"day\",\n    columns: [\n      [\"day\", {{= show(D,D) : weather(D,_,_) }}],\n      [\"Temperature (°C)\", {{= show(T,D) : weather(D,T,_) }}],\n      [\"Rain (mm)\", {{= show(R,D) : weather(D,_,R) }}],\n    ],\n    type: \"bar\",\n    types: { \"Temperature (°C)\": \"spline\" },\n  },\n  axis: { x: { label: \"Day of the week\" } },\n}",
+                "height": 400
+            }
+        },
+        {
+            "operation": "Billboard.js"
+        }
+    ],
+    "output": "weather(1,18,0).\nweather(2,19,2).\nweather(3,15,14).\nweather(4,14,9).\nweather(5,17,1).\nweather(6,20,0).\nweather(7,21,0)."
+}

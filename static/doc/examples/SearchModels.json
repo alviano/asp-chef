@@ -1,0 +1,15 @@
+{
+    "name": "Seats at a round table",
+    "input": "guest(ann). guest(bob). guest(carla). guest(dan). guest(eve).\nquarrel(ann,bob). quarrel(carla,dan). quarrel(dan,ann).",
+    "recipe": [
+        {
+            "operation": "Search Models",
+            "options": {
+                "rules": "seats(N) :- N = #count{X : guest(X)}.\n\n% each guest has one seat, and no seat has two guests\n1 { sits(X,1..N) } 1 :- guest(X), seats(N).\n:- sits(X,S), sits(Y,S), X < Y.\n\n% after the last seat there is the first one\nnext(S,S+1) :- seats(N), S = 1..N-1.\nnext(N,1) :- seats(N).\n\n% who quarrels is not side by side\n:- quarrel(X,Y), sits(X,S), sits(Y,T), next(S,T).\n:- quarrel(X,Y), sits(X,S), sits(Y,T), next(T,S).\n\n% turning the table changes nothing: Ann has the first seat\n:- not sits(ann,1).\n\n#show sits/2.",
+                "number": 0,
+                "raises": false
+            }
+        }
+    ],
+    "output": "sits(ann,1).\nsits(bob,3).\nsits(carla,2).\nsits(dan,4).\nsits(eve,5).\n§\nsits(ann,1).\nsits(bob,4).\nsits(carla,5).\nsits(dan,3).\nsits(eve,2)."
+}

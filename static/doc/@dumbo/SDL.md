@@ -1,116 +1,95 @@
-The **@dumbo/SDL** operation translates a Structured Declarative Language (SDL) program stored in the `__program__` predicate into an equivalent logic program optimized for downstream solvers.
+The **@dumbo/SDL** operation translates a program written in SDL (Structured Declarative Language) into ASP, or into MiniZinc.
 
-This operation bridges the gap between high-level structural modeling and low-level declarative solving.
+SDL has records with named fields, and statements as `guess`, `deny` and `define`. The program is the Base64-encoded text in `__program__` (use **Encode**); the translation takes its place. It is not solved here: add **Search Models** with `__program__` as **Decode predicate** or, with the option **MiniZinc** on, a **MiniZinc** ingredient.
+
+It needs the server of [ASP Chef CLI](https://github.com/alviano/asp-chef-cli) (`python -m asp_chef_cli server`), at the address in **Server** of the options of ASP Chef. The [SDL compiler](https://github.com/dodaro/SDL) must be installed there.
 
 §§§§
 
-### What is SDL?
+#### Example: cabs and customers
 
-Structured Declarative Language (SDL) is a higher-level abstraction layer built over declarative paradigms. Standard Answer Set Programming (ASP) or Constraint Programming (CP) can become unmanageable as rule sets scale. SDL introduces structural elements that organize data, modules, and constraints into a clean, modern syntax without sacrificing declarative power.
-
-### How It Works
-
-The **SDL** ingredient acts as an automated compiler and translator within your pipeline:
-
-1. **Ingestion**: It extracts the SDL program from your model, where it is typically stored as a Base64-encoded string inside the `__program__` predicate.
-2. **Translation**: The program is sent to the Dumbo backend service, which parses the high-level structures.
-3. **Target Compilation**: By default, the service rewrites the logic into standard **ASP rules**. Alternatively, the operation can target **MiniZinc**.
-4. **Re-encoding**: The resulting target code is re-encoded into Base64 and injected back into the model, cleanly replacing the original SDL facts.
-
-To preview short variable names (`X1`, `X2`, …) without changing the encoded program, use **Output Encoded Content** with **Readable** on.
-
-
----
-
-### Syntax & Compilation Examples
-
-#### Example 1: Resource Assignment
-
-This example demonstrates a basic assignment problem where cabs are assigned to customers.
-
-**SDL Specification:**
-
-```asp
+Each customer has one cab, and a cab has at most one customer:
+```text
 record Cab: id: int, driver: str;
-record Customer: id: int, name: str, title: str;
+record Customer: id: int, name: str;
 record Assign: customer: Customer, cab: Cab;
 
--- Guess exactly 1 cab for every customer
 guess from Customer exactly 1
   Assign from Cab
   where Assign.customer == Customer and Assign.cab == Cab;
 
--- Enforce that no cab is assigned more than 1 customer
 deny from Cab having
   count { Assign.customer from Assign where Assign.cab == Cab } > 1;
 ```
 
-**ASP Target Output:** The compiler maps the `guess` construct into an ASP choice rule and the `deny` into an integrity constraint:
-
-
+The translation is
 ```asp
-{ assign(customer(C,_,_), cab(C',_)) : cab(C', D) } = 1 :- customer(C, N, T).
-:- cab(C, D), #count { C' : assign(customer(C',_,_), cab(C,_)) } > 1.
+{assign(customer(X1, X2), cab(X3, X4)) : cab(X5, X6), customer(X1, X2)==customer(X7, X8), cab(X3, X4)==cab(X5, X6)} = 1 :- customer(X7, X8).
+ :- cab(X1, X2); #count{customer(X3, X4) : assign(customer(X3, X4), cab(X5, X6)), cab(X5, X6)==cab(X1, X2)} > 1.
+```
+This is how **Output Encoded Content** shows it, with **Readable names** on: the real names of the variables are very long.
+
+A record is a predicate with the first letter in lowercase, and its fields in order. So the data are
+```asp
+cab(1,"Ada"). cab(2,"Bob"). customer(1,"Carl"). customer(2,"Dora").
+```
+and **Search Models** gives two models with all of them (0 as **Models to find**, **Error if the number differs** off). This is one of them:
+```asp
+assign(customer(1,"Carl"),cab(2,"Bob")).
+assign(customer(2,"Dora"),cab(1,"Ada")).
 ```
 
+#### Example: Hamiltonian cycle
 
-
-#### Example 2: Graph Reachability & Cardinality
-
-This example handles the classic Hamiltonian Cycle problem, highlighting non-deterministic choices alongside recursive path tracking.
-
-**SDL Specification:**
-
-```asp
+`define` gives rules, also recursive ones, and `not` is the negation of ASP. `as` gives a name to a record that is used twice:
+```text
 record Node: id: int;
 record Arc: first: Node, second: Node;
 record InCycle: first: Node, second: Node;
 record Reached: node: Node;
 record Start: node: Node;
 
--- Guess exactly 1 outgoing arc per node
 guess from Node exactly 1
   InCycle from Arc
-  where InCycle.first == Node and InCycle.second == Arc.second;
+  where InCycle.first == Node and InCycle.second == Arc.second and Arc.first == Node;
 
--- Deny if a node does not have exactly 1 incoming arc
 deny from Node
   having count { InCycle.first from InCycle where Node == InCycle.second } != 1;
 
--- Recursively define reachability
 define Reached from Start where Start.node == Reached.node;
 define Reached as r1 from Reached as r2, InCycle
   where r2.node == InCycle.first and r1.node == InCycle.second;
 
--- Every node must be reached
 deny from Node, not Reached where Node == Reached.node;
 ```
 
-**ASP Target Output:** The recursive `define` blocks map into inductive rules, and negation translates to default negation (`not`):
-
-
+The two `define` become
 ```asp
-{ incycle(node(X), node(Y)) : arc(node(X), node(Y)) } = 1 :- node(X).
-:- node(X), #count { Y : incycle(node(Y), node(X)) } != 1.
-reached(node(X)) :- start(node(X)).
-reached(node(Y)) :- reached(node(X)), incycle(node(X), node(Y)).
-:- node(X), not reached(node(X)).
+reached(node(X1)) :- start(node(X2)); node(X2)==node(X1).
+reached(node(X1)) :- reached(node(X2)); inCycle(node(X3), node(X4)); node(X2)==node(X3); node(X1)==node(X4).
 ```
+The fields that are records are nested: `arc(node(1),node(2)).`, `start(node(1)).`
+In the `guess`, `Arc.first == Node` is needed: without it, each node could take the end of any arc.
 
+#### MiniZinc
 
-**MiniZinc Target Output:** When targeting Constraint Programming, the compiler automatically bridges the semantic gap by translating the non-deterministic `guess` into finite-domain decision variables (`var bool`), resolving negation as failure, and unrolling recursive `define` blocks using rank-based tracking techniques.
+With **MiniZinc** on (default off), the data must be in the SDL program, because the size of the arrays must be known:
+```text
+record Node: id: int;
+record Color: value: str;
+record Assign: node: Node, color: Color;
 
----
+define Node where Node.id == 1;
+define Node where Node.id == 2;
+define Color where Color.value == "red";
+define Color where Color.value == "blue";
 
-### Why Use SDL?
+guess from Node exactly 1
+  Assign from Color
+  where Assign.node == Node and Assign.color == Color;
+```
+Without the facts, as in the examples above, the translation fails with a `Domain error`.
 
-* **Readability**: Keeps complex rule sets clear and highly legible.
-* **Maintainability**: Structural features make large-scale projects easier to debug and scale over time.
-* **Flexibility**: By changing a single option, you can compile the exact same high-level logic into either ASP or MiniZinc, allowing you to benchmark different solver ecosystems effortlessly.
+#### Errors
 
-### Pipeline Integration
-
-Because the **SDL** operation acts purely as a rewriting step, it does not solve the model itself. To execute the compiled code, you should immediately follow this ingredient with a solver operation tailored to your compilation target:
-
-* For the **ASP** target: Follow with a **Search Models** or **Optimize** ingredient.
-* For the **MiniZinc** target: Follow with a **MiniZinc** ingredient.
+A mistake in the SDL program does not stop this ingredient: its message (`Parsing error: ...`) takes the place of the translation, and the error comes from the ingredient below, as a strange syntax error. Use **Output Encoded Content** to read the message.

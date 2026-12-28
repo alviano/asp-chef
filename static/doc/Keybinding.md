@@ -1,36 +1,41 @@
-The **Keybinding** operation adds a user-defined keybinding.
+The **Keybinding** operation runs the recipe again from this ingredient when a key is pressed, and adds a fact with the key and the time.
 
-Keybindings are captured when no element has the focus (press `Escape` to release the focus). An atom of the form `__key__(KEY, index(INDEX), time(HOUR,MINUTES,SECONDS))` is added to each model in input (if predicate `__key__` is given).
+The fact is `__key__(KEY, index(INDEX), time(HOURS, MINUTES, SECONDS))`: it is added to each model after the key is pressed, not before. If **Output predicate** is empty, no fact is added.
 
-The cache is invalidated when the keybinding is pressed. It can be used to implement _regular polling_ to external servers (e.g., if followed by **HackMD**).
+Keys work when nothing in the page has the focus: press `Escape`, or click an empty place, to leave an editor.
 
-**Attention!** User-defined keybindings have priority over UI keybindings. Duplicated user-defined keybindings can result in unexpected behavior.
+**Attention!** Your keys come before the shortcuts of ASP Chef: a key that has a shortcut loses it.
+
+[Open an example](/example/Keybinding)
 
 §§§§
 
-This operation enables interactive recipes that respond to specific keyboard inputs, allowing you to trigger logic or invalidate-cache manually.
+#### Options
 
-#### Keyboard Interaction
+- **Key** (default `K`): the key, as named by the browser: `a`, `7`, `Enter`, `ArrowUp`, a space... Combinations with Ctrl, Alt or Meta are not captured.
+- **Case sensitive** (default off): if off, `k` and `K` are the same key.
+- **Output predicate** (default `__key__`): the predicate of the fact.
+- **Clear**: removes the fact, until the key is pressed again.
 
-To use a keybinding, ensure the browser focus is not inside an input field or code editor.
-- **Key**: Any valid keyboard key string (e.g., `a`, `Enter`, `ArrowUp`); the default is `K`.
-- **Case sensitive**: If off (the default), `k` and `K` are the same key.
-- **Output predicate**: The predicate of the injected fact (default `__key__`); if empty, no fact is injected.
-- **Clear**: Removes the injected fact (until the key is pressed again).
+#### The fact
 
-#### The `__key__` Fact
-
-When the specified key is pressed, a fact is injected into each model:
 ```asp
-__key__("a", index(5), time(14, 30, 5)).
+__key__("K",index(1),time(14, 30, 5)).
 ```
-The first argument is the key as written in the ingredient, `index` is the position of the **Keybinding** ingredient in the recipe (starting from 1), so that different keybindings can be told apart, and `time` records when the key was pressed (hours, minutes, seconds).
-The fact is injected in every subsequent execution of the recipe, until the key is pressed again (which updates the time) or **Clear** is clicked.
+The first argument is a string, the key as written in the ingredient. `index` is the position of the ingredient in the recipe, from 1, to tell different keys apart. `time` is when the key was pressed.
 
-#### Cache Invalidation
+The fact stays in the next runs of the recipe. Another press updates the time: there is only the last one, presses are not counted. The fact is not saved in the link of the recipe.
 
-One of the most powerful features of **Keybinding** is that it forces a re-computation of all subsequent ingredients. This makes it perfect for:
-- Refreshing data from a remote source (GitHub/HackMD) on demand.
-- Stepping through iterations of a logic-based simulation.
-- Advancing a "slideshow" or multi-step visualization.
+A program below can react to the key:
+```asp
+show_solution :- __key__(_, index(1), _).
+```
 
+#### When to use it
+
+- To load data again when you want, with **HackMD** or **GitHub** below. Files on GitHub are remembered for 5 minutes: add **Set HTTP Cache Policy** with `no-cache` to have the last version.
+- To show something only on request, as the solution of an exercise.
+
+To run the recipe again at regular intervals, use **Timer**.
+
+If two ingredients have the same key, only one of them receives it. If the ingredient is skipped, the key does nothing.

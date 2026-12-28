@@ -1,0 +1,27 @@
+{
+    "name": "A budget, joined again with its items",
+    "input": "cost(rent,700). cost(food,300). cost(travel,120).",
+    "recipe": [
+        {
+            "id": "costs",
+            "operation": "Store",
+            "options": {
+                "name": "costs"
+            }
+        },
+        {
+            "operation": "Search Models",
+            "options": {
+                "rules": "total(T) :- T = #sum{C,I : cost(I,C)}.\n\n#show total/1."
+            }
+        },
+        {
+            "operation": "Restore",
+            "options": {
+                "store": "costs",
+                "echo": true
+            }
+        }
+    ],
+    "output": "total(1120).\ncost(rent,700).\ncost(food,300).\ncost(travel,120)."
+}

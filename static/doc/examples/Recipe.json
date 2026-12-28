@@ -1,0 +1,20 @@
+{
+    "name": "Recipe: a recipe used as an ingredient",
+    "input": "start(rome). flight(rome,paris). flight(paris,tokyo). flight(oslo,rome).",
+    "recipe": [
+        {
+            "operation": "Recipe",
+            "options": {
+                "name": "Reachable from the start",
+                "url": "https://asp-chef.alviano.net/#eJxtklGPojAUhf8SlMUND/MwskttRzFCaEvfaFFbaIGEUYRfv6m6O06yjyfN7Tn3fPc4Y8AZXioaXVDTz9sYX0rqG9T0urBElUCp0t4MgnwWwDvXUBm0Sb2SYQ/pSVc0nGp20HszamS8EVlyKUHUchINolv7dYxW3CajBMWIbGaeb9eaZY85y5XYpGYb45nTdJCw0Hvz+RNZ07oMnCkl2HrkuXdzfiJYG2kT75lXF4AoadMe/favHJJRzmhENppqaK6i2+l9N2oZZFf5LUcySXgLUTN4siPOe6lgFLzomdOkFSAcj/nrnBo4JKcKEsUhmVEz2JLeFp5PuoJk4EB5rsPdr/cRddgXkCwuo7z3eO5p3J732jvLIFOyOzh9YTB0Xk0VK/6Rv6+2+fqvLj/y6cxp1vFcldukHbba7Rb6gmIjNVrt8klLmwwSOJ9/2R+9J5GSftQIEC71BquKhp6c/8tikpa0FU1V7brX+MQAVhIUIE2ik+uc07QXfmSETV3HLQPpVXSZEd0XvxPzxuOMBx6jFbLkR0n9ScDic6cfPDjD6s5EoxUyqRGQNHW8Pnx5k+XJ987WZT3OeKlhNL32XLL1JDat3nfZXNNiRF3ai0C+aGxKml2FvfN94WPcrr3jyhl6vbvpW4ZmEI8/0v5xz5FXQTKzwHHJhhIkHmc7d6P1ifn16fD29gcFOSUU!",
+                "predicate_mapping": [
+                    [
+                        "edge",
+                        "flight"
+                    ]
+                ]
+            }
+        }
+    ],
+    "output": "reach(rome).\nreach(paris).\nreach(tokyo)."
+}

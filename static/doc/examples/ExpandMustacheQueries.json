@@ -1,0 +1,17 @@
+{
+    "name": "A receipt written by queries",
+    "input": "item(\"Tea\",2,1.5). item(\"Cake\",1,3.25). item(\"Juice\",3,2.0).",
+    "decode_output": true,
+    "recipe": [
+        {
+            "operation": "Encode",
+            "options": {
+                "content": "Items: {{= X : X = #count{I : item(I,_,_)} }}\n\n{{ #show show(({{f\"${Q} x ${Item}: ${Q*P:%.2f}\"}},), Item) : item(Item,Q,P). #show sort(2). }}\n\nTotal: {{= {{f\"${T:%.2f}\"}} : T = #sum{Q*P,I : item(I,Q,P)} }}"
+            }
+        },
+        {
+            "operation": "Expand Mustache Queries"
+        }
+    ],
+    "output": "item(\"Tea\",2,1.5).\nitem(\"Cake\",1,3.25).\nitem(\"Juice\",3,2.0).\n__base64__(\"SXRlbXM6IDMKCjEgeCBDYWtlOiAzLjI1CjMgeCBKdWljZTogNi4wMAoyIHggVGVhOiAzLjAwCgpUb3RhbDogMTIuMjU=\")."
+}

@@ -12,6 +12,8 @@ import {Base64} from "js-base64";
 import {type Model, process_input} from "$lib/core/atoms";
 import {ClingoCalls} from "$lib/core/clingo";
 import {ClingoFailure, type ErrorPlace, explained, sources_of} from "$lib/core/clingo_errors";
+import {resolve} from "$app/paths";
+import {link_examples} from "$lib/core/doc_examples";
 import {decode_recipe_json, encode_recipe_json, expand_short_link, type Ingredient, input_of, RECIPE_FORMAT_VERSION} from "$lib/core/recipe_format";
 import {LLMs} from "$lib/operations/@LLMs/llms";
 import {type DefaultExtraOptions, get_defaults, Option, type OperationContext, type OperationLogic} from "$lib/core/operation";
@@ -398,7 +400,7 @@ export class Recipe {
         if (default_extra_options) {
             res += `\n\n### Default Extra Options\n\n\`\`\`json\n${JSON.stringify(this._operation_default_extra_options.get(this.operation_type_filename(operation)), null, 2)}\n\`\`\``;
         }
-        return markdown ? res : await Utils.render_markdown_async(res);
+        return markdown ? res : await Utils.render_markdown_async(link_examples(res, resolve('/').replace(/\/$/, '')));
     }
 
     /** The names of the options of an operation, without those of all the ingredients. */

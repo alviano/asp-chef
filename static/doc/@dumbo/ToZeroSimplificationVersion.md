@@ -1,31 +1,47 @@
-The **@dumbo/To Zero Simplification Version** operation rewrites the program stored in `__program__` into an equivalent version that inhibits grounding simplifications.
+The **@dumbo/To Zero Simplification Version** operation rewrites a program so that clingo keeps all its rules and atoms, also those that it would simplify.
 
-Atoms with predicate `__false__` are injected in the input program, which is assumed not to mention already the `__false__` predicate.
+The program is the Base64-encoded text in `__program__` (use **Encode**); the new program takes its place. The answer sets are the same. The rules use a new atom `__false__`, always false: the program must not have it already.
 
-Atoms that are expected to be part of the Herbrand base of the program can be given (from a predicate or as facts).
+List in **Extra atoms** the atoms without rules that you want to keep.
+
+It is a step for tools that study a program, as **@dumbo/Herbrand Base** and **@dumbo/Explanation Graph**. To solve a program it is useless, and slower.
+
+It needs the server of [ASP Chef CLI](https://github.com/alviano/asp-chef-cli) (`python -m asp_chef_cli server`), at the address in **Server** of the options of ASP Chef.
 
 §§§§
 
-This operation is a debugging and analysis tool used to prevent Clingo's grounder from performing its standard simplifications.
+#### Example
 
-#### Why Inhibit Simplifications?
+With `e.` as extra atom, the program
+```asp
+a :- not b.
+b :- not a.
+c(X) :- a, X = 1..2.
+d :- e.
+```
+becomes
+```asp
+__false__ |
+a :- not b.
+__false__ |
+b :- not a.
+__false__ |
+c(X) :- a, X = 1..2.
+__false__ |
+d :- e.
+{e} :- __false__.
+{__false__}.
+:- __false__.
+```
 
-Modern ASP grounders are very efficient at removing rules and atoms that they determine to be unreachable or redundant before the solver ever sees them. While this is great for performance, it can make it difficult to:
-- **Debug logic errors**: If a rule isn't firing, it might have been simplified away entirely.
-- **Inspect Grounding**: If you want to see the full set of possible atoms (the Herbrand Base) without the grounder's intelligent pruning.
-- **Proof Generation**: When generating explanations or proofs, you often need the full unsimplified rule set.
-
-#### How it works: The `__false__` Trick
-
-The operation rewrites each rule by injecting a special predicate `__false__` (which is always false) into the bodies. This creates a technical dependency that prevents the grounder from statically determining that an atom can never be true, thus forcing it to include the atom and the rule in the grounded output.
+For the grounder `__false__` could be true, so no head is certain and `e` is possible: nothing can be simplified. The last constraint makes `__false__` false in each answer set.
 
 #### Options
 
-*   **Program**: The name of the predicate containing the Base64-encoded program to transform (default: `__program__`). Its atoms are replaced by the rewritten program (Base64-encoded); the other atoms are forwarded unchanged.
-*   **Extra atoms** (predicate): A predicate (empty by default) whose atoms have as argument an atom that you want to ensure is included in the grounded program (e.g., `extra(p(1))`). This helps the rewriter know which atoms must be "protected" from simplification. These atoms are removed from the output, unless **Echo** is enabled (off by default).
-*   **Extra atoms** (text): More extra atoms, written as facts (one atom per fact, e.g., `p(1). q(a,b).`); empty by default.
+- **Program** (default `__program__`): the predicate with the program. If there are several atoms, their texts are joined. The other atoms are forwarded.
+- **Extra atoms** (default empty): a predicate in input, whose argument is an atom to keep, as in `extra(p(1)).` These atoms are removed, unless **Echo** is on (default off).
+- the field below it (default empty): more atoms to keep, written as facts without variables: `p(1). q(a,b).`
 
-#### Use Case: Explaining Incoherence
+#### When to use it
 
-If a program is incoherent (no stable models), it can be very hard to find out why. By using **To Zero Simplification Version**, you can preserve the full structure of the program during grounding, which can then be analyzed by explanation tools (like those in the `@dumbo` collection) to find the source of the conflict.
-
+The grounder removes a rule when its body can never be true, and an atom when it is certainly true or false. If you look for the reason why an atom is false, or a program has no answer set, you need also these rules.

@@ -1,0 +1,43 @@
+{
+    "name": "Timer: a clock for some cities",
+    "input": "offset(\"London\", 0). offset(\"Rome\", 1). offset(\"Tokyo\", 9). offset(\"New York\", -5). here(1).",
+    "recipe": [
+        {
+            "operation": "Timer",
+            "options": {
+                "seconds": 1
+            }
+        },
+        {
+            "operation": "Search Models",
+            "options": {
+                "height": 80,
+                "rules": "% here(N): the hours from Greenwich of this computer (change it in the input)\ntime(City, (H - N + O + 24) \\ 24, M, S) :- __timer__(H,M,S), here(N), offset(City,O)."
+            }
+        },
+        {
+            "operation": "Encode",
+            "options": {
+                "predicate": "__clock__",
+                "height": 80,
+                "language": "markdown",
+                "content": "| City | Time |\n|---|---|\n{{= {{f\"| ${City} | **${H}:${M}:${S}** |\"}} : time(City,H,M,S) }}"
+            }
+        },
+        {
+            "operation": "Markdown",
+            "options": {
+                "predicate": "__clock__"
+            }
+        },
+        {
+            "operation": "Select Predicates",
+            "options": {
+                "predicates": [
+                    "offset"
+                ]
+            }
+        }
+    ],
+    "output": "offset(\"London\",0).\noffset(\"Rome\",1).\noffset(\"Tokyo\",9).\noffset(\"New York\",-5)."
+}

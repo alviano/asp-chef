@@ -1,31 +1,40 @@
-The **Extensional Relation** operation adds a set of facts (an extensional relation) to each model in the input.
+The **Extensional Relation** operation adds a table of facts to each model, written one row per line.
 
-Each provided row in the `instances` editor is mapped to a fact of the specified predicate (defaulting to `__edb__`).
+Each line has the arguments of a fact, separated by commas: with **Predicate** `price`, the line `apple, 0.5` gives `price(apple,0.5)`. The default predicate is `__edb__`.
+
+Lines are ASP terms: texts with spaces or a capital letter need double quotes (`"New York"`). Leave no empty lines, also at the end: each of them gives the fact `price`, without arguments.
+
+[Open an example](/example/ExtensionalRelation)
 
 §§§§
 
-This operation is a convenient way to inject a "table" of data into your ASP program without having to write full ASP facts manually.
+#### Example
 
-#### Example: Adding Color Mapping
-Suppose you want to add some mapping between fruit names and colors:
-
-1.  Set the **Predicate** to `fruit_color`.
-2.  In the **Instances** box, enter:
-    ```text
-    apple, red
-    banana, yellow
-    grape, purple
-    ```
-
-The operation will automatically generate and append the following facts to each input model:
+With **Predicate** `fruit_colour` and the lines
+```text
+apple, red
+banana, yellow
+"passion fruit", purple
+```
+each input model is extended with
 ```asp
-fruit_color(apple, red).
-fruit_color(banana, yellow).
-fruit_color(grape, purple).
+fruit_colour(apple,red).
+fruit_colour(banana,yellow).
+fruit_colour("passion fruit",purple).
 ```
 
-#### Usage Tips
-- Each line in the editor represents one record.
-- You don't need to wrap strings in quotes unless they contain special characters or spaces.
-- You can provide any number of arguments, separated by commas.
-- The new facts are combined with the existing ones by running the solver on facts only: duplicated facts are merged, and a syntax error in a line is reported as an error of the ingredient.
+#### More facts from a line
+
+A line can have everything that clingo accepts in the arguments of a fact:
+- `a, 1..3` gives three facts, with `1`, `2` and `3`;
+- `b, (5;6)` gives two facts, with `5` and `6`.
+
+#### Common mistakes
+
+- `Rome, 1` fails with `unsafe variables`: `Rome` is a variable. Write `rome` or `"Rome"`.
+- `new york, 1` is a syntax error: write `"new york", 1`.
+
+#### Other operations
+
+- **Parse CSV** reads data that is already in a CSV, with any text in the cells.
+- **Search Models** accepts facts of different predicates, together with rules.

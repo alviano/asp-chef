@@ -1,0 +1,20 @@
+{
+    "name": "Ancestors in a family tree",
+    "input": "parent(anna,bruno). parent(bruno,carla). parent(carla,dario).",
+    "recipe": [
+        {
+            "operation": "Transitive Closure",
+            "options": {
+                "input_predicate": "parent",
+                "closure_predicate": "ancestor"
+            }
+        },
+        {
+            "operation": "Search Models",
+            "options": {
+                "rules": "#show ancestor/2."
+            }
+        }
+    ],
+    "output": "ancestor(anna,bruno).\nancestor(bruno,carla).\nancestor(carla,dario).\nancestor(anna,carla).\nancestor(bruno,dario).\nancestor(anna,dario)."
+}

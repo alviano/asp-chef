@@ -1,0 +1,11 @@
+{
+    "name": "Two menus packed in one text",
+    "input": "course(soup). course(fish).\n§\ncourse(pizza). course(cake).",
+    "encode_input": true,
+    "recipe": [
+        {
+            "operation": "Decode Input"
+        }
+    ],
+    "output": "course(soup).\ncourse(fish).\n§\ncourse(pizza).\ncourse(cake)."
+}

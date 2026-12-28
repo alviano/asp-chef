@@ -1,82 +1,17 @@
-The **MCP AI Assistant** operation acts as a bridge between ASP Chef and external tools (like LLMs) via the Model Context Protocol (MCP).
+The **@LLMs/MCP AI Assistant** operation lets an assistant outside the browser, as Claude, read and change the recipe by means of the Model Context Protocol (MCP).
 
-When active, it establishes a persistent connection using Server-Sent Events (SSE) to listen for commands and continuously synchronizes the recipe state with a remote server.
+Put it at the end of the recipe, start the server (see the details) and press **Connect**.
+The assistant sees the input and the ingredients above this one, and can change them; it does not see those below.
 
-The following options are available:
+- **Server URL** (default `http://localhost:8100`): you are asked to confirm a server that is not on your computer.
+- **Automatic reconnection** (default on): if the connection is lost.
+- **Ingredients to share** (default 0, that is, all): how many above this one.
 
-- **Server URL**: the base URL of the MCP-compatible server (default: `http://localhost:8100`). A server that is not on your computer is used only after a confirmation, because it can read and change the recipe and its input.
-- **Automatic reconnection**: if enabled, the operation automatically attempts to restore the connection if it is lost.
-- **Context Ingredients**: limits the number of preceding operations sent to the server as context. Set to `0` to include the entire preceding recipe.
-
-The input models are passed through unchanged.
+The models in input are not changed.
 
 §§§§
 
-This operation turns ASP Chef into a remotely-controllable interface, enabling powerful workflows where recipe construction and modification are driven by external services or autonomous agents.
-
-#### Typical Pipeline
-
-The **MCP AI Assistant** should typically be placed at the end of the logic chain you want an agent to manage:
-
-```
-[Static Logic] → [Fixed Data] → [MCP AI Assistant (Context=0)]
-```
-
-In this setup, an LLM connecting via MCP can see and modify all ingredients preceding the ingredient, but cannot see or modify anything that follows it.
-
-#### Command Execution (Tool Reference)
-
-The operation exposes a comprehensive set of tools to the remote server. When a client issues a command, it is dispatched to the following handlers:
-
-| Action | Description |
-| :--- | :--- |
-| `get_recipe` | Forces an immediate synchronization of the current state. |
-| `set_input` | Updates the raw text input entering the pipeline. |
-| `add_operation` | Inserts a new ingredient at a specific index. |
-| `edit_operation` | Updates the options/rules of an existing ingredient. |
-| `remove_operations` | Deletes `how_many` ingredients from an index (`0`: all those up to the end of the exposed context). |
-| `remove_all_operations` | Deletes all ingredients within the exposed context. |
-| `swap_operations` | Reorders two ingredients. |
-| `duplicate_operation` | Clones an existing ingredient at its current position. |
-| `fix_operation` | Changes the type/name of an existing operation. |
-| `set_global_option` | Sets UI states: `pause_baking`, `readonly_ingredients`, `show_ingredient_headers`, `show_ingredient_details`, `show_help`. |
-| `toggle_apply_operation`, `toggle_stop_at_operation`, `toggle_show_operation`, `toggle_readonly_operation`, `toggle_hide_header_operation` | Boolean toggles of an ingredient (apply, stop, show, readonly, hide header). |
-
-#### Synchronization Protocol
-
-Whenever the recipe or input changes, the operation POSTs the current state to `${Server URL}/sync`. The payload includes:
-
-- **recipe**: A JSON array of the ingredients within the context.
-- **input**: The current raw text entering the first ingredient in context.
-- **connector_index**: The 0-based index of the MCP AI Assistant within the synchronized slice.
-- **encode_input**: Whether the input is a text to be encoded in Base64.
-- **context_start**: How many ingredients are before the context (they are not in `recipe`).
-- **results**: The commands executed since the last message, as `{"request_id": ..., "refused": ...}`: `refused` is why a command was not executed, and is missing if it was.
-- **running**: `true` if the recipe is still running, so that its errors are not known yet.
-- **errors**: What went wrong, as texts: the commands that were not executed (e.g., an operation or an option that does not exist), and the errors of the ingredients within the context. After a command it is sent when the recipe has run, so that the server can give it to the model as the result.
-- **global_options**: Current UI state (Baking status, visibility settings).
-
-Commands arrive as `command` events of `${Server URL}/events`, in JSON. Besides `action` and its arguments, a command can have a `request_id` (a text, given back in `results`) and `wait_ms`, how long the server waits for the result: the message with the result is sent when the recipe ends, or after this time (at most a minute; 2.5 seconds if missing). A `replaced` event closes the connection, without connecting again: another page took its place.
-
-This allows the remote server to maintain a "Mirror" of the ASP Chef state, which is essential for providing LLMs with accurate context.
-
-#### Placement and Protection
-
-The position of the **MCP AI Assistant** ingredient is critical for security and stability:
-
-- **Context Boundary**: The remote server only "sees" the portion of the recipe defined by the **Context Ingredients** setting (counting backwards from the **MCP AI Assistant**'s position when it connects: the ingredients before them stay out also if the server removes some).
-- **Keys**: You are asked before a recipe or an input that seems to contain an API key is sent.
-- **Self-Protection**: To maintain a stable connection, the remote server is strictly prohibited from modifying or removing the **MCP AI Assistant** ingredient itself or any operations following it. A `remove_all_operations` command will only clear the recipe *within the exposed context*.
-
-#### Exclusive Connection Management
-
-To prevent synchronization conflicts and ensure a single "source of truth", this ingredient implements an exclusive connection policy:
-
-- **Single Active Instance**: Only one **MCP AI Assistant** connection can be active at any given time.
-- **Auto-Disconnection**: If you click **Connect** on a specific MCP AI Assistant ingredient, any other active connection—whether it belongs to another MCP AI Assistant ingredient in the same recipe or an instance running in a different browser tab/window—will be automatically disconnected.
-- **Identifier-based Logic**: This behavior is enforced using the ingredient's unique identifier. Each time a connection is initiated, a broadcast signal is sent to all other instances, which will gracefully shut down their connection if they detect a new active session.
-
-#### Quick Start: Local Implementation
+#### Start the server
 
 The server is in the [`asp-chef`](https://www.npmjs.com/package/asp-chef) package (from version 2.0), which needs [Node](https://nodejs.org) 22 or later. Your assistant starts it: there is nothing to install or to run.
 
@@ -99,6 +34,61 @@ With the assistants that have a configuration file, as Claude Desktop:
 }
 ```
 
-Then press **Connect** in the ingredient. The browser may ask if this site can access the apps on your device (or the local network): allow it, as the server is one of them. The server listens on port 8100 of your computer only, and accepts only the pages of ASP Chef; `--port` changes the port (then change also **Server URL**). It can also run recipes by itself, without network and JavaScript, to show their output to the assistant.
+Then press **Connect** in the ingredient. The browser may ask if this site can access the apps on your device (or the local network): allow it, as the server is one of them.
 
-The protocol above is open to other servers, as the [ASP Chef MCP Server](https://github.com/pit0500/asp-chef-mcp-server) in Python, the first one.
+The server listens on port 8100 of your computer only, and accepts only the pages of https://asp-chef.alviano.net and of your computer (`--allow-origin` adds another site). `--port` changes the port: change also **Server URL**.
+It can also run recipes by itself, without network and JavaScript, to show their output to the assistant.
+
+#### What the assistant can do
+
+- The context is decided when you connect: the ingredients that stay out of it are never touched, also if the assistant removes some of the others. Disconnect to change **Ingredients to share**.
+- This ingredient, and those below it, cannot be changed.
+- Read-only ingredients of the context can be changed: leave them out with **Ingredients to share** if they must not.
+- You are asked before a recipe or an input that seems to contain an API key is sent. If you do not accept, the connection is closed.
+- **Activity log** lists the commands, also those that were refused.
+
+#### Connection problems
+
+- After an error the ingredient connects again in 3 seconds, if **Automatic reconnection** is on; after 5 failures in a row it stops.
+- *Is the server running?*: the server is off, or the browser does not let this site reach it. Check the settings of the browser for this site.
+- Only one of these ingredients is connected at a time, in all the tabs of the browser: when you press **Connect** in one, the others disconnect.
+
+#### Protocol, to write another server
+
+The protocol is open to other servers, as the [ASP Chef MCP Server](https://github.com/pit0500/asp-chef-mcp-server) in Python, the first one.
+
+ASP Chef opens `${Server URL}/events` (server-sent events) and receives there `command` events in JSON. Each has an `action` and its arguments; indexes start from 0, at the first ingredient of the context.
+
+| Action | Arguments | What it does |
+| :--- | :--- | :--- |
+| `get_recipe` | | Only asks for the current state |
+| `set_input` | `input`, `encode` | Replaces the input of the recipe |
+| `add_operation` | `operation`, `options`, `at_index` | Adds an ingredient (default: at the end of the context) |
+| `edit_operation` | `op_id` or `at_index`, `options` | Changes the options that are given, and keeps the others |
+| `fix_operation` | `op_id` or `at_index`, `operation` | Changes the operation of an ingredient |
+| `remove_operations` | `at_index`, `how_many` | Removes ingredients (`0`: up to the end of the context) |
+| `remove_all_operations` | | Removes all those of the context |
+| `swap_operations` | `index_1`, `index_2` | Exchanges two ingredients |
+| `duplicate_operation` | `at_index` | Copies an ingredient |
+| `toggle_apply_operation`, `toggle_stop_at_operation`, `toggle_show_operation`, `toggle_readonly_operation`, `toggle_hide_header_operation` | `at_index` | Changes a switch of an ingredient |
+| `set_global_option` | `option`, `value` | Sets `pause_baking`, `readonly_ingredients`, `show_ingredient_headers`, `show_ingredient_details` or `show_help` |
+
+A command can also have:
+
+- `request_id`: a text, given back with the result;
+- `wait_ms`: how long the server waits for the result. ASP Chef answers when the recipe ends, or after this time (at most a minute; 2.5 seconds if missing).
+
+A `replaced` event closes the connection, without connecting again: another page took its place.
+
+When the recipe or the input changes, and after each command, ASP Chef sends a POST to `${Server URL}/sync` with:
+
+- `recipe`: the ingredients of the context, and this one at the end;
+- `input`, `encode_input`: the input of the recipe, and whether it is a text to encode in Base64;
+- `context_start`: how many ingredients are before the context;
+- `connector_index`, `connector_id`: the position of this ingredient in `recipe`, and its id;
+- `results`: the commands executed since the last message, as `{"request_id": ..., "refused": ...}`; `refused` says why a command was not executed, and is missing if it was;
+- `errors`: texts with the commands that were refused (for example, for an option that does not exist) and the errors of the input and of the ingredients of the context;
+- `running`: `true` if the recipe is still running, so that its errors are not known yet;
+- `global_options`: the values of the options of `set_global_option`.
+
+After the connection it also sends a POST to `${Server URL}/docs`, with the documentation of all the operations by name in `docs`.

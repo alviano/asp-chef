@@ -1,0 +1,13 @@
+{
+    "name": "Classic films, and how many they are",
+    "input": "film(\"Metropolis\",1927). film(\"Alien\",1979). film(\"Matrix\",1999). film(\"Arrival\",2016).",
+    "recipe": [
+        {
+            "operation": "Show",
+            "options": {
+                "rules": "classic(T) :- film(T,Y), Y < 1980.\n\n#show classic/1.\n#show classics(N) : N = #count{T : classic(T)}."
+            }
+        }
+    ],
+    "output": "classic(\"Metropolis\").\nclassic(\"Alien\").\nclassics(2)."
+}

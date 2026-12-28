@@ -1,0 +1,24 @@
+{
+    "name": "Two friends who follow each other",
+    "input": "",
+    "recipe": [
+        {
+            "operation": "Reify Program",
+            "options": {
+                "rules": "% Ann goes to the party if invited, or if Bob goes. Bob goes if Ann goes.\n{ invited }.\nann :- invited.\nann :- bob.\nbob :- ann."
+            }
+        },
+        {
+            "operation": "Meta Supported Models"
+        },
+        {
+            "operation": "Search Models",
+            "options": {
+                "rules": "",
+                "number": 0,
+                "raises": false
+            }
+        }
+    ],
+    "output": "EMPTY MODEL\n§\nann.\nbob.\n§\ninvited.\nann.\nbob."
+}

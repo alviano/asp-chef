@@ -1,35 +1,37 @@
-The **Symmetric Closure** operation extends models in input with the rules encoding the symmetric closure of a predicate.
+The **Symmetric Closure** operation adds to each model the rules for the symmetric closure of a binary predicate: each pair is taken in both directions.
 
-The content is Base64 encoded and wrapped by the specified predicate (defaulting to `__base64__`).
+Set **Input predicate** to the binary predicate that you have, and **Closure predicate** to the one to define: the default names are placeholders.
 
-Only the rules are added: put **Search Models** after this ingredient to obtain the atoms of the closure predicate.
-It decodes `__base64__` by default: if you change the predicate here, change it there too.
+**Only the rules are added**, encoded in Base64 in the predicate `__base64__` (**Encode predicate**): put **Search Models** after this ingredient to obtain the atoms. It decodes `__base64__` by default; if you change the predicate here, change it there too.
 
-The name of the unary predicate can be specified in the recipe.
-
-The default names of the input and closure predicates (`input_predicate` and `closure_predicate`) are placeholders, to be replaced with the names of the predicates of interest.
+[Open an example](/example/SymmetricClosure)
 
 §§§§
 
-This operation is a convenience tool for defining undirected relationships from directed ones.
+#### Example
 
-#### How it works
-
-The operation generates ASP rules that ensure if a relationship exists in one direction, it also exists in the other.
-
-If you specify `friend` as the **Input Predicate** and `is_friend` as the **Closure Predicate**, it will generate:
+With **Input predicate** `border` and **Closure predicate** `neighbour`, the encoded rules are
 ```asp
-is_friend(X, Y) :- friend(X, Y).
-is_friend(Y, X) :- friend(X, Y).
+neighbour(X,Y) :- border(X,Y).
+neighbour(Y,X) :- border(X,Y).
 ```
-The result is Base64-encoded and wrapped in the **Encode Predicate** (default `__base64__`), making it ready for a subsequent solver operation.
+For the input
+```asp
+border(italy,france). border(france,spain).
+```
+a **Search Models** with the only rule `#show neighbour/2.` gives
+```asp
+neighbour(italy,france).
+neighbour(france,spain).
+neighbour(france,italy).
+neighbour(spain,france).
+```
 
-#### Use Case: Undirected Graphs
+#### When to use it
 
-Many datasets (like CSVs) might only list an edge between two entities once. If your logic requires an undirected graph (where `edge(a, b)` implies `edge(b, a)`), use **Symmetric Closure** to automatically inject the necessary completion rules.
+When the data has each pair once, but the relation goes both ways: borders, friends, roads, edges of an undirected graph.
 
-#### Predicate Customization
+- The two predicates can be the same: with `border` in both the fields, the missing atoms are added to `border`.
+- To know what is connected in more steps, add a **Transitive Closure** whose input predicate is the closure predicate of this ingredient.
 
-- **Input Predicate**: The name of the existing (directed) relation.
-- **Closure Predicate**: The name for the new (symmetric) relation.
-- **Encode Predicate**: The predicate that will contain the generated ASP rules.
+**Union**, **Intersection** and **Optimize** decode the rules, too.

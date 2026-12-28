@@ -1,0 +1,18 @@
+{
+    "name": "Facts and rules in one program",
+    "input": "parent(ada,ben). parent(ben,cleo).",
+    "decode_output": true,
+    "recipe": [
+        {
+            "operation": "Encode",
+            "options": {
+                "content": "grandparent(X,Z) :- parent(X,Y), parent(Y,Z).",
+                "height": 60
+            }
+        },
+        {
+            "operation": "Pack Program"
+        }
+    ],
+    "output": "__base64__(\"cGFyZW50KGFkYSxiZW4pLgpwYXJlbnQoYmVuLGNsZW8pLgpncmFuZHBhcmVudChYLFopIDotIHBhcmVudChYLFkpLCBwYXJlbnQoWSxaKS4=\")."
+}

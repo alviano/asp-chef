@@ -1,0 +1,29 @@
+{
+    "name": "Committees of two people, whoever is the chair",
+    "input": "person(ann). person(bob). person(carl).",
+    "recipe": [
+        {
+            "operation": "Search Models",
+            "options": {
+                "rules": "2 {member(P) : person(P)} 2.\n1 {chair(P) : member(P)} 1.",
+                "number": 0,
+                "raises": false
+            }
+        },
+        {
+            "operation": "Select Predicates",
+            "options": {
+                "predicates": [
+                    "member"
+                ]
+            }
+        },
+        {
+            "operation": "Sort Canonical"
+        },
+        {
+            "operation": "Unique"
+        }
+    ],
+    "output": "member(ann).\nmember(carl).\n§\nmember(bob).\nmember(carl).\n§\nmember(ann).\nmember(bob)."
+}

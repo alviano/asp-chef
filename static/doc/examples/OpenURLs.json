@@ -1,0 +1,33 @@
+{
+    "name": "Open URLs: a page for each city",
+    "input": "city(\"Turin\"). city(\"Naples\"). city(\"Palermo\").",
+    "recipe": [
+        {
+            "operation": "Search Models",
+            "options": {
+                "rules": "% a model for each city\n{chosen(X) : city(X)} = 1.\n#show chosen/1.",
+                "number": 0,
+                "raises": false,
+                "height": 80
+            }
+        },
+        {
+            "operation": "Encode",
+            "options": {
+                "predicate": "__url__",
+                "content": "https://en.wikipedia.org/wiki/{{= X : chosen(X) }}",
+                "height": 60
+            }
+        },
+        {
+            "operation": "Expand Mustache Queries",
+            "options": {
+                "predicate": "__url__"
+            }
+        },
+        {
+            "operation": "Open URLs"
+        }
+    ],
+    "output": "chosen(\"Palermo\").\n__url__(\"aHR0cHM6Ly9lbi53aWtpcGVkaWEub3JnL3dpa2kvUGFsZXJtbw==\").\n§\nchosen(\"Naples\").\n__url__(\"aHR0cHM6Ly9lbi53aWtpcGVkaWEub3JnL3dpa2kvTmFwbGVz\").\n§\nchosen(\"Turin\").\n__url__(\"aHR0cHM6Ly9lbi53aWtpcGVkaWEub3JnL3dpa2kvVHVyaW4=\")."
+}

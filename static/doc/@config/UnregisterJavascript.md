@@ -1,25 +1,19 @@
-The **@config/Unregister Javascript** operation removes operations from the local storage of the browser.
+The **@config/Unregister Javascript** operation removes from your browser the operations that you registered with **@config/Register Javascript**.
 
-**Important!** Button UNREGISTER or UNREGISTER ALL must be clicked. The **Operations** panel is updated after a refresh or after modifying the filter, also for other recipes.
+It shows the list of these operations, called `&js-...`, each with a button **Unregister**. **Unregister all** removes all those in the list, after a question; with **Filter** the list has only some of them.
 
-Note that this operation is intended as a way to configure and customize ASP Chef. **It is strongly suggested to unregister operations only on recently loaded pages, so that the list of registered operations is aligned to the local storage of the browser.**
+The list of operations beside the recipe is updated when you reload the page or write in its filter.
+
+The input is forwarded as it is, and no operation is removed when the recipe runs: you must click a button.
 
 §§§§
 
-This operation allows you to clean up your workspace by removing custom JavaScript operations that you have previously registered.
+#### What happens to your recipes
 
-#### How it works
+The operation is removed for all the recipes opened in this browser. Recipes that use it stop at its ingredient with the error `Unknown operation`, until you register it again (with the same prefix and name).
 
-The operation interacts with the browser's `localStorage`, where the definitions of your custom operations are kept. Since `localStorage` is persistent across sessions and shared between different recipes on the same domain, unregistering an operation here will remove it from all your ASP-chef recipes.
+#### Before you click
 
-#### Usage Scenario: Maintenance
-
-If you have registered many experimental operations or if a remote URL is no longer valid, use this ingredient to:
-1.  **Select** the operations you want to remove from the provided list.
-2.  **Click** the **UNREGISTER** button to perform the removal.
-3.  **Refresh** the page or update the sidebar filter to see the changes.
-
-#### Safety Note
-
-Unregistering an operation will not break recipes that already contain an ingredient of that type, but you won't be able to add *new* instances of that operation until you register it again.
-
+- **Unregister** has no question and no undo: to have the operation again, register it again.
+- The filter is a regular expression, as in the list of operations. Read the list before **Unregister all**.
+- If you use ASP Chef in several tabs, reload the page first: an old page has an old list of the registered operations.

@@ -1,46 +1,55 @@
-The **@LLMs/Local AI Assistant** runs a local Large Language Model directly in your browser to act as your interactive Sous-Chef.
+The **@preview/@LLMs/Local AI Assistant** operation is a chat about your recipe with a language model that runs in your browser.
+No key is needed, and nothing leaves your computer.
 
-Chat, edit prompts, and tune model parameters on the fly without needing an external API.
+Choose a model and press **Load Chef**: the first time it is downloaded. The browser must support WebGPU.
+Then ask how to do something, or what is wrong: the model reads the input, the ingredients above this one, the models that arrive here and the errors.
+
+Models of 4B or more can also suggest ingredients: **Add to recipe** adds them.
+Small models make mistakes, also in the names of the options: check the answers, or use **@preview/@LLMs/Remote AI Assistant**.
+
+The models in input are not changed.
 
 §§§§
 
-The **AI Assistant** is a powerful, interactive chat interface that runs Large Language Models (LLMs) entirely within your browser using WebGPU via the `@mlc-ai/web-llm` engine. It acts as your personal digital Sous-Chef, ready to help you brainstorm, code, or process text locally—meaning fast, private inferences with no data sent to external servers.
+#### Load a model
 
-#### Kitchen Tuning (Configuration Options)
+- **The model** (default `Qwen3.5-2B-q4f16_1-MLC`): click the field to search among the models of [WebLLM](https://github.com/mlc-ai/web-llm). Those with `f16` in their name need a GPU with 16-bit numbers: if yours has not, the assistant proposes the version with `f32`.
+- **Load Chef** downloads the model, or takes it from the cache of the browser, and starts it; then the button is **Reload**. If the GPU is lost, for example because its memory is full, the assistant says so: load the model again, the chat is still there.
+- The button with the arrows (**Reset**) stops the service worker and loads the page again, if everything is stuck.
 
-Before you start cooking up prompts, you can tune your Sous-Chef's behavior:
+The model is one for all the tabs, and answers one question at a time. Speed, and how large a model can be, depend on your GPU.
 
-* **Model Selection:** Use the searchable text box to find and select official Web-LLM models, or type in your own compatible model ID (default: `Qwen3.5-2B-q4f16_1-MLC`). Models with `f16` in their name need a GPU with 16-bit numbers: if yours has not, the assistant proposes the version with `f32`.
-* **Load Chef / Reload:** Click **Load Chef** to initialize the engine. If the GPU is lost (e.g., it ran out of memory), the assistant says it, and you can load the model again without losing the chat. **Reset** stops the service worker and loads the page again, if everything is stuck.
+#### Options
 
-Under the chat, **Options** opens the list of the others:
+- **Temperature** (default 0.3, from 0 to 2): 0 for always the most likely words; higher values give more varied answers.
+- **Top P** (default 0.95): only the most likely words, up to this probability.
+- **Repetition penalty** (default 1.05): above 1, the model repeats itself less.
+- **Longest answer** (default 1024 tokens): with the thoughts.
+- **Memory** (default 8192 tokens): for the recipe, the chat and the answer together. More memory needs more of the GPU; load the model again to use it. Models made for less than 4096 tokens keep their size.
+- **Ingredients to read** (default 0, that is, all): how many above this one.
+- **Think before answering** (default off): for Qwen 3 and 3.5. The answer takes longer, and is cut if the thoughts use all of **Longest answer**.
+- **Instructions**: how the model must behave. The list of the operations, and how to read their documentation, are added to them.
 
-* **Temperature:** Controls creativity (default 0.3). Lower values (e.g., 0.2) are focused and deterministic; higher values (e.g., 0.8+) are more creative.
-* **Top P:** An alternative to temperature that controls the vocabulary pool (default 0.95).
-* **Repetition penalty:** Above 1 (default 1.05), it helps prevent the model from repeating the same words or phrases.
-* **Longest answer:** The maximum length of the answer, in tokens (default 1024).
-* **Memory:** In tokens (default 8192), for the recipe, the chat and the answer together. A larger one needs more memory on the GPU; load the model again to use it. Models made for less than 4096 tokens keep their size.
-* **Ingredients to read:** How many ingredients above this one are given to the model, in YAML (default 0, that is, all).
-* **Think before answering:** For Qwen 3 and 3.5 (default off): the answer takes longer, and may be cut if the thoughts use all of **Longest answer**.
-* **Instructions:** Tell the AI how to act. The list of the operations, and how to read their documentation, are added to it.
+#### What the model knows
 
-Drag the handle under the chat to change its height; a double click gives the usual one.
+- The name and a sentence for each operation, but not for those with a prefix, as `@dumbo/`.
+- The documentation of up to 3 operations: those that share words with your question, and those of the recipe.
+- The input, the ingredients in YAML, the first 3 models that arrive here, and the errors.
 
-#### 👨‍🍳 Features & Interaction
+If all this does not fit in **Memory**, long texts and the first messages are left out, and a note under the answer says so.
+The model can also ask ASP Chef for the documentation of other operations; after 3 requests it is told to answer. These steps are in one line above the answer: click it for the details.
 
-* **Smart Thought Parsing:** Many modern small models generate a reasoning process before answering. If the model outputs reasoning within `<think>` tags, the interface neatly tucks it away in a **Thoughts** section, which you can open, so your main response stays clean. While the model thinks, only its last thought is shown.
+#### Add to the recipe
 
-* **Add to recipe:** When the answer is to add ingredients, a box shows them: read them, choose their place, and click **Add to recipe** (`Ctrl+Z` takes all of it back). To have the ingredients that are there changed or removed, use the Remote AI Assistant with a larger model: small ones often change the wrong one. What cannot be done is reported, for example an option that does not exist: **Ask to correct it** tells the model. Only models of about 4B or more are asked to write these boxes: smaller ones invent too many options. Nothing is done without your click.
+When the answer is to add ingredients, a box shows them. Read them, choose their place and click **Add to recipe**; `Ctrl+Z` takes all of it back. Nothing is done without your click.
+If something cannot be done, for example an option does not exist, **Ask to correct it** tells the model.
 
-* **Edit History (Update & Reheat):** Made a typo, or want to branch the conversation? Click the pencil (**Edit**) of a message. Saving the edit will automatically trim the conversation history back to that point, letting you type a new prompt or regenerate from a clean slate.
-* **Interruptible Generation:** If the AI is going off-script, hit the **Stop** button to immediately halt the stream. If the model repeats the same words again and again, it is stopped. You can write the next question while it answers.
-* **Message Management:** Use the icons on a message to copy its Markdown or to delete it from the chat.
-* **Clear:** The bin next to **Send** resets the conversation.
-* **What the model knows:** The name and a short description of each operation (not of those with a prefix, as `@dumbo/`), the documentation of those that share words with your question, the input, the ingredients above the assistant, the first models that arrive to it, and the errors of the recipe. If they do not fit in the context, long texts are shortened, and the assistant says so under the answer.
-* **Documentation and Input on Demand:** The model can request the documentation of operations, or some lines of the recipe input, by replying only with `@@ASP_CHEF_TOOL DOC <Op1>, <Op2>`, `@@ASP_CHEF_TOOL INPUT from-to` (e.g., `1-80`), or `@@ASP_CHEF_TOOL OPERATIONS LIST`. ASP Chef answers with a `SYSTEM:` message and the model continues; after 3 requests, it is told to answer with what it has.
+To have the ingredients that are there changed or removed, use **@preview/@LLMs/Remote AI Assistant** with a larger model: small ones often change the wrong one.
 
-#### 📝 Usage Notes
+#### The chat
 
-1. **First Time Loading:** The initial load of a new model may take a few moments as it downloads the model weights to your browser's cache. You will see a progress bar indicating the status. Subsequent loads will be nearly instant.
-2. **Check the answers:** Models that run in a browser are small, and make mistakes, also in the names of options.
-3. **Hardware Limits:** Because this runs locally, performance and maximum model size depend strictly on your machine's available RAM and GPU capabilities.
+- **Stop** ends the answer. A model that repeats the same words again and again is stopped.
+- The icons on a message copy it, edit it or delete it. **Save**, after an edit, removes all the messages below it.
+- **Thoughts** opens the reasoning of the model.
+- The bin beside **Send** clears the chat. The chat is not saved in the recipe.
+- When the chat is full, drag the handle under it to change its height; a double click gives the usual one.

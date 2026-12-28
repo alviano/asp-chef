@@ -1,0 +1,33 @@
+{
+    "name": "Every rule becomes a choice",
+    "input": "",
+    "recipe": [
+        {
+            "operation": "Reify Program",
+            "options": {
+                "rules": "{ rain }.\nwet :- rain.\nslippery :- wet."
+            }
+        },
+        {
+            "operation": "Search Models",
+            "options": {
+                "rules": "% rules with a head become choices: wet :- rain. is now {wet} :- rain.\n#show rule(choice(H),B) : rule(disjunction(H),B), atom_tuple(H,_).\n#show rule(disjunction(H),B) : rule(disjunction(H),B), not atom_tuple(H,_).\n#show rule(choice(H),B) : rule(choice(H),B).\n#show atom_tuple/1. #show atom_tuple/2.\n#show literal_tuple/1. #show literal_tuple/2.\n#show output/2."
+            }
+        },
+        {
+            "operation": "Unreify Program",
+            "options": {
+                "include_show_directives": false
+            }
+        },
+        {
+            "operation": "Search Models",
+            "options": {
+                "rules": "",
+                "number": 0,
+                "raises": false
+            }
+        }
+    ],
+    "output": "EMPTY MODEL\n§\nrain.\n§\nrain.\nwet.\n§\nrain.\nwet.\nslippery."
+}

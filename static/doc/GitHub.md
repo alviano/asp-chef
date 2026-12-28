@@ -1,47 +1,45 @@
-The **GitHub** operation takes a URL pointing to a public file on GitHub and fetches its content (possibly via jsDelivr).
+The **GitHub** operation reads a public file of GitHub, and adds its content to each model.
 
-**Important!** The URL must be in the format `https://github.com/user/repo/blob/version/filepath`. Use **Set HTTP Cache Policy** to configure the cache policy. Note that the GitHub API has a rate limit, while jsDelivr may take some time to update.
+The content is Base64-encoded in an atom of **Predicate** (default `__base64__`), ready for **Search Models** (as rules), **Markdown**, **JSON Path Plus** and similar operations.
 
-If GitHub refuses the request and there is a **GitHub API Token** in the **Options** dialog of ASP Chef, you are asked whether the recipe can use it to read that repository: accept only if you trust the recipe, as it can send the files elsewhere.
+**URL** has the form `https://github.com/user/repo/blob/version/filepath`. With `*`, the URLs are taken from the atoms of **Predicate**, and each one is replaced by the content of its file.
 
-The content is Base64 encoded and wrapped by the specified predicate (defaulting to `__base64__`).
+If GitHub refuses the request, and there is a **GitHub API Token** in the **Options** of ASP Chef, you are asked whether the recipe can use it. Accept only if you trust the recipe: it can send the files elsewhere.
 
-The name of the unary predicate can be specified in the recipe. If the wildcard `*` is used as URL, URLs are actually taken (Base64-encoded) from the `__base64__` atoms.
-
-The encoded content can be consumed by operations such as **Markdown** and **Search Models**.
+[Open an example](/example/GitHub)
 
 §§§§
 
-This operation allows you to pull external data or code directly from GitHub repositories into your ASP-chef pipeline.
+#### Example
 
-#### Dynamic URLs with Wildcards
+With the URL of a file with rules, such as `https://github.com/potassco/clingo/blob/master/examples/gringo/queens/queens1.lp`, a **Search Models** after **GitHub** needs no rules: it decodes the atoms `__base64__` and runs what they contain.
 
-By setting the **URL** option to `*`, you can dynamically fetch files based on the input facts. When using the wildcard, the operation looks for atoms of the same name as the **Predicate** option (default: `__base64__`), whose argument is the Base64-encoded URL (URLs of jsDelivr pointing to GitHub files are also accepted).
+#### Options
 
-Example input (the encoding of `https://github.com/example/repo/blob/main/data.json`):
+- **URL** (default empty): the address of the file, or `*`. If it is empty, the input does not change.
+- **Predicate** (default `__base64__`): wraps the content of the file.
+
+The version in the URL is not used now: the file is read from the default branch of the repository.
+
+#### URLs from the model
+
+With `*`, all the atoms of **Predicate** must contain a URL of GitHub, or of jsDelivr for a file of GitHub, Base64-encoded. **List GitHub** gives such atoms for the files in a folder. For one address, use **Encode**, and **Expand Mustache Queries** if a part of it comes from the model.
+
+For example, the atom
 ```asp
 __base64__("aHR0cHM6Ly9naXRodWIuY29tL2V4YW1wbGUvcmVwby9ibG9iL21haW4vZGF0YS5qc29u").
 ```
+contains `https://github.com/example/repo/blob/main/data.json`, and is replaced by an atom with the content of `data.json`.
 
-The operation will replace that atom with:
-```asp
-__base64__("...base64 content of data.json...").
-```
+#### Limits and cache
 
-If a URL (the one in the **URL** option, or one taken from the input with the wildcard) does not point to GitHub, an error is reported and the input is forwarded unchanged.
-If the **URL** option is empty, the input is forwarded unchanged.
+Without a token, GitHub accepts 60 requests per hour from a network. After that, public files are taken from other addresses (jsDelivr is one of them), which may be some minutes or hours behind.
 
-#### Rate Limiting and Caching
+Files are remembered for 5 minutes, so that a change of the input does not download them again. If you have just changed a file, reload the recipe (key `R`), or add **Set HTTP Cache Policy** with value `reload` before this ingredient.
 
-GitHub's API enforces rate limits on unauthenticated requests. To avoid hitting them, ASP-chef often uses `cdn.jsdelivr.net` for faster and more reliable access.
+#### Errors
 
-Files are also remembered for 5 minutes, so that changing the input of the recipe does not download them again.
-If you have just changed a file on GitHub, use the button to reload the recipe (keybinding `R`), or add a **Set HTTP Cache Policy** operation with value `reload` earlier in your recipe.
+- `invalid URL, must point to https://github.com`: also addresses of `raw.githubusercontent.com` are refused.
+- `Not Found`: the file does not exist, or its repository is private.
 
-#### Usage Example: Remote Rules
-
-1.  **GitHub**: URL points to an `.asp` file on your repository.
-2.  **Search Models**: Use the fetched rules as the program to execute.
-
-This setup allows you to maintain your logic program on GitHub and always have the latest version running in your ASP-chef recipe.
-
+For files of packages, use **npm**; for notes, **HackMD**.

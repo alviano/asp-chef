@@ -1,57 +1,74 @@
-The **Lua String @-terms** operation extends models in input with some encoded Lua content.
+The **Lua String @-terms** operation adds terms for strings to each model, as `@string_concat` and `@string_upper`, to use them in the rules below.
 
-The definitions are base64 encoded and wrapped by predicate `__base64__`.
+For example, `@string_concat("Hello, ", N, "!")` is `"Hello, Ann!"` if `N` is `"Ann"`, and `@string_format("%.2f euro", 1.5)` is `"1.50 euro"`. There are terms to join, cut, search, replace and convert strings: see the list in the details.
 
-The name of the unary predicate `__base64__` can be specified in the recipe. 
-Moreover, the prefix of the @-terms defined by this operation can be customized.
+Add it above the **Search Models** that uses these terms. Most of them want strings: `"hello"`, not the constant `hello`. Convert other terms with `@string_tostring`.
 
-The provided @-terms target string manipulation. 
-Details are provided in the extended documentation.
+[Open an example](/example/LuaString@-terms)
 
 §§§§
 
-#### Implemented @-terms
+#### The @-terms
 
-##### String Concatenation
-* `@string_join(sep, ...)` - concatenates two or more strings using the provided separator
-* `@string_concat(...)` - shortcut for `@string_join("", ...)`
+All the arguments are needed: only the base of `@string_tonumber` is optional. Positions start from 1, and negative ones count from the end.
 
-##### String Length
-* `@string_len(s)` - returns the length of the string `s`
+Join and format:
 
-##### String Substring
-* `@string_sub(s, i, j)` - returns a substring of `s` starting at index `i` and ending at index `j`
+| Term | Example | Value |
+|---|---|---|
+| `@string_concat(...)` | `@string_concat(1.5, " m")` | `"1.5 m"` |
+| `@string_join(sep, ...)` | `@string_join(", ", a, 1, "x")` | `"a, 1, x"` |
+| `@string_format(format, ...)` | `@string_format("%s has %d", "Ann", 3)` | `"Ann has 3"` |
+| `@string_rep(s, n)` | `@string_rep("ab", 3)` | `"ababab"` |
+| `@string_double_quote(s)` | `@string_double_quote("say")` | `"\"say\""` |
 
-##### String Pattern Matching
-* `@string_find(s, pattern, init)` - finds the first occurrence of `pattern` in `s` starting at index `init`
-* `@string_match(s, pattern, init)` - returns the first capture of `pattern` in `s` starting at index `init`
-* `@string_gmatch(s, pattern)` - returns an iterator function that returns each capture of `pattern` in `s`
-* `@string_gsub(s, pattern, repl)` - replaces each occurrence of `pattern` in `s` with `repl`
+Parts and changes:
 
-##### String Conversion
-* `@string_byte(s, i)` - returns the byte value of the character at index `i` in `s`
-* `@string_char(byte)` - returns a string containing the character represented by `byte`
-* `@string_tonumber(s, base)` - converts `s` to a number using the given `base` (default is 10)
-* `@string_tostring(value)` - converts `value` to a string
+| Term | Example | Value |
+|---|---|---|
+| `@string_len(s)` | `@string_len("hello")` | `5` |
+| `@string_sub(s, from, to)` | `@string_sub("hello", 2, 3)` | `"el"` |
+| | `@string_sub("hello", -3, -1)` | `"llo"` |
+| `@string_lower(s)`, `@string_upper(s)` | `@string_upper("AbC")` | `"ABC"` |
+| `@string_reverse(s)` | `@string_reverse("abc")` | `"cba"` |
 
-##### String Formatting
-* `@string_format(format, ...)` - formats a string using the given format string and arguments
-* `@string_rep(s, n)` - returns a string consisting of `n` repetitions of `s`
+Search and replace (`pattern` is a pattern of Lua: `%d` is a digit, `%a` a letter, `+` one or more):
 
-##### String Utility
-* `@string_lower(s)` - returns a copy of `s` with all characters converted to lowercase
-* `@string_upper(s)` - returns a copy of `s` with all characters converted to uppercase
-* `@string_reverse(s)` - returns a copy of `s` with the characters in reverse order
-* `@string_double_quote(s)` - returns a copy of `s` surrounded by double quotes
+| Term | Example | Value |
+|---|---|---|
+| `@string_find(s, pattern, start)` | `@string_find("hello", "l", 1)` | `3` |
+| `@string_match(s, pattern, start)` | `@string_match("ab12", "%d+", 1)` | `"12"` |
+| | `@string_match("k=v", "(%w+)=(%w+)", 1)` | `"k"` |
+| `@string_gsub(s, pattern, new)` | `@string_gsub("a-b-c", "-", "+")` | `"a+b+c"` |
 
+Convert:
 
-Decimals are written with all their digits by `@string_concat`, `@string_join` and `%s`: `@string_concat(1.5, " m")` is `"1.5 m"`.
-Real numbers of version 1 of ASP Chef, in the format `real("NUMBER")`, are accepted, too.
-So, for example, the program
-```asp
-fact(@string_format("%f is an approximation of pi", real("3.1415926535898"))).
-```
-has answer set
-```asp
-fact("3.141593 is an approximation of pi").
-```
+| Term | Example | Value |
+|---|---|---|
+| `@string_tostring(term)` | `@string_tostring(f(a,1.5))` | `"f(a,1.5)"` |
+| `@string_tonumber(s)` | `@string_tonumber("42")` | `42` |
+| `@string_tonumber(s, base)` | `@string_tonumber("ff", 16)` | `255` |
+| `@string_byte(s, position)` | `@string_byte("ABC", 2)` | `66` |
+| `@string_char(...)` | `@string_char(65, 66)` | `"AB"` |
+
+#### Notes
+
+- `@string_concat`, `@string_join`, and `%s` in a format accept any term. Decimals are written with all their digits.
+- `@string_tostring("a")` keeps the quotes: it is `"\"a\""`.
+- `@string_tonumber` is for integers only. For the text of a decimal, use `@expr("1.5")` of **Lua Expression @-terms**.
+- Lengths and positions are in bytes: `@string_len("è")` is `2`. `@string_lower` and `@string_upper` change only the letters from a to z.
+
+#### Options
+
+- **Predicate** (default `__base64__`): the predicate of the encoded functions. If you change it, change also the **Decode predicate** of the ingredients that use them.
+- **Prefix** (default `string_`): the start of the names. With `s_`, `@string_upper` is `@s_upper`.
+
+#### Errors
+
+- `cannot convert to value`: there is no result, as `@string_find`, `@string_match` or `@string_tonumber` that find nothing. To know if a string has a pattern, without errors: `has(S) :- text(S), @string_gsub(S, "%d", "") != S.`
+- `attempt to index a nil value (local 'i')`: the last argument is missing, e.g. the start of `@string_find`.
+- `string expected, got nil`: the argument is not a string, but a constant or a number.
+
+#### Recipes of version 1
+
+Decimals of version 1 of ASP Chef, as `real("3.14")`, are accepted: `@string_format("%.1f", real("3.14"))` is `"3.1"`.

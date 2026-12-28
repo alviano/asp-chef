@@ -1,0 +1,26 @@
+{
+    "name": "A magic square",
+    "input": "size(3). written(1,1,8). written(3,2,9).",
+    "recipe": [
+        {
+            "operation": "Search Models",
+            "options": {
+                "rules": "__input__(n, value).  __input__(n, N) :- size(N).\n\n% the numbers already written, or 0\n__input__(given, array2d).\n__input__(given, R, C, V) :- written(R,C,V).\n__input__(given, R, C, 0) :- size(N), R = 1..N, C = 1..N, not written(R,C,*)."
+            }
+        },
+        {
+            "operation": "MiniZinc",
+            "options": {
+                "model": "include \"alldifferent.mzn\";\nint: n;\narray[1..n, 1..n] of int: given;\nint: total = n * (n*n + 1) div 2;\n\narray[1..n, 1..n] of var 1..n*n: square;\nconstraint alldifferent([square[r,c] | r, c in 1..n]);\nconstraint forall(r in 1..n) (sum(c in 1..n) (square[r,c]) = total);\nconstraint forall(c in 1..n) (sum(r in 1..n) (square[r,c]) = total);\nconstraint sum(i in 1..n) (square[i,i]) = total;\nconstraint sum(i in 1..n) (square[i,n+1-i]) = total;\nconstraint forall(r, c in 1..n where given[r,c] > 0) (square[r,c] = given[r,c]);\nsolve satisfy;\n",
+                "height": 320
+            }
+        },
+        {
+            "operation": "Search Models",
+            "options": {
+                "rules": "cell(R,C,V) :- __output__(\"square\",R,C,V).\n#show cell/3."
+            }
+        }
+    ],
+    "output": "cell(1,1,8).\ncell(1,2,1).\ncell(1,3,6).\ncell(2,1,3).\ncell(2,2,5).\ncell(2,3,7).\ncell(3,1,4).\ncell(3,2,9).\ncell(3,3,2)."
+}
