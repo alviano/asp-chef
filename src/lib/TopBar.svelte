@@ -17,6 +17,7 @@
     import ShareModal from "$lib/ShareModal.svelte";
     import {recipe_history} from "$lib/history.svelte";
     import {REDO, UNDO} from "$lib/shortcut";
+    import UndoButtons from "$lib/UndoButtons.svelte";
     import ShortcutsModal from "$lib/ShortcutsModal.svelte";
     import {toggle_pause_baking} from "$lib/pause";
     import {Recipe} from "$lib/recipe";
@@ -362,6 +363,13 @@
         <span class="recipe-name-fixed" data-testid="TopBar-name">{ui.recipe_name}</span>
     {/if}
 
+    <!-- on a phone it is in UndoNotice.svelte; always there, as screen readers announce what is added to it -->
+    {#if !is_phone()}
+        <span class="undo-message" role="status">
+            {#if recipe_history.notice && !ui.readonly_ingredients}<span title={recipe_history.notice} data-testid="UndoNotice">{recipe_history.notice}</span>{/if}
+        </span>
+    {/if}
+
     <div class="top-bar-end">
         {@render state()}
         {#if is_tablet() && !ui.readonly_ingredients}
@@ -369,6 +377,7 @@
                 <Icon name="plus-lg" />Add
             </Button>
         {/if}
+        {#if !is_phone() && !ui.readonly_ingredients}<UndoButtons />{/if}
         <Popover title={ui.pause_baking ? 'Resume baking' : 'Pause baking'}>
             {#snippet value()}
                 <p>You may want to pause the baking of your recipe if it becomes too expensive.</p>
@@ -480,6 +489,18 @@
         font-weight: 600;
         text-overflow: ellipsis;
         white-space: nowrap;
+    }
+
+    /* in the empty space of the bar: as much of it as there is */
+    .undo-message {
+        flex: 1 1 0;
+        min-width: 0;
+        overflow: hidden;
+        font-size: 0.8125rem;
+        text-align: right;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        color: var(--color-secondary);
     }
 
     .top-bar-end {

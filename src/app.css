@@ -357,6 +357,11 @@ body [data-sonner-toaster][data-sonner-theme] [data-sonner-toast][data-styled='t
   background: var(--color-hover);
 }
 
+/* below the card of the tour (see Tour.svelte): on a phone they would cover its buttons */
+body:has(.tour-card) [data-sonner-toaster][data-sonner-theme] {
+  z-index: 1055;
+}
+
 /* ---------------------------------------------------------------- the panels of the app */
 
 /* the top bar, and the columns in the rest of the window */
@@ -1388,6 +1393,11 @@ kbd.key {
 
 .cm-editor.cm-editor > .cm-scroller > .cm-selectionLayer .cm-selectionBackground {
   background: var(--color-selection);
+}
+
+.cm-editor .cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected] {
+  color: var(--color-base-content);
+  background-color: var(--color-selection);
 }
 
 .cm-editor .cm-tooltip.cm-tooltip,

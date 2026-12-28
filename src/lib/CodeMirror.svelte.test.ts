@@ -1,3 +1,4 @@
+import { currentCompletions } from '@codemirror/autocomplete';
 import { EditorView } from '@codemirror/view';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -35,4 +36,17 @@ it('shows a new value', async () => {
     options = { text: 'c.' };
     flushSync();
     expect(view.state.doc.toString()).toBe('c.');
+});
+
+it('suggests what the ingredient knows when it is asked, not when the editor was shown', async () => {
+    let models = [[{ str: 'old(1)', predicate: 'old', terms: [{ str: '1', number: 1 }] }]];
+    component = mount(CodeMirror, { target: document.body, props: { asp: true, value: '', completion: () => ({ models }) } });
+    const view = await vi.waitFor(() => {
+        const found = EditorView.findFromDOM(document.querySelector('.cm-editor') as HTMLElement);
+        expect(found).toBeTruthy();
+        return found as EditorView;
+    });
+    models = [[{ str: 'edge(1)', predicate: 'edge', terms: [{ str: '1', number: 1 }] }]];
+    view.dispatch({ changes: { from: 0, insert: 'ed' }, selection: { anchor: 2 }, userEvent: 'input.type' });
+    await vi.waitFor(() => expect(currentCompletions(view.state).map(({ label }) => label)).toEqual(['edge']));
 });

@@ -27,7 +27,7 @@
 
 <Operation {id} {operation} {options} {index} {default_extra_options} {add_to_recipe} {keybinding}>
     <div style="height: {options.height}px; overflow-y: auto" data-testid="Show-content">
-        <CodeMirror asp bind:value={options.rules}
+        <CodeMirror asp bind:value={options.rules} completion={() => ({models: Recipe.models_before(id)})}
                     placeholder="One or more #show directives..."
                     lineWrapping={true}
                     onchange={edit}
