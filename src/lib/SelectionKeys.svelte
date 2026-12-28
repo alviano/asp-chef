@@ -1,12 +1,14 @@
 <script lang="ts">
-    // The keys that select an ingredient, when no field is in use: G, J, K, its number, + or - and how many, Enter, Shift+Backspace and Esc.
-    import {current_index, edit_clicked, edit_selected, ingredient_around, jump_is_complete, jump_target, outlined_index, select, select_next, selected_index,
+    // The keys that select an ingredient, when no field is in use: G, J, K, its number, + or - and how many, Enter, Shift+Backspace and
+    // Esc. If one is selected, also the arrows (else they scroll), and with Ctrl Shift they move it.
+    import {current_index, edit_clicked, edit_selected, ingredient_around, jump_is_complete, jump_target, next_index, outlined_index, select, select_next, selected_index,
         selection, type_jump} from "$lib/selection.svelte";
     import {end_step} from "$lib/history.svelte";
     import {INTERCEPTOR} from "$lib/insertion";
     import {is_phone} from "$lib/phone.svelte";
     import {Recipe} from "$lib/recipe";
     import {release_shift} from "$lib/shift.svelte";
+    import {move_step} from "$lib/shortcut";
     import {ui} from "$lib/state.svelte";
     import {recipe} from "$lib/stores";
     import {keydown} from "dumbo-svelte";
@@ -66,6 +68,28 @@
         select(next !== -1 ? next : $recipe.findLastIndex(is_ingredient));
     }
 
+    /** The selected ingredient, or the one used last, goes above the previous one or below the next one: it is selected, to go on. */
+    async function move(step: 1 | -1) {
+        const index = outlined_index(), to = index === -1 ? -1 : next_index(index, step);
+        if (to === -1 || ui.readonly_ingredients) {
+            return;
+        }
+        end_step();     // each move has its undo
+        Recipe.move_operation(index, to);
+        await tick();
+        select(to);
+    }
+
+    function move_keys(event: KeyboardEvent) {      // the keys of $keydown are without Ctrl
+        const step = move_step(event);
+        // who has selected some text changes how much of it with these keys
+        if (step !== undefined && nothing_in_use() && !document.querySelector('dialog[open]') && document.getSelection()?.isCollapsed !== false) {
+            event.preventDefault();
+            end_jump(false);
+            void move(step);
+        }
+    }
+
     const uuid = uuidv4();
     onMount(() => {
         $keydown.push([uuid, (event) => {
@@ -91,6 +115,11 @@
             }
             if (event.key === 'Backspace' && event.shiftKey && !event.repeat && !jumping) {
                 remove();
+                return true;
+            }
+            // without a selection they scroll (AspChef.svelte); with Shift they are for a selection of many, not there yet
+            if (!event.shiftKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown') && selected_index() !== -1) {
+                select_next(event.key === 'ArrowUp' ? -1 : 1);
                 return true;
             }
             keys[event.uKey]?.();
@@ -165,7 +194,7 @@
     }
 </script>
 
-<svelte:window onclickcapture={(event) => { click(event); read_focus(); }} onkeydowncapture={escape} onkeyupcapture={read_focus} onpointerdowncapture={use} onfocusincapture={(event) => { use(event); read_focus(); }} onfocusoutcapture={read_focus} />
+<svelte:window onclickcapture={(event) => { click(event); read_focus(); }} onkeydowncapture={escape} onkeydown={move_keys} onkeyupcapture={read_focus} onpointerdowncapture={use} onfocusincapture={(event) => { use(event); read_focus(); }} onfocusoutcapture={read_focus} />
 
 <div role="status" class="sr-only">{selected === -1 ? '' : `${name(selected)} selected`}</div>
 {#if selection.jump !== ''}

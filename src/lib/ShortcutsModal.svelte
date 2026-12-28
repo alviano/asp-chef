@@ -1,6 +1,6 @@
 <script lang="ts">
     // All the keyboard shortcuts of the app, in one place.
-    import {REDO, SHORTCUT, SHORTCUT_ABOVE, UNDO} from "$lib/shortcut";
+    import {MOVE, REDO, SHORTCUT, SHORTCUT_ABOVE, UNDO} from "$lib/shortcut";
     import {Modal, ModalBody, ModalHeader} from "$lib/ui";
 
     let {open = $bindable(false)}: {open?: boolean} = $props();
@@ -33,7 +33,7 @@
             ['?', 'This list'],
         ]},
         {title: 'Scroll the recipe', keys: [
-            ['↑ ↓', 'A little'],
+            ['↑ ↓', 'A little, if no ingredient is selected'],
             ['Page Up, Page Down', 'A page'],
             ['Home, End', 'Start and end'],
         ]},
@@ -45,6 +45,8 @@
         {title: 'Ingredients', note: 'When no field is in use.', keys: [
             ['G', 'Select the last one in use, or just added'],
             ['J, K', 'Select the previous, the next'],
+            ['↑, ↓', 'The same, if one is selected'],
+            [MOVE, 'Move the selected one, or the last one in use'],
             ['7, 12', 'Select #7, #12'],
             ['+3, -3', 'Select 3 below, 3 above'],
             ['Enter', 'Edit the selected one'],
