@@ -6,6 +6,7 @@
  * that it can run in unit tests and, later, outside the browser.
  */
 import type { Model } from '$lib/core/atoms';
+import type { TemplateDescription } from '$lib/core/templates';
 import type { PrologTask } from '$lib/operations/@preview/prolog';
 import type { Ingredient } from '$lib/core/recipe_format';
 
@@ -69,6 +70,8 @@ export interface Clingo {
     cautious_consequences(program: string): Promise<string[]>;
     brave_consequences(program: string): Promise<string[]>;
     reify_program(program: string): Promise<string[]>;
+    expand_templates(program: string): Promise<string>;
+    describe_templates(program: string): Promise<TemplateDescription[]>;
 }
 
 /** Settings that operations of the recipe can change for the following operations (reset at every run). */

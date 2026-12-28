@@ -24,6 +24,8 @@ export const no_clingo: Clingo = {
     cautious_consequences: unavailable('clingo'),
     brave_consequences: unavailable('clingo'),
     reify_program: unavailable('clingo'),
+    expand_templates: unavailable('clingo'),
+    describe_templates: unavailable('clingo'),
 };
 
 export function test_context(overrides: Partial<OperationContext> = {}): TestContext {

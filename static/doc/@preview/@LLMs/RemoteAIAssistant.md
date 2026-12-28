@@ -58,7 +58,7 @@ Before the answer, the model can make requests. They are in one line above the a
 - The documentation of operations, up to 8 at once.
 - Lines of the input, if you accept.
 - The result of a program that it wrote, to try it before it suggests it. The program runs in this page, alone, without your input and for at most 5 seconds; `#script` and `#include` are not accepted.
-- Templates of dumbo-asp: search them, read them, and expand a program that applies them. They are offered to the model only if the chat or the recipe names dumbo or templates. Ask, for example, *Find a dumbo-asp template for reachability, test it, and use its expanded rules in the recipe*. The server of [asp-chef-cli](https://github.com/alviano/asp-chef-cli) must be running, as for the **@dumbo** operations.
+- Templates of dumbo-asp: search them, read them, and expand a program that applies them. They are offered to the model only if the chat or the recipe names dumbo or templates. Ask, for example, *Find a dumbo-asp template for reachability, test it, and use it in the recipe*.
 
 ASP Chef also checks the suggestions before you see them. If the model used operations that it has not read about, or wrote something wrong, it receives their documentation and answers again: it is one more request, and the *First draft* can be opened in the chat.
 

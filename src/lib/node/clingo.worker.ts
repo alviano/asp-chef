@@ -5,6 +5,7 @@
 import child_process from 'node:child_process';
 import { parentPort, workerData } from 'node:worker_threads';
 import { readFile } from 'node:fs/promises';
+import { join, dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { init } from '../clingo.module';
 
@@ -14,11 +15,13 @@ const { wasm_path } = workerData as { wasm_path: string };
 // with the rights of the user. Replaced in this thread only (each thread has its own modules): every command fails.
 child_process.spawnSync = (() => ({ status: 126, signal: null })) as unknown as typeof child_process.spawnSync;
 
+const load_templates = async () => JSON.parse(await readFile(join(dirname(wasm_path), 'templates.json'), 'utf8'));
+
 // the Emscripten module is next to clingo.wasm: loaded by path, not bundled
 const run = Promise.all([
     import(/* @vite-ignore */ pathToFileURL(wasm_path.replace(/wasm$/, 'js')).href),
     readFile(wasm_path),
-]).then(([{ default: clingo }, wasmBinary]) => init(clingo, { wasmBinary }));
+]).then(([{ default: clingo }, wasmBinary]) => init(clingo, load_templates, { wasmBinary }));
 
 parentPort!.on('message', async ({ program, number, options }) => {
     try {

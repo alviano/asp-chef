@@ -1,6 +1,7 @@
 import {Option, type OperationContext, type Options} from "$lib/core/operation";
 import {type Model, parse_atom} from "$lib/core/atoms";
 import {Base64} from "js-base64";
+import {core_templates} from "$lib/core/templates";
 import {Dumbo} from "$lib/operations/@dumbo/dumbo";
 
 export const operation = "@dumbo/Template Documentation";
@@ -19,13 +20,10 @@ export async function apply(input: Model[], options: Options<typeof default_extr
         return input;
     }
 
-    const templates = await Dumbo.fetch_core_templates(context);
     const new_atoms = [];
-    for (const template of templates.filter(template => template.match(new RegExp(options.filter, 'i')))) {
-        const doc = Dumbo.core_template_documentation(template);
-        const rules = Dumbo.core_template_program(template);
+    for (const template of (await core_templates()).filter(({name}) => name.match(new RegExp(options.filter, 'i')))) {
         const content = Base64.encode(
-            `## ${template}\n\n${doc}` + (options.show_rules ? `\n\n#### Template Rules\n\n\`\`\`\n${rules}\n\`\`\`` : '')
+            `## ${template.name}\n\n${Dumbo.template_documentation(template)}` + (options.show_rules ? `\n\n#### Template Rules\n\n\`\`\`\n${template.program}\n\`\`\`` : '')
         );
         const encoded_content = `${options.output_predicate}("${content}")`;
         new_atoms.push(parse_atom(encoded_content));

@@ -6,8 +6,6 @@ If **Output predicate** is not empty, each model receives a fact for each templa
 
 To use a template, see **@dumbo/Expand Templates**.
 
-It needs the server of [ASP Chef CLI](https://github.com/alviano/asp-chef-cli) (`python -m asp_chef_cli server`), at the address in **Server** of the options of ASP Chef.
-
 §§§§
 
 #### What is there

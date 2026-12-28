@@ -7,7 +7,7 @@
 </script>
 
 <script>
-    import {Base64} from "js-base64";
+    import {core_templates} from "$lib/core/templates";
     import {Dumbo} from "$lib/operations/@dumbo/dumbo";
     import {Recipe} from "$lib/recipe";
     import {Utils} from "$lib/utils";
@@ -26,7 +26,7 @@
     let output_div = $state.raw();
 
     let templates = $state.raw([]);
-    let localCustomTemplates = $state(new Map());
+    let custom_templates = $state.raw([]);
 
     function edit() {
         Recipe.edit_operation(id, index, options);
@@ -35,9 +35,9 @@
     onMount(async () => {
         if (id !== undefined) {
             try {
-                templates = await Dumbo.fetch_core_templates(Recipe.operation_context(index, id));
+                templates = await core_templates();
             } catch (error) {
-                Utils.snackbar(`Cannot fetch core templates from the server: ${error.message}`, {color: 'error'});
+                Utils.snackbar(`Cannot load the templates of dumbo-asp: ${error.message}`, {color: 'error'});
             }
         }
 
@@ -45,22 +45,9 @@
             if (!output_div) {
                 return;
             }
-            const program = options.custom_template_input_predicate ?
-                input.flatMap(part =>
-                    part.filter(atom => atom.predicate === options.custom_template_input_predicate))
-                        .map(atom => Base64.decode(atom.terms[0].str)
-                    ) : [];
             try {
-                localCustomTemplates = new Map();
-                if (program.length > 0) {
-                    const response = await Dumbo.fetch(Recipe.operation_context(index, id), 'template/parse-custom-template/', { program: program.join('\n') });
-                    for (const [name, template] of Object.entries(response)) {
-                        const predicates = template.predicates.map(pred => `\`${pred}\``).join(', ');
-                        template.documentation = `__Predicates:__ ${predicates}\n\n` + template.documentation.replaceAll('\n', '\n\n').replaceAll('\\n', '\n');
-                        localCustomTemplates.set(name, template);
-                    }
-                    localCustomTemplates = new Map(localCustomTemplates);
-                }
+                custom_templates = [];
+                custom_templates = await Dumbo.custom_templates(Recipe.operation_context(index, id).clingo, input, options.custom_template_input_predicate);
             }
             catch (error) {
                 Recipe.set_errors_at_index(index, error);
@@ -112,23 +99,23 @@
     </InputGroup>
     {#snippet output()}
         <div  style="height: {options.height}px; overflow-y: auto" data-testid="Documentation-content" bind:this={output_div}>
-            {#each templates.filter(template => template.match(new RegExp(options.filter, 'i'))) as template, item_index (item_index)}
+            {#each templates.filter(template => template.name.match(new RegExp(options.filter, 'i'))) as template (template.name)}
                 <div style="margin: 0.5em">
-                    <h2>{template}</h2>
-                    {@html Utils.render_markdown(Dumbo.core_template_documentation(template))}
+                    <h2>{template.name}</h2>
+                    {@html Utils.render_markdown(Dumbo.template_documentation(template))}
                     {#if options.show_rules}
                         <h4>Template Rules</h4>
-                        {@html Utils.render_markdown('```asp\n' + Dumbo.core_template_program(template) + '\n```')}
+                        {@html Utils.render_markdown('```asp\n' + template.program + '\n```')}
                     {/if}
                 </div>
                 <hr />
             {/each}
-            {#if localCustomTemplates.size > 0}
+            {#if custom_templates.length > 0}
                 <h1>Custom Templates</h1>
-                {#each Array.from(localCustomTemplates.entries()) as [key, template] (key)}
+                {#each custom_templates as template (template.name)}
                     <div style="margin: 0.5em">
-                        <h3>{key}</h3>
-                        {@html Utils.render_markdown(template.documentation)}
+                        <h3>{template.name}</h3>
+                        {@html Utils.render_markdown(Dumbo.template_documentation(template))}
                         {#if options.show_rules}
                             <h4>Template Rules</h4>
                             {@html Utils.render_markdown('```asp\n' + template.program + '\n```')}

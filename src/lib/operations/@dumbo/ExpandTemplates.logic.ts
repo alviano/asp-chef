@@ -24,10 +24,8 @@ export async function apply(input: Model[], options: Options<typeof default_extr
                 }
                 input_part.push(atom);
             });
-            const json = await Dumbo.fetch(context, "template/expand-program/", {
-                program: templates.join('\n') + '\n' + program.join('\n'),
-            });
-            input_part.push(Dumbo.encode_program(json.program, options.program_predicate));
+            const expanded = await context.clingo.expand_templates([...templates, ...program].join('\n'));
+            input_part.push(Dumbo.encode_program(expanded, options.program_predicate));
             res.push(input_part);
         } catch (error) {
             context.error(error, res);
