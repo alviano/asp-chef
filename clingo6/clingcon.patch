@@ -183,7 +183,7 @@ index f50c63e..5e1ee6c 100644
 +    auto digits = name.substr(name[0] == '-' ? 1 : 0);
 +    if (!digits.empty() && digits[0] >= '0' && digits[0] <= '9') {
 +        throw std::runtime_error("only integers are supported, but " + std::string{name} +
-+                                 " is not: multiply all the constraint (e.g., 3*x <= 7 instead of 1.5*x <= 3.5)");
++                                 " is not: multiply all the constraint (e.g., 3*x <= 7 instead of 1.5*x <= 3.5), or add __theory__(lpx) to have rational numbers");
 +    }
 +}
 +
@@ -375,8 +375,8 @@ index 8b14f56..2597620 100644
                           "opt-mode is ignored because the objective has not been translated: "
                           "see options --translate-opt and --opt-scheme");
 +            if (config_.probe_objective) {
-+                static_cast<void>(init.add_clause({}));
-+                return;
++                // no conflict, or incremental programs would go on forever
++                throw std::runtime_error("opt-mode is ignored because the objective has not been translated");
 +            }
          }
      }

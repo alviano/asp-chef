@@ -786,8 +786,7 @@ class Expander {
             return;
         }
         for (auto const &[name, options] : theories) {
-            require(name == solver_, who + " needs the solver of a theory (" + name + (name == "lpx" ? "), which is not in ASP Chef: it has clingo-dl (dl) and clingcon"
-                : solver_.empty() ? "), which has not been loaded" : "), and the program has already another one (" + solver_ + "): use only one of them"));
+            require(name == solver_, who + " needs the solver of a theory (" + name + (solver_.empty() ? "), which has not been loaded" : "), and the program has already another one (" + solver_ + "): use only one of them"));
             for (auto const &option : options) {
                 auto const key = option.substr(0, option.find('='));
                 for (auto const &other : *solver_options_) {

@@ -6,11 +6,13 @@ import clingo_dl from './clingo6/clingo-dl.js';
 import clingo_dl64 from './clingo6/clingo-dl64.js';
 import clingcon from './clingo6/clingcon.js';
 import clingcon64 from './clingo6/clingcon64.js';
+import clingo_lpx from './clingo6/clingo-lpx.js';
+import clingo_lpx64 from './clingo6/clingo-lpx64.js';
 import { type ClingoResult, init, type RunFunction } from '$lib/clingo.module';
 import { ClingoCalls } from '$lib/core/clingo';
 import { to_clingo_6 } from '$lib/core/clingo6';
 import { to_clingo_5 } from '$lib/core/templates';
-import { theory_of } from '$lib/core/theories';
+import { take_cost, take_exact_cost, theory_of } from '$lib/core/theories';
 import { HOW_TO_USE_TEMPLATES } from '$lib/operations/@preview/@LLMs/trial';
 
 const JOBS = `task(a;b). duration(a,3). duration(b,2).
@@ -243,6 +245,17 @@ describe.each([['clingo', clingo, clingcon], ['clingo with 64-bit addresses', cl
     const optimal = async (program: string, number = 1) => sorted(await calls.search_optimal_models(program, number, false, 'cost'));
     const error = async (program: string, ...args: [number?, string[]?]) => ((await run(program, ...args)) as { Error?: string }).Error ?? 'no error';
 
+    it('finds the best values in incremental programs', async () => {
+        for (const domain of ['0..20', '-1000000..20']) {
+            const program = (steps: number) => `#include <incmode>. &dom{ ${domain} } = x. &maximize{ x }. #program check(t). :- query(t), t < ${steps}. #show.`;
+            expect(sorted(await calls.search_optimal_models(program(0), 0, false)), domain).toEqual(['__value__(x,20)']);
+            expect(sorted(await calls.search_optimal_models(program(2), 1, false)), domain).toEqual(['__value__(x,20)']);
+            if (domain !== '0..20') {
+                await expect(calls.search_optimal_models(program(2), 0, false)).rejects.toThrow('ask for 1 model');
+            }
+        }
+    }, 20000);
+
     it('solves long chains of constraints', async () => {
         const chain = (n: number) => `n(1..${n}). &dom{ 0..60000 } = x(N) :- n(N). &sum{ x(N+1); 1 } <= x(N) :- n(N), N < ${n}. &show{ x(1) }. #show.`;
         const [found] = await calls.search_models(chain(20000), 1, true);
@@ -401,7 +414,8 @@ it('knows which programs need a theory', () => {
         ['dl', ['&diff{ x - y } <= 1.', 'a :- not &diff { x - y } <= 1.', ':- & diff\n{ x-y } > 1.', '__theory__(dl).', 'a. __theory__( dl, "--rdl" ).', '__theory__(dl). &sum{ x } <= 1.',
             '&diff{ x - y } <= 1. % &sum{ x } <= 1.', '&diff{ x - y } <= 1. &minimize{ x }. &show{ x/0 }.']],
         ['clingcon', ['&sum{ x } <= 1.', '&sum{ x } <= 1. &diff{ x - y } <= 1.', '&dom { 1..2 } = x.', 'a :- not &sum(){ x } <= 1.', '&show{ x }.', '&minimize{ x }.', '&diff{ x - y } <= 1. &maximize{ x }.', '__theory__(clingcon).', '__theory__(clingcon). &diff{ x - y } <= 1.']],
-        [undefined, ['a.', '% &diff{ x - y } <= 1.', '%* &sum{ x } *% a.', 'a("&diff{ x }").', '&different{ x } <= 1.', '&summary{ x } <= 1.', '&sum(a){ x } <= 1.', 'x__theory__(dl).', '__theory__(lpx). &sum{ x } <= 1.',
+        ['lpx', ['__theory__(lpx). &sum{ x } <= 1.', '&int{ x }. &sum{ x } <= 1.', '&int { x }. &diff{ x - y } <= 1.']],
+        [undefined, ['a.', '% &diff{ x - y } <= 1.', '%* &sum{ x } *% a.', 'a("&diff{ x }").', '&different{ x } <= 1.', '&summary{ x } <= 1.', '&sum(a){ x } <= 1.', 'x__theory__(dl).',
             '#theory t { term { - : 1, binary, left }; &diff/0 : term, {<=}, term, any }. &diff{ x - y } <= 1.',
             '#theory t { term { + : 1, binary, left }; &sum/0 : term, {<=}, term, any; &show /0: term, directive }. &sum{ x } <= 1. &show{ x }.']],
     ];
@@ -411,4 +425,179 @@ it('knows which programs need a theory', () => {
         }
     }
     expect(theory_of('__apply_template__("t").', '__template__("t").\n__theory__(dl).\n__end__.')).toBe('dl');
+});
+
+describe.each([['clingo', clingo, clingo_lpx], ['clingo with 64-bit addresses', clingo64, clingo_lpx64]])('linear constraints in %s', (_name, factory, with_lpx) => {
+    let run: RunFunction;
+    let calls: ClingoCalls;
+    let warnings: string[] = [];
+
+    beforeAll(async () => {
+        run = await init(factory, { theories: { lpx: async () => ({ factory: with_lpx }) } });
+        calls = new ClingoCalls(run, found => warnings.push(...found.map(warning => warning.message)));
+    });
+    const LPX = '__theory__(lpx). ';
+    const models = async (program: string, number = 0) => sorted(await calls.search_models(LPX + program, number, false));
+    const optimal = async (program: string, number = 0) => sorted(await calls.search_optimal_models(LPX + program, number, false, 'cost'));
+    const error = async (program: string, ...args: [number?, string[]?]) => ((await run(LPX + program, ...args)) as { Error?: string }).Error ?? 'no error';
+    const BEST = ['--opt-mode=optN'];
+
+    it('gives the values as exact fractions, and as numbers', async () => {
+        const values: [string, string][] = [['3*x = 1', '"1/3",0.3333333333'], ['3*x = -2', '"-2/3",-0.6666666667'], ['2*x = 5', '"5/2",2.5'], ['x = 7', '"7",7'], ['x = -7', '"-7",-7'],
+            ['x = 0', '"0",0'], ['x = "2147483648"', '"2147483648",2147483648'], ['x = "123456789012345678901234567890"', '"123456789012345678901234567890",123456789012345678901234567890'],
+            ['1000000007*x = 1', '"1/1000000007",0.000000001'], ['1000000007*x = -1', '"-1/1000000007",-0.000000001'], ['"99999999999"*x = 1', '"1/99999999999",0.0'], ['"99999999999"*x = -1', '"-1/99999999999",0.0'],
+            ['"99999999999"*x = "99999999998"', '"99999999998/99999999999",1.0'], ['8*x = 1', '"1/8",0.125']];
+        for (const [constraint, value] of values) {
+            const [variable, bound] = constraint.split(' = ');
+            expect(await models(`&sum{ ${variable} } = ${bound}.`), constraint).toEqual([`__value__(x,${value})`]);
+        }
+    });
+
+    it('is exact with decimals', async () => {
+        const one = async (constraint: string) => (await models(`c(1.5). ${constraint} #show.`)).join('|');
+        for (const constraint of ['&sum{ x } = 3.5.', '&sum{ 2*x } = 7.', '&sum{ 0.1*x; 0.2*x } = 1.05.', '&sum{ x - 1.5 } = 2.', '&sum{ C*x } = 5.25 :- c(C).', '&sum{ "1.5"*x } = "5.25".', '&dom{ 3.5..3.5 } = x.', '&diff{ x - 0 } = 3.5.', '&sum{ x; -1.5 } = 2.', '&sum{ x/1.5 } = 7/3.']) {
+            expect(await one(constraint), constraint).toBe('__value__(x,"7/2",3.5)');
+        }
+        expect(await one('&sum{ x(1.5); 1 } = 3.')).toBe('__value__(x(1.5),"2",2)');
+        expect(await one('&sum{ -1.5*x } = 3.')).toBe('__value__(x,"-2",-2)');
+    });
+
+    it('solves what the assistants and the documentation say', async () => {
+        const [not_negative, proteins] = HOW_TO_USE_TEMPLATES.split('__theory__(lpx)')[1].match(/`&sum\{[^`]*`/g)!.map(code => code.slice(1, -1));
+        expect(await models(`food(oats,0.12). food(soy,0.36). ${not_negative} ${proteins} &sum{ kilos(F) : food(F,P) } = 1. #show.`))
+            .toEqual(['__value__(kilos(oats),"2/3",0.6666666667) __value__(kilos(soy),"1/3",0.3333333333)']);
+    });
+
+    it('reads the exact values in other constraints', async () => {
+        const [first] = await models('&sum{ 3*x } = -2.');
+        expect(await models(`${first}. &sum{ y } = V :- __value__(x,V,_).`)).toEqual(['__value__(x,"-2/3",-0.6666666667) __value__(y,"-2/3",-0.6666666667)']);
+        expect(await models('c("1/3"). &sum{ C*x; "1/2" } = "3/2" :- c(C). #show.')).toEqual(['__value__(x,"3",3)']);
+        expect(await error('&sum{ x } = "1/0".')).toContain('division by zero');
+    });
+
+    it('needs no options for <, != and constraints in bodies', async () => {
+        expect(await models('&sum{ x } > 1.')).toEqual(['__value__(x,"1+e",1)']);
+        expect(await models('&int{ x }. &sum{ x } > 1. &sum{ x } < 3.')).toEqual(['__value__(x,"2",2)']);
+        expect(await models('&dom{ 0..5 } = x. late :- &sum{ x } >= 2.')).toEqual(['__value__(x,"0",0)', '__value__(x,"2",2) late']);
+        expect(await models('&sum{ x } = 1. &sum{ y } = 1. &sum{ x; -y } != 0.')).toEqual([]);
+        expect(await models('&sum{ x } = 1. a :- &sum{ x } != 1. b :- &sum{ x } = 1.')).toEqual(['__value__(x,"1",1) b']);
+        expect(await models('&dom{ 2..3; 7..9 } = x. &sum{ x } >= 4.')).toEqual(['__value__(x,"7",7)']);
+        expect(warnings.filter(warning => /strict|rewrite/.test(warning))).toEqual([]);
+    });
+
+    it('is asked for by &int, or by its name', async () => {
+        expect((await calls.search_models('&int{ x }. &sum{ 2*x } = 4.', 0, false))).toEqual([['__value__(x,"2",2)']]);
+        expect(((await run('&sum{ 2*x } = 4.')) as { Error: string }).Error).toContain('Cannot load clingcon');
+    });
+
+    it('gives only the values of the variables that are shown', async () => {
+        const program = 't(1..2). &sum{ s(T) } = T :- t(T). &sum{ x } = 4. ';
+        expect(await models(`${program} &show{ x; s/1 }. #show.`)).toEqual(['__value__(s(1),"1",1) __value__(s(2),"2",2) __value__(x,"4",4)']);
+        expect(await models(`${program} &show{ s(T) : t(T), T > 1 }. #show.`)).toEqual(['__value__(s(2),"2",2)']);
+        expect(await models(`${program} &show{ }. #show.`)).toEqual(['']);
+        expect(await error('{a}. &sum{ x } = 1. &show{ x : a }.')).toContain('have to be facts');
+    });
+
+    it('finds the best values of each model, or the best models', async () => {
+        const program = '{a; b}. &sum{ x } >= 0. &sum{ 3*x } <= 1. &sum{ y } <= 4 :- a. &sum{ y } <= 7 :- not a. &sum{ y } >= 0. &maximize{ y; x }. #show a/0. #show b/0. &show{ y }. ';
+        expect(await models(program)).toEqual(['__value__(y,"4",4) a', '__value__(y,"4",4) a b', '__value__(y,"7",7)', '__value__(y,"7",7) b']);
+        expect(await optimal(program)).toEqual(['__value__(y,"7",7) b cost((-7.3333333333,))', '__value__(y,"7",7) cost((-7.3333333333,))']);
+        expect(await optimal(program, 1)).toHaveLength(1);
+        expect((await calls.brave_consequences(LPX + program)).sort()).toEqual(['b']);
+        expect(await calls.cautious_consequences(LPX + program)).toEqual([]);
+        expect(await calls.cautious_consequences(`${LPX}${program} :- not a. :- not b.`)).toEqual(expect.arrayContaining(['a', 'b']));
+        expect(await optimal('&sum{ x } >= 2.5. &minimize{ 2*x }.')).toEqual(['__value__(x,"5/2",2.5) cost((5,))']);
+        await expect(calls.search_optimal_models(`${LPX}&sum{ x } >= 1. &sum{ x } <= 0. &minimize{ x }.`, 1, true)).rejects.toThrow('found 0');
+        // constant objectives are not objectives
+        expect(await optimal('{a}. &sum{ x } = 1. &minimize{ x - x }.')).toHaveLength(2);
+    });
+
+    it('works in incremental programs', async () => {
+        const steps = '#include <incmode>. #program base. &sum{ x(0) } = 0. #program step(t). &sum{ x(t); -x(t-1) } <= 2.5. &sum{ x(t); -x(t-1) } >= 0. #program check(t). &sum{ x(t) } >= 5 :- query(t). ';
+        expect(await models(`${steps} #show.`)).toEqual(['__value__(x(0),"0",0) __value__(x(1),"5/2",2.5) __value__(x(2),"5",5)']);
+        const best = (steps: number) => `#include <incmode>. &sum{ x } <= 2.5. &sum{ x } >= 0. &maximize{ x }. #program check(t). :- query(t), t < ${steps}. #show.`;
+        expect(await optimal(best(0))).toEqual(['__value__(x,"5/2",2.5) cost((-2.5,))']);
+        expect(await optimal(best(2), 1)).toEqual(['__value__(x,"5/2",2.5) cost((-2.5,))']);
+        await expect(optimal(best(2))).rejects.toThrow('ask for 1 model');
+    });
+
+    it('says when there is no best value', async () => {
+        expect(await error('&sum{ x } >= 0. &maximize{ x }.', 1, BEST)).toContain('the objective has no best value');
+        expect(await error('{a}. &sum{ x } >= 0. &sum{ x } <= 3 :- a. &maximize{ x }.', 0, BEST)).toContain('the objective has no best value');
+        expect(await error('&sum{ x } < 1. &maximize{ x }.', 1, BEST)).toContain('as close as you want to a limit');
+        expect(await optimal('&int{ x }. &sum{ x } < 1. &maximize{ x }.')).toEqual(['__value__(x,"0",0) cost((0,))']);
+        warnings = [];
+        expect(await models('&sum{ x } >= 0. &maximize{ x }.')).toHaveLength(1);
+        expect(warnings.join()).toContain('no best value in some models');
+    });
+
+    it.each([
+        ['{a}. &sum{ x } >= 1. &minimize{ x }. :~ a. [1]', 'cannot be used together with #minimize'],
+        ['&sum{ x*y } <= 1.', 'nonlinear'],
+        ['&minimize{ x@2 }.', 'cannot parse operator'],
+        ['&sum{ x } <= 1/0.', 'division by zero'],
+        ['&dom{ 0..1 } = 1.5.', 'variable expected'],
+        ['&sum{ x } <= ', 'error'],
+    ])('refuses %s', async (program, message) => {
+        expect(await error(program)).toContain(message);
+        expect(await error(program, 1, BEST)).toContain(message);
+        expect(await models('&sum{ x } = 1.')).toEqual(['__value__(x,"1",1)']);
+    });
+
+    it('accepts the options of clingo-lpx', async () => {
+        const program = (options: string) => calls.search_models(`__theory__(lpx${options}). &sum{ 2*x } >= 1. &sum{ x } <= 2.`, 0, false);
+        expect(await program('')).toEqual([['__value__(x,"1/2",0.5)']]);
+        expect(await program(', "--integer-variables"')).toEqual([['__value__(x,"1",1)']]);
+        expect((await program(', "--integer-variables", "--enumerate-integers"')).flat().sort()).toEqual(['__value__(x,"1",1)', '__value__(x,"2",2)']);
+        await expect(program(', "--nothing"')).rejects.toThrow('clingo-lpx does not accept the option --nothing');
+    });
+
+    it('finds the same best models as trying all the points', async () => {
+        let seed = 11;
+        const random = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
+        for (let i = 0; i < 80; i++) {
+            // x and y in a polygon that depends on a(1) and a(2): the best value is where two lines cross; halves, thirds... are exact in units of 1/D
+            const integer = i % 2 === 0;
+            const line = () => ({ co: [random(7) - 3, random(7) - 3], bound: random(25) - 4, when: random(4) });
+            const lines = Array.from({ length: 4 }, line);
+            const [cx, cy, ca] = [random(9) - 4, random(9) - 4, random(5) - 2];
+            const WHEN = ['', ' :- a(1)', ' :- a(2)', ' :- not a(1)'];
+            const program = `{a(1..2)}. ${integer ? '&int{ x; y }. ' : ''}&dom{ 0..6 } = x. &dom{ 0..6 } = y. ` +
+                lines.map(({ co, bound, when }) => `&sum{ ${co[0]}*x; ${co[1]}*y } <= ${bound}${WHEN[when]}.`).join(' ') + ` &dom{ 0..1 } = z. &sum{ z } = 1 :- a(2). &sum{ z } = 0 :- not a(2). &minimize{ ${cx}*x; ${cy}*y; ${ca}*z }. &show{ }.`;
+            const best = [0, 1, 2, 3].flatMap(set => {
+                const [a1, a2] = [set & 1, set >> 1];
+                const holds = lines.filter(({ when }) => [true, a1, a2, !a1][when]).concat([{ co: [1, 0], bound: 6, when: 0 }, { co: [-1, 0], bound: 0, when: 0 }, { co: [0, 1], bound: 6, when: 0 }, { co: [0, -1], bound: 0, when: 0 }]);
+                // [x, y, divisor]: integer points, or the crossings of the lines
+                const points: number[][] = integer ? Array.from({ length: 49 }, (_, k) => [k % 7, k / 7 | 0, 1]) : holds.flatMap((p, j) => holds.slice(j + 1).flatMap(q => {
+                    const det = p.co[0] * q.co[1] - p.co[1] * q.co[0];
+                    const sign = Math.sign(det);
+                    return det === 0 ? [] : [[sign * (p.bound * q.co[1] - p.co[1] * q.bound), sign * (p.co[0] * q.bound - p.bound * q.co[0]), sign * det]];
+                }));
+                const costs = points.filter(([x, y, d]) => holds.every(({ co, bound }) => co[0] * x + co[1] * y <= bound * d)).map(([x, y, d]) => [cx * x + cy * y + (a2 ? ca * d : 0), d]);
+                return costs.length === 0 ? [] : [{ atoms: [...(a1 ? ['a(1)'] : []), ...(a2 ? ['a(2)'] : [])], cost: costs.reduce((p, q) => p[0] * q[1] <= q[0] * p[1] ? p : q) }];
+            });
+            const least = best.reduce<number[] | undefined>((p, { cost }) => p && p[0] * cost[1] <= cost[0] * p[1] ? p : cost, undefined);
+            const expected = best.filter(({ cost }) => cost[0] * least![1] === least![0] * cost[1]).map(({ atoms }) => atoms.join(' ')).sort();
+            if (cx === 0 && cy === 0 && ca === 0) continue;
+            const found = await calls.search_optimal_models(LPX + program, 0, false, 'cost');
+            expect({ program, found: sorted(found.map(atoms => atoms.filter(atom => !atom.startsWith('cost')))) }).toEqual({ program, found: expected });
+            for (const atoms of found) {
+                const cost = Number(/cost\(\((.*),\)\)/.exec(atoms.find(atom => atom.startsWith('cost'))!)![1]);
+                expect(cost, program).toBeCloseTo(least![0] / least![1], 8);
+            }
+            expect(expected, program).toEqual(expected.length ? expect.arrayContaining(sorted((await calls.search_optimal_models(LPX + program, 1, false)).map(atoms => atoms.filter(atom => atom.startsWith('a('))))) : []);
+        }
+    }, 60000);
+});
+
+it('takes only numbers as costs, that are in the options of the next run', () => {
+    for (const text of ['1 --stats=2', '1\t--stats=2', '1\n--stats', '--stats', '', ' ']) {
+        const atoms = [`__lpx_cost("${text}",1,1)`, `__csp_cost("${text}")`];
+        expect(take_exact_cost(atoms), text).toBeUndefined();
+        expect(take_cost(atoms), text).toBeUndefined();
+        expect(atoms).toHaveLength(2);
+    }
+    expect(take_exact_cost(['a', '__lpx_cost("-3/2+-1*e",-1.5,1)'])).toEqual({ exact: '-3/2+-1*e', cost: '-1.5', is_bounded: true });
+    expect(take_cost(['__csp_cost("5@2 -3@0")'])).toEqual([5, -3]);
+    expect(take_cost(['__csp_cost("2.50")'])).toEqual(['2.50']);
 });

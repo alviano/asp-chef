@@ -8,6 +8,8 @@ import clingo_dl from './clingo6/clingo-dl.js';
 import clingo_dl64 from './clingo6/clingo-dl64.js';
 import clingcon from './clingo6/clingcon.js';
 import clingcon64 from './clingo6/clingcon64.js';
+import clingo_lpx from './clingo6/clingo-lpx.js';
+import clingo_lpx64 from './clingo6/clingo-lpx64.js';
 import { init, type RunFunction } from '$lib/clingo.module';
 import { parse_atom } from '$lib/core/atoms';
 import { ClingoCalls } from '$lib/core/clingo';
@@ -42,7 +44,7 @@ const normal = (program: string) => program.split('\n').flatMap(weak_constraints
     .replace(/(?:(?<= )|^)(?!not )([^;:{} ][^;:{}]*?) (=|!=|<=|<|>=|>) ((?:#(?:count|sum|sum\+|min|max) )?\{[^{}]*\})(?=[;.]| :-)/g,
         (_, bound, relation, aggregate) => `${aggregate} ${FLIPPED[relation]} ${bound}`));
 
-describe.each([['clingo', clingo, clingo_dl, clingcon], ['clingo with 64-bit addresses', clingo64, clingo_dl64, clingcon64]])('templates in %s', (_name, factory, with_dl, with_clingcon) => {
+describe.each([['clingo', clingo, clingo_dl, clingcon, clingo_lpx], ['clingo with 64-bit addresses', clingo64, clingo_dl64, clingcon64, clingo_lpx64]])('templates in %s', (_name, factory, with_dl, with_clingcon, with_lpx) => {
     let run: RunFunction;
     let calls: ClingoCalls;
     let loaded = 0;
@@ -53,7 +55,7 @@ describe.each([['clingo', clingo, clingo_dl, clingcon], ['clingo with 64-bit add
                 loaded++;
                 return library;
             },
-            theories: { dl: async () => ({ factory: with_dl }), clingcon: async () => ({ factory: with_clingcon }) },
+            theories: { dl: async () => ({ factory: with_dl }), clingcon: async () => ({ factory: with_clingcon }), lpx: async () => ({ factory: with_lpx }) },
         });
         calls = new ClingoCalls(run);
     });
@@ -83,6 +85,8 @@ describe.each([['clingo', clingo, clingo_dl, clingcon], ['clingo with 64-bit add
     }, 60000);
 
     it('gives the same answer sets and costs as dumbo-asp', async () => {
+        // the values of clingo-lpx have also a number here; there, integers are numbers
+        const as_in_dumbo = (atom: string) => atom.replace(/^(__value__\(.*),"([^"]*)",[^,]*\)$/, (_, start, value) => `${start},${/^-?\d+$/.test(value) ? value : `"${value}"`})`);
         const solved = cases.filter(({ answers }) => answers);
         expect(solved.length).toBeGreaterThan(700);
         const different: unknown[] = [];
@@ -91,8 +95,9 @@ describe.each([['clingo', clingo, clingo_dl, clingcon], ['clingo with 64-bit add
             const cost = models[0]?.find(atom => atom.startsWith('__cost(('));
             const found = {
                 // each one once: they can differ on local predicates only
-                models: [...new Set(models.map(atoms => JSON.stringify(atoms.filter(atom => !/^-?__(?!value__)/.test(atom)).map(static_name).sort())))].sort(),
-                cost: cost ? cost.slice('__cost(('.length, -2).split(',').filter(x => x).map(Number) : [],
+                models: [...new Set(models.map(atoms => JSON.stringify(atoms.filter(atom => !/^-?__(?!value__)/.test(atom)).map(static_name).map(as_in_dumbo).sort())))].sort(),
+                // dumbo-asp does not give that of clingo-lpx
+                cost: cost && !name.startsWith('@dumbo/lpx') ? cost.slice('__cost(('.length, -2).split(',').filter(x => x).map(Number) : [],
             };
             const expected = { models: answers.models.map(atoms => JSON.stringify(atoms.map(static_name).sort())).sort(), cost: answers.cost };
             if (JSON.stringify(found) !== JSON.stringify(expected)) {
@@ -156,8 +161,6 @@ __apply_template__("copy", (q, s)). __apply_template__("copy", (q, t)).
         ['a.\n__apply_template__("@dumbo/transitive closure", (links, link)).', '<string>:2:1', 'the mapping renames links, which the template does not have'],
         ['link(1,2,3).\n__apply_template__("@dumbo/transitive closure", (relation, link)).', '<string>:2:1', 'the program has link/3'],
         ['__template__("x").\na.', '<string>:1:1', 'missing __end__ of the template x'],
-        ['a.\n__apply_template__("@dumbo/lpx maximize").', '<string>:2:1', 'needs the solver of a theory (lpx), which is not in ASP Chef'],
-        ['a.\n__theory__(lpx).', '<string>:2:1', 'the program needs the solver of a theory (lpx), which is not in ASP Chef'],
         ['__template__("x").\nq(X) :- p.\n__end__.\n__apply_template__("x").', '<string>:2:', 'unsafe'],
         ['__apply_template__(x).', '<string>:1:1', 'expected __apply_template__("name"'],
         ['a.\n__apply_template__("x") :- a.', '<string>:2:1', '__apply_template__ must be a fact'],

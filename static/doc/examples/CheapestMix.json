@@ -1,0 +1,23 @@
+{
+    "name": "Cheapest mix",
+    "input": "price(oats,0.35). price(soy,0.9). price(corn,0.3).\nhas(oats,protein,0.14). has(oats,fat,0.04).\nhas(soy,protein,0.38). has(soy,fat,0.18).\nhas(corn,protein,0.09). has(corn,fat,0.04).\nrange(protein,18,30). range(fat,0,8).",
+    "recipe": [
+        {
+            "operation": "Optimize",
+            "options": {
+                "rules": "% the kilos of each food in 100 kilos of mix; a food that is used is at least 10 kilos\n__theory__(lpx).\n{ used(F) } :- price(F,_).\n&sum{ kilos(F) } >= 10 :- used(F).\n&sum{ kilos(F) } <= 100 :- used(F).\n&sum{ kilos(F) } = 0 :- price(F,_), not used(F).\n&sum{ kilos(F) : price(F,_) } = 100.\n\n% enough of what is needed, and not too much\n&sum{ Q*kilos(F) : has(F,N,Q) } >= Min :- range(N,Min,Max).\n&sum{ Q*kilos(F) : has(F,N,Q) } <= Max :- range(N,Min,Max).\n\n% the lowest price\n&minimize{ C*kilos(F) : price(F,C) }.\n\n#show.",
+                "number": 0,
+                "raises": false
+            }
+        },
+        {
+            "operation": "Search Models",
+            "options": {
+                "rules": "% the numbers, to read them in a table or a chart\nkilos(F, @round(V,2)) :- __value__(kilos(F),_,V), V > 0.\nprice(@round(C,2)) :- __costs__((C,)).\n#show kilos/2. #show price/1.",
+                "number": 1,
+                "raises": true
+            }
+        }
+    ],
+    "output": "kilos(oats,83.33).\nkilos(soy,16.67).\nprice(44.17)."
+}

@@ -11,7 +11,7 @@ test.describe("Constraints of a theory", () => {
         engines = [];
         page.on('request', (request) => {
             if (/\burl\b/.test(new URL(request.url()).search)) return;     // of the development server: the address of the file
-            const name = /(clingo-dl|clingcon)(64)?\.(js|wasm)/.exec(request.url().replace(/-[\w-]{8}(?=\.(js|wasm))/, ''))?.[0];
+            const name = /(clingo-dl|clingcon|clingo-lpx)(64)?\.(js|wasm)/.exec(request.url().replace(/-[\w-]{8}(?=\.(js|wasm))/, ''))?.[0];
             if (name) engines.push(name);
         });
         recipe = await TestRecipe.create(page);
@@ -60,6 +60,19 @@ test.describe("Constraints of a theory", () => {
         await recipe.input('range(x,4,9). coef(c,x,2). cap(c,9).');
         await recipe.search_models('__apply_template__("@dumbo/csp variable domain", (domain, range)). __apply_template__("@dumbo/csp linear inequalities", (coefficient, coef), (bound, cap)). #show.');
         await recipe.output('__value__(x,4).');
+    });
+
+    test("rational numbers have a third solver, with exact values and numbers", async () => {
+        await recipe.input('food(oats,0.12). food(soy,0.36).');
+        await recipe.optimize('__theory__(lpx). &sum{ kilos(F) } >= 0 :- food(F,_). &sum{ kilos(F) : food(F,_) } = 1. &sum{ P*kilos(F) : food(F,P) } >= 0.2. &minimize{ 2*kilos(soy) }. #show.');
+        await recipe.output('__value__(kilos(oats),"2/3",0.6666666667). __value__(kilos(soy),"1/3",0.3333333333). __costs__((0.6666666667,)).');
+        expect(new Set(engines)).toEqual(new Set(['clingo-lpx.js', 'clingo-lpx.wasm']));
+    });
+
+    test("templates of dumbo-asp can use rational numbers", async () => {
+        await recipe.input('coef(c,x,3). cap(c,1).');
+        await recipe.search_models('__apply_template__("@dumbo/lpx linear inequalities", (coefficient, coef), (bound, cap)). &maximize{ x }. #show.');
+        await recipe.output('__value__(x,"1/3",0.3333333333).');
     });
 
     test("a slow download is not a program that takes too long, also after another program was stopped", async ({ page }) => {

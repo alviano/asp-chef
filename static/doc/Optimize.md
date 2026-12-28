@@ -41,6 +41,7 @@ as level 2 matters more than level 1.
 
 - `&minimize{ x; 2*y@3 }` and `&maximize{ ... }` are for the integer variables of **Search Models** (see "Sums of integer variables" there), and can be used with weak constraints. If the variables have many values, the weights of the weak constraints must be integers.
 - `&minimize{ end }` is also for a variable of `&diff` (see "Times and differences" there), with decimals too: only one variable, and no weak constraints.
+- For the variables of clingo-lpx (see "Sums of rational numbers" there) they can have many variables, and no weak constraints. The cost is a number, rounded if it is not exact.
 
 To use the cost in the rules of a **Search Models** below: `total(C) :- __costs__((C,)).`
 

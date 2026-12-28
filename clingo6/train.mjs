@@ -1,5 +1,5 @@
 // The programs that clingo is optimized for: build.sh runs them with TRAIN=1, on an engine that counts what is executed.
-// Usage: node train.mjs clingo.js output.profraw [dl | clingcon]
+// Usage: node train.mjs clingo.js output.profraw [dl | clingcon | lpx]
 // They are small, and of many kinds: what is never executed here is made small instead of fast. More runs of the same kind
 // change nothing.
 import { writeFileSync } from 'node:fs';
@@ -84,19 +84,32 @@ const ERRORS = ['a(X) :- not b(X).', 'a :- b(X, .', 'a(X+1) :- b(X). b("text"). 
 
 const { default: clingo } = await import(pathToFileURL(resolve(engine)));
 const instance = await clingo({ print() { /* not needed */ }, printErr() { /* not needed */ } });
+// only for the engine with clingo-lpx: linear programs, places to open, integers, constraints in bodies
+const linear = (vars, constraints, scale = '') => lines(constraints, i => `&sum{ ${Array.from({ length: 5 }, (_, k) => `${(i * 7 + k * 5) % 9 + 1}${scale}*x(${(i * 11 + k * 13 + k * k) % vars})`).join('; ')} } <= ${(i * 37) % 200 + 50} .`) +
+    `\nv(0..${vars - 1}). &dom{ 0..100 } = x(V) :- v(V). &maximize{ W*x(V) : v(V), W = V*7\\11+1 }.`;
+const places = (clients, places) => `f(1..${places}). c(1..${clients}). d(C,(C*7)\\13+4) :- c(C). w(C,F,(C*F*5)\\9+1) :- c(C), f(F). {open(F)} :- f(F). &sum{ x(C,F) } >= 0 :- c(C), f(F).
+    &sum{ x(C,F) : f(F) } = D :- d(C,D). &sum{ x(C,F) : c(C) } <= ${clients * 5} :- open(F). &sum{ x(C,F) : c(C) } <= 0 :- f(F), not open(F). &sum{ cost(F) } = 20+F :- open(F). &sum{ cost(F) } = 0 :- f(F), not open(F).
+    &minimize{ W*x(C,F) : w(C,F,W); cost(F) : f(F) }. #show open/1.`;
+const PROGRAMS_LPX = [
+    [linear(20, 20)], [linear(30, 30, '.5'), '0 --improve'], [places(10, 4), '0 --quiet=1 --improve'], [places(8, 3), '0'], [places(6, 3), '0 --fix-costs=400/3'], [places(6, 3), '0 --probe-objective'],
+    ['v(1..6). &int{ y(V) : v(V) }. &dom{ 0..9 } = y(V) :- v(V). &sum{ W*y(V) : v(V), W = V*3\\7+2 } <= 41. &sum{ y(V); y(V+1) } <= 7 :- v(V), v(V+1). &maximize{ W*y(V) : v(V), W = V*5\\8+3 }. &show{ y/1 }.', '0 --quiet=1 --improve'],
+    ['v(1..5). &dom{ 0..10 } = x(V) :- v(V). big(V) :- &sum{ x(V) } > 5, v(V). &sum{ x(V) : v(V) } = 22.5. &sum{ x(1); -x(2) } != 0. :- #count{ V : big(V) } != 2.', '50'],
+];
+
 const run = (program, options = '1') => instance.ccall('run', 'number', ['pointer', 'string', 'pointer'],
     [instance.stringToNewUTF8(program), `${options.includes('--outf') ? '' : JSON_OUTPUT} ${options}`, 0]);
 
-for (const [program, options] of [...PROGRAMS, ...({ dl: PROGRAMS_DL, clingcon: PROGRAMS_CLINGCON }[theory] ?? [])]) {
+for (const [program, options] of [...PROGRAMS, ...({ dl: PROGRAMS_DL, clingcon: PROGRAMS_CLINGCON, lpx: PROGRAMS_LPX }[theory] ?? [])]) {
     const status = run(program, options);
-    if (![10, 20, 30].includes(status)) {      // satisfiable, unsatisfiable, all the models found
+    // satisfiable, unsatisfiable, all the models found; an objective is an error for --probe-objective
+    if (![10, 20, 30].includes(status) && !options?.includes('--probe-objective')) {
         throw new Error(`status ${status} for ${program.slice(0, 200)}`);
     }
 }
 ERRORS.forEach(program => run(program));
 // most programs of recipes are small: the start counts too
 for (let i = 0; i < 300; i++) {
-    run(`a(${i}). b(X) :- a(X), not c(X). #show b/1.${{ dl: ' &diff{ 0 - x(X) } <= -X :- a(X).', clingcon: ' &sum{ 2*x(X); 1 } >= X :- a(X). &dom{ 0..500 } = x(X) :- a(X).' }[theory] ?? ''}`);
+    run(`a(${i}). b(X) :- a(X), not c(X). #show b/1.${{ dl: ' &diff{ 0 - x(X) } <= -X :- a(X).', clingcon: ' &sum{ 2*x(X); 1 } >= X :- a(X). &dom{ 0..500 } = x(X) :- a(X).', lpx: ' &sum{ 2*x(X); 1 } >= X :- a(X).' }[theory] ?? ''}`);
 }
 if (instance.___llvm_profile_write_file() !== 0) {
     throw new Error('cannot write the profile');

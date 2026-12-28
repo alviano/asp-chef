@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Checks of the patches, for who changes them or updates clingo (CI runs only src/lib/clingo.*.test.ts, on the engines in
 # the repository). Builds clingo for this computer: original, with the patches, and with the patches and the sanitizers of
-# addresses and undefined behaviour. Then runs the tests of clingo, clasp, clingo-dl and clingcon, and random programs (fuzz.py).
+# addresses and undefined behaviour. Then runs the tests of clingo, clasp, clingo-dl, clingcon and clingo-lpx, and random programs (fuzz.py).
 # Needs git, cmake, make, re2c 3, python3 and g++ 13 (not Emscripten): some minutes with many cores.
 # Usage: clingo6/test.sh [work folder] [file.json with programs, see fuzz.py]; JOBS=8 for less cores, SEED=N for other programs.
 set -euo pipefail
@@ -20,9 +20,9 @@ build() {   # name, sources, type, flags, more options
         -DCLINGO_BUILD_EXAMPLES=Off -DCLINGO_BUILD_TESTS=On -DCLASP_BUILD_TESTS=On -DLIB_POTASSCO_BUILD_TESTS=On "${@:5}" > "native-$1.log" 2>&1 &&
     cmake --build "native-$1" -j "$(((JOBS + 3) / 4))" >> "native-$1.log" 2>&1 || { echo "build failed: $PWD/native-$1.log"; return 1; }
 }
-# clingo-dl and clingcon have a clingo in their own build
-for name in DL CON; do
-    folder=clingo-dl; [ $name = DL ] || folder=clingcon
+# clingo-dl, clingcon and clingo-lpx have a clingo in their own build
+for name in DL CON LPX; do
+    case $name in DL) folder=clingo-dl ;; CON) folder=clingcon ;; *) folder=clingo-lpx ;; esac
     mkdir -p with-$folder && cat > with-$folder/CMakeLists.txt <<EOF
 cmake_minimum_required(VERSION 3.22)
 project(clingo-with-theory LANGUAGES C CXX)
@@ -36,11 +36,12 @@ EOF
 done
 sed -i 's/CLINGOCON_/CLINGCON_/' with-clingcon/CMakeLists.txt
 git -C clingcon submodule update -q --init --depth 1 third_party/catch
+git -C clingo-lpx submodule update -q --init --depth 1 third_party/{catch,imath}
 build original original Release "" & builds=$!
 build patched clingo Release "" & builds="$builds $!"
 build sanitized clingo RelWithDebInfo "-O1 -fsanitize=address,undefined -fno-omit-frame-pointer" & builds="$builds $!"
-for name in clingo-dl clingcon; do
-    build $name with-$name RelWithDebInfo "-O1 -fsanitize=address,undefined -fno-omit-frame-pointer" -DCLINGO_BUILD_TESTS=Off -DCLASP_BUILD_TESTS=Off -DLIB_POTASSCO_BUILD_TESTS=Off & builds="$builds $!"
+for name in clingo-dl clingcon clingo-lpx; do
+    build $name with-$name RelWithDebInfo "-O1 -fsanitize=address,undefined -fno-omit-frame-pointer" -DCLINGO_BUILD_TESTS=Off -DCLASP_BUILD_TESTS=Off -DLIB_POTASSCO_BUILD_TESTS=Off -DCLINGOLPX_MATH_LIBRARY=imath & builds="$builds $!"
 done
 for pid in $builds; do wait "$pid"; done
 
@@ -56,7 +57,7 @@ if [ -n "$(comm -13 failed-original.txt failed-patched.txt)" ]; then
     echo "fail only with the patches:"; comm -13 failed-original.txt failed-patched.txt; failed=1
 fi
 
-for name in clingo-dl clingcon; do
+for name in clingo-dl clingcon clingo-lpx; do
     (cd native-$name/theory && ctest -j "$JOBS" > ../../tests-$name.log 2>&1) || failed=1
     grep -E 'tests passed|\((Failed|SEGFAULT|Subprocess aborted|Timeout|Not Run)\)' tests-$name.log | sed "s/^/$name: /" || { echo "$name: no tests"; failed=1; }
 done

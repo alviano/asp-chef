@@ -1,6 +1,6 @@
 #include "theory.hh"
 
-#if !defined(THEORY_DL) && !defined(THEORY_CLINGCON)
+#if !defined(THEORY_DL) && !defined(THEORY_CLINGCON) && !defined(THEORY_LPX)
 
 auto Theory::name() -> char const * { return ""; }
 auto Theory::create(clingo_lib_t *) -> bool { return true; }
@@ -13,8 +13,10 @@ auto Theory::get() const -> clingo_theory_t const * { return nullptr; }
 
 #else
 
-#ifdef THEORY_DL
+#if defined(THEORY_DL)
 #include <clingo-dl.h>
+#elif defined(THEORY_LPX)
+#include <clingo-lpx.h>
 #else
 #include <clingcon.h>
 #endif
@@ -32,7 +34,7 @@ auto Theory::get() const -> clingo_theory_t const * { return nullptr; }
 
 namespace {
 
-#ifdef THEORY_DL
+#if defined(THEORY_DL)
 constexpr auto NAME = "dl";
 constexpr auto SOLVER = "clingo-dl";
 constexpr std::string_view GROUP = "clingo_dl";     // of its options in the configuration of clingo
@@ -40,6 +42,18 @@ constexpr auto create_theory = clingodl_create;
 // in clingo-dl.patch
 extern "C" auto clingodl_objective(clingo_theory_t const *theory, clingo_symbol_t symbol) -> bool;  // is it the variable of &minimize?
 extern "C" auto clingodl_shown(clingo_theory_t const *theory, clingo_symbol_t symbol) -> bool;      // as &show says
+#elif defined(THEORY_LPX)
+constexpr auto NAME = "lpx";
+constexpr auto SOLVER = "clingo-lpx";
+constexpr std::string_view GROUP = "lpx";
+// in clingo-lpx.patch
+extern "C" void clingolpx_automatic(clingo_theory_t const *theory);     // --strict and --rewrite-constraints only if they are needed
+extern "C" auto clingolpx_add_values(clingo_theory_t const *theory, clingo_model_t *model) -> bool;
+auto create_theory(clingo_lib_t *lib, clingo_theory_t *theory) -> bool {
+    if (!clingolpx_create(lib, theory)) { return false; }
+    clingolpx_automatic(theory);
+    return true;
+}
 #else
 constexpr auto NAME = "clingcon";
 constexpr auto SOLVER = "clingcon";
@@ -77,7 +91,9 @@ auto add_values(clingo_model_t *model) -> bool {
         clingo_model_type_t type = 0;
         handle_error(clingo_model_type(model, &type));
         if (type != clingo_model_type_stable_model) { return true; }
-#ifdef THEORY_CLINGCON
+#if defined(THEORY_LPX)
+        handle_error(clingolpx_add_values(running, model));
+#elif defined(THEORY_CLINGCON)
         // it adds the values by itself (clingcon.patch), and has to know the models: the next ones must have a lower cost
         handle_error(running->on_model(running->self, model));
 #else

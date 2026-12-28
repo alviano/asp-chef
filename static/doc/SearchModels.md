@@ -95,16 +95,41 @@ The first rule says that `made(P)` is from 0 to `M`; the second one that the hou
 
 - Each assignment of the variables is another model, and there can be many: give a small domain to each variable with `&dom`, and do not ask for all the models if you do not need them. A variable without a domain goes from about minus one billion to one billion.
 - All the elements of a sum count, also equal ones: `&sum{ x; x } = 2` is `2*x = 2`.
-- Only integers: a decimal is an error. Multiply all the constraint: `&sum{ 3*x } <= 7` instead of `&sum{ 1.5*x } <= 3.5`.
+- Only integers: a decimal is an error. Multiply all the constraint, `&sum{ 3*x } <= 7` instead of `&sum{ 1.5*x } <= 3.5`, or use rational numbers: see below.
 - `&distinct{ place(X) : item(X) }` gives a different value to each variable. `&disjoint{ start(T)@D : task(T,D) }` says that tasks, each with its duration, do not overlap: it is faster than choosing their order with rules.
 - `&minimize{ x; 2*y }` and `&maximize{ ... }` say what is best, for **Optimize**. They can be used with `#minimize` and weak constraints.
 - The values are always in the output, but if there is `&show{ x; made/1 }`: then, only those of these variables.
 - `&diff` can be used together with these. Alone, or with `&show` and `&minimize` for one variable, it is solved by clingo-dl as said above: it gives only the smallest values, and not a model for each assignment.
 - `__theory__(clingcon, "--propagate-hall").` gives an option to the solver.
 
-The templates of `@dumbo` whose names start with `@dumbo/csp` use it. Those for clingo-lpx (`@dumbo/lpx`) are not supported yet.
+The templates of `@dumbo` whose names start with `@dumbo/csp` use it.
 
 [Open an example](/example/ProductionPlan)
+
+#### Sums of rational numbers
+
+With `__theory__(lpx).` in the program, the variables of `&sum` can have any value, also 1/3 or 2.5, for example amounts to mix. The solver is clingo-lpx, which does linear programming:
+```asp
+__theory__(lpx).
+&sum{ kilos(F) } >= 0 :- food(F, P).
+&sum{ kilos(F) : food(F, P) } = 1.
+&sum{ P*kilos(F) : food(F, P) } = 0.2.
+```
+The first rule says that no amount is negative; the others that the mix weighs 1 kilo, and has 0.2 kilos of proteins. With input `food(oats,0.12). food(soy,0.36).` the output also has `__value__(kilos(oats),"2/3",0.6666666667). __value__(kilos(soy),"1/3",0.3333333333).`
+
+- A value has two forms: the exact one, a string, and a number for the calculations of the ingredients below, that is rounded to 10 digits after the point if it needs more: `amount(F, V) :- __value__(kilos(F), _, V).`
+- The exact value can be used in the constraints of an ingredient below: `&sum{ x } = V :- __value__(kilos(oats), V, _)`.
+- There is one assignment for each model, not all of them. With `&minimize{ C*kilos(F) : price(F, C) }` or `&maximize{ ... }`, **Search Models** gives the best one for each model, and **Optimize** the best models. They cannot be used with `#minimize` or weak constraints.
+- `&int{ pieces }` says that a variable is an integer. It is only of this solver, so `__theory__(lpx)` is not needed with it.
+- Constraints can use `<`, `>` and `!=`, and be in a body, as those of `&diff`. After `&sum{ x } > 1` the exact value can be `"1+e"`: a bit more than 1, as little as you want.
+- Give a limit to the variables of the objective: if it can improve forever, **Optimize** gives an error.
+- `&dom{ 0..2.5 } = x`, `&diff` and `&show{ x; kilos/1 }` are as above. `&distinct` and `&disjoint` are only of clingcon.
+- Write numbers over two billions as strings: `&sum{ x } <= "3000000000"`.
+- With hundreds of variables that are all in the same constraints it can be slow, as the calculation is exact.
+
+The templates of `@dumbo` whose names start with `@dumbo/lpx` use it.
+
+[Open an example](/example/CheapestMix)
 
 #### Strings and functions
 

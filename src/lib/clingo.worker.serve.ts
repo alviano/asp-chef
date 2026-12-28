@@ -32,7 +32,7 @@ export function serve(clingo: Parameters<typeof init>[0], theories: Record<Theor
         // the factory downloads the wasm
         return { factory: (params?: Record<string, unknown>) => loading(() => factory(params)), params: { locateFile: () => wasm } };
     };
-    const loaders: Loaders = { templates: load_templates, theories: { dl: load_theory(theories.dl), clingcon: load_theory(theories.clingcon) } };
+    const loaders: Loaders = { templates: load_templates, theories: { dl: load_theory(theories.dl), clingcon: load_theory(theories.clingcon), lpx: load_theory(theories.lpx) } };
 
     onmessage = async (event) => {
         const message = event.data;

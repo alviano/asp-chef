@@ -26,7 +26,7 @@ async function load_engine(path: string) {
 const load_theory = (name: string) => () => load_engine(join(dirname(wasm_path), basename(wasm_path).replace('clingo', name)));
 
 const run = load_engine(wasm_path).then(({ factory, params }) =>
-    init(factory, { templates: load_templates, theories: { dl: load_theory('clingo-dl'), clingcon: load_theory('clingcon') } }, params));
+    init(factory, { templates: load_templates, theories: { dl: load_theory('clingo-dl'), clingcon: load_theory('clingcon'), lpx: load_theory('clingo-lpx') } }, params));
 
 parentPort!.on('message', async ({ program, number, options }) => {
     try {

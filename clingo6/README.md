@@ -5,10 +5,11 @@
 - `clingo.js`, `clingo.wasm`: up to 4 GB of memory;
 - `clingo64.js`, `clingo64.wasm`: 64-bit addresses, up to 16 GB, the limit of browsers. About 5-20% slower;
 - `clingo-dl.js`, `clingo-dl.wasm`, `clingo-dl64.js`, `clingo-dl64.wasm`: the same with clingo-dl, for difference constraints;
-- `clingcon.js`, `clingcon.wasm`, `clingcon64.js`, `clingcon64.wasm`: the same with clingcon, for constraints on integers.
+- `clingcon.js`, `clingcon.wasm`, `clingcon64.js`, `clingcon64.wasm`: the same with clingcon, for constraints on integers;
+- `clingo-lpx.js`, `clingo-lpx.wasm`, `clingo-lpx64.js`, `clingo-lpx64.wasm`: the same with clingo-lpx, for linear constraints on rational numbers.
 
-It needs Emscripten (7.0.5 was used), cmake and re2c, and takes a few minutes. To update clingo, change `CLINGO_COMMIT`; clingo-dl
-and clingcon, `CLINGO_DL_COMMIT` and `CLINGCON_COMMIT`: their versions for clingo 6 are not released yet, and they need a version of clingo that is close in time.
+It needs Emscripten (7.0.5 was used), cmake and re2c, and takes a few minutes. To update clingo, change `CLINGO_COMMIT`; clingo-dl,
+clingcon and clingo-lpx, `CLINGO_DL_COMMIT`, `CLINGCON_COMMIT` and `CLINGO_LPX_COMMIT`: their versions for clingo 6 are not released yet, and they need a version of clingo that is close in time.
 
 clingo 6 has no Lua: `lua_script.cc` adds it through `clingo_script_register`, with the part of the `clingo` module of
 clingo 5 used by `@name(...)`. The function `main(prg)` is not supported.
@@ -29,18 +30,19 @@ pass from there.
 - `src/lib/clingo.templates.test.ts` compares the two expansions, and the answer sets and costs. A case of `EXPANSIONS` in `templates.py` is checked on both.
 - Local predicates (`__x`) become `__x_h<digest of the program>_<number>`: ingredients do not mix theirs.
 - An error in a core template is reported at the line that applies it; in a template of the program, at its own line.
-- `__theory__(dl, "--option=value", ...)` asks for a theory, as in dumbo-asp: see below. So does `clingcon`; `lpx` is an error, and so are two theories.
+- `__theory__(dl, "--option=value", ...)` asks for a theory, as in dumbo-asp: see below. So do `clingcon` and `lpx`; two theories are an error.
 - Not supported: `__clingo_option__`, that is ignored.
 - A remote clingo receives the program already expanded.
 
-## Theories: clingo-dl and clingcon
+## Theories: clingo-dl, clingcon and clingo-lpx
 
 `&diff{ x - y } <= 3` needs clingo-dl, and `&sum{ 2*x; y } <= 3` clingcon. Each is in engines of its own, downloaded and run only by programs
 with their atoms, or `__theory__(NAME)` in them or in the templates that they name (`theory_of` in `src/lib/core/theories.ts`). With
-`&diff`, and `&show` and `&minimize` for its variables, it is clingo-dl; with other atoms, clingcon. A program that defines these atoms with `#theory` stays on the engines without a theory.
+`&diff`, and `&show` and `&minimize` for its variables, it is clingo-dl; with other atoms, clingcon. clingo-lpx has the same atoms
+as clingcon: it is chosen by `__theory__(lpx)`, or by `&int`, that only it has. A program that defines these atoms with `#theory` stays on the engines without a theory.
 
-- `theory.cc` is the bridge to the solver, by the functions that Potassco's solvers have in common: clingo-lpx can be
-  added there in the same way. Without `THEORY_DL` or `THEORY_CLINGCON` it does nothing.
+- `theory.cc` is the bridge to the solver, by the functions that Potassco's solvers have in common. Without `THEORY_DL`, `THEORY_CLINGCON` or
+  `THEORY_LPX` it does nothing.
 - The values are atoms `__value__(Variable,Value)` of each model, as in dumbo-asp (clingo-dl writes `__dl(...)`). Not with
   `--enum-mode=cautious` or `brave`: they would be those of the last model.
 - The options of a solver are given only by `__theory__`, that an expanded program keeps if it has options. `--minimize-variable` of clingo-dl is refused: `&minimize` is
@@ -70,6 +72,15 @@ with their atoms, or `__theory__(NAME)` in them or in the templates that they na
   that otherwise refuses them. To translate always (`--translate-opt=max`) is not an alternative: with some thousands of values it takes minutes and all the memory.
 - `clingcon.patch` tightens the bounds along a chain of sums before the search in a linear time. It was quadratic, and 20,000 variables took all the memory: new
   bounds were seen only after a round on all the constraints, always in the same order.
+- `clingo-lpx.patch` adds functions that only `theory.cc` calls, so that clingo-lpx alone is as before, with its tests:
+  - `clingolpx_add_values`: `__value__(x,"1/3",0.3333333333)`, with a number as in the divisions of clingo (dumbo-asp has only the string, and numbers
+    for integers), and the exact cost in an atom that is removed (`take_exact_cost`).
+  - `clingolpx_automatic`: `--rewrite-constraints` always, and `--strict`, that makes numbers slower, only if a constraint needs it.
+  - `--improve`, `--probe-objective`, `--fix-costs`: the steps above. By default clingo-lpx finds the best values for each model, and this is what Search
+    Models gives. An objective without a best value is an error in Optimize, and a warning in Search Models.
+  - Decimals are exact, also in products; before, `3.5` was the name of a variable. And `&show`.
+
+  Its library for large numbers (imath) is the one that clingo has already.
 - A program with a theory cannot be reified: clingo writes the constraints as facts `theory_*`, that nobody here reads.
 - A remote clingo receives these atoms as they are, and gives its own error.
 

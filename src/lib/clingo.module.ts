@@ -5,7 +5,7 @@
  */
 import { costs_as_text, options_of_clingo_6, reified_as_in_clingo_5, to_clingo_6 } from './core/clingo6';
 import { DESCRIBE_TEMPLATES, only_on_templates, templates_for, type TemplateLibrary } from './core/templates';
-import { take_cost, THEORIES, theory_of, type Theory } from './core/theories';
+import { take_cost, take_exact_cost, THEORIES, theory_of, type Theory } from './core/theories';
 import type clingo_factory from './clingo6/clingo.js';
 
 type ClingoFactory = typeof clingo_factory;
@@ -37,6 +37,14 @@ export interface ClingoError {
 
 export type RunFunction = (program: string, models?: number, options?: string[]) =>
     Promise<ClingoResult | ClingoText | ClingoError>;
+
+/** For clingo-lpx, written as the warnings of clingo. */
+function no_best_value(program: string): string {
+    const lines = program.slice(0, Math.max(0, program.search(/&\s*(minimize|maximize)/))).split('\n');
+    return `<string>:${lines.length}:${[...lines.at(-1)!].length + 1}: info: the objective has no best value in some models: its variables can grow or decrease forever`;
+}
+/** Each model has to be better than the previous one: for clingo-lpx, that otherwise finds the best values of each model. */
+const IMPROVE = '--improve';
 
 // exit codes of failed runs (clasp/cli/clasp_app.h): a wrong option, out of memory, internal error, syntax error
 const ERROR_STATUS = [1, 33, 65, 128];
@@ -73,6 +81,11 @@ export async function init(factory: ClingoFactory, loaders: Loaders = {}, params
             throw error;
         });
 
+    /** The costs that are not integers or decimals, as fractions. */
+    const exact_costs = new WeakMap<object, string>();
+    /** The results of incremental programs that needed more steps. */
+    const in_steps = new WeakSet<string[]>();
+
     const run_once: RunFunction = async (program, models = 1, given_options = []) => {
         const options = options_of_clingo_6(given_options);
         output = [];
@@ -96,6 +109,9 @@ export async function init(factory: ClingoFactory, loaders: Loaders = {}, params
         }
         if (theory && options.includes('--opt-mode=optN')) {
             options.push('--probe-objective');      // without solving, if it needs what is done below
+        }
+        if (theory !== 'lpx' && options.includes(IMPROVE)) {
+            options.splice(options.indexOf(IMPROVE), 1);    // the others do it anyway
         }
         let instance: ClingoModule;
         try {
@@ -141,13 +157,17 @@ export async function init(factory: ClingoFactory, loaders: Loaders = {}, params
                     if (!witness.Value) continue;
                     // a value can be already in the input, from an operation above
                     witness.Value = [...new Set(witness.Value as string[])];
-                    const costs = take_cost(witness.Value);
+                    const cost = theory === 'lpx' ? take_exact_cost(witness.Value) : undefined;
+                    if (cost) exact_costs.set(witness, cost.exact);
+                    if (cost && !cost.is_bounded && !Warnings.includes(no_best_value(program))) Warnings.push(no_best_value(program));
+                    const costs = cost ? [cost.cost] : take_cost(witness.Value);
                     if (costs) witness.Costs = result.Models.Costs = costs;
                 }
-                if (result.Call.length > 1 && result.Models.Costs) {
-                    // clingo-dl improves a model by other calls, and the last one has none
+                if (result.Call.length > 1 && result.Models.Number > 0) {
+                    // clingo-dl improves a model by other calls, and the last one has none; incremental programs have one for each step
                     const Witnesses = (result as ClingoResult).Call.flatMap(call => call.Witnesses ?? []);
                     result.Call = [{ Witnesses }];
+                    if (theory !== 'dl') in_steps.add(Warnings);
                     result.Result = 'SATISFIABLE';
                     result.Models.Number = Math.max(result.Models.Number, Witnesses.length);
                 }
@@ -159,13 +179,14 @@ export async function init(factory: ClingoFactory, loaders: Loaders = {}, params
     };
 
     /**
-     * clingo knows the objective of a theory (&minimize) only if clingcon translates it, that is, if its variables have few
+     * clingo knows the objective of a theory (&minimize, &maximize) only if clingcon translates it, that is, if its variables have few
      * values. Otherwise each model that the solver finds is better than the previous one, whatever --opt-mode says. Here the
      * best cost is found first, and then the models with that cost, or their consequences.
      */
     return async (program, models = 1, options = []) => {
         const is_result = (result: object): result is ClingoResult => 'Call' in result;
-        const warns = (result: object, text: string) => is_result(result) && result.Warnings.some(warning => warning.includes(text));
+        const warns = (result: object, text: string) => is_result(result) ? result.Warnings.some(warning => warning.includes(text)) :
+            'Error' in result && `${result.Error}`.includes(text);
         const witnesses_of = (result: ClingoResult) => result.Call.flatMap(({ Witnesses }) => Witnesses ?? []);
 
         const result = await run_once(program, models, options);
@@ -176,7 +197,7 @@ export async function init(factory: ClingoFactory, loaders: Loaders = {}, params
             return result;
         }
         const others = options.filter(option => option !== '--opt-mode=optN').concat('--weak-in-objective');
-        const search = others.filter(option => option !== '--quiet=1' && !option.startsWith('--enum-mode=')).concat('--quiet=1');
+        const search = others.filter(option => option !== '--quiet=1' && !option.startsWith('--enum-mode=')).concat('--quiet=1', IMPROVE);
         const best = await run_once(program, 0, search);
         if (!is_result(best)) {
             return best;
@@ -186,10 +207,18 @@ export async function init(factory: ClingoFactory, loaders: Loaders = {}, params
         if (!witness || !Costs) {
             return { ...best, Call: [{}], Result: 'UNSATISFIABLE', Models: { More: 'no', Number: 0 } };
         }
-        if (models === 1 && others.length === search.length) {
+        const exact = exact_costs.get(witness) ?? Costs.join(',');
+        if (exact.includes('e')) {
+            return { Result: 'ERROR', Error: 'The objective has no best value: it can be as close as you want to a limit given by < or >, or by a constraint that is false. Use <= or >=.' };
+        }
+        if (models === 1 && !others.some(option => option.startsWith('--enum-mode='))) {
             return { ...best, Call: [{ Witnesses: [witness] }], Result: 'OPTIMUM FOUND', Models: { More: 'no', Number: 1, Optimal: 1, Costs } };
         }
-        const all = await run_once(program, models, [...others, `--fix-costs=${Costs.join(',')}`]);
+        if (in_steps.has(best.Warnings)) {
+            // the objective can be another one at each step: with a limit on it, the steps could go on forever
+            return { Result: 'ERROR', Error: 'Only one best model can be found if &minimize or &maximize are in a program that is solved in more steps (incremental): ask for 1 model.' };
+        }
+        const all = await run_once(program, models, [...others, `--fix-costs=${exact}`]);
         if (!is_result(all)) {
             return all;
         }
