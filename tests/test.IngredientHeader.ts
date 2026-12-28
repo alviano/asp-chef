@@ -60,7 +60,7 @@ test.describe("Ingredient header", () => {
     test("remove with Shift, and undo", async () => {
         const menu = (index: number) => ingredient(index).getByTestId('IngredientHeader-menu');
         const bin = (index: number) => ingredient(index).getByTestId('IngredientHeader-shift-remove');
-        const undo = page.getByTestId('UndoNotice').getByRole('button', { name: 'Undo' });
+        const undo = page.getByTestId('TopBar-undo');
 
         await menu(1).hover();
         await expect(bin(1)).toBeHidden();
@@ -112,7 +112,7 @@ test.describe("Ingredient header", () => {
         await expect_output(`a. c.`);
         await page.keyboard.press('ControlOrMeta+Shift+z');
         await expect_ingredients('Search Models', 'Select Predicates');
-        await notice.getByRole('button', { name: 'Undo' }).click();
+        await page.getByTestId('TopBar-undo').click();
         await expect_ingredients('Select Predicates', 'Search Models');
     });
 
@@ -141,6 +141,87 @@ test.describe("Ingredient header", () => {
         await page.keyboard.press('ControlOrMeta+Shift+z');
         await page.keyboard.press('ControlOrMeta+Shift+z');
         await expect(rules).toHaveValue('e :- a. f :- a.');
+    });
+
+    test("the buttons to undo are always there, in the same place, and nothing covers the page", async () => {
+        const [undo, redo] = [page.getByTestId('TopBar-undo'), page.getByTestId('TopBar-redo')];
+        await expect_output(`a. c.`);
+        await expect(redo).toHaveAttribute('aria-disabled', 'true');
+        const place = await undo.boundingBox();
+        await click(1, 'remove');
+        await expect(undo).toHaveAttribute('title', /^Undo: removed #1. Select Predicates/);
+        const [notice, bar] = [await page.getByTestId('UndoNotice').boundingBox(), await page.getByTestId('TopBar').boundingBox()];
+        expect(notice.y + notice.height).toBeLessThanOrEqual(bar.y + bar.height);
+        await undo.click();
+        await expect_ingredients('Select Predicates', 'Search Models');
+        await expect(redo).toHaveAttribute('title', /^Redo: removed #1. Select Predicates/);
+        await expect_output(`a. c.`);
+        expect(await undo.boundingBox()).toEqual(place);
+        await redo.click();
+        await expect_ingredients('Search Models');
+        await undo.click();
+
+        // also what is being written, with the focus still there
+        const rules = ingredient(2).getByRole('textbox').first(), before = await rules.inputValue();
+        await rules.fill('z.');
+        await expect(undo).toHaveAttribute('title', /^Undo: what you are writing/);
+        await undo.click();
+        await expect(rules).toHaveValue(before);
+        await expect(page.getByTestId('UndoNotice')).toHaveCount(0, { timeout: 15000 });
+        await expect(undo).toBeVisible();
+    });
+
+    test("a long press on undo lists the changes: many are undone at once, and done again", async () => {
+        const [undo, redo, list] = [page.getByTestId('TopBar-undo'), page.getByTestId('TopBar-redo'), page.getByTestId('UndoList')];
+        const entries = list.getByRole('menuitem');
+        await expect_output(`a. c.`);
+        await click(2, 'skip');
+        await click(1, 'duplicate');
+        await click(2, 'remove');
+        await expect_ingredients('Select Predicates', 'Search Models');
+        await expect(undo).toHaveAttribute('title', /Hold it/);
+
+        await undo.click({ delay: 700 });       // it only opens the list
+        await expect(entries.first()).toHaveText('Removed #2. Select Predicates');
+        await expect_ingredients('Select Predicates', 'Search Models');
+        await page.screenshot({ path: 'test-results/undo-list-first.png' });
+        await entries.nth(2).hover();
+        await expect(list).toContainText('Undo 3 changes');
+        await expect(list.locator('.marked')).toHaveCount(3);
+        await page.screenshot({ path: 'test-results/undo-list.png' });
+        await entries.nth(2).click();
+        await expect(list).toHaveCount(0);
+        await expect(page.getByTestId('UndoNotice')).toHaveText('Undone: 3 changes');
+        await expect_ingredients('Select Predicates', 'Search Models');
+        await expect_output(`a. c.`);           // no longer skipped
+
+        await redo.click({ button: 'right' });
+        await expect(entries).toHaveText([/^Skipped #2/, /^Added|^Duplicated/, /^Removed #2/]);
+        await page.keyboard.press('ArrowDown');
+        await expect(list).toContainText('Redo 2 changes');
+        await page.keyboard.press('Enter');
+        await expect_ingredients('Select Predicates', 'Select Predicates', 'Search Models');
+        await expect(redo).toBeFocused();
+        await page.keyboard.press('ArrowDown');
+        await expect(entries).toHaveCount(1);
+        await page.keyboard.press('Escape');
+        await expect(list).toHaveCount(0);
+        await undo.click({ delay: 700 });
+        await page.mouse.click(400, 600);
+        await expect(list).toHaveCount(0);
+        await expect_ingredients('Select Predicates', 'Select Predicates', 'Search Models');
+    });
+
+    test("the list to undo has what was just written", async () => {
+        await expect_output(`a. c.`);
+        const rules = ingredient(2).getByRole('textbox').first();
+        await click(1, 'skip');
+        await rules.fill('z.');
+        await page.getByTestId('TopBar-undo').click({ button: 'right' });
+        await expect(page.getByTestId('UndoList').getByRole('menuitem').first()).toHaveText('Edited #2. Search Models');
+        await page.getByTestId('UndoList').getByRole('menuitem').nth(1).click();
+        await expect(rules).not.toHaveValue('z.');
+        await expect_output(`a. c.`);
     });
 
     test("all ingredients are removed at once, and can be back", async () => {

@@ -7,13 +7,14 @@
 
     // editor languages (UI only)
     import { asp } from '$lib/asp_language';
+    import { asp_completion } from '$lib/asp_completion';
     import { json } from '@codemirror/lang-json';
     import { python } from '@codemirror/lang-python';
     import { javascript } from '@codemirror/lang-javascript';
 
     const languages = new Map();
     languages.set('', null);
-    languages.set('ASP', asp);
+    languages.set('ASP', [asp, asp_completion()]);
     languages.set('JavaScript', javascript());
     languages.set('JSON', json());
     languages.set('Python', python());
@@ -40,7 +41,7 @@
 
     const fields = [
         {key: 'predicate', label: 'Predicate', help: "Wraps the encoded content", placeholder: 'predicate', testid: 'Encode-predicate'},
-        {key: 'language', label: 'Language', help: "Only for the colors of the editor", choices: [...languages.keys()].map(language => [language, language || 'Plain text'])},
+        {key: 'language', label: 'Language', help: "Only for the colors and the suggestions of the editor", choices: [...languages.keys()].map(language => [language, language || 'Plain text'])},
     ];
 </script>
 

@@ -4,6 +4,11 @@
 
     const operation = logic.operation;
     export const default_extra_options = logic.default_extra_options;
+
+    // colors and suggestions of the editor
+    import {javascript} from "@codemirror/lang-javascript";
+
+    const extensions = [javascript()];
 </script>
 
 <script>
@@ -20,5 +25,5 @@
 </script>
 
 <CodeIngredient {id} {operation} bind:options {index} {default_extra_options} {add_to_recipe} {keybinding}
-                language="Javascript" testid="Javascript-code"
+                language="Javascript" testid="Javascript-code" {extensions}
                 describe={(code) => Utils.describe_ingredient(code)} />

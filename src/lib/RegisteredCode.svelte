@@ -18,8 +18,9 @@
     let extensions = $state.raw(undefined);
 
     onMount(async () => {
-        if (id !== undefined && remote.language === "Python") {
-            extensions = (await import("$lib/python_language")).python_extensions;
+        if (id !== undefined) {     // colors of the code
+            extensions = remote.language === "Python" ? (await import("$lib/python_language")).python_extensions :
+                [(await import("@codemirror/lang-javascript")).javascript()];
         }
     });
 </script>

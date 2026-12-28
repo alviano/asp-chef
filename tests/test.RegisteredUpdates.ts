@@ -90,8 +90,10 @@ test.describe('Updates of registered operations', () => {
         const undo = page.getByTestId('UndoNotice');
         for (const width of [390, 900, 1440]) {
             await page.setViewportSize({width, height: 800});
-            const [above, below] = [await undo.boundingBox(), await notice(page).boundingBox()];
-            expect(above.y + above.height).toBeLessThanOrEqual(below.y);
+            await expect(async () => {      // on a phone it is another one
+                const [above, below] = [await undo.boundingBox({timeout: 1000}), await notice(page).boundingBox()];
+                expect(above.y + above.height).toBeLessThanOrEqual(below.y);
+            }).toPass({timeout: 5000});
         }
     });
 

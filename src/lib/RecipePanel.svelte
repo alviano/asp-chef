@@ -15,6 +15,7 @@
     import {left_id, selection} from "$lib/selection.svelte";
     import {INTERCEPTOR} from "$lib/insertion";
     import Nop from "$lib/operations/Nop.svelte";
+    import {has_gap as has_line_below} from "$lib/ingredient_errors.svelte";
     import LazyOperation from "$lib/LazyOperation.svelte";
     import {onDestroy, onMount} from "svelte";
     import {has_mouse, is_phone} from "$lib/phone.svelte";
@@ -68,11 +69,7 @@
     }
 
     // the space after an ingredient; the interceptor has its own line, and ingredients without title bar are together
-    function has_gap(index) {
-        const item = items[index], next = items[index + 1];
-        return item.operation !== INTERCEPTOR && (item.options.stop ||
-            (next?.operation !== INTERCEPTOR && !(item.options.hide_header && next?.options.hide_header)));
-    }
+    const has_gap = (index) => has_line_below(items, index);
 
     // the keys useful now: below the ingredient selected, in use, just added or used last (there, in the line of the interceptor, or below
     // the ingredients without title bar that are with it), or at the end (-1)

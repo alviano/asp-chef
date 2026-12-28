@@ -43,7 +43,7 @@
         />
         <Button outline={!options.echo_extra_atoms_predicate} onclick={() => { options.echo_extra_atoms_predicate = !options.echo_extra_atoms_predicate; edit(); }}>Echo</Button>
     </InputGroup>
-    <CodeMirror asp bind:value={options.extra_atoms}
+    <CodeMirror asp bind:value={options.extra_atoms} completion={() => ({models: Recipe.models_before(id), decode: options.program_predicate})}
                 lineWrapping={true}
                 placeholder="more_extra_atoms(const,Var,...). ..."
                 onchange={edit}
