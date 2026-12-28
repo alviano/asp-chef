@@ -20,7 +20,7 @@ import {type DefaultExtraOptions, get_defaults, Option, type OperationContext, t
 import {show_part} from "$lib/phone.svelte";
 import {selection, show_changed} from "$lib/selection.svelte";
 import {remember_operation} from "$lib/recent_operations";
-import {forget_history, go_back} from "$lib/history.svelte";
+import {forget_history, go_back, recipe_history} from "$lib/history.svelte";
 import {RESTORE, restore_problem, store_above} from "$lib/stored";
 import {RecipeError, run_ingredients, run_recipe, stopped_output} from "$lib/core/pipeline";
 
@@ -905,6 +905,12 @@ export class Recipe {
 
     private static last_ids = new Set<string>();     // the ingredients of the last run
 
+    /** The models that reached the ingredient `id` in the last run; none if it is not in this recipe (e.g., in a nested one). */
+    static models_before(id: string): Model[] {
+        const index = this.recipe.findIndex(ingredient => ingredient.id === id);
+        return index === -1 ? [] : this.models_after(index - 1);
+    }
+
     static async process(input: string, encode_input: boolean): Promise<Model[]> {
         this.aborted = false;
         this.stale_from = Infinity;
@@ -1171,9 +1177,17 @@ export class Recipe {
         recipe.set(this.recipe.filter((value, the_index) => index !== the_index));
     }
 
-    /** Undoes the last change of the ingredients, or does it again: see history.svelte.ts. */
-    static undo(again = false) {
-        const changed = go_back(index => this.invalidate_cached_output(index), again);
+    /** Undoes the last changes of the recipe, or does them again: see history.svelte.ts. */
+    static undo(again = false, how_many = 1) {
+        let changed: string | undefined, done = 0;
+        const left = () => (again ? recipe_history.redo : recipe_history.undo).length;
+        do {
+            changed = go_back(index => this.invalidate_cached_output(index), again);
+            done++;
+        } while (done < how_many && left() > 0);
+        if (done > 1) {
+            recipe_history.notice = `${again ? 'Done again' : 'Undone'}: ${done} changes`;
+        }
         if (changed === 'input') {
             void show_part('input');
         } else if (changed !== undefined) {

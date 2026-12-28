@@ -24,7 +24,7 @@ and a **Search Models** below, with no other rules, gives `age(bob,18). can_vote
 #### Options
 
 - **Predicate** (default `__base64__`) wraps the encoded text.
-- **Language** (default plain text) is only for the colours of the editor: ASP, JavaScript, JSON or Python.
+- **Language** (default plain text) is only for the colours and the suggestions of the editor: ASP, JavaScript, JSON or Python.
 
 #### Text that depends on the data
 

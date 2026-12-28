@@ -1390,6 +1390,11 @@ kbd.key {
   background: var(--color-selection);
 }
 
+.cm-editor .cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected] {
+  color: var(--color-base-content);
+  background-color: var(--color-selection);
+}
+
 .cm-editor .cm-tooltip.cm-tooltip,
 .cm-editor .cm-panels.cm-panels {
   color: var(--color-base-content);
