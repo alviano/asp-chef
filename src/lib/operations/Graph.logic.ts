@@ -86,6 +86,19 @@ function process_link(context, nodes, links, atom) {
     }
 }
 
+/** The nodes of the links that no atom describes, with their name: a link to nothing cannot be drawn, and stops the whole graph. */
+function add_missing_nodes(nodes, model, predicate) {
+    for (const {predicate: name, terms} of model) {
+        if (name === predicate && terms[0].functor === 'link' && terms[0].terms.length === 2) {
+            for (const {str, string} of terms[0].terms) {
+                if (!nodes.has(str)) {
+                    nodes.set(str, {id: str, label: string ?? str});
+                }
+            }
+        }
+    }
+}
+
 function process_defaults(context, defaults, term) {
     const property = term.functor;
     const terms = term.terms;
@@ -152,6 +165,7 @@ export function model2graph(context, model, options) {
             }
         }
     });
+    add_missing_nodes(nodes, model, options.predicate);
     return {
         nodes: Array.from(nodes.values()),
         links: Array.from(links.values()),
