@@ -104,7 +104,7 @@ cake costs 3.00
 - Newlines and quotes need no escape, so it is good for the JSON of a chart: `{{f"{name: "${X}", y: ${Y}}"}}`.
 - Out of a query, `{{f"..."}}` gives its text, and `{{"..."}}` its text as a string, with quotes and escapes.
 
-In all the queries you can use the @-terms of **Lua String @-terms** (as `@string_upper(X)` and `@string_join(SEPARATOR, X, Y)`) and of **Lua Expression @-terms** (as `@expr(X, "/", 4)`), without adding those ingredients.
+In all the queries you can use the ready-made functions of **Lua @-terms**, as `@string_upper(X)`, `@string_join(SEPARATOR, X, Y)` and `@expr(X, "/", 4)`.
 
 #### Lists and tables
 

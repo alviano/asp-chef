@@ -1,7 +1,7 @@
 // Calls to clingo used by the operations, on top of a function that runs clingo (in a web worker, on a remote
 // server, or in Node). Moved from utils.ts: the code is unchanged.
 import { ClingoFailure, warnings_of } from '$lib/core/clingo_errors';
-import { lua_lib } from '$lib/core/helpers';
+import { lua_lib, with_lua_library } from '$lib/core/helpers';
 import type { Clingo } from '$lib/core/operation';
 
 /** The JSON output of clingo (`--outf=2`), as given by clingo in the browser, or by a remote server. */
@@ -40,6 +40,7 @@ export class ClingoCalls implements Clingo {
     }
 
     async search_model(program: string) {
+        program = with_lua_library(program);
         const result = await this.run(program);
         if (result.Result === 'ERROR') {
             throw new ClingoFailure(result.Error, program);
@@ -59,6 +60,7 @@ export class ClingoCalls implements Clingo {
         if (include_lua_chef_lib) {
             program = `${lua_lib()}\n${program}`;
         }
+        program = with_lua_library(program);
         const result = await this.run(program, number);
         if (result.Result === 'ERROR') {
             throw new ClingoFailure(result.Error, program);
@@ -77,6 +79,7 @@ export class ClingoCalls implements Clingo {
         raises: boolean,
         cost_predicate = ''
     ) {
+        program = with_lua_library(program);
         const result = await this.run(program, number, ['--opt-mode=optN']);
         if (result.Result === 'ERROR') {
             throw new ClingoFailure(result.Error, program);
@@ -105,6 +108,7 @@ export class ClingoCalls implements Clingo {
     }
 
     async cautious_consequences(program: string) {
+        program = with_lua_library(program);
         const result = await this.run(program, 0, consequences('cautious'));
         if (result.Result === 'ERROR') {
             throw new ClingoFailure(result.Error, program);
@@ -116,6 +120,7 @@ export class ClingoCalls implements Clingo {
     }
 
     async brave_consequences(program: string) {
+        program = with_lua_library(program);
         const result = await this.run(program, 0, consequences('brave'));
         if (result.Result === 'ERROR') {
             throw new ClingoFailure(result.Error, program);
@@ -127,6 +132,7 @@ export class ClingoCalls implements Clingo {
     }
 
     async reify_program(program: string) {
+        program = with_lua_library(program);
         const result = await this.run(program, 1, ['--output=reify']);
         if (result.Result === 'ERROR') {
             throw new ClingoFailure(result.Error, program);

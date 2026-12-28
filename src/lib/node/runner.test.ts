@@ -276,8 +276,8 @@ describe('Node runner', () => {
             expect(model.slice(1).sort()).toEqual(['e(error("bad %s",1))', 'f("g(1) has no argument at index 2")', 'm("bad 1")']);
         });
 
-        it('Lua String: gmatch gives a term for each match', async () => {
-            const [model] = await strings([ingredient('Lua String @-terms'), ingredient('Search Models', {
+        it('@string_gmatch gives a term for each match', async () => {
+            const [model] = await strings([ingredient('Search Models', {
                 rules: 'w(@string_gmatch("one two", "%a+")). kv(@string_gmatch("a=1,b=2", "(%a)=(%d)")). none(@string_gmatch("x", "y")).',
             })]);
             expect(model.sort()).toEqual(['kv(("a","1"))', 'kv(("b","2"))', 'w("one")', 'w("two")']);
@@ -288,6 +288,44 @@ describe('Node runner', () => {
                 { input: 'a.', encode_input: false, recipe: [ingredient('Javascript', { code })] } as any,
                 { clingo_run, operations: loaded.operations, allow_javascript: true });
             expect(report.errors[0]).toContain('must return a list of models');
+        });
+    });
+
+    describe('the functions for strings and expressions', () => {
+        const output_of = async (recipe: Parameters<typeof run>[0], input = 'n(4).') => {
+            const report = await run(recipe, input);
+            expect(report.errors).toEqual([]);
+            expect(report.warnings).toEqual([]);
+            return format_models(report.output);
+        };
+        const RULES = 'a(@string_concat("x", N)) :- n(N). b(@expr("math.sqrt(", N, ")")) :- n(N).\n#show a/1. #show b/1.';
+
+        it.each(['Search Models', 'Optimize', 'Union', 'Intersection'])('need no ingredient in %s', async (operation) => {
+            expect((await output_of([ingredient(operation, {rules: RULES, raises: false})])).split('\n').sort()).toEqual(['a("x4").', 'b(2).']);
+        });
+
+        it('have optional arguments, as in Lua', async () => {
+            expect(await output_of([ingredient('Search Models', {rules: 'a(@string_sub("hello", 2), @string_find("hello", "l"), @string_match("ab12", "%d+"), @string_byte("A")).'})], ''))
+                .toBe('a("ello",3,"12",65).');
+        });
+
+        it('leave their place to those of the user, and can be called by them', async () => {
+            const script = '#script (lua)\nfunction string_len(s) return 99 end\nfunction twice(s) return string_concat(s, s) end\n#end.\n';
+            expect(await output_of([ingredient('Search Models', {rules: `${script}a(@string_len("ab"), @twice("ab")).`})], '')).toBe('a(99,"abab").');
+        });
+
+        it('do not change the lines of the errors', async () => {
+            const report = await run([ingredient('Search Models', {rules: 'a(@string_upper("a")).\nb(X) :- c.'})]);
+            expect(report.errors[0]).toMatch(/^#1\. Search Models: Line 2, column /);
+            const wrong = await run([ingredient('Search Models', {rules: 'a.\nb(@string_split("a")).'})]);
+            expect(wrong.warnings[0]).toContain('Line 2, column 3');
+        });
+
+        it('are still given by the deprecated ingredients, with their old names, prefixes and predicates', async () => {
+            const old = (operation: string, options = {}) => ({...ingredient(`@deprecated/${operation}`, options), operation});
+            expect(await output_of([old('Lua String @-terms'), old('Lua Expression @-terms'), ingredient('Search Models', {rules: RULES})])).toBe('a("x4").\nb(2).');
+            expect(await output_of([old('Lua String @-terms', {prefix: 's_', encode_predicate: 'lib'}),
+                ingredient('Search Models', {rules: 'a(@s_upper("a")).', decode_predicate: 'lib'})], '')).toBe('a("A").');
         });
     });
 

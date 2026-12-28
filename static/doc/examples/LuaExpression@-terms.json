@@ -3,9 +3,6 @@
     "input": "at(museum,0,0). at(station,3,4). at(park,1,2).",
     "recipe": [
         {
-            "operation": "Lua Expression @-terms"
-        },
-        {
             "operation": "Search Models",
             "options": {
                 "rules": "distance(P,Q,@exprf(\"math.sqrt((%d - %d)^2 + (%d - %d)^2)\", X1, X2, Y1, Y2)) :-\n    at(P,X1,Y1), at(Q,X2,Y2), P < Q.\n\nclose(P,Q) :- distance(P,Q,D), D < 3.\n#show distance/3.\n#show close/2."
