@@ -104,6 +104,17 @@ test.describe("Routes and loading of recipes", () => {
         await expect_output(page, `a. c.`);
     });
 
+    test("/example opens an example of the documentation, that runs", async () => {
+        await page.goto('/docs#Split');
+        const link = page.getByRole('link', { name: 'Open an example' });
+        await expect(link).toHaveAttribute('target', '_blank', { timeout: 15000 });     // the recipe of the user stays
+        await page.goto(await link.getAttribute('href'));
+        await expect(page.getByTestId('Operation').first()).toContainText('#1. Search Models', { timeout: 15000 });
+        await expect(page.getByTestId('OutputPanel')).toContainText('player(alice)', { timeout: 15000 });
+        await page.goto('/example/not-there');
+        await expect(page.getByText('There is no example with this name.')).toBeVisible({ timeout: 15000 });
+    });
+
     test("/docs lists the documentation of the operations", async () => {
         await page.goto('/docs');
         await expect(page.getByText('The **Search Models** operation').or(page.getByRole('heading', { name: 'Search Models' })).first()).toBeVisible({ timeout: 20000 });

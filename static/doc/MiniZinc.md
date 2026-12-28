@@ -1,100 +1,96 @@
-The **MiniZinc** operation replaces each interpretation in input with a sequence of interpretations.
+The **MiniZinc** operation solves a MiniZinc model with the data of each input model, and gives a model for each solution.
 
-Each interpretation in input is used as the input of a MiniZinc model given in the recipe.
+The data are atoms `__input__`: one gives the name and the kind of a variable, the others its values, as `__input__(n, value). __input__(n, 10).` The solutions are atoms `__output__` in the same format, as `__output__("x", value). __output__("x", 4).` The other atoms of the model are kept.
 
-The `__input__` predicate is passed to MiniZinc. In each atom, the first argument is the name of the variable (a string, e.g. `"n"`, or a constant, e.g. `n`). For each variable, one atom is expected to provide the type (one of `value`, `array`, `array2d`, and `set`). For a variable of type `value`, its value is provided by another atom. For a variable of type `array`, its values are provided by other atoms (each one giving index and value). For a variable of type `array2d`, its values are provided by other atoms (each one giving indices and value). For a variable of type `set`, its values are provided by other atoms (each one giving either an element, or an interval).
+With `solve maximize` or `minimize`, the solutions get better one after the other, and the first is seldom the best: set **Solutions to find** to `0`, and take the last one. If there is no solution, the model is removed, without an error.
 
-A unary predicate is decoded as part of the MiniZinc model (default `__base64__/1`).
-
-The output is mapped to predicate `__output__`, with the same format used by `__input__`.
-
-The number of solutions can be specified (0 for unbounded).
+[Open an example](/example/MiniZinc)
 
 §§§§
 
-This operation allows you to solve Constraint Satisfaction Problems (CSP) using **MiniZinc** directly from your ASP models.
+#### Data for MiniZinc
 
-#### How it works
+The name of a variable is a constant (`n`) or a string (`"n"`: needed for names that start with a capital letter). Its kind is `value`, `array`, `array2d` or `set`.
 
-The operation acts as a bridge between the ASP world and the MiniZinc solver (running in the browser).
-1. It translates the facts in your input model (using the `__input__` format) into a MiniZinc data file.
-2. It combines this data with the MiniZinc model provided in the editor.
-3. It runs the solver and converts the resulting solutions back into ASP facts (using the `__output__` format).
-
-#### The Input Format
-
-Each variable is declared by one atom giving its name and type (`value`, `array`, `array2d` or `set`); other atoms give its values. The name is a string (`"n"`) or a constant (`n`).
-
-To pass a variable `n` with value `10`:
+A number, for `int: n;`
 ```asp
-__input__("n", value).
-__input__("n", 10).
+__input__(n, value).
+__input__(n, 10).
 ```
-
-To pass an array `a` with values `[5, 12]` (indices start at 1):
+An array (index, value), for `array[1..2] of int: a;`
 ```asp
-__input__("a", array).
-__input__("a", 1, 5).
-__input__("a", 2, 12).
+__input__(a, array).
+__input__(a, 1, 5).
+__input__(a, 2, 12).
 ```
-
-To pass a two-dimensional array `t` (row, column, value):
+A two-dimensional array (row, column, value), for `array[1..1, 1..2] of int: t;`
 ```asp
-__input__("t", array2d).
-__input__("t", 1, 1, 5).
-__input__("t", 1, 2, 7).
+__input__(t, array2d).
+__input__(t, 1, 1, 5).
+__input__(t, 1, 2, 7).
 ```
-
-To pass a set `s` (an element, or an interval from-to):
+A set (an element, or an interval from-to), for `set of int: s;`
 ```asp
-__input__("s", set).
-__input__("s", 3).
-__input__("s", 5, 8).
+__input__(s, set).
+__input__(s, 3).
+__input__(s, 5, 8).
 ```
 
-Numbers are passed as they are, also decimals (`1.5`; `float("1.5")` and `real("1.5")`, of version 1 of ASP Chef, are accepted). MiniZinc has about 15 digits: more are rounded. Every variable passed in input must be declared in the model (e.g. `int: n;`, `array[1..m] of int: a;`), and every parameter of the model must be given a value in the model or in input.
+- Values are numbers, also decimals (`1.5`): not strings, booleans or elements of an `enum`. MiniZinc has about 15 digits: more are rounded.
+- Indices start from 1, and every element of an array needs its value.
+- Each parameter of the model needs a value, in the model or in the input. Data for a variable that is not in the model are ignored.
 
-For example, the input of a graph coloring model may be computed by the rules of a **Search Models** ingredient:
+Usually a **Search Models** ingredient above writes these atoms. For the edges of a graph, which need an index:
 ```asp
-__input__("colors", value).  __input__("colors", C) :- colors(C).
-__input__("n", value).       __input__("n", N) :- N = #count{X : node(X)}.
-__input__("m", value).       __input__("m", M) :- M = #count{U,V : edge(U,V)}.
-indexed_edge(I,U,V) :- edge(U,V), I = #count{U1,V1 : edge(U1,V1), (U1,V1) <= (U,V)}.
-__input__("u", array).       __input__("u", I, U) :- indexed_edge(I,U,_).
-__input__("v", array).       __input__("v", I, V) :- indexed_edge(I,_,V).
+__input__(n, value).    __input__(n, N) :- N = #count{X : node(X)}.
+__input__(m, value).    __input__(m, M) :- M = #count{U,V : edge(U,V)}.
+index(I,U,V) :- edge(U,V), I = #count{U1,V1 : edge(U1,V1), (U1,V1) <= (U,V)}.
+__input__(u, array).    __input__(u, I, U) :- index(I,U,_).
+__input__(v, array).    __input__(v, I, V) :- index(I,_,V).
 ```
-with the model
+with the MiniZinc model
 ```
-int: colors; int: n; int: m;
+int: n; int: m;
 array[1..m] of int: u;
 array[1..m] of int: v;
-array[1..n] of var 1..colors: node_color;
-constraint forall(i in 1..m) (node_color[u[i]] != node_color[v[i]]);
+array[1..n] of var 1..3: color;
+constraint forall(i in 1..m) (color[u[i]] != color[v[i]]);
 solve satisfy;
 ```
 
-#### The Output Format
+#### The solutions
 
-Each solution gives a model with the values of the variables of the model, in the same format (the names are strings):
+The names are always strings:
 ```asp
-__output__("node_color", array).
-__output__("node_color", 1, 3).
-__output__("node_color", 2, 2).
+__output__("color", array).
+__output__("color", 1, 3).
+__output__("color", 2, 2).
 ```
-The values of `float` variables are decimals with up to 15 digits, also if they are integers: `3.0`. (In version 1 of ASP Chef they were `float("1.5")`, and `3`.) The `output` items of the model are not used: the values are taken from the solution.
+- A set can have intervals: `{1,2,3,7}` is `__output__("s", 1, 3). __output__("s", 7).` To have all its elements: `in(I..J) :- __output__("s", I, J).` and `in(I) :- __output__("s", I), I != set.`
+- Values of `float` variables are decimals, also `3.0`. Booleans are `true` and `false`.
+- Indices start from 1, also if those of the array do not.
+- Variables defined by an expression, as `var int: total = x + y;`, are not given. Write `var int: total; constraint total = x + y;` instead.
+- `output` items are ignored.
+- Variables of an `enum`, optional variables, and arrays with more than two dimensions are not supported in the output: use integers, and two dimensions at most.
 
-The atoms of the input model are kept in each solution, except the `__input__` atoms and the decoded MiniZinc code (both kept if **Keep the input** is on). You can then use subsequent **Search Models** or **Table** ingredients to process or visualize these results.
+#### The best solution
+
+For `solve maximize` or `solve minimize`, with one input model:
+1. **MiniZinc**, with **Solutions to find** set to `0`: each solution is better than the one before.
+2. **Reverse Models**: the last one, the best, is now the first.
+3. **Select Model** with index `1`.
+
+For a problem that is easy to write in ASP, **Optimize** gives the best models directly.
 
 #### Options
 
-- **Input predicate** and **Output predicate**: the names of `__input__` and `__output__`.
-- **Decode predicate**: the predicate whose atoms (Base64-encoded) are added to the MiniZinc model (default `__base64__`).
-- **Solutions to find**: how many solutions to search for (default 1; 0 for all).
-- **Keep the input**: keep the input data in the output.
+- **Solutions to find** (default `1`): for each input model; `0` for all of them.
+- **Input predicate** (default `__input__`) and **Output predicate** (default `__output__`).
+- **Decode predicate** (default `__base64__`): the content of its atoms is added to the MiniZinc model.
+- **Keep the input** (default off): keep the `__input__` and the encoded atoms in the output.
 
-The solver is Gecode, running in the browser (MiniZinc is loaded from a CDN the first time the operation runs). The time limit is the one of **Set Timeout** (5 seconds without it).
+The solver is Gecode. In the browser, MiniZinc is loaded from the network the first time. The time limit is 5 seconds, changed by **Set Timeout**.
 
-#### Use Case: Hybrid Solving
+#### Recipes of version 1
 
-Use **MiniZinc** when you have sub-problems that are more easily expressed as a CSP (like complex scheduling or numerical constraints) while using ASP for the overall symbolic reasoning.
-
+In version 1 of ASP Chef, decimals were `float("1.5")` or `real("1.5")`. They are accepted in the input, but the output has `1.5`.

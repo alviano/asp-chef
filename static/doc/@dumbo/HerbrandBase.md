@@ -1,26 +1,41 @@
-The **@dumbo/Herbrand Base** operation returns the Herbrand base of the program stored in `__program__`.
+The **@dumbo/Herbrand Base** operation computes the atoms of a program that can be true.
 
-The result is stored in predicate `__herbrand_base__`. Atoms with predicate `__false__` are excluded from the base.
+The program is the Base64-encoded text in `__program__` (use **Encode**). The atoms are written as facts in one text, Base64-encoded in `__herbrand_base__`: use **Extract Facts** or **Output Encoded Content** to read it.
+
+**Attention!** The atom of the program is removed: turn on **Echo** if an ingredient below needs it, as **@dumbo/Explanation Graph**.
+
+It needs the server of [ASP Chef CLI](https://github.com/alviano/asp-chef-cli) (`python -m asp_chef_cli server`), at the address in **Server** of the options of ASP Chef.
 
 §§§§
 
-This operation computes the set of all possible ground atoms (the Herbrand Base) that can be formed from the constants and predicates in your program.
+#### Example
 
-#### Why compute the Herbrand Base?
+The program
+```asp
+a :- not b.
+b :- not a.
+c(X) :- a, X = 1..2.
+d :- e.
+```
+gives
+```asp
+a.
+b.
+c(1).
+c(2).
+```
 
-In Answer Set Programming, the Herbrand Base represents the "universe" of all possible facts. Computing it explicitly is essential for several advanced Dumbo operations:
-- **Explanation Generation**: Tools like **Explanation Graph** use the Herbrand Base to understand all potential justifications for a literal.
-- **Simplification Analysis**: It helps in identifying which parts of the search space are reachable.
-- **Verification**: Ensuring that your rules can ground to the expected specific instances of your predicates.
+The negative literals are ignored, so `a` and `b` are both there, even if no answer set has both. `d` and `e` are not there: no rule can make `e` true.
 
-#### How it works
+To have also atoms like `d` and `e`, add **@dumbo/To Zero Simplification Version** above, with `e.` among its extra atoms. In this case the result has also the atom `__false__`.
 
-The operation takes the program stored in the `__program__` predicate (Base64-encoded) and performs a grounding pass (similar to what `clingo` does before solving) to identify all possible ground atoms.
-- **Filtering**: Atoms with the special `__false__` predicate are automatically excluded, as they are typically used as technical markers (e.g., by the **To Zero Simplification Version** operation).
-- **Storage**: The resulting set of atoms is added to the model, as a Base64-encoded program of facts, in the `__herbrand_base__` predicate (or a customized name).
-- **Echo**: The atoms of `__program__` are removed from the output, unless the echo of the program is enabled (option `echo_program`, off by default); the other atoms are forwarded unchanged.
+#### Options
 
-#### Use Case: Baseline for Explanations
+- **Program** (default `__program__`): the predicate with the program. If there are several atoms, their texts are joined. The atoms in input are not used, if they are not in the program.
+- **Echo** (default off): keeps the atoms of the program in the output.
+- **Result** (default `__herbrand_base__`): the predicate of the result.
 
-Before generating a justification for why a fact is true (or false), you frequently need to run **Herbrand Base** to provide the necessary contextual data to the explanation engine.
+#### When to use it
 
+- As input of **@dumbo/Explanation Graph** and **@dumbo/Expand Global Variables**.
+- To check a program: if an atom is not there, no answer set can have it.

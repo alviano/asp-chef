@@ -59,6 +59,18 @@
         overflow-wrap: break-word;
     }
 
+    main :global(table) {
+        margin-bottom: 1rem;
+        font-size: 0.9375rem;
+    }
+
+    main :global(:is(th, td)) {
+        padding: 0.375rem 0.75rem 0.375rem 0;
+        border-bottom: 1px solid var(--color-base-300);
+        text-align: left;
+        vertical-align: top;
+    }
+
     @media print {
         .reading-page {
             height: auto;

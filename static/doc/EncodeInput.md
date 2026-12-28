@@ -1,31 +1,40 @@
-The **Encode Input** operation extends each model in input with the Base64 encoding of the input itself.
+The **Encode Input** operation packs all the models in input in a single text, encoded in Base64 in `__base64__("...")`.
 
-If the input comprises a single model, it can be used by **Search Models** and similar operations. If the input comprises multiple models, very likely you are going to use it in a **Decode Input** operation.
+By default the output is one model with only this atom. With **Echo**, the models are kept, and each of them has the atom with all the models.
 
-The name of the unary predicate `__base64__` used to wrap the Base64 content can be specified in the recipe.
-
-The input can be echoed or suppressed.
+**Decode Input** gives the models back. If there is one model, **Search Models** can read it, too: it decodes `__base64__` as facts. The name `__base64__` can be changed.
 
 §§§§
 
-This operation captures the current state of the entire logic program (as a set of facts/models) and packages it into a single fact.
+#### Example
 
-#### Use Case: Saving and Restoring State
+The two models
+```asp
+a.
+§
+b.
+```
+become
+```asp
+__base64__("YS4KwqcKYi4=").
+```
+The encoded text is what you see above: the facts, and `§` between the models. With **Echo**, the output is
+```asp
+a.
+__base64__("YS4KwqcKYi4=").
+§
+b.
+__base64__("YS4KwqcKYi4=").
+```
 
-You can use **Encode Input** to "checkpoint" a program. Later, after more operations have transformed the program, you can use **Decode Input** with the captured Base64 string to return to that earlier point.
+#### When to use it
 
-#### Search Operations
+- To give facts to an ingredient that reads an encoded text.
+- To let each model see all the others, with **Echo** (**Merge** does it with atoms that rules can read).
 
-When working with operations like **Search Models** that expect a program as a Base64-encoded string, **Encode Input** provides a way to turn facts from previous ingredients into the program for that search.
+**Search Models** cannot read a text with many models: `§` is a syntax error for clingo.
 
-Example workflow:
-1.  **Extract Facts**: From an external source.
-2.  **Filter**: Keep only some predicates.
-3.  **Encode Input**: Wrap the filtered facts into `__base64__` (the default predicate).
-4.  **Search Models**: Decode `__base64__` (its default decode predicate) and use the facts as part of the logic program to solve.
+#### Other operations
 
-#### Echo/Suppress Input
-
-- If `echo_input` is **false** (default), the output will be a single model containing only the Base64 atom.
-- If `echo_input` is **true**, the Base64 atom is appended to each existing model in the input.
-
+- **Encode** encodes a text written in the recipe.
+- **Store** and **Restore** are simpler, to use the models again below.

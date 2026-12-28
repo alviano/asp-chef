@@ -1,59 +1,64 @@
-The **Parse CSV** operation maps CSV content to facts.
+The **Parse CSV** operation gives a fact `__cell__(ROW, COLUMN, VALUE)` for each cell of a CSV.
 
-The CSV content is read from atoms of the form `__base64__(CONTENT)`, where `CONTENT` is Base64-encoded.
-Each value `v` in row `r` and column `c` is mapped to fact `__cell__(r,c,v).`
+The CSV is in atoms `__base64__("...")`, e.g., from **Encode** or **GitHub**, or in the input of the recipe with **Encode** active. Rows and columns are numbered from 1, and the header is row 1, as any other row.
 
-The names of the predicates `__base64__` and `__cell__`, and the separator (TAB by default), can be specified in the recipe.
+**The separator is TAB by default**: write `COMMA` for commas, or a character such as `;`. Numbers become numbers, also decimals; everything else is a string.
+
+[Open an example](/example/ParseCSV)
 
 §§§§
 
-This operation is used to transform comma-separated data into a format that ASP can reason about.
+#### Example
 
-#### How it works
-
-The operation processes each model in the input separately.
-Every atom of the **Decode predicate** (default `__base64__`) is expected to contain the CSV text, Base64-encoded (as produced by **Encode Input** or **GitHub**).
-1. The content is decoded and parsed as a CSV (quoting supported).
-2. For each cell, it generates a fact of the **Predicate for the cells** (default `__cell__`):
-   - **Row Index**: The 1-based index of the row.
-   - **Column Index**: The 1-based index of the column.
-   - **Value**: The content of the cell.
-
-Other atoms in the model are kept; the encoded atom is removed, unless **Keep encoded content** is enabled.
-
-Integers are represented as integers, and numbers with digits after the point as decimals, with all their digits: `3.14` gives `3.14`, and `341.0` gives `341.0`.
-Percentages are decimals too: `50%` gives `0.5`, and `100%` gives `1.0`.
-Everything else is a quoted string.
-
-Decimals can be used in rules as any other number, also in `#sum` and `#minimize`:
-```asp
-hot(Row) :- __cell__(Row, 2, T), T > 21.5.
-total(S) :- S = #sum{V,Row : __cell__(Row, 3, V)}.
+With **Separator** `COMMA`, the text
+```text
+name,age,share
+Anna,30,50%
+"Rossi, Bruno",,12.5
 ```
-`341.0` and `341` are different terms, even if none is greater than the other: use `@int(V)` to join a decimal with an integer.
-(In version 1 of ASP Chef, decimals were given as `real("3.14")`.)
-
-#### Separator
-
-The **Separator** option (default `TAB`) can be `TAB`, `SPACE`, `COMMA`, or any custom string (e.g., `;`).
-If the separator is empty, every character of a line is a cell (useful for grids, e.g., mazes or puzzles).
-
-#### Using with Header Rows
-
-If your CSV has a header row, you can write ASP rules to name the columns:
+gives
 ```asp
-column_name(C, Name) :- __cell__(1, C, Name).
-value(Row, Name, V) :- column_name(C, Name), __cell__(Row, C, V), Row > 1.
+__cell__(1,1,"name").
+__cell__(1,2,"age").
+__cell__(1,3,"share").
+__cell__(2,1,"Anna").
+__cell__(2,2,30).
+__cell__(2,3,0.5).
+__cell__(3,1,"Rossi, Bruno").
+__cell__(3,3,12.5).
 ```
+Empty cells, as the age in row 3, give no fact.
 
-#### Workflow: External Data Loading
+#### Values
 
-1.  **GitHub**: Fetch a `.csv` file from a repository.
-2.  **Parse CSV**: Turn the CSV text into a set of `__cell__` facts.
-3.  **Search Models**: Use rules to map the generic cell facts into your domain predicates (e.g., `student(ID, Grade)`).
-4.  **Table**: Visualize the original data and your inferences side-by-side.
+- Integers are integers: also `007`, that gives `7`, and `1e3`, that gives `1000`.
+- Numbers with a point are decimals: `3.14`, and `341.0`, which stays `341.0`.
+- Percentages are decimals: `50%` is `0.5`, and `100%` is `1.0`.
+- Everything else is a string, also dates and `TRUE`.
 
-#### Predicate Customization
+Decimals work in comparisons, `#sum` and `#minimize`. `341.0` and `341` are different terms, even if none is greater than the other: use `@int(V)` to join a decimal with an integer. (In version 1, decimals were `real("3.14")`.)
 
-You can change the name of the ternary predicate (option **Predicate for the cells**, default: `__cell__`) if you want to distinguish between multiple CSV files parsed within the same model.
+#### Use the header
 
+These rules, in a **Search Models** below, replace the number of the column with its name:
+```asp
+value(Row, Name, V) :- __cell__(1, C, Name), __cell__(Row, C, V), Row > 1.
+```
+and these give facts with the names that you want:
+```asp
+person(N, A) :- __cell__(R, 1, N), __cell__(R, 2, A), R > 1.
+```
+The last rule skips the rows without an age.
+
+#### Options
+
+- **Decode predicate** (default `__base64__`): the predicate with the CSV.
+- **Separator** (default `TAB`): `TAB`, `COMMA`, `SPACE` or a character. If it is empty, each character is a cell: useful for mazes and puzzles.
+- **Predicate for the cells** (default `__cell__`): change it to read more than one CSV.
+- **Keep encoded content** (off by default) keeps the encoded CSV in the output.
+
+#### Common mistakes
+
+If all the facts have column 1, and their value is a whole line, the separator is wrong.
+
+**Generate CSV** does the opposite.

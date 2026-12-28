@@ -1,0 +1,24 @@
+{
+    "name": "Why there is no stable model",
+    "input": "",
+    "recipe": [
+        {
+            "operation": "Reify Program",
+            "options": {
+                "rules": "% no stable model: broken is true only if it is not\npower.\nbroken :- power, not broken."
+            }
+        },
+        {
+            "operation": "Meta Here and There Models"
+        },
+        {
+            "operation": "Search Models",
+            "options": {
+                "rules": "",
+                "number": 0,
+                "raises": false
+            }
+        }
+    ],
+    "output": "(power,h).\n(power,t).\n(broken,t).\n§\n(power,h).\n(power,t).\n(broken,h).\n(broken,t)."
+}

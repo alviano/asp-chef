@@ -1,0 +1,13 @@
+{
+    "name": "The books of one author",
+    "input": "book(\"The Hobbit\",\"J.R.R. Tolkien\"). book(\"Dune\",\"Frank Herbert\"). book(\"The Silmarillion\",\"J.R.R. Tolkien\"). author(\"J.R.R. Tolkien\").",
+    "recipe": [
+        {
+            "operation": "Filter",
+            "options": {
+                "pattern": "^book.*tolkien"
+            }
+        }
+    ],
+    "output": "book(\"The Hobbit\",\"J.R.R. Tolkien\").\nbook(\"The Silmarillion\",\"J.R.R. Tolkien\")."
+}

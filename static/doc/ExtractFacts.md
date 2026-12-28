@@ -1,42 +1,42 @@
-The **Extract Facts** operation processes Base64-encoded content and applies a simple regular expression to extract facts.
+The **Extract Facts** operation finds the atoms written in a text, and adds them to the model.
 
-Due to the used regular expression, atom terms are expected to not include any closing parenthesis.
-Predicates of arity 0 are not extracted.
-Facts are not necessarily terminated by `.`.
+The text is in atoms `__base64__("...")`, e.g., the answer of an LLM or a page of notes: everything that looks like `predicate(...)` is taken, the rest is ignored. The encoded text is dropped, unless **Echo** is active.
 
-The processed Base64-encoded content is given by the predicate `__base64__/1`, which can be echoed in the output.
+Atoms without arguments are not found, and the arguments cannot contain `)`: `f(g(1))` is not read. What cannot be read is skipped, with a message.
 
-The extracted atoms are added to the output.
+[Open an example](/example/ExtractFacts)
 
 §§§§
 
-This operation is frequently used when dealing with data coming from external sources (like a file or an API) that might already contain some ASP-like structures but isn't a proper ASP program.
-
-#### How it works
-
-The operation decodes the Base64 string and searches for patterns that look like ASP atoms:
-`predicate(term1, term2, ...)`
-
-The internal regular expression used is:
-`/\b[_']*[a-z][A-Za-z0-9'_]*\s*\([^)]*\)/g`
-
-#### Limitations
-
-*   **No nested parentheses:** Because it uses a simple regex, terms like `f(g(x))` will not be correctly extracted (the regex stops at the first `)`).
-*   **Arity > 0:** Only atoms with parentheses and at least one term (or an empty pair of parentheses) are matched. Constants/atoms without parentheses (e.g., `is_ready.`) are ignored.
-
-#### Error Handling
-
-*   **Block Process:** If set to true, the entire ingredient will stop and fail if any extracted string cannot be parsed as a valid ASP atom.
-*   **Raise Error:** If true, errors are reported in the recipe UI. If false, they are shown as temporary snackbar notifications.
-
 #### Example
 
-Input Base64 content (decoded):
-`Some text with a fact: person(john, 25). And another one: city(new_york).`
+From the text
+```text
+Some text with a fact: person(john, 25). And another one: city(new_york), is_ready.
+```
+the output has
+```asp
+person(john,25).
+city(new_york).
+```
+The final `.` is not needed, and `is_ready` is not found.
 
-The operation will extract:
-`person(john, 25)`
-`city(new_york)`
-and add them as atoms to the model.
+#### What is not read
 
+- Functions and tuples in the arguments, and strings with `)`.
+- The minus of negated atoms: from `-open(1)` the atom is `open(1)`.
+- Words before a parenthesis, as `see (page 3)`, look like an atom, and give a message.
+- Names with a capital letter, as `Rome(1)`.
+- Rules are not run: from `a(1) :- b(1).` both the atoms are taken, also if `b(1)` is false.
+
+#### If something cannot be read
+
+| | **Block Process** off (default) | **Block Process** on |
+|---|---|---|
+| **Raise Error** off (default) | it is skipped, with a message | the whole model is dropped, with a message |
+| **Raise Error** on | the recipe stops with an error | the recipe stops with an error, at the first problem |
+
+#### Other operations
+
+- **Decode Input** and **Search Models** read a text that is a correct program, with everything that ASP allows.
+- **Regex Substitution** can prepare a text in another format, before this ingredient.

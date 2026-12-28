@@ -1,0 +1,15 @@
+{
+    "name": "Only the changes of a traffic light",
+    "input": "time(1). light(red).\n§\ntime(2). light(red).\n§\ntime(3). light(green).\n§\ntime(4). light(green).\n§\ntime(5). light(red).",
+    "recipe": [
+        {
+            "operation": "Unique Consecutive",
+            "options": {
+                "ignored_predicates": [
+                    "time"
+                ]
+            }
+        }
+    ],
+    "output": "time(1).\nlight(red).\n§\ntime(3).\nlight(green).\n§\ntime(5).\nlight(red)."
+}

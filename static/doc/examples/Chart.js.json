@@ -1,0 +1,18 @@
+{
+    "name": "Chart.js: expenses of each month",
+    "input": "expense(\"January\",rent,700). expense(\"January\",food,310). expense(\"January\",travel,45).\nexpense(\"February\",rent,700). expense(\"February\",food,280). expense(\"February\",travel,190).\nexpense(\"March\",rent,700). expense(\"March\",food,335). expense(\"March\",travel,80).\nmonth(1,\"January\"). month(2,\"February\"). month(3,\"March\").",
+    "recipe": [
+        {
+            "operation": "Encode",
+            "options": {
+                "predicate": "__chart__",
+                "content": "{{+ separator(\", \") }}\n{{+ sort(2) }}\n{\n  type: \"bar\",\n  data: {\n    labels: [{{= show({{f\"'${M}'\"}}, I) : month(I,M) }}],\n    datasets: [\n      { label: \"Rent\",   data: [{{= show(V,I) : expense(M,rent,V), month(I,M) }}] },\n      { label: \"Food\",   data: [{{= show(V,I) : expense(M,food,V), month(I,M) }}] },\n      { label: \"Travel\", data: [{{= show(V,I) : expense(M,travel,V), month(I,M) }}] },\n    ],\n  },\n  options: {\n    aspectRatio: 2.5,\n    scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true } },\n  },\n}",
+                "height": 420
+            }
+        },
+        {
+            "operation": "Chart.js"
+        }
+    ],
+    "output": "expense(\"January\",rent,700).\nexpense(\"January\",food,310).\nexpense(\"January\",travel,45).\nexpense(\"February\",rent,700).\nexpense(\"February\",food,280).\nexpense(\"February\",travel,190).\nexpense(\"March\",rent,700).\nexpense(\"March\",food,335).\nexpense(\"March\",travel,80).\nmonth(1,\"January\").\nmonth(2,\"February\").\nmonth(3,\"March\")."
+}

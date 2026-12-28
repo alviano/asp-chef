@@ -1,0 +1,20 @@
+{
+    "name": "Rules written apart from the search",
+    "input": "age(ann,17). age(bob,18). age(carla,42).",
+    "recipe": [
+        {
+            "operation": "Encode",
+            "options": {
+                "content": "can_vote(P) :- age(P,A), A >= 18.",
+                "language": "ASP"
+            }
+        },
+        {
+            "operation": "Search Models",
+            "options": {
+                "rules": "#show can_vote/1."
+            }
+        }
+    ],
+    "output": "can_vote(bob).\ncan_vote(carla)."
+}

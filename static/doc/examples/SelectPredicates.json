@@ -1,0 +1,23 @@
+{
+    "name": "Exams without conflicts: only the timetable",
+    "input": "exam(math). exam(physics). exam(latin). slot(1..2). conflict(math,physics).",
+    "recipe": [
+        {
+            "operation": "Search Models",
+            "options": {
+                "rules": "1 {at(E,S) : slot(S)} 1 :- exam(E).\n:- conflict(A,B), at(A,S), at(B,S).",
+                "number": 0,
+                "raises": false
+            }
+        },
+        {
+            "operation": "Select Predicates",
+            "options": {
+                "predicates": [
+                    "at"
+                ]
+            }
+        }
+    ],
+    "output": "at(math,2).\nat(physics,1).\nat(latin,1).\n§\nat(math,2).\nat(physics,1).\nat(latin,2).\n§\nat(math,1).\nat(physics,2).\nat(latin,2).\n§\nat(math,1).\nat(physics,2).\nat(latin,1)."
+}

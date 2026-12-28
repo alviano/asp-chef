@@ -1,0 +1,19 @@
+{
+    "name": "From a list of names to facts",
+    "input": "Rossi, Anna\nVerdi, Bruno\nNeri, Carla",
+    "encode_input": true,
+    "recipe": [
+        {
+            "operation": "Regex Substitution",
+            "options": {
+                "pattern": "(\\w+), (\\w+)",
+                "pattern_flags": "g",
+                "replacement": "person(\"$2\",\"$1\")."
+            }
+        },
+        {
+            "operation": "Decode Input"
+        }
+    ],
+    "output": "person(\"Anna\",\"Rossi\").\nperson(\"Bruno\",\"Verdi\").\nperson(\"Carla\",\"Neri\")."
+}

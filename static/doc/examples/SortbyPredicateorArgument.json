@@ -1,0 +1,20 @@
+{
+    "name": "Players by team, the best first",
+    "input": "score(red,ann,12). score(blue,bob,7). score(red,carl,30). score(blue,dana,21). score(red,eve,12).",
+    "recipe": [
+        {
+            "operation": "Sort by Predicate or Argument",
+            "options": {
+                "sort_index": 3,
+                "descending": true
+            }
+        },
+        {
+            "operation": "Sort by Predicate or Argument",
+            "options": {
+                "sort_index": 1
+            }
+        }
+    ],
+    "output": "score(blue,dana,21).\nscore(blue,bob,7).\nscore(red,carl,30).\nscore(red,ann,12).\nscore(red,eve,12)."
+}

@@ -1,43 +1,38 @@
-The **Decode Input** operation expands the input with the Base64 encoded content in the specified predicate.
+The **Decode Input** operation reads the models written in an encoded text, as if it were the input of the recipe.
 
-The expanded input is processed according to the input format, that is, using the separator `§` to separate models.
+The text is in atoms `__base64__("...")` (the name can be changed), made by **Encode Input**, **Encode**, **GitHub**... It is an ASP program, usually only facts; `§` separates the models.
 
-The name of the unary predicate `__base64__` used to wrap the Base64 content can be specified in the recipe.
+The encoded atom and the other atoms of the model are dropped, unless **Echo** and **Include Others** are active.
 
-The instances of `__base64__` can be echoed or suppressed. Other predicates in input can be included or excluded.
+[Open an example](/example/DecodeInput)
 
 §§§§
 
-This operation is useful when you have a program or data that has been Base64-encoded (for example, by an **Encode** operation) and you want to use it as the new input for subsequent operations.
+#### Example
 
-### Example: Basic Decoding
-
-Suppose we have the following input:
-```asp
-__base64__("cHJlZGljYXRlKDEpLiBwcmVkaWNhdGUoMiku").
-```
-The string `cHJlZGljYXRlKDEpLiBwcmVkaWNhdGUoMiku` is the Base64 encoding of `predicate(1). predicate(2).`.
-
-Applying **Decode Input** with the default predicate `__base64__` will result in:
-```asp
-predicate(1).
-predicate(2).
-```
-
-#### Multiple Models
-
-If the Base64 content contains the model separator `§`, the operation will correctly split it into multiple models.
-
-Suppose the encoded content is `part1. § part2.`.
-The input:
+The text `part1. § part2.` is encoded in
 ```asp
 __base64__("cGFydDEuIMKnIHBhcnQyLg==").
 ```
-will be decoded into two models:
-- Model 1: `part1.`
-- Model 2: `part2.`
+and gives two models:
+```asp
+part1.
+§
+part2.
+```
 
-### Integration with Encode
+#### Options
 
-You can use **Encode** to wrap some facts and then **Decode Input** to "unwrap" them. This is often used in complex workflows where you want to pass different sets of rules or data through the pipeline.
+- **Echo** (off by default) keeps the encoded atom.
+- **Include Others** (off by default) keeps the other atoms. With `§` in the text they are not in all the models: those before the encoded atom go to the first model, those after it to the last one.
 
+#### Details
+
+- If the text has rules, each part gives its first answer set.
+- A model with no encoded atom gives an empty model.
+- A text that is not a program stops the recipe with the error of clingo.
+
+#### Other operations
+
+- **Search Models** decodes `__base64__`, too, with other rules and all the answer sets, but not `§`.
+- **Extract Facts** finds the atoms in a text that is not a program.

@@ -1,25 +1,38 @@
-The **Input Union** operation computes the union of the models in input.
+The **Input Union** operation joins the models in input in a single one, with the atoms that are in at least one of them.
+
+An atom that is in many models is given once. The output is always one model.
+
+It joins the models that you already have. To know what is true in some answer set of a program, **Union** is faster: it does not need all of them.
+
+[Open an example](/example/InputUnion)
 
 §§§§
 
-This operation merges multiple separate input models into a single model containing all unique atoms from each input.
+#### Example
 
-#### How it works
+The three models
+```asp
+buy(milk). buy(bread).
+§
+buy(bread). buy(eggs).
+§
+buy(milk). buy(apples).
+```
+become
+```asp
+buy(milk).
+buy(bread).
+buy(eggs).
+buy(apples).
+```
 
-Given two or more models in input:
-- Model 1: `{ a., b. }`
-- Model 2: `{ b., c. }`
+If there are no models in input, the output is an empty model.
 
-The **Input Union** operation will produce a single model:
-- Result: `{ a., b., c. }`
+#### Common mistakes
 
-If the computation fails, the error is not reported as an error of the ingredient: the output is a single model containing the error message (in place of the atoms).
+Models that are alternatives can give something without a meaning when joined: from two colourings of a map, a country has two colours. To know which model an atom comes from, use **Merge**.
 
-#### Use Case: Model Combination
+#### Other operations
 
-Use this operation when you want to combine results from different parts of a recipe or different solver runs (for example, after a **Search Models** that produced multiple models) to analyze or process them as a single set of facts.
-
-#### Comparison with Union Operation
-
-While the **Union** operation computes the union within a *single* model by executing rules and finding brave consequences, **Input Union** works *across* different models in the current ingredient's input stream.
-
+- **Input Intersection** gives the atoms that are in all the models.
+- **Restore** with **Add to the input** joins each model with the stored ones, and does not put all of them in one.

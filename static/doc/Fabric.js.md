@@ -1,276 +1,76 @@
-The **Fabric.js** operation shows input models in canvas powered by the Fabric.js framework.
+The **Fabric.js** operation draws shapes and texts at given positions, from the atoms of each model: boards, maps, puzzles and plans, with the Fabric.js library.
 
-Canvases are obtained from instances of `__json__/1` (which can be echoed in the output).
+The configuration is the object given to Fabric.js, with a list of `objects`,, Base64-encoded in an atom of **Predicate** (default `__json__`): write it with **Encode**, with that predicate. It can be relaxed JSON (keys without quotes, comments), and take the data from the model with mustache queries.
 
-The term of each `__json__/1` instance is a Base64-encoded string, possibly including mustache queries.
-It will be interpreted as a (relaxed) JSON object, and used to configure the Fabric.js object.
+Mind that `left` and `top` are the position of the centre of an object, not of its corner.
 
-The input is echoed in output.
-It's possible to show/hide the index of the model above each canvas.
+The configuration is removed from the output, unless **Echo** is on; the other atoms are forwarded.
 
-Check https://fabricjs.com/demos/ for possible values and for taking inspiration!
+[Open an example](/example/Fabric.js)
 
 §§§§
 
-The JSON object must contain an array of `objects`, and may include a few other properties:
-- `dimensions`, to provide `width` and `height` of the canvas;
-- `height`, to provide the height of the ingredient;
-- `style`, to specify CSS properties for the canvas element (e.g., `border: 1px dashed green` to add a border);
-- `debug` with value `true`, to log the canvas object in the console. 
+#### Example
 
-Regarding the `objects`, we refer to the old documentation of Fabric.js:
-https://fabricjs.com/docs/old-docs/fabric-intro-part-1/
-
-The `type` of the object is the name of the class.
-Almost all object types can specify `left` and `top` values.
-Many object types support the `width` and `height` values, as well as the `angle` value (to rotate the object).
-Other properties are specific to some object types, as for example the `radius` value for `circle`.
-Colors can be specified in `fill` and `stroke` properties;
-`strokeWidth` can be specified as well.
-
-`Text` is a solo object, but it can be combined with other objects in a `group` to obtain text inside/above shapes.
-
-An easy way to go is to start with a small example, activate debugging, and have a look at the available properties for the included objects.
-
-As a concrete example, let's consider an instance and associated solution of the **Skyscrapers** puzzle (https://www.puzzle-skyscrapers.com/):
+**Search Models** puts six queens on a board, from the input `size(6).`:
 ```asp
-size(4).
-
-see(right,1,2).
-see(left,3,4).
-see(left,4,1).
-see(top,2,1).
-see(bottom,4,3).
-
-assign(cell(1,1),3).
-assign(cell(2,1),4).
-assign(cell(3,1),1).
-assign(cell(4,1),2).
-assign(cell(1,2),2).
-assign(cell(2,2),1).
-assign(cell(3,2),4).
-assign(cell(4,2),3).
-assign(cell(1,3),1).
-assign(cell(2,3),2).
-assign(cell(3,3),3).
-assign(cell(4,3),4).
-assign(cell(1,4),4).
-assign(cell(2,4),3).
-assign(cell(3,4),2).
-assign(cell(4,4),1).
+{queen(X,Y) : Y = 1..N} = 1 :- X = 1..N, size(N).
+:- queen(X,Y), queen(X',Y), X < X'.
+:- queen(X,Y), queen(X',Y'), X < X', |X-X'| = |Y-Y'|.
 ```
-
-Let's add an **Encode** ingredient with the following content for the `__json__` predicate:
+This content in **Encode**, with predicate `__json__`, draws the squares and the queens:
 ```javascript
+{{+ separator(", ") }}
 {
   objects: [
-    {{= {{f"
-    {
-      type: group,
-      left: ${15 + X * 45},
-      top: ${15 + Y * 45},
-      width: 30,
-      height: 30,
-      selectable: false,
-      objects: [
-        {
-          type: rect,
-          width: 30,
-          height: 30,
-          fill: {
-            type: 'linear',
-            gradientUnits: 'pixels',
-            coords: { x1: 0, y1: 30, x2: 30, y2: 00 },
-            colorStops: [
-              { offset: 0, color: 'red' },
-              { offset: 0.5, color: 'green' },
-              { offset: 1, color: 'blue' }
-            ]
-          },
-          originX: center,
-          originY: center,
-        }, {
-          type: text,
-          text: "${N}",
-          fill: white,
-          fontFamily: "Arial",
-          fontSize: 20,
-          fontWeight: bold,
-          originX: center,
-          originY: center,
-        }
-      ]
-    }
-    "}} : assign(cell(X,Y),N) }}
-
-    {{= {{f"
-    {
-      type: group,
-      left: ${15 + X * 45},
-      top: 0,
-      width: 30,
-      height: 30,
-      selectable: false,
-      objects: [
-        {
-          type: triangle,
-          width: 30,
-          height: 20,
-          top: 20,
-          angle: 180,
-          fill: gray,
-          originX: center,
-          originY: center,
-        }, {
-          type: rect,
-          width: 30,
-          height: 20,
-          fill: gray,
-          align: right,
-          originX: center,
-          originY: center,
-        }, {
-          type: text,
-          text: "${N}",
-          top: 5,
-          fontFamily: "Arial",
-          fontSize: 15,
-          fontWeight: bold,
-          originX: center,
-          originY: center,
-        }
-      ]
-    }
-    "}} : see(top,X,N) }}
-
-    {{= {{f"
-    {
-      type: group,
-      left: ${15 + X * 45},
-      top: ${15 + (S+1) * 45},
-      width: 30,
-      height: 30,
-      selectable: false,
-      objects: [
-        {
-          type: triangle,
-          width: 30,
-          height: 20,
-          fill: gray,
-          originX: center,
-          originY: center,
-        }, {
-          type: rect,
-          width: 30,
-          height: 20,
-          top: 20,
-          fill: gray,
-          align: right,
-          originX: center,
-          originY: center,
-        }, {
-          type: text,
-          text: "${N}",
-          top: 15,
-          fontFamily: "Arial",
-          fontSize: 15,
-          fontWeight: bold,
-          originX: center,
-          originY: center,
-        }
-      ]
-    }
-    "}} : see(bottom,X,N), size(S) }}
-  
-    {{= {{f"
-    {
-      type: group,
-      top: ${15 + X * 45},
-      left: 0,
-      width: 30,
-      height: 30,
-      selectable: false,
-      objects: [
-        {
-          type: triangle,
-          width: 30,
-          height: 20,
-          left: 20,
-          angle: 90,
-          fill: gray,
-          originX: center,
-          originY: center,
-        }, {
-          type: rect,
-          width: 20,
-          height: 30,
-          top: 0,
-          fill: gray,
-          align: right,
-          originX: center,
-          originY: center,
-        }, {
-          type: text,
-          text: "${N}",
-          left: 5,
-          fontFamily: "Arial",
-          fontSize: 15,
-          fontWeight: bold,
-          originX: center,
-          originY: center,
-        }
-      ]
-    }
-    "}} : see(left,X,N) }}
-
-    {{= {{f"
-    {
-      type: group,
-      top: ${15 + X * 45},
-      left: ${15 + (S+1) * 45},
-      width: 30,
-      height: 30,
-      selectable: false,
-      objects: [
-        {
-          type: triangle,
-          width: 30,
-          height: 20,
-          angle: 270,
-          fill: gray,
-          align: right,
-          originX: center,
-          originY: center,
-        }, {
-          type: rect,
-          width: 20,
-          height: 30,
-          left: 20,
-          fill: gray,
-          align: right,
-          originX: center,
-          originY: center,
-        }, {
-          type: text,
-          text: "${N}",
-          left: 15,
-          fontFamily: "Arial",
-          fontSize: 15,
-          fontWeight: bold,
-          originX: center,
-          originY: center,
-        }
-      ]
-    }
-    "}} : see(right,X,N), size(S) }}
+    {{= {{f"{
+      type: rect, left: ${X*50}, top: ${Y*50}, width: 50, height: 50, fill: beige, selectable: false
+    }"}} : size(N), X = 1..N, Y = 1..N, (X+Y) \ 2 = 0 }},
+    {{= {{f"{
+      type: rect, left: ${X*50}, top: ${Y*50}, width: 50, height: 50, fill: tan, selectable: false
+    }"}} : size(N), X = 1..N, Y = 1..N, (X+Y) \ 2 = 1 }},
+    {{= {{f"{
+      type: text, text: '♛', left: ${X*50}, top: ${Y*50}, fontSize: 36
+    }"}} : queen(X,Y) }}
   ],
-  dimensions: {
-    height: 350,
-    width: 500,
-  },
-  height: 400,
-  style: 'border: 1px dashed green;',
+  dimensions: {{= {{f"{ width: ${N*50+50}, height: ${N*50+50} }"}} : size(N) }},
+  height: 370,
+}
+```
+Expressions are possible in `${...}`: `${X*50}` gives the position in pixels. The queries are described in **Expand Mustache Queries**.
+
+#### Configuration
+
+- `objects`: what is drawn, in order (the last ones are above the others).
+- `dimensions`: `width` and `height` of the drawing (default 300 and 150).
+- `height`: the height of its box in the ingredient (default 400).
+- `style`: CSS for the drawing, such as `"border: 1px dashed green"`.
+- `debug`: with `true`, writes the objects, with all their properties, in the console of the browser.
+
+#### Objects
+
+The `type` is `rect`, `circle`, `ellipse`, `triangle`, `line`, `polygon`, `path`, `text`, `image` or `group`. Common properties are `left`, `top`, `width`, `height`, `angle` (degrees), `fill`, `stroke`, `strokeWidth` and `opacity`. A `circle` has a `radius`; a `text` has `text`, `fontSize`, `fontFamily` and `fontWeight`.
+
+Objects can be moved with the mouse, only on the screen. To avoid it, write `selectable: false`.
+
+A `group` keeps some objects together, for example a shape with a text. In it, the positions are from the centre of the group, and the group needs its `width` and `height`:
+```javascript
+{
+  type: group, left: 60, top: 60, width: 60, height: 60, selectable: false,
+  objects: [
+    { type: circle, left: 0, top: 0, radius: 30, fill: orange },
+    { type: text, left: 0, top: 0, text: "7", fontSize: 24 },
+  ]
 }
 ```
 
-After that, add the **Fabric.js** operation to obtain a nice visualization.
+The library is described in https://fabricjs.com/docs/.
+
+#### Options
+
+- **Predicate** (default `__json__`): its atoms contain the configuration.
+- **Multi-Stage** (default off): expands also the queries that come from other queries.
+- **Echo** (default off): leaves the configuration in the output.
+- **Model Index** (default off): writes the number of the model above its drawings.
+
+For nodes and links, **Graph** finds the positions alone.

@@ -1,0 +1,26 @@
+{
+    "name": "Slider: what you can buy with a budget",
+    "input": "price(89,\"tent\"). price(35,\"sleeping bag\"). price(18,\"torch\"). price(64,\"stove\"). price(12,\"rope\"). price(120,\"rucksack\").",
+    "recipe": [
+        {
+            "operation": "Slider",
+            "options": {
+                "output_predicate": "budget",
+                "value": 50,
+                "min": "price",
+                "max": "price",
+                "label": "Budget"
+            }
+        },
+        {
+            "operation": "Search Models",
+            "options": {
+                "rules": "affordable(X,P) :- price(P,X), budget(B), P <= B.\n#show affordable/2.",
+                "number": 1,
+                "raises": true,
+                "height": 80
+            }
+        }
+    ],
+    "output": "affordable(\"sleeping bag\",35).\naffordable(\"torch\",18).\naffordable(\"rope\",12)."
+}

@@ -1,0 +1,16 @@
+{
+    "name": "List npm: the JSON files of a package",
+    "recipe": [
+        {
+            "operation": "List npm",
+            "options": {
+                "url": "https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/",
+                "filter": "land.*\\.json$"
+            }
+        },
+        {
+            "operation": "Output Encoded Content"
+        }
+    ],
+    "output": null
+}

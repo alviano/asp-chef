@@ -1,37 +1,63 @@
-The **@ComfyUI/Image Generation** operation reads a Base64-encoded JSON configuration from `__comfy__` (default predicate name, customizable).
+The **@preview/@ComfyUI/Image Generation** operation runs a workflow of ComfyUI and adds the generated images to the model.
 
-The JSON must describe a ComfyUI workflow exported in **API format**. 
-ASP-chef submits it to ComfyUI and collects one or more generated images.
+The workflow is the JSON that ComfyUI exports in **API format**, Base64-encoded in `__comfy__` (option **Configuration**): paste it in **Encode**.
+It can have mustache queries, for example to write the prompt with the atoms of the model.
 
-Only images produced through `SaveImageWebsocket` nodes are captured, and they are stored as Base64 strings in `__comfy_image__` (default predicate name, customizable).
+Only the images of the nodes `SaveImageWebsocket` are taken. Each one is Base64-encoded in `__comfy_image__` (option **Output**), and **Markdown** can show it.
+
+ComfyUI must be running: the default address is `http://localhost:8188`.
+If something goes wrong there is a warning, and the recipe goes on without images.
 
 §§§§
 
-Use this operation when you want ASP-Chef to trigger image generation in ComfyUI from facts in your current model.
+#### The configuration
 
-#### Input configuration
+The JSON is the workflow, or an object with the workflow and other keys:
 
-- The operation expects a unary predicate containing a Base64-encoded JSON object (default: `__comfy__`).
-- You can change the input predicate name in the operation options.
-- The decoded JSON must be a ComfyUI workflow exported in **API version** (direct workflow JSON, or wrapped under `workflow`).
-- The decoded JSON can include a `server` key to use a different ComfyUI URL.
-- If `server` is not provided, ASP-chef uses `http://localhost:8188`.
-- The decoded JSON can contain mustache queries, expanded on the current model before submitting the workflow (repeatedly, if **Multi-Stage** is enabled; off by default).
-- The configuration atom is removed from the output, unless **Echo** is enabled (off by default); all other atoms are kept.
+- `workflow`: the workflow in API format;
+- `server` (default `http://localhost:8188`): the address of ComfyUI;
+- `timeout_ms` (default 120000): how long to wait for the images, in milliseconds;
+- `client_id` (default: a new one for each run).
 
-#### Image collection
+For example, with a model that has `subject("a red bicycle")`, this is a part of the content of **Encode**, with the predicate `__comfy__`:
 
-- ASP-chef connects to ComfyUI, queues the prompt, and listens on the ComfyUI WebSocket.
-- Generated images are collected only from nodes of type `SaveImageWebsocket`.
-- Each collected image is stored as Base64 content in the output predicate (default: `__comfy_image__`).
-- You can change the output predicate name in the operation options.
+```json
+{
+  "server": "http://localhost:8188",
+  "timeout_ms": 300000,
+  "workflow": {
+    "6": {
+      "class_type": "CLIPTextEncode",
+      "inputs": { "text": "a photo of {{= X : subject(X) }}", "clip": ["4", 1] }
+    },
+    "9": {
+      "class_type": "SaveImageWebsocket",
+      "inputs": { "images": ["8", 0] }
+    }
+  }
+}
+```
 
-#### Using generated images in Markdown
+The other nodes of the workflow are as ComfyUI exports them. If the workflow ends with `SaveImage`, replace it with `SaveImageWebsocket`, or no image arrives.
 
-The resulting Base64 images can be rendered by **Markdown** ingredients. For example:
+#### Options
 
-```asp
+- **Configuration** (default `__comfy__`): the predicate of the configuration. Each of its atoms is a workflow to run.
+- **Multi-Stage** (default off): expand also the queries that are in the result, until nothing changes.
+- **Echo** (default off): keep the configuration in the output. The other atoms are always kept.
+- **Output** (default `__comfy_image__`): the predicate of the images.
+
+#### Show the images
+
+In a **Markdown** ingredient:
+
+```markdown
 {{= png(X) : __comfy_image__(X) }}
 ```
 
-This template reads each image payload `X` from `__comfy_image__/1` and renders it as a PNG in the Markdown output.
+#### When there are no images
+
+- *WebSocket error*: ComfyUI is off, its address is wrong, or it refuses this site. Start it with `--enable-cors-header`.
+- *POST /prompt failed (400)*: the workflow is not valid, often because it was not exported in API format.
+- *Timeout while waiting for ComfyUI*: raise `timeout_ms`.
+- No warning: the workflow has no node `SaveImageWebsocket`.

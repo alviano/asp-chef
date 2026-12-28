@@ -249,7 +249,7 @@ test.describe("Ingredient header", () => {
         await page.waitForTimeout(600);     // more than the pause of the popovers
         await expect(page.locator('.help-popover')).toHaveCount(0);
         await button.click();
-        await expect(help).toContainText('replaces each model in input');
+        await expect(help).toContainText('replaces each input model');
         await expect(help).toBeInViewport({ ratio: 1 });
         await button.click();
         await expect(help).toHaveCount(0);

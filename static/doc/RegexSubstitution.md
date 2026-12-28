@@ -1,38 +1,40 @@
-The **Regex Substitution** operation replaces a pattern with a replacement in Base64-encoded predicate.
+The **Regex Substitution** operation finds and replaces a pattern in an encoded text.
 
-The pattern is built from a string and flags (refer to the `RegExp` documentation [here](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/RegExp)).
+The text is in atoms `__base64__("...")`, and is encoded again in the same predicate; the other atoms are not changed. The pattern is a regular expression of JavaScript, and `$1`, `$2`... in the replacement are the groups that it found.
 
-The replacement string can use group references (e.g., $1, $2, and so on).
+**Without the flag `g`, only the first match is replaced.** With an empty pattern, nothing changes.
 
-In the pattern and in the replacement, `\t`, `\n` and `\r` stand for tab, newline and carriage return.
-
-The name of the `__base64__` predicate can be specified in the recipe.
-
-Without the `g` flag, only the first match is replaced. If the pattern is empty, the input is not changed.
+[Open an example](/example/RegexSubstitution)
 
 §§§§
 
-This operation allows for sophisticated text manipulation of Base64-encoded content within your models.
+#### Example
 
-#### How it works
+From the text
+```text
+Rossi, Anna
+Verdi, Bruno
+```
+the pattern `(\w+), (\w+)` with the flag `g`, and the replacement `person("$2","$1").`, give
+```asp
+person("Anna","Rossi").
+person("Bruno","Verdi").
+```
+which a **Decode Input** or a **Search Models** can read as facts.
 
-The operation scans each model for atoms of the specified predicate (default: `__base64__`).
-1. It decodes the Base64 content into a string.
-2. It applies a JavaScript `replace()` function using the provided **Pattern** and flags.
-3. It performs the replacement using the **Replacement** string.
-4. It re-encodes the result into Base64 and updates the atom.
+#### Options
 
-#### Advanced Text Processing
+- **Decode/Encode** (default `__base64__`): the predicate with the text.
+- **Pattern**: the regular expression, and after the second `/` its flags (none by default). The most useful are `g` (all the matches), `i` (upper and lower case are the same), `m` (`^` and `$` are for each line) and `s` (`.` is also a newline). See the [documentation of regular expressions](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Regular_expressions).
+- **Replacement**: `$1` is the first group, `$<name>` a group with a name, `$&` the whole match, and `$$` the character `$`. If it is empty, the matches are removed.
 
-Since this operation supports standard JavaScript Regular Expressions, you can perform complex tasks:
-- **Global Replacements**: Use the `g` flag to replace all occurrences (otherwise, only the first match is replaced).
-- **Case Insensitive**: Use the `i` flag.
-- **Capturing Groups**: Use parentheses in your regex and `$1`, `$2`, etc., in your replacement string to rearrange text.
+In the pattern and in the replacement, `\t`, `\n` and `\r` are a tab, a newline and a carriage return.
 
-#### Use Case: Rule Transformation
+#### When to use it
 
-If you fetch logic rules from a remote source (like **GitHub**) but need to rename a predicate before solving:
-- **Pattern**: `my_predicate` (flags: `g`)
-- **Replacement**: `new_name`
-This allows you to dynamically adapt external logic to your local model structure without modifying the source file.
+- To rename a predicate in rules from **GitHub**: `\bedge\(` with `g`, replaced by `link(`.
+- To clean a CSV before **Parse CSV**, e.g., to remove a comment: `^#.*\n` with `gm`.
 
+A pattern that is not valid stops the recipe with the error `Invalid regular expression`.
+
+To choose atoms by a pattern, use **Filter**.

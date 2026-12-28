@@ -1398,13 +1398,17 @@ kbd.key {
   border-color: var(--color-base-300);
 }
 
-/* code in Markdown: its library has only fixed colors */
+/* code in Markdown: its library has only fixed colors, and this one is too light on our background */
+html:not([data-theme='chef-dark']) pre :is(.hljs-title, .hljs-section) {
+  color: var(--color-info);
+}
+
 [data-theme='chef-dark'] pre:not(.paper *) {
   & :is(.hljs-comment, .hljs-quote) { color: var(--color-secondary); }
   & :is(.hljs-keyword, .hljs-selector-tag, .hljs-tag, .hljs-name, .hljs-deletion) { color: var(--color-code); }
   & :is(.hljs-string, .hljs-symbol, .hljs-bullet, .hljs-addition) { color: var(--color-link); }
   & :is(.hljs-number, .hljs-literal, .hljs-type, .hljs-meta, .hljs-built_in, .hljs-params) { color: var(--color-warning); }
-  & :is(.hljs-variable, .hljs-template-variable, .hljs-regexp, .hljs-link, .hljs-attr, .hljs-attribute) { color: var(--color-variable); }
+  & :is(.hljs-variable, .hljs-template-variable, .hljs-regexp, .hljs-link, .hljs-selector-class, .hljs-attr, .hljs-attribute) { color: var(--color-variable); }
   & :is(.hljs-title, .hljs-section) { color: var(--color-info); }
 }
 

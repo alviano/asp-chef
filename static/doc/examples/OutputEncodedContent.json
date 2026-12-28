@@ -1,0 +1,24 @@
+{
+    "name": "Output Encoded Content: a letter from a template",
+    "input": "guest(\"Dr. Neri\",12). guest(\"Ms. Costa\",7).",
+    "recipe": [
+        {
+            "operation": "Encode",
+            "options": {
+                "predicate": "__base64__",
+                "content": "The table is booked for these guests:\n{{ #show ul(N, {{f\"seat ${S}\"}}) : guest(N,S). #show sort(1). }}\nTotal: {{= X : X = #count{N : guest(N,_)} }}",
+                "height": 120
+            }
+        },
+        {
+            "operation": "Expand Mustache Queries"
+        },
+        {
+            "operation": "Output Encoded Content",
+            "options": {
+                "height": 140
+            }
+        }
+    ],
+    "output": "guest(\"Dr. Neri\",12).\nguest(\"Ms. Costa\",7)."
+}

@@ -1,37 +1,34 @@
-The **List npm** operation takes a URL pointing to a public directory on npm and fetches the list of its files (via jsDelivr).
+The **List npm** operation lists the files in a folder of a public npm package, and adds their URLs to each model.
 
-**Important!** The URL must be in the format `https://cdn.jsdelivr.net/npm/package@version/directory/` (ending with a slash). Use **Set HTTP Cache Policy** to configure the cache policy.
+Each URL is Base64-encoded in an atom of **Predicate** (default `__base64__`), for example for **@config/Register Javascript**. The content of the files is not read.
 
-URLs can be filtered by a case-insensitive regular expression. For example, use `\.js` to select JavaScript files.
+The URL has the form `https://cdn.jsdelivr.net/npm/package@version/directory/`, and ends with a slash: write its parts in **Make URL**, and press **Use**.
 
-Each URL in output is Base64 encoded and wrapped by the specified predicate (defaulting to `__base64__`).
+**Filter** is a regular expression, and keeps only the URLs that match it: for example, `\.js$` for JavaScript files. If the package or the folder does not exist there is no error, and nothing is added.
 
-The name of the unary predicate can be specified in the recipe.
-
-The encoded content can be consumed by operations such as **@config/Register Javascript**.
+[Open an example](/example/Listnpm)
 
 §§§§
 
-This operation allows you to dynamically discover files within an npm package and prepare them for use in your recipe.
+#### Example
 
-#### How it works
+With URL `https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/` and filter `land.*\.json$`, there are three atoms, with the encoding of
+```
+https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/land-10m.json
+https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/land-50m.json
+https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/land-110m.json
+```
+**Output Encoded Content** shows them as text.
 
-The operation fetches the directory listing from jsDelivr's CDN. It parses the HTML response to find all file links within the specified directory.
-- Each found file path is turned into a full URL.
-- These URLs are filtered based on the provided `filter` regex.
-- Each matching URL is Base64-encoded and added as a new fact to each model in the input.
+#### Options
 
-#### Filtering
+- **Predicate** (default `__base64__`): wraps each URL.
+- The URL (default empty): if it is empty, the input does not change.
+- **Filter** (default empty, that is, everything): upper and lower case are the same, and the whole URL is searched, with the name of the package. Folders are in the list too, with a slash at the end, but are not opened.
 
-The `filter` option is a regular expression. Examples:
-- `\.js$` – selects only files ending in `.js`.
-- `^.*/src/` – selects only files located in a `src` subdirectory.
+#### What to do with the list
 
-#### Workflow: Dynamic Operation Loading
+- **@config/Register Javascript**: registers all the JavaScript operations of a package.
+- **Open URLs**, with the same predicate: gives a button for each file.
 
-A powerful use of **List npm** is to automatically register all JavaScript operations provided by a package:
-1.  **List npm**: URL points to the operations directory of an npm package, filter set to `\.js$`.
-2.  **@config/Register Javascript**: Takes the Base64-encoded URLs and registers them as new operations in the ASP-chef environment.
-
-This allows for highly modular and extensible recipes that can pull in capabilities from the npm ecosystem.
-
+To read one of the files, use **npm** with its URL. For the folders of a repository, use **List GitHub**.

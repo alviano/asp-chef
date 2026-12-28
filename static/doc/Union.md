@@ -1,39 +1,36 @@
-The **Union** operation replaces each model in input with its _brave consequences_.
+The **Union** operation replaces each input model with one model: the atoms that are true in at least one stable model of a program (its _brave consequences_).
 
-A unary predicate is decoded as part of the program (default `__base64__/1`); the encoded atom is not part of the program, unless **Echo** is enabled.
+The program is made of the rules in the editor, the atoms of the model as facts, and the content of the encoded atoms (`__base64__`).
 
-Each model in input is used as the input of a program given in the recipe, and its brave consequences are computed. _Weak constraints should not be included in the program; use the **Optimize** operation._
+Use it to ask what is possible: who can win, which seats a guest can have. It does not list the models, so it is fast also when they are too many. A program without models is an error.
+
+[Open an example](/example/Union)
 
 §§§§
 
-This operation finds the set of atoms that are true in **at least one** stable model of a given program when combined with the input.
+#### Input and output
 
-#### How it works
-
-The operation takes the current model as facts and appends the rules specified in the **Rules** editor.
-It then finds ALL stable models of the combined program and extracts only the atoms that appear in *any* of the models.
-
-#### Examples
-
-Suppose we have an input model `{ a., b. }` and the following rules:
+With input `a. b.` and the rules
 ```asp
 { c }.
 d :- a.
 ```
-This program would have two possible stable models:
-1.  Model 1: `{ a., b., d. }`
-2.  Model 2: `{ a., b., c., d. }`
+the stable models are `a. b. d.` and `a. b. c. d.`, so the output is
+```asp
+a. b. c. d.
+```
+**Intersection** gives `a. b. d.` instead.
 
-The brave consequences (union) will be `{ a., b., c., d. }` as `c.` is present in at least one model.
+The atoms of the output can come from different models: with `1 { a; b } 1.` the output is `a. b.`, but no model has both.
 
-#### Integration with Encoded Content
+#### Options
 
-Like many other operations, **Union** can decode and include Base64-encoded strings (often containing rules or facts) into its program before computing consequences.
+- **Decode predicate** (default `__base64__`): the content of its atoms is added to the program.
+- **Keep encoded content** (default off): the encoded atoms are also facts of the program, so they are in the output.
 
-#### Tip: Brave vs. Cautious Consequences
+#### Notes
 
-- **Brave Consequences (Union)**: Atoms true in *some* model.
-- **Cautious Consequences (Intersection)**: Atoms true in *all* models.
-
-Use **Union** when you want to explore the "possibility space" of your rules and see all potential facts that *could* be true.
-
+- If the program has weak constraints, only its best models count.
+- Choose the atoms of the output with `#show p/1.` Terms shown with a condition, as `#show f(X) : p(X).`, can be missing: write a rule for them.
+- `NO MODEL: the constraints cannot be all satisfied` means that the program has no stable models.
+- **Input Union** has no rules: it is for the atoms of the models that are already in the recipe.

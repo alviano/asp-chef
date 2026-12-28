@@ -1,0 +1,38 @@
+{
+    "name": "@DTDL/Parse: digital twin of a home, as a graph",
+    "input": "",
+    "recipe": [
+        {
+            "operation": "Encode",
+            "options": {
+                "content": "[\n  {\n    \"@context\": \"dtmi:dtdl:context;4\",\n    \"@id\": \"dtmi:home:Room;1\",\n    \"@type\": \"Interface\",\n    \"displayName\": \"Room\",\n    \"contents\": [\n      { \"@type\": \"Property\", \"name\": \"floor\", \"schema\": \"integer\" },\n      { \"@type\": \"Relationship\", \"name\": \"heatedBy\", \"target\": \"dtmi:home:Thermostat;1\" },\n      { \"@type\": \"Relationship\", \"name\": \"litBy\", \"target\": \"dtmi:home:Lamp;1\" }\n    ]\n  },\n  {\n    \"@context\": \"dtmi:dtdl:context;4\",\n    \"@id\": \"dtmi:home:Thermostat;1\",\n    \"@type\": \"Interface\",\n    \"displayName\": \"Thermostat\",\n    \"contents\": [\n      { \"@type\": \"Telemetry\", \"name\": \"temperature\", \"schema\": \"double\" },\n      { \"@type\": \"Property\", \"name\": \"target\", \"schema\": \"double\", \"writable\": true }\n    ]\n  },\n  {\n    \"@context\": \"dtmi:dtdl:context;4\",\n    \"@id\": \"dtmi:home:Lamp;1\",\n    \"@type\": \"Interface\",\n    \"displayName\": \"Lamp\",\n    \"contents\": [\n      { \"@type\": \"Property\", \"name\": \"brightness\", \"schema\": \"integer\", \"writable\": true },\n      { \"@type\": \"Command\", \"name\": \"toggle\" }\n    ]\n  }\n]",
+                "height": 300
+            }
+        },
+        {
+            "operation": "@DTDL/Parse"
+        },
+        {
+            "operation": "Search Models",
+            "options": {
+                "rules": "% the facts of the digital twin are decoded here\nnode(I,N,\"interface\") :- displayName(I,N).\nnode(E,N,\"property\")  :- has_property(I,N,E).\nnode(E,N,\"telemetry\") :- has_telemetry(I,N,E).\nnode(E,N,\"command\")   :- has_command(I,N,E).\n\nedge(I,J,N)  :- has_relationship(I,N,R), target(R,J).\nedge(I,E,\"\") :- node(E,N,K), E = (I,N).\n\n#show node/3.\n#show edge/3.",
+                "height": 230
+            }
+        },
+        {
+            "operation": "Encode",
+            "options": {
+                "predicate": "__vis__",
+                "height": 330,
+                "content": "{{+ separator(\", \") }}\n{\n  data: {\n    nodes: [ {{= {{f\"{ id: '${X}', label: '${N}', group: '${K}' }\"}} : node(X,N,K) }} ],\n    edges: [ {{= {{f\"{ from: '${X}', to: '${Y}', label: '${N}' }\"}} : edge(X,Y,N) }} ],\n  },\n  options: {\n    nodes: { shape: \"box\", margin: 8 },\n    edges: { arrows: \"to\" },\n    groups: {\n      interface: { color: \"lightgreen\", font: { size: 20 } },\n      property: { color: \"khaki\" },\n      telemetry: { color: \"pink\" },\n      command: { color: \"plum\" },\n    },\n    layout: { randomSeed: 1 },\n  },\n}"
+            }
+        },
+        {
+            "operation": "@vis.js/Network",
+            "options": {
+                "height": 400
+            }
+        }
+    ],
+    "output": null
+}

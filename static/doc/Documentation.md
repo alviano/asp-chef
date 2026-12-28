@@ -1,36 +1,33 @@
-The **Documentation** operation provides access to the documentation of all operations.
+The **Documentation** operation shows the documentation of the operations, and can add it to the models.
 
-It is possible to control the height of the ingredient, and to filter the operations so to find the one of interest.
+Write part of a name in the filter to see only some operations. The filter is a regular expression, and ignores the case.
 
-The (Markdown or HTML) documentation can be saved in facts to be later passed to LLMs or other operations.
+If **Output predicate** is not empty, each model receives a fact for each operation found, with its documentation (Base64-encoded): for example, to give it to **@LLMs/Chat Completion**. With an empty filter these are the documents of all operations, a long text for an LLM.
 
 §§§§
 
-This operation is primarily used for help and exploration within the recipe editor, but it can also be used as a source of information for automated agents or for generating reports about the recipe itself.
+#### Filter
 
-#### Integration with LLMs
+- `^@`: the operations of all the groups with a prefix, as `@LLMs` and `@dumbo`;
+- `^@dumbo/`: those of one group;
+- `input`: those with "input" in the name;
+- `^(Encode|Search Models)$`: exactly these two.
 
-By setting an `output_predicate` (e.g., `operation_doc`), the documentation for each operation (optionally filtered) will be Base64-encoded and wrapped in that predicate for each model.
+Only names are searched, not the text of the documents.
 
-Example output:
-```asp
-operation_doc("RG9jdW1lbnRhdGlvbiBmb3IgRGVjb2RlIElucHV0...").
-operation_doc("RG9jdW1lbnRhdGlvbiBmb3IgRW5jb2Rl...").
+#### Options
+
+- **Height** (default 500): the height of the ingredient, in pixels.
+- **Schema** (default off): adds to each document the options of the operation, with type, default and description, in JSON. Turn it on if an LLM has to write ingredients.
+- **Output predicate** (default empty): the predicate of the facts.
+- **HTML** (default off): the facts contain HTML instead of Markdown.
+
+#### Output
+
+With `doc` as **Output predicate** and `^Encode$` as filter, each model receives one atom `doc("...")`. The decoded text starts with
+```markdown
+## Encode
 ```
+followed by the short description and the details. To read it, use **Output Encoded Content**, or **Markdown** with the same predicate.
 
-These facts can then be passed to an LLM operation (like **@LLMs/ChatCompletion**) to allow the AI to understand the capabilities of the available ASP-chef operations and help with recipe construction.
-
-#### Filtering
-
-The `filter` option accepts a regular expression. Use it to limit the output to specific operations:
-- `^@` – matches all operations in a namespace (e.g., `@LLMs`, `@dumbo`)
-- `Input` – matches all operations containing "Input" in their name.
-
-#### HTML vs Markdown
-
-The documentation can be retrieved as raw Markdown (default) or as rendered HTML (by setting the `html` option to true). When using `output_predicate`, the content will be encoded accordingly.
-
-
-#### Schema
-
-The **Schema** button (option `show_schema`, off by default) appends to the documentation of each operation its default extra options (the options specific to the operation, with their default values and descriptions), as a JSON block. This is useful to let an LLM know how to configure an ingredient.
+For the templates of `@dumbo`, there is **@dumbo/Template Documentation**.

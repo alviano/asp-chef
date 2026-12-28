@@ -1,0 +1,22 @@
+{
+    "name": "@DTDL/Generate: a weather station, from a template to facts",
+    "input": "",
+    "recipe": [
+        {
+            "operation": "@DTDL/Generate",
+            "options": {
+                "dtdl": "{\n  \"@context\": [\n    \"dtmi:dtdl:context;4\"\n  ],\n  \"@id\": \"dtmi:custom:WeatherStation;1\",\n  \"@type\": \"Interface\",\n  \"displayName\": \"Weather station\",\n  \"description\": \"Sensor interface\",\n  \"contents\": [\n    {\n      \"@type\": \"Telemetry\",\n      \"name\": \"temperature\",\n      \"displayName\": \"temperature\",\n      \"schema\": \"double\"\n    },\n    {\n      \"@type\": \"Telemetry\",\n      \"name\": \"humidity\",\n      \"displayName\": \"humidity\",\n      \"schema\": \"double\"\n    },\n    {\n      \"@type\": \"Property\",\n      \"name\": \"interval\",\n      \"displayName\": \"interval\",\n      \"schema\": \"integer\",\n      \"writable\": true\n    },\n    {\n      \"@type\": \"Command\",\n      \"name\": \"calibrate\",\n      \"displayName\": \"calibrate\"\n    }\n  ]\n}"
+            }
+        },
+        {
+            "operation": "@DTDL/Parse"
+        },
+        {
+            "operation": "Search Models",
+            "options": {
+                "rules": "sends(N,S) :- has_telemetry(I,N,T), schema(T,S).\ncan_set(N,S) :- has_property(I,N,P), writable(P), schema(P,S).\ncan_do(N) :- has_command(I,N,C).\n#show sends/2. #show can_set/2. #show can_do/1."
+            }
+        }
+    ],
+    "output": null
+}

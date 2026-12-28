@@ -1,35 +1,22 @@
-The **Set SAT Preprocessing** operation sets the preprocessing level of clingo.
+The **Set SAT Preprocessing** operation sets how much clingo simplifies the ground program before the search, in the ingredients below it.
 
-Possible values:
-- `1`: Variable elimination with subsumption (VE)
-- `2`: VE with limited blocked clause elimination (BCE)
-- `3`: Full BCE followed by VE
-- `no`: Disable
+The models do not change, only the time needed to find them. It can help with large programs whose search is slow; for small programs it makes no difference.
 
-Default value: `2`
+Without this ingredient, the level is that of the configuration: none for ASP programs with the default one. A new ingredient has level `2`.
 
 §§§§
 
-This operation allows you to tune Clingo's internal SAT-based preprocessing techniques, which can significantly impact solving performance for certain classes of problems.
+#### Levels
 
-#### What is SAT Preprocessing?
+- `1`: variable elimination with subsumption (VE)
+- `2` (default): VE with limited blocked clause elimination (BCE)
+- `3`: full BCE followed by VE
+- `no`: disabled
 
-Before the actual solving begins, Clingo can simplify the grounded logic program. These simplification steps attempt to eliminate redundant variables or clauses, effectively shrinking the search space.
+Variable elimination removes variables that can be replaced by the constraints on the others. Blocked clause elimination removes clauses that do not change whether there is a solution. Higher levels simplify more, and take more time before the search starts.
 
-#### Preprocessing Levels
+#### Notes
 
-*   **Variable Elimination (VE)**: Simplifies the program by removing variables that can be logically inferred from others.
-*   **Blocked Clause Elimination (BCE)**: Identifies and removes "blocked" clauses that do not affect the satisfiability of the formula.
-
-Higher levels (2 and 3) perform more aggressive simplifications. While this takes more time upfront during the "grounding/preprocessing" phase, it can lead to massive speedups during the "solving" phase for complex, structured problems.
-
-#### Usage Scenario
-
-If your recipe's **Search Models** or **Optimize** steps are taking too long, experiment with different SAT preprocessing levels.
-- For many standard ASP problems, level `1` or `no` is sufficient.
-- For large industrial instances or problems translated from other formats (like SAT or CSP), level `3` might provide the necessary simplification to find a solution.
-
-#### Global Impact
-
-The setting applies to all *subsequent* solver-related ingredients in the recipe.
-
+- It works after grounding: it does not help if the program has too many instances of its rules.
+- The configurations `crafty`, `handy`, `jumpy` and `trendy` of **Set Configuration** already use level `2`, with limits. This ingredient wins over them, also with `no`.
+- It applies to the ingredients below that use clingo. A second one replaces the first.

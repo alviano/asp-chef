@@ -1,26 +1,22 @@
-The **@LLMs/Unregister API Keys** operation gives the possibility to unregister API keys used to access servers providing LLMs services.
+The **@LLMs/Unregister API Keys** operation removes from your browser the API keys saved with **@LLMs/Register API Key**.
 
-Servers associated with API keys saved in the local storage are listed.
-They can be unregistered selectively, or in bulk.
+It lists the servers whose key is in the local storage, that is, saved for the next visits:
 
-It is also possible to disable all API keys (they will be removed from the session storage).
+- **Unregister** removes the key of one server, **Unregister all (from Local Storage)** those of all.
+- **Disable ... API keys in this session** removes the keys that are enabled in this tab.
+
+The two are separate: a key that you unregister can still be used in this tab until you disable it, or close the tab.
 
 §§§§
 
-Use this operation to audit and manage the API credentials stored in your browser.
+#### To remove a key completely
 
-#### Why Unregister?
+1. Press **Disable ... API keys in this session**.
+2. Press **Unregister** beside its server.
 
-- **Cleanup**: Remove keys for services you no longer use.
-- **Security**: If you are using a public or shared computer, ensure all your keys are wiped before closing the session.
-- **Rotation**: Quickly clear old keys before registering new ones.
+Do both before you leave a computer that is not yours. If you only disable the keys, those in the local storage stay there: you are asked to enable them when a recipe needs them.
 
-#### Management Options
+The keys are of the browser, not of the recipe: what you remove here is removed for all the recipes. The models in input are not changed.
 
-- **Disable All**: Immediately removes current keys from the active session (`sessionStorage`). They won't be usable until re-enabled from local storage or re-registered.
-- **Unregister (Trash Icon)**: Permanently deletes the key definition from the browser's `localStorage`.
-
-#### Global Context
-
-Because keys are tied to the browser's storage and the specific Server URL, changes made here will affect all recipes that use the same LLM providers on this domain.
-
+To replace a key you do not need this operation: register the new one for the same server.
+The keys are still valid for the server: if one was stolen, revoke it on the site of the server.
