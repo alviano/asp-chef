@@ -302,6 +302,7 @@ export class Recipe {
             rerun_every: (seconds) => this.rerun_every(id, seconds),
             run_javascript: (code, input, options) => Utils.worker_run(code, input, options, Utils.clingo_timeout),
             run_prolog: task => Utils.run_prolog(task),
+            run_python: (code, input, options) => Utils.run_python(code, input, options),
             api_key: (server) => LLMs.access_api_key(server, Utils.ask),
             expand_short_link: (url) => Utils.remember(`link ${url}`, () => this.expand_if_short_link(url)),
             saved_recipe: (name, url) => this.saved_recipe(name, url),
@@ -701,6 +702,7 @@ export class Recipe {
         // nothing changes if the link is broken (the lines above throw)
         this.last_serialization = serialized_data;
         const ingredients = this.with_unique_ids(json.recipe);
+        Utils.python_terminate(true);   // it could still have code of the recipe before, that would see the data of this one
         recipe.set(ingredients);
         forget_history();   // it was of another recipe
         const {input_after, output_after} = json as {[key: string]: unknown};
@@ -875,6 +877,7 @@ export class Recipe {
         await Utils.clingo_terminate();
         await Utils.worker_terminate();
         Utils.prolog_terminate();
+        Utils.python_terminate();
     }
 
     /** The recipe (or its input) changed from `index` on: outputs are computed again, also those of the current run. */
@@ -900,6 +903,8 @@ export class Recipe {
         return index === -1 ? this.input_models : this.cached_output[index] ?? [];
     }
 
+    private static last_ids = new Set<string>();     // the ingredients of the last run
+
     static async process(input: string, encode_input: boolean): Promise<Model[]> {
         this.aborted = false;
         this.stale_from = Infinity;
@@ -908,6 +913,9 @@ export class Recipe {
         Utils.reset_config();
         Utils.prolog_terminate();       // a worker of another recipe could look at the data of this one
         const ids = new Set(this.recipe.map(ingredient => ingredient.id));
+        // the same for Python, that is slow to start: only if it is another recipe
+        Utils.python_terminate(![...this.last_ids].some(id => ids.has(id)));
+        this.last_ids = ids;
         for (const id of [...this.pending_views.keys()].filter(id => !ids.has(id))) {
             this.pending_views.delete(id);  // removed ingredients
         }

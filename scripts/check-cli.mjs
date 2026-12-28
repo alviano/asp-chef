@@ -43,6 +43,9 @@ try {
         { operation: 'MiniZinc', options: { ...common, model: 'int: n; var 1..n: x; constraint x > 2; solve satisfy;', number: 0, raises: true, decode_predicate: '__base64__', input_predicate: '__input__', output_predicate: '__output__', echo: false } },
     ])), '__output__("x",value).\n__output__("x",3).');
     // a library of the package's dependencies, loaded on use
+    equal('Python', run(link('p(1). p(2).', [
+        { operation: '@preview/Python', options: { ...common, height: 200, code: 'return [[{"str": f"n({len(m)})"}] for m in input]', options: {} } },
+    ]), '--allow-python'), 'n(2).');
     equal('SWI Prolog', run(link(`__program__("${base64('p(1). p(2).')}"). __query__("${base64('p(X), X > 1')}").`, [
         { operation: '@preview/SWI Prolog', options: { ...common, program_predicate: '__program__', query_predicate: '__query__', output_predicate: '__answer__', multistage: false } },
     ])).split('\n').at(-1), '__answer__(2).');

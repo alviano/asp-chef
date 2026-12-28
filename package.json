@@ -100,6 +100,7 @@
         "minizinc": "4.6.1",
         "pako": "^3.0.3",
         "pegjs": "^0.10.0",
+        "pyodide": "314.0.8",
         "qrious": "^4.0.2",
         "really-relaxed-json": "^0.4.0",
         "survey-core": "^3.5.0",
