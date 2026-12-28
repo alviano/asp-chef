@@ -229,7 +229,7 @@
         <div role="group" aria-label="Recent operations" data-testid="OperationsList-recent">
             <div class="operations-title" aria-hidden="true"><Icon name="clock-history" /> Recent</div>
             {#each shown_recent as operation, number (operation)}
-                <Popover block placement="right" title="Add {operation} Operation" class="mw-70">
+                <Popover block interactive placement="right" title="Add {operation} Operation" class="mw-70">
                     {#snippet value()}
                         <div>
                             {#await Recipe.operation_doc(operation, true)}

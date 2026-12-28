@@ -9,6 +9,7 @@ import { get_defaults } from '$lib/core/operation';
 import { compress, decode_recipe_hash, encode_recipe_json, type Ingredient, type RecipeData } from '$lib/core/recipe_format';
 import type { Model } from '$lib/core/atoms';
 import { format_decoded_models, format_models } from '$lib/core/pipeline';
+import { apply as minizinc_apply } from '$lib/operations/MiniZinc.logic';
 import { type LoadedOperations, load_operations, node_clingo_run, type NodeClingoRun, run_recipe_in_node } from '$lib/node/runner';
 
 let loaded: LoadedOperations;
@@ -194,8 +195,8 @@ describe('Node runner', () => {
         }, 30000);
 
         it('gives an error, and not a solution that may not be the best, after the timeout', async () => {
-            const model = `array[1..40] of var 0..1: x; constraint forall(i in 1..38)(x[i] + x[i+1] + x[i+2] <= 2);
-                constraint sum(i in 1..40)((i * 7919 mod 101) * x[i]) <= 1000; solve maximize sum(i in 1..40)((i * 6007 mod 97) * x[i]);`;
+            const model = `array[1..150] of var 0..1: x; constraint forall(i in 1..148)(x[i] + x[i+1] + x[i+2] <= 2);
+                constraint sum(i in 1..150)((i * 7919 mod 101) * x[i]) <= 3000; solve maximize sum(i in 1..150)((i * 6007 mod 97) * x[i]);`;
             const report = await run([minizinc(model)], 'a.', false, 1);
             expect(report.errors).toEqual(['#1. MiniZinc: TIMEOUT 1 seconds (it can be increased with a Set Timeout ingredient)']);
         }, 30000);
@@ -217,6 +218,28 @@ describe('Node runner', () => {
                 constraint forall(i, j in 1..13 where i < j)(p[i] != p[j]); solve satisfy;`)], 'a.', false, 1);
             expect(report.errors).toEqual(['#1. MiniZinc: TIMEOUT 1 seconds (it can be increased with a Set Timeout ingredient)']);
         }, 30000);
+
+        it.each([
+            ['UNKNOWN', 1, 0, true], ['SATISFIED', 0, 2, true], ['SATISFIED', 3, 2, true],
+            ['SATISFIED', 2, 2, false], ['ALL_SOLUTIONS', 0, 2, false], ['ALL_SOLUTIONS', 3, 2, false], ['UNSATISFIABLE', 1, 0, false],
+        ])('stopped by MiniZinc itself: %s, %i asked, %i found', async (status, number, found, stopped) => {
+            const errors: string[] = [];
+            class Model {
+                addString() {}
+                solve() {
+                    const solve = Promise.resolve({ status });
+                    return Object.assign(solve, { cancel() {}, on(event, listener) {
+                        for (let x = 1; event === 'solution' && x <= found; x++) {
+                            listener({ output: { json: { x } } });
+                        }
+                    } });
+                }
+            }
+            const context = { config: { clingo_timeout: 5 }, load_minizinc: async () => ({ Model }), error: message => errors.push(message) };
+            const output = await minizinc_apply([[]], { model: 'var 1..2: x;', number, output_predicate: '__output__' } as any, context as any);
+            expect(errors).toEqual(stopped ? ['TIMEOUT 5 seconds (it can be increased with a Set Timeout ingredient)'] : []);
+            expect(output).toHaveLength(stopped ? 0 : found);
+        });
     });
 
     describe('operations on atoms and texts', () => {
