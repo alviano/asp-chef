@@ -46,7 +46,8 @@ export const GROUPS: Group[] = [
         'Confetti.js']},
     {id: 'recipe-tools', title: 'Recipe tools', operations: [
         'Javascript', '@preview/Python', 'Recipe', 'Keybinding', 'Timer', 'Invalidate Cache', 'Set HTTP Cache Policy', 'Interceptor', 'Operations', 'Nop',
-        'Documentation', '@config/Register Javascript', '@config/Unregister Javascript', '@config/Register Recipes',
+        'Documentation', '@config/Register Javascript', '@config/Unregister Javascript', '@config/Register Python',
+        '@config/Unregister Python', '@config/Register Recipes',
         '@config/Unregister Recipes']},
     {id: 'ai', title: 'AI', words: ['ai'], prefix: /^@LLMs\/|^@preview\/@(LLMs|ComfyUI)\// },
     {id: 'dumbo', title: '@dumbo', prefix: /^@dumbo\//},
