@@ -62,6 +62,29 @@ test.describe("Adding ingredients", () => {
         expect(await page.getByTestId('Table').count()).toBeLessThan(110);
     });
 
+    test("Table scrolls when there are many models, and its height can be chosen", async ({ page }) => {
+        const errors = [];
+        await page.addInitScript(() => addEventListener('error', event => console.error(`uncaught: ${event.message}`)));
+        page.on('console', message => { if (message.text().startsWith('uncaught')) errors.push(message.text()); });
+        const table = (rules: string) => [{ id: '1', operation: 'Search Models', options: { ...common, rules, number: 0 } },
+            { id: '2', operation: 'Table', options: { ...common, height: undefined, search: '' } }];     // as in older recipes
+        await open(page, { recipe: table('{a(1..5)}.') });
+        const content = page.getByTestId('Table-content');
+        const grip = page.locator('[data-testid="Table-content"] ~ [data-testid="HeightGrip"]');
+        await expect(page.getByTestId('Table')).toHaveCount(32, { timeout: 15000 });
+        await expect(content).toHaveCSS('height', '500px');
+        await grip.press('ArrowUp');
+        await expect(content).toHaveCSS('height', '480px');
+        await grip.dblclick();
+        await expect(content).toHaveCSS('height', '500px');
+
+        await open(page, { input: [''], recipe: table('a.') });
+        await page.reload();
+        await expect(page.getByTestId('Table')).toHaveCount(1, { timeout: 15000 });
+        expect((await content.boundingBox()).height).toBeLessThan(200);     // only as tall as its rows
+        expect(errors).toEqual([]);
+    });
+
     test("many models are closed, and not all in the page", async ({ page }) => {
         await open(page, { recipe: [search('1', '{q(1..7)}.')] });
         await page.getByTestId('ModelCount').click({ timeout: 15000 });
@@ -378,6 +401,36 @@ test.describe("Adding ingredients", () => {
         await filter.blur();
         await page.getByText('Esc F').click();
         await expect(filter).toBeFocused();
+    });
+
+    test("Tab goes from that field to the recipe: to the ingredient just added, or the last one in use", async ({ page }) => {
+        await open(page);
+        const filter = page.getByTestId('OperationsDetail-search'), selected = page.locator('.ingredient-selected');
+        const hints = page.getByTestId(/^ShortcutHints/);
+        await page.getByTestId('Operation').nth(1).locator('.cm-content').click();
+        await filter.click();
+        await expect(hints.filter({ hasText: 'go to the recipe' }).first()).toBeVisible();
+        await page.keyboard.press('Tab');
+        await expect(page.getByTestId('Operation').nth(1).locator('.cm-content')).toBeFocused();
+        await page.keyboard.press('Escape');
+        await expect(selected).toContainText('#2. Search Models');
+        await filter.click();
+        await page.keyboard.type('Union');
+        await page.keyboard.press('Enter');
+        await expect(names(page)).toHaveCount(4);
+        await expect(hints.filter({ hasText: 'edit the new ingredient' }).first()).toContainText('Tab');
+        await page.keyboard.press('Tab');
+        const added = page.getByTestId('Operation').filter({ has: page.getByRole('heading', { name: /Union/ }) }).locator('.cm-content');
+        await expect(added).toBeFocused();
+        await page.keyboard.type('d.');
+        await expect(added).toHaveText('d.');
+    });
+
+    test("in an empty recipe, Tab goes to the list", async ({ page }) => {
+        await open(page, { recipe: [] });
+        await page.getByTestId('OperationsDetail-search').click();
+        await page.keyboard.press('Tab');
+        await expect(page.getByRole('button', { name: 'Groups', exact: true })).toBeFocused();
     });
 
     test("a recipe that cannot be edited has commands only", async ({ page }) => {

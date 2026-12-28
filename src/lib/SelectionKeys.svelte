@@ -280,6 +280,7 @@
     function read_focus() {
         setTimeout(() => {
             selection.focus_id = nothing_in_use() ? undefined : ingredient_around(document.activeElement);
+            selection.in_filter = document.activeElement?.id === 'OperationsDetail-search';
             selection.focus = nothing_in_use() ? undefined : selection.focus_id !== undefined ? 'ingredient' : 'elsewhere';
         });
     }

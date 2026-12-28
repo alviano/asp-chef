@@ -41,6 +41,7 @@
             ['Enter', 'Add the first operation'],
             ['1 … 9, 0', 'Add the one with that number'],
             ['Alt+1 … Alt+0', 'Type the digit'],
+            ['Tab', 'Edit the ingredient just added, or the last one in use'],
         ]},
         {title: 'Ingredients', note: 'When no field is in use.', keys: [
             ['G', 'Select the last one in use, or just added'],

@@ -1,8 +1,13 @@
 // Suggestions in the editors of ASP programs: the predicates, constants and @-functions that reach the ingredient, the
-// names of the program itself, the variables of the rule, and the directives of clingo.
+// names of the program itself, the variables of the rule, the directives of clingo, and the templates (asp_template_completion.ts).
 import {asp_parser} from "$lib/asp_language";
+import {
+    type Application, application_of, APPLY, is_special, names_in_arguments, predicates_of_application, special_names, type Template, template_names,
+    templates_in, theory_atoms,
+} from "$lib/asp_template_completion";
 import {type Atom, decode_content, type Model} from "$lib/core/atoms";
 import {lua_lib} from "$lib/core/helpers";
+import {core_interfaces} from "$lib/core/templates";
 import {type Completion, type CompletionContext, type CompletionResult, type CompletionSource, snippet} from "@codemirror/autocomplete";
 import {StringStream} from "@codemirror/language";
 import {EditorState, type Extension} from "@codemirror/state";
@@ -29,6 +34,8 @@ interface Names {
     predicates: Map<string, Name>;
     terms: Map<string, Name>;
     functions: Set<string>;     // without @
+    templates: Map<string, Template>;
+    applications: Application[];
 }
 
 interface Token {
@@ -53,7 +60,7 @@ const WITH_SIGNATURES = ['#show', '#defined', '#project'];
 
 const is_name = (text: string) => /^[_']*[a-z]/.test(text) && text !== 'not';
 
-const no_names = (): Names => ({predicates: new Map(), terms: new Map(), functions: new Set()});
+const no_names = (): Names => ({predicates: new Map(), terms: new Map(), functions: new Set(), templates: new Map(), applications: []});
 
 function add(names: Map<string, Name>, name: string, arity: number, example?: string) {
     const key = `${name}/${arity}`;
@@ -63,7 +70,7 @@ function add(names: Map<string, Name>, name: string, arity: number, example?: st
 }
 
 /** The tokens of a program and its names, without the one that is being typed (it ends after the cursor, or there). */
-export function scan(text: string, {terms = false, cursor = -1} = {}): {tokens: Token[], names: Names} {
+export function scan(text: string, {terms = false, cursor = -1} = {}): {tokens: Token[], names: Names, in_template: boolean} {
     const state = asp_parser.startState(), tokens: Token[] = [], names = no_names();
     let open: {name?: string, term: boolean, arguments: number, pool: boolean}[] = [];  // the parentheses
     let rule = 0, offset = 0;
@@ -141,7 +148,26 @@ export function scan(text: string, {terms = false, cursor = -1} = {}): {tokens: 
             names.functions.add(name);
         }
     }
-    return {tokens, names};
+    let in_template = false;
+    if (!terms && /__(apply_)?template__/.test(text)) {
+        const rules: Token[][] = [];
+        for (const token of tokens) {
+            if (token.kind !== 'comment' && !token.script) {
+                (rules[token.rule] ??= []).push(token);
+            }
+        }
+        const complete = rules.filter(Boolean);
+        names.templates = templates_in(complete, (from, to) => [...scan(text.slice(from, to)).names.predicates.values()]).templates;
+        // not the one that is being typed
+        names.applications = complete.filter(rule => !(rule[0].from < cursor && cursor <= rule.at(-1)!.to)).flatMap(rule => application_of(rule) ?? []);
+        in_template = cursor >= 0 && templates_in(complete.filter(rule => rule.at(-1)!.to < cursor), () => []).open;
+    }
+    for (const [key, {name}] of names.predicates) {
+        if (is_special(name, in_template || names.templates.size > 0)) {
+            names.predicates.delete(key);
+        }
+    }
+    return {tokens, names, in_template};
 }
 
 function names_of_models(models: Model[], decode: string | undefined): Names {
@@ -185,6 +211,8 @@ function merge(names: Names, others: Names) {
     others.predicates.forEach(({name, arity, example}) => add(names.predicates, name, arity, example));
     others.terms.forEach(({name, arity}) => add(names.terms, name, arity));
     others.functions.forEach(name => names.functions.add(name));
+    others.templates.forEach((template, name) => names.templates.set(name, template));
+    names.applications.push(...others.applications);
 }
 
 // the models of an ingredient are the same array until it is computed again
@@ -224,20 +252,47 @@ function directives(first: boolean): Completion[] {
 // those that every program can call (see with_lua_library)
 let library: Set<string> | undefined;
 
+// the core templates, downloaded only for programs with templates; none if they cannot be
+let core: Map<string, Template> | undefined;
+
+const load_core = () => core_interfaces().then(templates => { core = templates; }, () => {});
+
 /** The suggestions at the end of `word`, that starts at `from`. */
 function suggestions(text: string, word: string, from: number, data: CompletionData): Completion[] {
     const cursor = from + word.length;
-    const {tokens, names} = scan(text, {terms: data.terms, cursor});
+    const {tokens, names, in_template} = scan(text, {terms: data.terms, cursor});
     // the token with the end of the word: a lonely @ or # is one too
-    const token = tokens.find(token => token.from < cursor && cursor <= token.to);
-    if (!token || token.script || token.kind === 'comment' || token.kind === 'string' || token.kind === 'number') {
+    const at_cursor = tokens.find(token => token.from < cursor && cursor <= token.to);
+    // nothing is written yet: only the arguments of an application are suggested
+    const token = word === '' && at_cursor?.kind !== 'string' ? at_cursor ?? tokens.findLast(token => token.to <= cursor) : at_cursor;
+    if (!token || token.script || token.kind === 'comment' || token.kind === 'number') {
         return [];
     }
-    const before = tokens.filter(other => other.rule === token.rule && other.to <= from && other.kind !== 'comment');
+    const rule = tokens.filter(other => other.rule === token.rule && other.kind !== 'comment');
+    const before = rule.filter(other => other.to <= (token.kind === 'string' ? token.from : from));
+    if (token.kind === 'string') {
+        return before.length === 2 && before[0].text === APPLY && before[1].text === '(' && from === token.from + 1 ?
+            template_names(text, token, cursor, new Map([...incoming_names(data).templates, ...names.templates]), core ?? new Map()) : [];
+    }
+    if (word === '' && !rule.some(({text}) => text === APPLY || text === '__theory__')) {
+        return [];
+    }
     if (word[0] === '#') {
         return directives(before.length === 0);
     }
+    const followed = text[cursor] === '(';
+    if (word[0] === '&') {
+        return token.term || before[0]?.text === '#theory' ? [] : theory_atoms(/^\s*[{(]/.test(text.slice(cursor)));
+    }
     const incoming = incoming_names(data);
+    const template_of = (name: string) => names.templates.get(name) ?? incoming.templates.get(name) ?? core?.get(name);
+    for (const application of [...names.applications, ...incoming.applications]) {
+        predicates_of_application(application, template_of(application.template)).forEach(({name, arity}) => add(names.predicates, name, arity));
+    }
+    const in_arguments = names_in_arguments(before, rule, text.slice(cursor), [...incoming.predicates.values(), ...names.predicates.values()], template_of);
+    if (in_arguments) {
+        return in_arguments;
+    }
     if (word[0] === '@') {
         library ??= scan(lua_lib()).names.functions;
         return [...new Set([...names.functions, ...incoming.functions, ...library])].map(name => ({label: `@${name}`, type: 'function'}));
@@ -247,31 +302,43 @@ function suggestions(text: string, word: string, from: number, data: CompletionD
         return [...new Set(variables.map(({text}) => text))].map(label => ({label, type: 'variable'}));
     }
     const kind = token.term ? 'terms' : 'predicates';
+    if (word === '') {
+        return [];
+    }
     const known = new Map([...names[kind], ...incoming[kind]]);     // those that arrive have an example
     if (kind === 'predicates' && WITH_SIGNATURES.includes(before[0]?.text) && before.slice(1).every(({text}) => text === '-')) {
         return [...known.values()].map(({name, arity, example}) => ({label: `${name}/${arity}`, type: 'function', info: example && `e.g. ${example}`}));
     }
-    const followed = text[cursor] === '(';
-    return [...known].map(([key, name]) => ({
+    const special = kind === 'predicates' && before.length === 0 ? special_names(word, in_template, followed) : [];
+    return [...special, ...[...known].map(([key, name]) => ({
         ...with_arguments(name, followed, token.term && !name.arity ? 'constant' : 'function'),
         boost: incoming[kind].has(key) ? 1 : 0,
-    }));
+    }))];
 }
 
 export function asp_completion_source(get_data: () => CompletionData): CompletionSource {
-    return ({state, pos, explicit}: CompletionContext): CompletionResult | null => {
-        const line = state.doc.lineAt(pos);
-        const word = /(?:#[a-z]*|@?[\w']*)$/.exec(line.text.slice(0, pos - line.from))![0];
-        if (state.readOnly || word === '' || /^\d/.test(word) || (!explicit &&
-            ((word.length < MIN_LENGTH && !/^[#@]/.test(word)) || /[\w']/.test(line.text[pos - line.from] ?? '')))) {
+    return ({state, pos, explicit}: CompletionContext): CompletionResult | null | Promise<CompletionResult | null> => {
+        if (state.readOnly) {
             return null;
         }
-        const options = suggestions(state.doc.toString(), word, pos - word.length, get_data());
-        // nothing to add to a complete word: Enter must give a new line
-        if (options.length === 0 || (!explicit && options.some(({label, apply}) => label === word && apply === undefined))) {
+        const text = state.doc.toString(), data = get_data();
+        const with_templates = !data.terms && (text.includes(APPLY) || incoming_names(data).applications.length > 0);
+        const line = state.doc.lineAt(pos), line_before = line.text.slice(0, pos - line.from);
+        const template = with_templates ? /__apply_template__\s*\(\s*"([^"\n]*)$/.exec(state.sliceDoc(Math.max(0, pos - 200), pos))?.[1] : undefined;
+        const word = template ?? /(?:[#&][a-z]*|@?[\w']*)$/.exec(line_before)![0];
+        if (template === undefined && (/^\d/.test(word) || (word === '' && !explicit) || (!explicit &&
+            ((word.length < MIN_LENGTH && !/^[#@&]/.test(word)) || /[\w']/.test(line.text[pos - line.from] ?? ''))))) {
             return null;
         }
-        return {from: pos - word.length, options};
+        const result = (): CompletionResult | null => {
+            const options = suggestions(text, word, pos - word.length, data);
+            // nothing to add to a complete word: Enter must give a new line
+            if (options.length === 0 || (!explicit && options.some(({label, apply}) => label === word && apply === undefined))) {
+                return null;
+            }
+            return {from: pos - word.length, options};
+        };
+        return with_templates && !core ? load_core().then(result) : result();
     };
 }
 

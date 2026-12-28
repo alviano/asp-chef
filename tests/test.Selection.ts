@@ -205,8 +205,10 @@ test.describe('Selecting ingredients with the keyboard', () => {
         await expect(left).toHaveCount(0);
         await page.keyboard.press('Enter');
         await expect(second.getByTestId('ShortcutHints-left')).toContainText('back to the ingredient');
-        await page.getByTestId('OperationsDetail-search').click();
+        await page.getByTestId('InputPanel').locator('.cm-content').click();
         await expect(hints).toContainText('leave the field');
+        await page.getByTestId('OperationsDetail-search').click();
+        await expect(hints).toContainText('go to the recipe');
         await expect(page.locator('.ingredient-left')).toHaveCount(0);
         await page.keyboard.press('Escape');        // they stay with the ingredient used last, also if it is not selected
         const again = second.getByTestId('ShortcutHints-left');
@@ -275,8 +277,9 @@ test.describe('Selecting ingredients with the keyboard', () => {
         await expect(selected(page)).toHaveCount(0);
         const added = page.locator('.ingredient-added');
         await expect(added).toContainText('#13. Nop');
-        await expect(added.getByTestId('ShortcutHints-left')).toContainText('select the new ingredient');
+        await expect(added.getByTestId('ShortcutHints-left')).toContainText('edit the new ingredient');
         await page.keyboard.press('Escape');
+        await expect(added.getByTestId('ShortcutHints-left')).toContainText('select the new ingredient');
         await page.keyboard.press('g');
         await expect_selected(page, 13);
         await expect(added).toHaveCount(0);
@@ -306,7 +309,7 @@ test.describe('Selecting ingredients with the keyboard', () => {
         await filter.fill('nop');       // it is added above the line
         await filter.press('Enter');
         await expect(line).toContainText('#4.');
-        await expect(line.getByTestId('ShortcutHints-left')).toContainText('select the new ingredient');
+        await expect(line.getByTestId('ShortcutHints-left')).toContainText('edit the new ingredient');
 
         await page.locator('#recipe_ingredients > *').first().locator('.cm-content').click();
         await expect(page.getByTestId('IngredientGap').first().getByTestId('ShortcutHints-left')).toContainText('back to the ingredient');
