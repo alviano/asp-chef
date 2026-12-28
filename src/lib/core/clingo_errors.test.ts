@@ -173,6 +173,21 @@ describe('Lua', () => {
         const { message: text } = explain(error, LIBRARY + RULES, own(RULES));
         expect(text).toMatch(/^Line 4, column 3:\n {4}return nil \+ 1\n {4}\^{14}\nerror calling f: attempt to perform arithmetic on a nil value\nstack traceback:/);
     });
+    it('a value that is not a term is an error of the function', () => {
+        const error = (value: string, name = 'f') =>
+            `*** ERROR: (clingo): error calling ${name}: cannot convert to value (got ${value})\n*** Info : (clingo): stack traceback:\n*** Info : (clingo): \t[C]: in ?`;
+        const { message: text, places } = explain(error('nil'), LIBRARY + RULES, own(RULES));
+        expect(text).toMatch(/^Line 3, column 1:\n {4}function f\(x\)\n {4}\^{13}\nerror calling f: cannot convert to value \(got nil\)\nstack traceback:\n[^]*\nHint: .*`return` missing\?$/);
+        expect(places).toMatchObject([{ line: 3, column: 1 }]);
+        expect(explain(error('boolean'), LIBRARY + RULES, own(RULES)).message).toContain('`clingo.Function("true")`');
+        expect(explain(error('nan'), LIBRARY + RULES, own(RULES)).message).toContain('Hint: the result is not a number');
+        // functions that the user did not write, or defined twice
+        for (const text of [explain(error('nil', 'other'), LIBRARY + RULES, own(RULES)), explain(error('nil'), RULES + RULES, own(RULES + RULES))]) {
+            expect(text.places).toEqual([]);
+            expect(text.message).toMatch(/^error calling/);
+            expect(text.message).not.toContain('Hint');
+        }
+    });
     it('are not guessed', () => {
         expect(explain("*** ERROR: (clingo): parsing lua script failed: <lua>:2: unexpected symbol near 'zz'", LIBRARY + RULES, own(RULES)).places).toEqual([]);
     });

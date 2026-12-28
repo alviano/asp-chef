@@ -28,6 +28,7 @@ A value that is not of the right kind is `nil`: `x.string` for `hello`, a consta
 #### Results
 
 - A number or a string of Lua: `3 / 2` gives `1.5`, and `4 / 2` gives `2`.
+- Decimals have about 15 digits, and at most 15 after the point if they are between -1 and 1: `1e-20` gives `0.0`. For smaller numbers, return a string, as `string.format("%g", x)`, or multiply them.
 - A term, as one of the arguments or a new one: `clingo.Function("pair", {x, clingo.Number(1)})` gives `pair(a,1)`.
 - A list gives one value for each element, as `(1;4;9)` in a rule.
 - `nil` and booleans are errors: for true and false, return `1` and `0`, or `clingo.Function("true")`.
@@ -57,5 +58,7 @@ end
 #### Errors
 
 - A mistake in the code is an error of the ingredient that uses the functions, with the line in this one.
+- `cannot convert to value (got nil)`: the function gives no value. Often a `return` is missing, or is only in one branch of an `if`. With `(got nan)`, the result is not a number, as for `0/0`.
+- `#end` cannot be in the code, not even in a string or in a comment: it ends the script. In a string, write `"#" .. "end"`.
 - `attempt to index a nil value (local 'b')`: the function has more arguments than those given.
 - A function that does not exist is only a warning, and its rule gives nothing: check the name if atoms are missing.

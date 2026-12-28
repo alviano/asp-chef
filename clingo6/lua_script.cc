@@ -123,7 +123,9 @@ auto to_symbol(lua_State *L, int index) -> clingo_symbol_t {
             // a number that is not an integer is a decimal, as Lua prints it; 2.0 is a decimal only if the function has
             // decimal arguments: programs for clingo 5 use X.number/2 as an integer
             auto text = std::to_string(static_cast<long long>(lua_tointeger(L, index)));
-            if (auto number = lua_tonumber(L, index); lua_isinteger(L, index) == 0 && number != std::floor(number)) {
+            if (auto number = lua_tonumber(L, index); std::isnan(number)) {
+                luaL_error(L, "cannot convert to value (got nan)");
+            } else if (lua_isinteger(L, index) == 0 && number != std::floor(number)) {
                 char buffer[64];
                 std::snprintf(buffer, sizeof(buffer), "%.*f", std::abs(number) < 1 ? 15 : 14 - static_cast<int>(std::log10(std::abs(number))), number);
                 text = buffer;
@@ -144,7 +146,7 @@ auto to_symbol(lua_State *L, int index) -> clingo_symbol_t {
             [[fallthrough]];
         }
         default: {
-            luaL_error(L, "cannot convert to value");
+            luaL_error(L, "cannot convert to value (got %s)", luaL_typename(L, index));
         }
     }
     return symbol;
