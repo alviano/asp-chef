@@ -14,6 +14,7 @@ export const selection = $state({
     last: undefined as string | undefined,      // the ingredient used last, selected or not
     added: undefined as string | undefined,     // just added, while who added it is still in another field: G selects it
     focus: undefined as 'ingredient' | 'elsewhere' | undefined,     // what has the focus of the browser: these keys do not work
+    in_filter: false,       // it is the field that finds an operation: Tab goes to the recipe
     focus_id: undefined as string | undefined,      // the ingredient that has it
     jump: '',       // what is typed to go to an ingredient: its number, or how many above (-) and below (+)
 });

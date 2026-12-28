@@ -38,6 +38,7 @@ These keys work when no field is in use (`Esc` leaves a field):
 | Key | |
 |---|---|
 | `Ctrl K`, `Ctrl J` | add an ingredient after the one in use, or above it (also in a field) |
+| `F`, then `Tab` | find an operation in the list, then edit the ingredient just added, or the last one in use |
 | `G`, then `J`, `K` or `↑`, `↓` | select an ingredient, then the previous, the next; `Enter` edits it, `Shift+Backspace` removes it, `Ctrl+Shift+↑`, `Ctrl+Shift+↓` move it |
 | `Shift+↑`, `Shift+↓` | select many ingredients (also `Shift` and a click on a title): the same keys move and remove them, and a bar groups them into a Recipe, skips or duplicates them |
 | `X` | skip what is selected, or use it again |
