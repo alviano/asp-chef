@@ -1,5 +1,7 @@
 # ASP Chef
 
+<img src="src/lib/images/logo.webp" alt="The logo of ASP Chef: a chef with sunglasses beside a red pepper" width="220" align="right" />
+
 [ASP Chef](https://asp-chef.alviano.net/) is a simple, intuitive web app for analysing answer sets without having to deal with complex tools or programming languages...
 well, excluding ASP!
 

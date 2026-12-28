@@ -1281,6 +1281,13 @@ kbd.key {
   cursor: pointer;
 }
 
+/* the field and its button, always in the same line */
+.choice-new {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
 .choices .input {
   width: 9rem;
 }

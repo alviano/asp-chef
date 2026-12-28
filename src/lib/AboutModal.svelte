@@ -1,6 +1,7 @@
 <script lang="ts">
     import {Button, Modal, ModalBody, ModalFooter, ModalHeader} from "$lib/ui";
     import {consts} from "$lib/consts";
+    import logo from "$lib/images/logo.webp";
     import {page} from '$app/state';
 
     let {open = $bindable(false)}: {open?: boolean} = $props();
@@ -11,6 +12,7 @@
 <Modal isOpen={open} toggle={close}>
     <ModalHeader toggle={close}>What is ASP Chef?</ModalHeader>
     <ModalBody>
+        <img class="block mx-auto mb-3" src={logo} alt="The logo of ASP Chef: a chef with sunglasses beside a red pepper" width="200" height="208" />
         <p>
             ASP Chef is a simple, intuitive web app for analysing answer sets without having to deal with complex tools or
             programming languages.
