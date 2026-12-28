@@ -1,7 +1,7 @@
 <script lang="ts">
     // A problem or a suggestion, for a new issue on GitHub: nothing is sent from here.
     import {tick} from "svelte";
-    import {version} from "../../package.json";
+    import {build, version} from "$lib/app_version";
     import {report_address, type Report} from "$lib/core/report";
     import {Recipe} from "$lib/recipe";
     import {ui} from "$lib/state.svelte";
@@ -31,7 +31,7 @@
     const close = () => { open = false; };
 
     async function go() {
-        const {url, to_paste} = report_address({kind, text, version, browser: navigator.userAgent,
+        const {url, to_paste} = report_address({kind, text, version: `${version} (${build})`, browser: navigator.userAgent,
             ...(with_recipe ? {recipe: Recipe.as_url(), errors} : {})});
         if (to_paste) {
             try {

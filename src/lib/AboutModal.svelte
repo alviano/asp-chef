@@ -1,5 +1,6 @@
 <script lang="ts">
     import {Button, Modal, ModalBody, ModalFooter, ModalHeader} from "$lib/ui";
+    import {version_text} from "$lib/app_version";
     import {consts} from "$lib/consts";
     import logo from "$lib/images/logo.webp";
     import {page} from '$app/state';
@@ -17,7 +18,7 @@
             ASP Chef is a simple, intuitive web app for analysing answer sets without having to deal with complex tools or
             programming languages.
         </p>
-        {#if page.url.host === new URL(consts.DOMAIN).host}
+        {#if page.url.origin === consts.DOMAIN}
             <p>
                 Concept, idea and first implementation proudly brought to you by Mario Alviano, Davide Cirimele and
                 Luis Angel Rodriguez Reiners.
@@ -25,6 +26,7 @@
             <p>It is open source: more details on <a href="https://github.com/alviano/asp-chef" target="_blank">GitHub</a>.</p>
         {/if}
         <p>New here? Have a look at the <a href="/s" target="_blank">examples and tutorials</a>.</p>
+        <p class="small text-secondary mb-0" data-testid="About-version">{version_text}</p>
     </ModalBody>
     <ModalFooter>
         <Button color="primary" onclick={close}>Close</Button>

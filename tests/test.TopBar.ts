@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs';
 import {expect, test} from '@playwright/test';
 import {compress} from 'dumbo-svelte/compress';
 import {choose_in_menu} from "./utils.js";
@@ -85,6 +86,16 @@ test.describe("Top bar", () => {
         await expect(state).toContainText('Paused');
         await page.getByRole('button', { name: 'Resume baking' }).click();
         await expect(state.getByText('Ready', { exact: true })).toBeVisible({ timeout: 10000 });
+    });
+
+    test("the version is in the menu, and the build in the window it opens", async ({ page }) => {
+        const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
+        await open(page);
+        await page.getByRole('button', { name: 'Recipe menu' }).click();
+        const entry = page.getByRole('menuitem', { name: 'What is ASP Chef?' });
+        await expect(entry).toContainText(version);
+        await entry.click();
+        await expect(page.getByTestId('About-version')).toHaveText(new RegExp(`^Version ${version}, build \\w+$`));
     });
 
     test("the menu shows and hides the panels", async ({ page }) => {
