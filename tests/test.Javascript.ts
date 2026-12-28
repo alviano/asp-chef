@@ -52,6 +52,12 @@ test.describe("Javascript", () => {
         await expect(output).toContainText('The code returned nothing', { timeout: 15000 });
     });
 
+    test("the code has nothing of the origin of the app", async ({ page }) => {
+        const output = await run(page, 'const found = ["localStorage", "indexedDB", "caches", "BroadcastChannel", "Worker", "SharedWorker"].filter(x => globalThis[x])' +
+            '.concat(URL.createObjectURL ? ["blob"] : [], ["serviceWorker", "storage"].filter(x => navigator[x])); return [[{ str: `has("${found.join(" ")}")` }]];');
+        await expect(output).toHaveText('has("").', { timeout: 15000 });
+    });
+
     test("a result that cannot be sent by the web worker is reported", async ({ page }) => {
         const output = await run(page, 'return [[() => 1]];');
         await expect(output).toContainText(/could not be cloned|can not be cloned/, { timeout: 15000 });

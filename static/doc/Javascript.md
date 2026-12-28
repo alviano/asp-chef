@@ -87,7 +87,7 @@ To use the same code in many recipes as an operation with its own name, see **@c
 
 #### Libraries
 
-The code runs in a web worker: it cannot access the page, nor the libraries of ASP Chef. It can import modules from the web:
+The code runs in a web worker: it cannot access the page, nor the libraries of ASP Chef. It has no databases, caches or other workers (`indexedDB`, `caches`, `BroadcastChannel`, `Worker`, `URL.createObjectURL`...), so a library that needs them does not work. It can import modules from the web:
 ```javascript
 const _ = (await import("https://esm.run/lodash")).default;
 ```
