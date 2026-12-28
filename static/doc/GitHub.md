@@ -19,7 +19,7 @@ With the URL of a file with rules, such as `https://github.com/potassco/clingo/b
 - **URL** (default empty): the address of the file, or `*`. If it is empty, the input does not change.
 - **Predicate** (default `__base64__`): wraps the content of the file.
 
-The version in the URL is not used now: the file is read from the default branch of the repository.
+The version in the URL is a branch, a tag or a commit: with a commit, or a tag, the file does not change when the repository does. `HEAD` is the default branch.
 
 #### URLs from the model
 

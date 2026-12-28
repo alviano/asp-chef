@@ -42,7 +42,8 @@ export function public_url_github(url, use_jsDelivr = false) {
         6
     );
     if (!use_jsDelivr) {
-        return `${consts.GITHUB_API_DOMAIN}/repos/${user}/${repo}/contents/${file || ''}`;
+        return `${consts.GITHUB_API_DOMAIN}/repos/${user}/${repo}/contents/${file || ''}` +
+            (version && version !== 'HEAD' ? `?ref=${encodeURIComponent(decodeURIComponent(version))}` : '');
     } else if (blob === undefined) {
         return `${consts.CDN_JSDELIVER_DOMAIN}/gh/${user}/${repo}/`;
     } else {
@@ -54,7 +55,7 @@ export function public_url_github_from_jsDelivr(url) {
     const the_url = new URL(url);
     const [_, __, user, repo_version, file] = split_with_limit(the_url.pathname, '/', 5);
     const [repo, version] = repo_version.split('@');
-    return `${consts.GITHUB_DOMAIN}/${user}/${repo}/blob/${version}/${file}`;
+    return `${consts.GITHUB_DOMAIN}/${user}/${repo}/blob/${version ?? 'HEAD'}/${file}`;
 }
 
 export function lua_lib() {
@@ -138,7 +139,16 @@ function ${prefix}format(fs, ...)
 end
 
 function ${prefix}gmatch(s, p)
-  return string.gmatch(s.string, p.string)
+  -- a list of terms, one for each match (a tuple, if the pattern has more captures)
+  local res = {}
+  for a, b, c, d, e in string.gmatch(s.string, p.string) do
+    local captures = {}
+    for i, capture in ipairs({a, b, c, d, e}) do
+      captures[i] = type(capture) == "number" and clingo.Number(capture) or clingo.String(capture)
+    end
+    res[#res + 1] = #captures == 1 and captures[1] or clingo.Function("", captures)
+  end
+  return res
 end
 
 function ${prefix}gsub(s, p, r)
@@ -381,15 +391,17 @@ export async function fetch_github_api(env: GitHubEnvironment, url: string, init
  * (raw) or hours (jsDelivr) behind, so they are not the first choice; the headers, with the token, are not sent to them.
  */
 export async function fetch_github(env: GitHubEnvironment, url: string, init: RequestInit = {}): Promise<Response> {
-    const { origin, pathname } = new URL(url);
+    const { origin, pathname, searchParams } = new URL(url);
     const [, user, repo, file] = pathname.match(/^\/repos\/([^/]+)\/([^/]+)\/contents\/(.+)$/) ?? [];
     if (origin !== consts.GITHUB_API_DOMAIN || !file) {
         return fetch_github_api(env, url, init);
     }
+    const ref = searchParams.get('ref');
+    const version = ref === null ? null : encodeURIComponent(ref);
     return fetch_github_api(env, url, init, async () => {
         for (const address of [
-            `${consts.GITHUB_RAW_DOMAIN}/${user}/${repo}/HEAD/${file}`,
-            `${consts.CDN_JSDELIVER_DOMAIN}/gh/${user}/${repo}/${file}`,
+            `${consts.GITHUB_RAW_DOMAIN}/${user}/${repo}/${version ?? 'HEAD'}/${file}`,
+            `${consts.CDN_JSDELIVER_DOMAIN}/gh/${user}/${repo}${version === null ? '' : `@${version}`}/${file}`,
         ]) {
             try {
                 const copy = await env.fetch(address);

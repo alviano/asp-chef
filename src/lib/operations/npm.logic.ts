@@ -22,6 +22,9 @@ export async function apply(input: Model[], options: Options<typeof default_extr
     let res = input;
     try {
         const response = await context.fetch(options.url);
+        if (!response.ok) {
+            throw new Error(`${options.url} cannot be read (HTTP status ${response.status})`);
+        }
         const text = await response.text();
         const content = Base64.encode(text);
         const atom = parse_atom(`${options.predicate}("${content}")`);

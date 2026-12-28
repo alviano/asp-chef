@@ -10,3 +10,6 @@ export async function apply(input: Model[], options: Options<typeof default_extr
     context.config.clingo_timeout = options.seconds;
     return input;
 }
+
+// the limit is set again at every run, also if the ingredient did not change
+export const uncachable = true;

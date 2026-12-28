@@ -13,7 +13,8 @@ The definitions are encoded in an atom `__at_term__`: in the **Search Models** b
 - `@functor(term)`: the name of a constant or of a term, as a string. It is `""` for tuples.
 - `@arity(term)`: the number of arguments, `0` for constants.
 - `@argument(term, index)`: the argument at that position, from 1. With index 0, it is as `@functor`.
-- `@error_message(error)`: the text of an error given by the others.
+- `@error(FORMAT, ...)`: a term for an error of yours, as `@error("bad value %s", X)`.
+- `@error_message(error)`: the text of an error, also of those given by the others.
 
 With `wrap(person(john,25)).`, the rules
 ```asp

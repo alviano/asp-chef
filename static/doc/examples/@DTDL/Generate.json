@@ -18,5 +18,5 @@
             }
         }
     ],
-    "output": null
+    "output": "sends(\"temperature\",\"double\").\nsends(\"humidity\",\"double\").\ncan_set(\"interval\",\"integer\").\ncan_do(\"calibrate\")."
 }

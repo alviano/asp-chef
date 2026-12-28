@@ -25,7 +25,7 @@ The model first finds the interfaces in the description. Then ASP rules check th
 
 #### Template
 
-Press **Sensor**, **Actuator** or **Controller**, also if **Sensor** is already selected: it fills in the usual elements, for example a telemetry `value` for a sensor. Write the **Interface Name**, change the telemetries, the properties and the commands, and press **Generate from Template**.
+Press **Sensor** (already selected), **Actuator** or **Controller**: it fills in the usual elements, for example a telemetry `value` for a sensor. Write the **Interface Name**, change the telemetries, the properties and the commands, and press **Generate from Template**.
 The `@id` is `dtmi:NAMESPACE:NAME;1`. Relationships are not in the templates: add them by hand in the JSON.
 
 #### JSON Schema

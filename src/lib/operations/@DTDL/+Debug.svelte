@@ -257,8 +257,8 @@
             if (!term) return '';
             if (term.type === 'string' || typeof term.string === 'string') return term.string;
             // compound: extract last string argument
-            if (term.args || term.arguments) {
-                const args = term.args || term.arguments;
+            if (term.terms) {
+                const args = term.terms;
                 for (let i = args.length - 1; i >= 0; i--) {
                     if (typeof args[i].string === 'string') return args[i].string;
                 }

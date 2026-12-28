@@ -96,9 +96,9 @@
     // Example descriptions
     const exampleDescriptions = [
         'Create a temperature and humidity sensor with telemetry every 5 minutes and a calibration command',
-        'Crea un sensore di umidità del suolo con telemetria per umidità, temperatura e pH',
+        'Create a soil moisture sensor with telemetry for moisture, temperature and pH',
         'Build a smart valve actuator with open/close commands and position feedback',
-        'Crea un controller che monitora 3 sensori di temperatura e può inviare comandi di calibrazione'
+        'Create a controller that monitors 3 temperature sensors and can send calibration commands'
     ];
 
     onMount(() => {
@@ -611,6 +611,7 @@ ${constraints}`;
 
             if (!schema.title && !schema.$id) {
                 Utils.snackbar('JSON Schema must have a "title" or "$id" field', {color: 'warning'});
+                return;
             }
 
             const interfaceName = schema.title || schema.$id.split('/').pop();
@@ -741,6 +742,8 @@ ${constraints}`;
             commands: template.defaults.commands ? [...template.defaults.commands] : []
         };
     }
+
+    loadTemplate('sensor');     // the one shown at the beginning
 </script>
 
 <div class="generate-container">

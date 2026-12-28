@@ -42,7 +42,7 @@
             Recipe.set_errors_at_index(index, "Error: " + "Missing prefix")
             return;
         }
-        if (options.url && options.url.match("http[s]://")) {
+        if (options.url && /^https?:\/\//.test(options.url)) {
             try {
                 await register_url(options.url);
             } catch (error) {

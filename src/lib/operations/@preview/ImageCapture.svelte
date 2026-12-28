@@ -32,7 +32,7 @@
     async function store_image(notify_edit) {
         if (!self) return;
 
-        const xpath = "preceding::*[@slot='output'][1]";
+        const xpath = "preceding::*[contains(@class, 'ingredient-output')][1]";
         const output_div = document.evaluate(
             xpath,
             self,
@@ -41,7 +41,10 @@
             null
         ).singleNodeValue;
 
-        if (!(output_div instanceof HTMLElement)) return;
+        if (!(output_div instanceof HTMLElement) || output_div.offsetHeight === 0) {
+            Utils.snackbar('There is nothing to capture above this ingredient.', {color: 'warning'});
+            return;
+        }
         const canvas = await html2canvas(output_div);
 
         const crop_left = options.crop_left || 0;

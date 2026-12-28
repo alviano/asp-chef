@@ -65,14 +65,14 @@ The requests, in another **Encode** ingredient with `__json__` as **Predicate**:
 ```
 
 Add **@opa/Opa Eval** with `decisions` as **Policy Name**, an empty **Key**, and **Allow** on. The text in `__opa_eval__` is
-```text
-[{'action': '/public/resource/image.png', 'allow': True, 'method': 'GET', 'user': 'Pietro'}, {'action': '/admin/resource', 'allow': True, 'method': 'POST', 'user': 'Admin'}, {'action': '/login', 'allow': True, 'method': 'GET', 'user': 'Marco'}]
+```json
+[{"action": "/public/resource/image.png", "allow": true, "method": "GET", "user": "Pietro"}, {"action": "/admin/resource", "allow": true, "method": "POST", "user": "Admin"}, {"action": "/login", "allow": true, "method": "GET", "user": "Marco"}]
 ```
 With **Allow** off, it is
-```text
-[{'user': 'Maria', 'method': 'POST', 'action': '/api/resource/create', 'allow': False}]
+```json
+[{"user": "Maria", "method": "POST", "action": "/api/resource/create", "allow": false}]
 ```
-Read it with **Output Encoded Content**. It is a list as Python writes it, with `'` and `True`: it is not JSON, and operations that read JSON may refuse it.
+It is JSON: **JSON Path Plus** on `__opa_eval__`, with the query `$[*]`, gives a fact for each request. (Up to version 0.5.6 of ASP Chef CLI, it is a list as Python writes it, with `'` and `True`, that JSON operations refuse.)
 
 #### Options
 

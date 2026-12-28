@@ -1,7 +1,6 @@
 // @vitest-environment node
 // The facts of DTDL documents and twins are read by the real clingo: they must be valid ASP
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { Base64 } from 'js-base64';
 import { node_clingo_run, type NodeClingoRun } from '$lib/node/runner';
 import { models, options_of, strings, test_context } from '$lib/core/testing';
@@ -17,10 +16,8 @@ import * as query from './Query.logic';
 
 let clingo_run: NodeClingoRun;
 beforeAll(async () => {
-    vi.stubGlobal('fetch', async () => new Response(readFileSync('static/schema/dtdl.v4.schema.min.json', 'utf8')));
     clingo_run = await node_clingo_run();
 }, 60000);
-afterAll(() => { vi.unstubAllGlobals(); });
 
 const A = '"dtmi:ex:A;1"', S = '"dtmi:ex:S;1"';
 const the_interface = (values: object) => ({ '@context': 'dtmi:dtdl:context;4', '@id': 'dtmi:ex:A;1', '@type': 'Interface', ...values });
@@ -37,6 +34,14 @@ async function atoms(program: string): Promise<string[]> {
 const facts = async (document: object, prefix = '') => atoms(await DTDL.parser(JSON.stringify(document), prefix));
 
 describe('DTDL parser', () => {
+    it('the description of a field is not of its object, and a unit can be an object', async () => {
+        const schema = { ...object, description: 'all', fields: [{ name: 'x', schema: 'double', description: 'the x' }] };
+        const res = await facts(content(property({ schema })));
+        expect(res).toContain(`description((${A},speed),"all")`);
+        expect(res).toContain(`description(((${A},speed),"x"),"the x")`);
+        expect(res.filter(atom => atom.startsWith('description'))).toHaveLength(2);
+    });
+
     it('maps interfaces and properties', async () => {
         const id = `(${A},"speed")`;
         expect((await facts({

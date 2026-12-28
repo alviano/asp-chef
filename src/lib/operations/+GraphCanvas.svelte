@@ -134,7 +134,42 @@
         simulationUpdate();
     }
 
+    // a link from a node to itself is an arc above it, with its label on the top
+    function draw_loop(link, width4px) {
+        const { x, y } = link.source;
+        const radius = link.source.radius || defaults.node_radius;
+        const top = y - radius * 2.1;
+        const angle = Math.PI / 6;      // of the ends of the arc, from the vertical
+        const [dx, dy] = [radius * Math.sin(angle), radius * Math.cos(angle)];
+
+        context.globalAlpha = link.opacity ?? defaults.link_opacity;
+        context.lineWidth = 6;
+        context.fillStyle = context.strokeStyle = link.search_result !== null && search_color !== '' ? search_color : (link.color || defaults.link_color);
+        context.beginPath();
+        context.moveTo(x - dx, y - dy);
+        context.bezierCurveTo(x - radius * 1.4, top, x + radius * 1.4, top, x + dx, y - dy);
+        context.stroke();
+        if (!(link.undirected ?? defaults.undirected)) {
+            context.beginPath();
+            context.moveTo(x + dx, y - dy);
+            context.lineTo(x + dx - 1, y - dy - arrowLength * 0.8);
+            context.lineTo(x + dx + arrowLength * 0.7, y - dy - arrowLength * 0.6);
+            context.fill();
+        }
+        context.globalAlpha = 1;
+
+        context.font = "4px monospace";
+        context.fillStyle = link.text_color || defaults.link_text_color;
+        context.textAlign = "center";
+        context.textBaseline = "middle";
+        context.fillText(Utils.abbreviate(link.label, Math.floor(radius * 1.4 / width4px)), x, y - radius * 1.8);
+    }
+
     function draw_link(link, width4px) {
+        if (link.source === link.target) {
+            draw_loop(link, width4px);
+            return;
+        }
         const dx = link.target.x - link.source.x;
         const dy = link.target.y - link.source.y;
         const source_radius = link.source.radius || defaults.node_radius;
@@ -142,7 +177,7 @@
         const angle = Math.atan2(dy, dx);
         const length = Math.sqrt(dx * dx + dy * dy) - source_radius - target_radius;
 
-        context.globalAlpha = link.opacity !== null ? link.opacity : defaults.link_opacity;
+        context.globalAlpha = link.opacity ?? defaults.link_opacity;
         context.lineWidth = 6;
         context.fillStyle = context.strokeStyle = link.search_result !== null && search_color !== '' ? search_color : (link.color || defaults.link_color);
         context.beginPath();
@@ -177,7 +212,7 @@
     }
 
     function draw_node(node) {
-        context.globalAlpha = node.opacity !== null ? node.opacity : defaults.node_opacity;
+        context.globalAlpha = node.opacity ?? defaults.node_opacity;
         context.beginPath();
         const radius = node.radius || defaults.node_radius;
         const shape = node.shape || defaults.node_shape;
@@ -190,7 +225,7 @@
             context.lineTo(node.x - radius, node.y + radius);
             context.closePath();
         } else if (Array.isArray(shape)) {
-            const coords = node.shape;
+            const coords = shape;
             context.moveTo(node.x + coords[0], node.y + coords[1]);
             for (let i = 2; i < coords.length; i += 2) {
                 context.lineTo(node.x + coords[i], node.y + coords[i+1]);
@@ -216,7 +251,7 @@
         }
         context.fillText(node.label, node.x, node.y);
 
-        const image = node.image || defaults.image;
+        const image = node.image || defaults.node_image;
         if (image) {
             const img = new Image();
             img.src = image;

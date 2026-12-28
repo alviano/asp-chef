@@ -144,7 +144,11 @@ export function node_javascript_run(code: string, input: Model[], options: unkno
             if (err) {
                 reject(new Error(err));     // as the browser (Utils.worker_run)
             } else {
-                resolve(options !== 'DESCRIBE' ? res.map((part: Model) => part.map(atom => parse_atom(atom.str))) : res);
+                try {
+                    resolve(options !== 'DESCRIBE' ? res.map((part: Model) => part.map(atom => parse_atom(atom.str))) : res);
+                } catch (error) {       // not a list of models, or not atoms: thrown here, it would stop Node
+                    reject(new Error(`the code must return a list of models, each a list of atoms (${(error as Error).message})`));
+                }
             }
         });
         worker.on('error', (error) => { finish(); reject(error); });
