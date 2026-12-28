@@ -395,9 +395,10 @@
     {#if ui.tour}
         <Tour onclose={() => { ui.tour = false; settings.tour = 'done'; }} />
     {/if}
+    <!-- always: it has the keys to undo, that are not only for who has closed the privacy notice -->
+    <UndoNotice />
     {#if settings.privacy_policy}
         <UpdatedNotice reload={reload_app} />
-        <UndoNotice />
         <RegisteredUpdates />
     {/if}
 {/await}

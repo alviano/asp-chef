@@ -1,11 +1,12 @@
 <script lang="ts">
-    // After removing ingredients, or after an undo, for some seconds. Ctrl+Z also undoes the other changes, and at any time.
+    // The keys to undo, and how long the message on what was done lasts: after removing ingredients, or after an undo.
+    // The message is in the top bar (TopBar.svelte) or, on a phone, here.
     import {Recipe} from "$lib/recipe";
     import {recipe_history, undo_is_for_recipe, watch_field} from "$lib/history.svelte";
     import {is_phone} from "$lib/phone.svelte";
     import {REDO, UNDO, undo_or_redo} from "$lib/shortcut";
     import {ui} from "$lib/state.svelte";
-    import {Button} from "$lib/ui";
+    import {Button, Icon} from "$lib/ui";
 
     const SECONDS = 10;
     let in_use = $state(false);     // the pointer or the focus is on it: it stays
@@ -33,10 +34,11 @@
 <svelte:window {onkeydown} onkeydowncapture={watch_field} onpointerdowncapture={watch_field} onclickcapture={watch_field}
                onfocusincapture={watch_field} onfocusoutcapture={watch_field} oninputcapture={watch_field} onchangecapture={watch_field} />
 
-<!-- always there, as screen readers announce what is added to it -->
+<!-- the top bar has the buttons and the message, but on a phone; always there, as screen readers announce what is added to it -->
+{#if is_phone()}
 <div role="status">
     {#if recipe_history.notice && !ui.readonly_ingredients}
-        <div class={['undo-notice d-print-none', is_phone() && 'above-phone-bar']} data-testid="UndoNotice" role="presentation"
+        <div class="undo-notice d-print-none" data-testid="UndoNotice" role="presentation"
              onpointerenter={() => { in_use = true; }} onpointerleave={() => { in_use = false; }}
              onfocusin={() => { in_use = true; }} onfocusout={() => { in_use = false; }}>
             <span>{recipe_history.notice}</span>
@@ -47,18 +49,21 @@
                 {#if recipe_history.redo.length > 0}
                     <Button size="sm" outline title={REDO} onclick={() => Recipe.undo(true)}>Redo</Button>
                 {/if}
+                <Button size="sm" aria-label="Close" onclick={() => { recipe_history.notice = undefined; }}><Icon name="x-lg" /></Button>
             </span>
         </div>
     {/if}
 </div>
+{/if}
 
 <style>
     .undo-notice {
         position: fixed;
         z-index: 1041;
-        left: 50%;
-        bottom: 1rem;
-        transform: translateX(-50%);
+        inset-inline: 0;
+        width: fit-content;     /* all the room, if it is needed */
+        margin-inline: auto;
+        bottom: 4.5rem;     /* above the bar with the parts of the recipe */
         display: flex;
         align-items: center;
         gap: 1rem;
@@ -78,12 +83,8 @@
         gap: 0.5rem;
     }
 
-    .above-phone-bar {
-        bottom: 4.5rem;
-    }
-
     /* the other notices are at the bottom, and stay */
-    :global(body:has(.registered-updates, .updated-notice)) .undo-notice {
+    :global(body:has(.registered-updates, .updated-notice, .privacy-notice)) .undo-notice {
         top: 4.5rem;
         bottom: auto;
     }

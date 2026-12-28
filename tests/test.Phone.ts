@@ -129,6 +129,18 @@ test.describe("On a phone", () => {
         await expect(page.getByTestId('PhoneBar-add')).toHaveCount(0);
     });
 
+    test("an undo tells what it did, with buttons, and can be closed", async ({ page }) => {
+        await open(page);
+        await ingredient(page, 1).getByTestId('IngredientHeader-menu').tap();
+        await page.getByTestId('IngredientHeader-remove').tap();
+        const notice = page.getByTestId('UndoNotice');
+        await expect(notice).toContainText('Removed #1. Search Models');
+        await notice.getByRole('button', { name: 'Undo' }).tap();
+        await expect(page.getByTestId('Operation')).toHaveCount(2);
+        await notice.getByRole('button', { name: 'Close' }).tap();
+        await expect(notice).toHaveCount(0);
+    });
+
     test("the tour shows each part", async ({ page }) => {
         await page.addInitScript(() => localStorage.setItem('privacy-policy', 'accepted'));
         await page.goto('/?tour');
