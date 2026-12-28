@@ -8,6 +8,7 @@
     import Popover from "$lib/Popover.svelte";
     import {Recipe} from "$lib/recipe";
     import {shift} from "$lib/shift.svelte";
+    import ShiftBin from "$lib/ShiftBin.svelte";
 
     interface Props {
         operation: string;
@@ -84,24 +85,16 @@
 </script>
 
 {#snippet actions()}
-    <!-- with Shift, the button to remove covers the one of the menu (still there for the keyboard: Shift+Tab goes back to it) -->
-    <span class="ingredient-end">
-        <span class="ingredient-remove">
-            <Button size="sm" color="danger" tabindex="-1" title="Remove" aria-label="Remove #{index + 1}. {operation}" data-testid="IngredientHeader-shift-remove"
-                    onclick={(event: MouseEvent) => { if (event.shiftKey) { Recipe.remove_operation(index); } }}>
-                <Icon name="trash" />
-            </Button>
-        </span>
-        <span class="ingredient-more">
-            <Menu label="More actions for #{index + 1}. {operation}" title="More actions" groups={menu} size="sm" data-testid="IngredientHeader-menu">
-                <Icon name="three-dots" />
-            </Menu>
-        </span>
-    </span>
+    <ShiftBin title="Remove" label="Remove #{index + 1}. {operation}" testid="IngredientHeader-shift-remove" {pointed}
+              onclick={() => Recipe.remove_operation(index)}>
+        <Menu label="More actions for #{index + 1}. {operation}" title="More actions" groups={menu} size="sm" data-testid="IngredientHeader-menu">
+            <Icon name="three-dots" />
+        </Menu>
+    </ShiftBin>
     <IngredientHelp {operation} anchor={() => header} bind:open={help} />
 {/snippet}
 
-<div class={['ingredient-header', floating && 'ingredient-header-floating', pointed && shift.down && 'with-shift', shift.everywhere && 'with-shift-everywhere']} role="presentation" bind:this={header}
+<div class={['ingredient-header shift-area', floating && 'ingredient-header-floating']} role="presentation" bind:this={header}
      onpointerover={over} onpointerleave={() => { ui.drag_disabled = true; pointed = false; }}>
     <span aria-hidden="true" class="drag">
         <Icon name="grip-vertical" />
@@ -224,31 +217,6 @@
         display: flex;
         align-items: center;
         margin-left: auto;
-    }
-
-    .ingredient-end {
-        position: relative;
-        isolation: isolate;
-    }
-
-    .ingredient-remove {
-        position: absolute;
-        inset: 0;
-        z-index: 1;     /* the transparent button of the menu would take the clicks */
-        visibility: hidden;
-    }
-
-    /* not where the menu has the focus of the keyboard */
-    .with-shift-everywhere, .with-shift:hover {
-        .ingredient-end:not(:has(.ingredient-more :global(:focus-visible))) {
-            .ingredient-remove {
-                visibility: visible;
-            }
-
-            .ingredient-more {
-                opacity: 0;
-            }
-        }
     }
 
     /* seen when the pointer (or the focus) is in the ingredient; always on touch screens */
