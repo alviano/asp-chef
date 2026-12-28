@@ -1,5 +1,5 @@
 // The programs that clingo is optimized for: build.sh runs them with TRAIN=1, on an engine that counts what is executed.
-// Usage: node train.mjs clingo.js output.profraw [dl]
+// Usage: node train.mjs clingo.js output.profraw [dl | clingcon]
 // They are small, and of many kinds: what is never executed here is made small instead of fast. More runs of the same kind
 // change nothing.
 import { writeFileSync } from 'node:fs';
@@ -60,6 +60,25 @@ const PROGRAMS_DL = [
     [schedule(8, 7, 150)], [schedule(8, 7, 110)], [schedule(7, 5, '100.5', '.25')], [schedule(4, 3, 90), '500'],
     ['n(1..2000). &diff{ x(N) - x(N+1) } <= -1 :- n(N). &diff{ 0 - x(1) } <= 0.'],
     ['{a(1..6)}. &diff{ x(I) - x(I+1) } < 3 :- a(I). &diff{ x(I) - x(J) } != 1 :- not a(I), J = I+2, a(J). b(I) :- a(I), &diff{ x(I) - 0 } >= 2. &diff{ x(1) - 0 } = 4.', '200'],
+    [schedule(5, 4, 900) + ' &diff{ s(J,I) - end } <= -D :- t(J,I,_,D). &minimize{ end }. &show{ end; s/2 }.', '0 --quiet=1'],
+    [schedule(4, 4, '900.5', '.5') + ' &diff{ s(J,I) - end } <= -D :- t(J,I,_,D). &minimize{ end }.', '0 --quiet=1 --fix-costs=90.5'],
+];
+// only for the engine with clingcon
+const jobs = (jobs, machines, bound) => lines(jobs * machines, i => {
+    const [job, step] = [i / machines | 0, i % machines];
+    return `t(${job},${step},${(step * (job % 3 + 1) + job) % machines},${(i * 37) % 23 + 5}).`;
+}) + `\n&dom{ 0..${bound} } = s(J,I) :- t(J,I,_,_). &dom{ 0..${bound} } = end. &sum{ s(J,I); D } <= s(J,I+1) :- t(J,I,_,D), t(J,I+1,_,_).
+    &sum{ s(J,I); D } <= end :- t(J,I,_,D).`;
+const DISJOINT = ' &disjoint{ s(J,I)@D : t(J,I,M,D) } :- t(_,_,M,_).';
+const ORDER = ' 1 {b(J,I,K,L); b(K,L,J,I)} 1 :- t(J,I,M,_), t(K,L,M,_), J < K. &sum{ s(J,I); D } <= s(K,L) :- b(J,I,K,L), t(J,I,_,D). #show b/4.';
+const PROGRAMS_CLINGCON = [
+    [`${jobs(6, 5, 400)}${DISJOINT} &minimize{ end }.`, '1 --opt-mode=optN'], [`${jobs(6, 5, 60000)}${DISJOINT} &minimize{ end }.`, '0 --quiet=1'],
+    [jobs(5, 4, 200) + ORDER + ' &minimize{ end }.', '0 --quiet=1'], [jobs(5, 4, 110) + ORDER], [jobs(4, 3, 90) + ORDER, '500'],
+    [jobs(5, 4, 60000) + DISJOINT + ' &minimize{ end }. {late(J)} :- t(J,_,_,_). &sum{ s(J,3) } <= 60 :- not late(J), t(J,3,_,_). :~ late(J). [J+2@1,J]', '0 --quiet=1 --weak-in-objective'],
+    ['p(1..12). &dom{ 1..12 } = q(N) :- p(N). &distinct{ q(N) : p(N) }. &distinct{ q(N)-N : p(N) }. &distinct{ q(N)+N : p(N) }.', '100'],
+    ['item(1..14). {in(I)} :- item(I). &sum{ (I*7)\\11+2 : in(I) } = weight. &sum{ weight } <= 40. &sum{ (I*5)\\13+1 : in(I) } = value. &maximize{ value }. &show{ weight; value }.', '0 --opt-mode=optN'],
+    ['&dom{ 1..9 } = s. &dom{ 1..9 } = m. &dom{ 0..9 } = V :- V = (e;n;d;o;r;y). &distinct{ s; e; n; d; m; o; r; y }. &sum{ 1000*s; 100*e; 10*n; d; 1000*m; 100*o; 10*r; e } = 10000*m + 1000*o + 100*n + 10*e + y.', '0'],
+    ['{a(1..5)}. &sum{ x(I) } >= 3 :- a(I). &sum{ x(I) } < 2 :- not a(I), I = 1..5. &dom{ 0..5 } = x(I) :- I = 1..5. b(I) :- &sum{ x(I); -1*x(I+1) } > 1, I = 1..4. &sum{ x(I) : I = 1..5 } != 9. &dom{ 0..3; 7 } = y. &nsum{ y*x(1) } <= 12. &diff{ y - x(2) } >= 0.', '300'],
 ];
 const ERRORS = ['a(X) :- not b(X).', 'a :- b(X, .', 'a(X+1) :- b(X). b("text"). {c}. d :- #sum{1.5 : c} = 2.'];
 
@@ -68,7 +87,7 @@ const instance = await clingo({ print() { /* not needed */ }, printErr() { /* no
 const run = (program, options = '1') => instance.ccall('run', 'number', ['pointer', 'string', 'pointer'],
     [instance.stringToNewUTF8(program), `${options.includes('--outf') ? '' : JSON_OUTPUT} ${options}`, 0]);
 
-for (const [program, options] of [...PROGRAMS, ...(theory === 'dl' ? PROGRAMS_DL : [])]) {
+for (const [program, options] of [...PROGRAMS, ...({ dl: PROGRAMS_DL, clingcon: PROGRAMS_CLINGCON }[theory] ?? [])]) {
     const status = run(program, options);
     if (![10, 20, 30].includes(status)) {      // satisfiable, unsatisfiable, all the models found
         throw new Error(`status ${status} for ${program.slice(0, 200)}`);
@@ -77,7 +96,7 @@ for (const [program, options] of [...PROGRAMS, ...(theory === 'dl' ? PROGRAMS_DL
 ERRORS.forEach(program => run(program));
 // most programs of recipes are small: the start counts too
 for (let i = 0; i < 300; i++) {
-    run(`a(${i}). b(X) :- a(X), not c(X). #show b/1.${theory === 'dl' ? ' &diff{ 0 - x(X) } <= -X :- a(X).' : ''}`);
+    run(`a(${i}). b(X) :- a(X), not c(X). #show b/1.${{ dl: ' &diff{ 0 - x(X) } <= -X :- a(X).', clingcon: ' &sum{ 2*x(X); 1 } >= X :- a(X). &dom{ 0..500 } = x(X) :- a(X).' }[theory] ?? ''}`);
 }
 if (instance.___llvm_profile_write_file() !== 0) {
     throw new Error('cannot write the profile');

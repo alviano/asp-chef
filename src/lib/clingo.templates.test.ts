@@ -6,6 +6,8 @@ import clingo from './clingo6/clingo.js';
 import clingo64 from './clingo6/clingo64.js';
 import clingo_dl from './clingo6/clingo-dl.js';
 import clingo_dl64 from './clingo6/clingo-dl64.js';
+import clingcon from './clingo6/clingcon.js';
+import clingcon64 from './clingo6/clingcon64.js';
 import { init, type RunFunction } from '$lib/clingo.module';
 import { parse_atom } from '$lib/core/atoms';
 import { ClingoCalls } from '$lib/core/clingo';
@@ -40,7 +42,7 @@ const normal = (program: string) => program.split('\n').flatMap(weak_constraints
     .replace(/(?:(?<= )|^)(?!not )([^;:{} ][^;:{}]*?) (=|!=|<=|<|>=|>) ((?:#(?:count|sum|sum\+|min|max) )?\{[^{}]*\})(?=[;.]| :-)/g,
         (_, bound, relation, aggregate) => `${aggregate} ${FLIPPED[relation]} ${bound}`));
 
-describe.each([['clingo', clingo, clingo_dl], ['clingo with 64-bit addresses', clingo64, clingo_dl64]])('templates in %s', (_name, factory, with_dl) => {
+describe.each([['clingo', clingo, clingo_dl, clingcon], ['clingo with 64-bit addresses', clingo64, clingo_dl64, clingcon64]])('templates in %s', (_name, factory, with_dl, with_clingcon) => {
     let run: RunFunction;
     let calls: ClingoCalls;
     let loaded = 0;
@@ -51,7 +53,7 @@ describe.each([['clingo', clingo, clingo_dl], ['clingo with 64-bit addresses', c
                 loaded++;
                 return library;
             },
-            clingo_dl: async () => ({ factory: with_dl }),
+            theories: { dl: async () => ({ factory: with_dl }), clingcon: async () => ({ factory: with_clingcon }) },
         });
         calls = new ClingoCalls(run);
     });
@@ -154,7 +156,7 @@ __apply_template__("copy", (q, s)). __apply_template__("copy", (q, t)).
         ['a.\n__apply_template__("@dumbo/transitive closure", (links, link)).', '<string>:2:1', 'the mapping renames links, which the template does not have'],
         ['link(1,2,3).\n__apply_template__("@dumbo/transitive closure", (relation, link)).', '<string>:2:1', 'the program has link/3'],
         ['__template__("x").\na.', '<string>:1:1', 'missing __end__ of the template x'],
-        ['a.\n__apply_template__("@dumbo/csp all different").', '<string>:2:1', 'needs the solver of a theory (clingcon), which is not in ASP Chef'],
+        ['a.\n__apply_template__("@dumbo/lpx maximize").', '<string>:2:1', 'needs the solver of a theory (lpx), which is not in ASP Chef'],
         ['a.\n__theory__(lpx).', '<string>:2:1', 'the program needs the solver of a theory (lpx), which is not in ASP Chef'],
         ['__template__("x").\nq(X) :- p.\n__end__.\n__apply_template__("x").', '<string>:2:', 'unsafe'],
         ['__apply_template__(x).', '<string>:1:1', 'expected __apply_template__("name"'],

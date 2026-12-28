@@ -80,7 +80,9 @@ extern "C" EMSCRIPTEN_KEEPALIVE auto run(char *program, char const *options, cha
         [](clingo_control_t *control, clingo_string_t const *, size_t, void *data) -> bool {
             return parse(control, *static_cast<Input *>(data)) && clingo_control_main(control, static_cast<Input *>(data)->theory.get());
         },
-        nullptr, nullptr, nullptr,
+        nullptr,
+        [](clingo_options_t *options, void *data) -> bool { return static_cast<Input *>(data)->theory.register_options(options); },
+        nullptr,
     };
     clingo_reset_decimals();    // of the previous program
     int code = 1;

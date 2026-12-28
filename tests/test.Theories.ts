@@ -3,7 +3,7 @@ import {TestRecipe} from "./utils.js";
 
 const RULES = '&diff{ 0 - start(T) } <= 0 :- task(T,_).\n&diff{ start(T) - start(S) } <= -D :- before(T,S), task(T,D).\n#show.';
 
-test.describe("Difference constraints", () => {
+test.describe("Constraints of a theory", () => {
     let recipe;
     let engines: string[];
 
@@ -11,7 +11,7 @@ test.describe("Difference constraints", () => {
         engines = [];
         page.on('request', (request) => {
             if (/\burl\b/.test(new URL(request.url()).search)) return;     // of the development server: the address of the file
-            const name = /clingo-dl(64)?\.(js|wasm)/.exec(request.url().replace(/-[\w-]{8}(?=\.(js|wasm))/, ''))?.[0];
+            const name = /(clingo-dl|clingcon)(64)?\.(js|wasm)/.exec(request.url().replace(/-[\w-]{8}(?=\.(js|wasm))/, ''))?.[0];
             if (name) engines.push(name);
         });
         recipe = await TestRecipe.create(page);
@@ -35,6 +35,31 @@ test.describe("Difference constraints", () => {
         await recipe.input('job(a). len(a,3).');
         await recipe.search_models('__apply_template__("@dumbo/dl task times", (task, job), (duration, len), (start, begins), (end, ends)).\n#show.');
         await recipe.output('__value__(begins(a),0). __value__(ends(a),3).');
+    });
+
+    test("sums of integer variables have another solver, also for the best model with many values", async () => {
+        await recipe.input('limit(70).');
+        await recipe.optimize('&dom{ 0..800000 } = x. &sum{ 2*x } <= L :- limit(L). &maximize{ x }.');
+        await recipe.output('limit(70). __value__(x,35). __costs__((-35,)).');
+        expect(new Set(engines)).toEqual(new Set(['clingcon.js', 'clingcon.wasm']));
+    });
+
+    test("Optimize finds the shortest total time, with decimals, and all the best orders", async () => {
+        await recipe.input('task(a,1.5). task(b,1).');
+        await recipe.optimize('1 { before(a,b); before(b,a) } 1. &diff{ start(T) - end } <= -D :- task(T,D). &minimize{ end }. &show{ end }. #show before/2.\n' + RULES.replace('#show.', ''), { number: 0, click_raise_error: true });
+        await recipe.output('before(b,a). __value__(end,2.5). __costs__((2.5,)). \u00a7 before(a,b). __value__(end,2.5). __costs__((2.5,)).');
+        expect(new Set(engines)).toEqual(new Set(['clingo-dl.js', 'clingo-dl.wasm']));
+    });
+
+    test("a decimal in a sum is an error", async ({ page }) => {
+        await recipe.search_models('&sum{ 1.5*x } <= 3.');
+        await expect(page.getByTestId("OutputPanel-textarea")).toContainText('only integers are supported, but 1.5 is not', { timeout: 15000 });
+    });
+
+    test("templates of dumbo-asp can use sums", async () => {
+        await recipe.input('range(x,4,9). coef(c,x,2). cap(c,9).');
+        await recipe.search_models('__apply_template__("@dumbo/csp variable domain", (domain, range)). __apply_template__("@dumbo/csp linear inequalities", (coefficient, coef), (bound, cap)). #show.');
+        await recipe.output('__value__(x,4).');
     });
 
     test("a slow download is not a program that takes too long, also after another program was stopped", async ({ page }) => {

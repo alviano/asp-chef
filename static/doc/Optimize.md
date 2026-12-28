@@ -39,6 +39,9 @@ as level 2 matters more than level 1.
 - With `#maximize`, the weights are counted as negative: a cost of `-3` is a value of `3`.
 - Without weak constraints there is no cost: all the models are equally good, and there is no `__costs__` atom.
 
+- `&minimize{ x; 2*y@3 }` and `&maximize{ ... }` are for the integer variables of **Search Models** (see "Sums of integer variables" there), and can be used with weak constraints. If the variables have many values, the weights of the weak constraints must be integers.
+- `&minimize{ end }` is also for a variable of `&diff` (see "Times and differences" there), with decimals too: only one variable, and no weak constraints.
+
 To use the cost in the rules of a **Search Models** below: `total(C) :- __costs__((C,)).`
 
 #### Options

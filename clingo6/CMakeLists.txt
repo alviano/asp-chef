@@ -1,4 +1,4 @@
-# replaces web/CMakeLists.txt of clingo; LUA_DIR is the folder with the sources of Lua, DL_DIR that of clingo-dl
+# replaces web/CMakeLists.txt of clingo; LUA_DIR is the folder with the sources of Lua, DL_DIR and CLINGCON_DIR those of clingo-dl and clingcon
 file(GLOB lua_sources "${LUA_DIR}/src/*.c")
 list(FILTER lua_sources EXCLUDE REGEX "/(lua|luac)\\.c$")
 set_source_files_properties(${lua_sources} PROPERTIES LANGUAGE CXX COMPILE_OPTIONS "-xc++;-w")
@@ -19,4 +19,13 @@ if(DL_DIR)
     target_include_directories(clingo-dl-web PRIVATE "${CMAKE_CURRENT_BINARY_DIR}" "${DL_DIR}/lib/solver/include" "${DL_DIR}/lib/c-api/include")
     target_compile_definitions(clingo-dl-web PRIVATE THEORY_DL CLINGODL_NO_VISIBILITY CLINGODL_NO_TIMERS)
     target_link_libraries(clingo-dl-web PRIVATE clingo-cxx-api)
+endif()
+# the same with the solver of constraints on integers
+if(CLINGCON_DIR)
+    file(GLOB clingcon_sources "${CLINGCON_DIR}/lib/solver/src/*.cc" "${CLINGCON_DIR}/lib/c-api/src/*.cc")
+    file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/clingcon_git_hash.h" "")
+    add_engine(clingcon-web ${WEB_CLINGCON_OUTPUT_NAME} ${clingcon_sources})
+    target_include_directories(clingcon-web PRIVATE "${CMAKE_CURRENT_BINARY_DIR}" "${CLINGCON_DIR}/lib/solver/include" "${CLINGCON_DIR}/lib/c-api/include")
+    target_compile_definitions(clingcon-web PRIVATE THEORY_CLINGCON CLINGCON_NO_VISIBILITY CLINGCON_NO_TIMERS)
+    target_link_libraries(clingcon-web PRIVATE clingo-cxx-api)
 endif()

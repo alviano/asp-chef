@@ -5,7 +5,7 @@
  */
 import { costs_as_text, options_of_clingo_6, reified_as_in_clingo_5, to_clingo_6 } from './core/clingo6';
 import { DESCRIBE_TEMPLATES, only_on_templates, templates_for, type TemplateLibrary } from './core/templates';
-import { needs_clingo_dl } from './core/theories';
+import { take_cost, THEORIES, theory_of, type Theory } from './core/theories';
 import type clingo_factory from './clingo6/clingo.js';
 
 type ClingoFactory = typeof clingo_factory;
@@ -45,8 +45,8 @@ const ERROR_STATUS = [1, 33, 65, 128];
 export interface Loaders {
     /** The core templates of dumbo-asp. */
     templates?: () => Promise<TemplateLibrary>;
-    /** The engine with clingo-dl, and the parameters of its Emscripten module. */
-    clingo_dl?: () => Promise<{ factory: ClingoFactory, params?: Record<string, unknown> }>;
+    /** The engines with the solver of a theory, and the parameters of their Emscripten modules. */
+    theories?: Partial<Record<Theory, () => Promise<{ factory: ClingoFactory, params?: Record<string, unknown> }>>>;
 }
 
 /** Load clingo (it fails if the wasm cannot be loaded), and return the function to run it. */
@@ -66,14 +66,14 @@ export async function init(factory: ClingoFactory, loaders: Loaders = {}, params
 
     let clingo: Promise<ClingoModule> = load();
     await clingo;
-    let clingo_dl: Promise<ClingoModule> | undefined;
-    const load_clingo_dl = () => clingo_dl ??= (loaders.clingo_dl?.() ?? Promise.reject(new Error('it is not available here')))
+    const with_theories: Partial<Record<Theory, Promise<ClingoModule>>> = {};
+    const load_theory = (theory: Theory) => with_theories[theory] ??= (loaders.theories?.[theory]?.() ?? Promise.reject(new Error('it is not available here')))
         .then(({ factory, params }) => load(factory, params)).catch((error) => {
-            clingo_dl = undefined;      // the next run tries again
+            delete with_theories[theory];       // the next run tries again
             throw error;
         });
 
-    return async (program, models = 1, given_options = []) => {
+    const run_once: RunFunction = async (program, models = 1, given_options = []) => {
         const options = options_of_clingo_6(given_options);
         output = [];
         errors = [];
@@ -90,15 +90,18 @@ export async function init(factory: ClingoFactory, loaders: Loaders = {}, params
         }
 
         const is_on_templates = only_on_templates(options);
-        const with_theory = !is_on_templates && needs_clingo_dl(program, templates);
-        if (with_theory && is_text) {
-            return error('A program with difference constraints (&diff) cannot be reified: the constraints would be lost.');
+        const theory = is_on_templates ? undefined : theory_of(program, templates);
+        if (theory && is_text) {
+            return error(`A program with ${THEORIES[theory].what} cannot be reified: only their solver knows what they mean.`);
+        }
+        if (theory && options.includes('--opt-mode=optN')) {
+            options.push('--probe-objective');      // without solving, if it needs what is done below
         }
         let instance: ClingoModule;
         try {
-            instance = await (with_theory ? load_clingo_dl() : clingo);
+            instance = await (theory ? load_theory(theory) : clingo);
         } catch (exception) {
-            return error(with_theory ? `Cannot load clingo-dl, for difference constraints (${exception}). Check your connection.` : `${exception}`);
+            return error(theory ? `Cannot load ${THEORIES[theory].solver}, for ${THEORIES[theory].what} (${exception}). Check your connection.` : `${exception}`);
         }
 
         let status: number;
@@ -111,8 +114,8 @@ export async function init(factory: ClingoFactory, loaders: Loaders = {}, params
                     [the_program, `--outf=${is_text ? 3 : 2} --sort-atoms=no ${options.join(' ')} ${models}`, the_templates]);
         } catch (exception) {
             // e.g., out of memory: the instance cannot be used any more
-            if (with_theory) {
-                clingo_dl = undefined;
+            if (theory) {
+                delete with_theories[theory];
             } else {
                 clingo = load();
                 clingo.catch(() => { /* reported by the next run */ });
@@ -133,15 +136,64 @@ export async function init(factory: ClingoFactory, loaders: Loaders = {}, params
         try {
             const result = JSON.parse(costs_as_text(output.join('')));
             delete result.Input;
-            if (with_theory) {
-                // a value can be already in the input, from an operation above
+            if (theory) {
                 for (const witness of (result as ClingoResult).Call.flatMap(({ Witnesses }) => Witnesses ?? [])) {
-                    if (witness.Value) witness.Value = [...new Set(witness.Value)];
+                    if (!witness.Value) continue;
+                    // a value can be already in the input, from an operation above
+                    witness.Value = [...new Set(witness.Value as string[])];
+                    const costs = take_cost(witness.Value);
+                    if (costs) witness.Costs = result.Models.Costs = costs;
+                }
+                if (result.Call.length > 1 && result.Models.Costs) {
+                    // clingo-dl improves a model by other calls, and the last one has none
+                    const Witnesses = (result as ClingoResult).Call.flatMap(call => call.Witnesses ?? []);
+                    result.Call = [{ Witnesses }];
+                    result.Result = 'SATISFIABLE';
+                    result.Models.Number = Math.max(result.Models.Number, Witnesses.length);
                 }
             }
             return { ...result, Warnings };
         } catch (exception) {
             return error(`Cannot read the output of clingo (${exception})`);
         }
+    };
+
+    /**
+     * clingo knows the objective of a theory (&minimize) only if clingcon translates it, that is, if its variables have few
+     * values. Otherwise each model that the solver finds is better than the previous one, whatever --opt-mode says. Here the
+     * best cost is found first, and then the models with that cost, or their consequences.
+     */
+    return async (program, models = 1, options = []) => {
+        const is_result = (result: object): result is ClingoResult => 'Call' in result;
+        const warns = (result: object, text: string) => is_result(result) && result.Warnings.some(warning => warning.includes(text));
+        const witnesses_of = (result: ClingoResult) => result.Call.flatMap(({ Witnesses }) => Witnesses ?? []);
+
+        const result = await run_once(program, models, options);
+        if (warns(result, 'the program mixes &minimize with #minimize')) {
+            return run_once(program, models, [...options, '--weak-in-objective']);
+        }
+        if (!warns(result, 'opt-mode is ignored')) {
+            return result;
+        }
+        const others = options.filter(option => option !== '--opt-mode=optN').concat('--weak-in-objective');
+        const search = others.filter(option => option !== '--quiet=1' && !option.startsWith('--enum-mode=')).concat('--quiet=1');
+        const best = await run_once(program, 0, search);
+        if (!is_result(best)) {
+            return best;
+        }
+        const witness = witnesses_of(best).findLast(({ Value }) => Value !== undefined);
+        const Costs = witness?.Costs;
+        if (!witness || !Costs) {
+            return { ...best, Call: [{}], Result: 'UNSATISFIABLE', Models: { More: 'no', Number: 0 } };
+        }
+        if (models === 1 && others.length === search.length) {
+            return { ...best, Call: [{ Witnesses: [witness] }], Result: 'OPTIMUM FOUND', Models: { More: 'no', Number: 1, Optimal: 1, Costs } };
+        }
+        const all = await run_once(program, models, [...others, `--fix-costs=${Costs.join(',')}`]);
+        if (!is_result(all)) {
+            return all;
+        }
+        for (const other of witnesses_of(all)) other.Costs = Costs;
+        return { ...all, Models: { ...all.Models, Optimal: all.Models.Number, Costs } };
     };
 }

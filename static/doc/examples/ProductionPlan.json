@@ -1,0 +1,15 @@
+{
+    "name": "Production plan",
+    "input": "product(chair,40). product(table,15). product(shelf,60).\nneeds(chair,wood,3). needs(chair,hours,2).\nneeds(table,wood,9). needs(table,hours,5).\nneeds(shelf,wood,2). needs(shelf,hours,1).\navailable(wood,200). available(hours,110).\nprofit(chair,25). profit(table,70). profit(shelf,14).",
+    "recipe": [
+        {
+            "operation": "Optimize",
+            "options": {
+                "rules": "% how many of each product, up to what can be sold\n&dom{ 0..M } = made(P) :- product(P,M).\n\n% wood and hours are limited\n&sum{ N*made(P) : needs(P,R,N) } <= A :- available(R,A).\n\n% tables are worth the work only from 5\n{ tables }.\n&sum{ made(table) } >= 5 :- tables.\n&sum{ made(table) } = 0 :- not tables.\n\n% the highest profit (as a cost, it is negative)\n&maximize{ E*made(P) : profit(P,E) }.\n\n#show tables/0.",
+                "number": 0,
+                "raises": false
+            }
+        }
+    ],
+    "output": "tables.\n__value__(made(chair),5).\n__value__(made(shelf),25).\n__value__(made(table),15).\n__costs__((-1525,))."
+}

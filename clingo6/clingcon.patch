@@ -1,0 +1,429 @@
+diff --git a/lib/c-api/src/clingcon.cc b/lib/c-api/src/clingcon.cc
+index 0550488..1969c85 100644
+--- a/lib/c-api/src/clingcon.cc
++++ b/lib/c-api/src/clingcon.cc
+@@ -736,7 +736,8 @@ struct clingcon_theory {
+     void configure_enumeration(Clingo::Control &ctl) {
+         auto cnf = ctl.config()["solve"];
+         // Note: Theory atoms are not available in later steps.
+-        has_objective = has_objective || find_objective(ctl);
++        // With fixed costs, solutions do not improve and have to be excluded.
++        has_objective = has_objective || (propagator.config().fixed_costs.empty() && find_objective(ctl));
+         if (has_objective && cnf["models"].value() == "-1") {
+             cnf["models"] = "0";
+         }
+@@ -828,12 +829,25 @@ struct clingcon_theory {
+             opts.add(group, "split-all", desc_split(), parser_thread(ConfigSplit{config}), true);
+ 
+             // hidden/debug
++            opts.add(group, "@2,fix-costs", "Set upper bounds for the costs instead of minimizing them",
++                     [&config](std::string_view value) -> void {
++                         config.fixed_costs.clear();
++                         for (size_t begin = 0; begin <= value.size();) {
++                             auto end = std::min(value.find(',', begin), value.size());
++                             config.fixed_costs.push_back(
++                                 parse_num<sum_t>(value.substr(begin, end - begin)));
++                             begin = end + 1;
++                         }
++                     },
++                     false, "<n>[,<n>]*");
++            opts.add_flag(group, "@2,probe-objective", "Only check if the objective is translated",
++                          config.probe_objective);
+             opts.add(group, "@2,min-int", desc_min(), parser(ConfigMin{config}), false, "<i>");
+             opts.add(group, "@2,max-int", desc_max(), parser(ConfigMax{config}), false, "<i>");
+             opts.add_flag(group, "@2,check-solution", desc_solution(), config.check_solution);
+             opts.add_flag(group, "@2,check-state", desc_state(), config.check_state);
+ 
+-            opts.set_default_value("out-assign", "__csp/2");
++            opts.set_default_value("out-assign", "__value__/2");
+             opts.set_default_value("out-cost", "__csp_cost/1:%0");
+         }
+         CLINGO_CATCH;
+diff --git a/lib/solver/include/clingcon/config.hh b/lib/solver/include/clingcon/config.hh
+index 869627e..a85beff 100644
+--- a/lib/solver/include/clingcon/config.hh
++++ b/lib/solver/include/clingcon/config.hh
+@@ -31,6 +31,7 @@
+ #include <cstdint>
+ #include <optional>
+ #include <vector>
++#include <vector>
+ 
+ //! @file clingcon/config.hh
+ //! Configuration of the propagator and its solvers.
+@@ -165,6 +166,13 @@ class Config {
+     TargetLimit target_limit{DEFAULT_TARGET_LIMIT};
+     //! Prefer small costs when choosing the signs of order literals.
+     SignMinimize sign_minimize{DEFAULT_SIGN_MINIMIZE};
++    //! Upper bounds for the costs, from the highest priority, instead of an
++    //! objective. With the costs of an optimal solution, all the solutions are
++    //! optimal.
++    std::vector<sum_t> fixed_costs;
++    //! Only check if the objective can be translated: if not, there are no
++    //! solutions.
++    bool probe_objective{false};
+     bool check_solution{DEFAULT_CHECK_SOLUTION};
+     bool check_state{DEFAULT_CHECK_STATE};
+     // NOLINTEND(cppcoreguidelines-non-private-member-variables-in-classes)
+diff --git a/lib/solver/include/clingcon/solver.hh b/lib/solver/include/clingcon/solver.hh
+index 3123d22..3bfad1d 100644
+--- a/lib/solver/include/clingcon/solver.hh
++++ b/lib/solver/include/clingcon/solver.hh
+@@ -25,6 +25,7 @@
+ #ifndef CLINGCON_SOLVER_H
+ #define CLINGCON_SOLVER_H
+ 
++#include <algorithm>
+ #include <clingcon/clause_creator.hh>
+ #include <clingcon/config.hh>
+ #include <clingcon/cycles.hh>
+@@ -227,15 +228,27 @@ class TodoQueue {
+     //! Get the state to propagate next.
+     [[nodiscard]] auto front() const -> AbstractConstraintState & {
+         assert(!empty());
+-        auto const &[states, offset] = buckets_[std::countr_zero(used_)];
++        auto const &[states, offset, pass] = buckets_[std::countr_zero(used_)];
+         return *states[offset];
+     }
+     //! Remove the state to propagate next.
+-    void pop() {
++    //!
++    //! If the direction alternates, the states added while going through those
++    //! already in the queue are then visited in the opposite order. Bounds that
++    //! are tightened along a chain of constraints need two passes. Always in the
++    //! same order, they need one for each constraint in one of the directions.
++    void pop(bool alternate = false) {
+         assert(!empty());
+         auto idx = std::countr_zero(used_);
+-        if (auto &[states, offset] = buckets_[idx]; ++offset == states.size()) {
++        auto &[states, offset, pass] = buckets_[idx];
++        pass = pass == 0 ? states.size() : pass;
++        if (++offset == states.size()) {
+             reset_(idx);
++        } else if (offset >= pass) {
++            if (alternate) {
++                std::reverse(states.begin() + static_cast<ptrdiff_t>(offset), states.end());
++            }
++            pass = states.size();
+         }
+     }
+     //! Remove all states and their marks.
+@@ -256,7 +269,7 @@ class TodoQueue {
+     //! Get all states in the order they are propagated.
+     [[nodiscard]] auto states() const -> std::vector<AbstractConstraintState *> {
+         std::vector<AbstractConstraintState *> res;
+-        for (auto const &[states, offset] : buckets_) {
++        for (auto const &[states, offset, pass] : buckets_) {
+             res.insert(res.end(), states.begin() + static_cast<ptrdiff_t>(offset), states.end());
+         }
+         return res;
+@@ -267,6 +280,7 @@ class TodoQueue {
+     struct Bucket {
+         std::vector<AbstractConstraintState *> states; //!< the states including already removed ones
+         size_t offset{0};                              //!< the offset of the first state
++        size_t pass{0};                                //!< the offset where the current pass ends (or zero)
+     };
+     static constexpr size_t NUM_BUCKETS = 64;
+ 
+@@ -279,6 +293,7 @@ class TodoQueue {
+         buckets_[idx].states.clear();
+         buckets_[idx].offset = 0;
+         used_ &= ~(uint64_t{1} << idx);
++        buckets_[idx].pass = 0;
+     }
+ 
+     std::array<Bucket, NUM_BUCKETS> buckets_; //!< states grouped by size
+diff --git a/lib/solver/include/clingcon/statistics.hh b/lib/solver/include/clingcon/statistics.hh
+index e75e0f4..08de4ed 100644
+--- a/lib/solver/include/clingcon/statistics.hh
++++ b/lib/solver/include/clingcon/statistics.hh
+@@ -43,6 +43,17 @@ namespace Clingcon {
+ 
+ //! Simple timer that adds the elapsed time to the given `double` upon
+ //! destruction.
++#ifdef CLINGCON_NO_TIMERS
++class Timer {
++  public:
++    explicit Timer([[maybe_unused]] double &target) {}
++    ~Timer() {} // NOLINT: with a destructor it is not an unused variable
++    Timer(Timer const &) = delete;
++    Timer(Timer &&) = delete;
++    auto operator=(Timer const &) -> Timer & = delete;
++    auto operator=(Timer &&) -> Timer & = delete;
++};
++#else
+ class Timer {
+     using Clock = std::chrono::steady_clock;
+     using Time = std::chrono::time_point<Clock>;
+@@ -64,6 +75,7 @@ class Timer {
+     double &target_;
+     Time start_;
+ };
++#endif
+ 
+ //! Solver specific statistics.
+ struct SolverStatistics {
+diff --git a/lib/solver/src/parsing.cc b/lib/solver/src/parsing.cc
+index f50c63e..5e1ee6c 100644
+--- a/lib/solver/src/parsing.cc
++++ b/lib/solver/src/parsing.cc
+@@ -52,6 +52,28 @@ void check_syntax(bool condition, char const *message = "Invalid Syntax") {
+     }
+ }
+ 
++//! Refuse decimals.
++//!
++//! They are not supported, and given as symbols: without an error they would be
++//! variables.
++void check_decimal(Clingo::Symbol const &sym) {
++    if (sym.type() != Clingo::SymbolType::function || sym.name().empty()) {
++        return;
++    }
++    auto name = std::string_view{sym.name()};
++    auto digits = name.substr(name[0] == '-' ? 1 : 0);
++    if (!digits.empty() && digits[0] >= '0' && digits[0] <= '9') {
++        throw std::runtime_error("only integers are supported, but " + std::string{name} +
++                                 " is not: multiply all the constraint (e.g., 3*x <= 7 instead of 1.5*x <= 3.5)");
++    }
++}
++
++//! Check if the given symbol is an integer.
++auto is_number(Clingo::Symbol const &sym) -> bool {
++    check_decimal(sym);
++    return sym.type() == Clingo::SymbolType::number;
++}
++
+ [[nodiscard]] auto evaluate(Clingo::Library const &lib, Clingo::TheoryTerm const &term) -> Clingo::Symbol;
+ 
+ template <class F>
+@@ -59,9 +81,9 @@ template <class F>
+     -> Clingo::Symbol {
+     auto const *message = "Invalid Syntax: arithmetic operations need integers";
+     auto ea = evaluate(lib, a);
+-    check_syntax(ea.type() == Clingo::SymbolType::number, message);
++    check_syntax(is_number(ea), message);
+     auto eb = evaluate(lib, b);
+-    check_syntax(eb.type() == Clingo::SymbolType::number, message);
++    check_syntax(is_number(eb), message);
+     return Clingo::Number(f(ea.number(), eb.number()));
+ }
+ 
+@@ -127,6 +149,7 @@ auto evaluate(Clingo::Library const &lib, Clingo::TheoryTerm const &term) -> Cli
+ //! Check if the given symbol can be the name of a variable.
+ auto is_name(Clingo::Symbol const &sym) -> bool {
+     using enum Clingo::SymbolType;
++    check_decimal(sym);
+     return sym.type() == function || sym.type() == string || sym.type() == tuple;
+ }
+ 
+@@ -279,7 +302,7 @@ void parse_constraint_elem(Clingo::Library const &lib, AbstractConstraintBuilder
+             auto args = term.arguments();
+ 
+             auto a = evaluate(lib, args.front());
+-            if (a.type() == Clingo::SymbolType::number) {
++            if (is_number(a)) {
+                 push_co(a.number(), res);
+             } else {
+                 check_syntax(is_name(a), "Invalid Syntax: invalid difference constraint");
+@@ -287,7 +310,7 @@ void parse_constraint_elem(Clingo::Library const &lib, AbstractConstraintBuilder
+             }
+ 
+             auto b = evaluate(lib, args.back());
+-            if (b.type() == Clingo::SymbolType::number) {
++            if (is_number(b)) {
+                 push_co(safe_inv(b.number()), res);
+             } else {
+                 check_syntax(is_name(b), "Invalid Syntax: invalid difference constraint");
+@@ -328,7 +351,7 @@ void parse_constraint_elem(Clingo::Library const &lib, AbstractConstraintBuilder
+         }
+     } else if (match(term, "**", 2) || match(term, "/", 2) || match(term, "\\", 2)) {
+         auto sym = evaluate(lib, term);
+-        assert(sym.type() == Clingo::SymbolType::number);
++        assert(is_number(sym));
+         push_co(sym.number(), res);
+     } else if (term.type() == Clingo::TheoryTermType::symbol || term.type() == Clingo::TheoryTermType::function ||
+                term.type() == Clingo::TheoryTermType::tuple) {
+@@ -421,7 +444,7 @@ template <class TermVec, bool is_sum = true>
+             }
+         } else {
+             auto term = evaluate(lib, *rhs);
+-            check_syntax(term.type() == Clingo::SymbolType::number, "Invalid Syntax: invalid difference constraint");
++            check_syntax(is_number(term), "Invalid Syntax: invalid difference constraint");
+             push_co(safe_inv(term.number()), res);
+         }
+     }
+@@ -611,7 +634,7 @@ template <class TermVec, bool is_sum = true>
+     }
+     auto args = term.arguments();
+     auto level = evaluate(lib, args.back());
+-    check_syntax(level.type() == Clingo::SymbolType::number, message);
++    check_syntax(is_number(level), message);
+     return {args.front(), level.number()};
+ }
+ 
+@@ -640,7 +663,7 @@ template <class TermVec, bool is_sum = true>
+ // Parses a key to order variables in a heuristic directive.
+ [[nodiscard]] auto parse_directive_key(Clingo::Library const &lib, Clingo::TheoryTerm const &term) -> DirectiveKey {
+     auto sym = evaluate(lib, term);
+-    if (sym.type() == Clingo::SymbolType::number) {
++    if (is_number(sym)) {
+         return {DirectiveKey::Type::Number, sym.number()};
+     }
+     if (sym.type() == Clingo::SymbolType::function && sym.arguments().empty()) {
+@@ -668,7 +691,7 @@ template <class TermVec, bool is_sum = true>
+     }
+     auto op = std::string_view{guard->first};
+     auto sym = evaluate(lib, guard->second);
+-    if (op == "=" && sym.type() == Clingo::SymbolType::number) {
++    if (op == "=" && is_number(sym)) {
+         return {DirectiveTarget::Value, check_valid_value(sym.number())};
+     }
+     if (sym.type() == Clingo::SymbolType::function && sym.arguments().empty() && sym.is_positive()) {
+@@ -734,7 +757,7 @@ void parse_show_elem(Clingo::Library const &lib, AbstractConstraintBuilder &buil
+                      "Invalid Syntax: invalid show statement");
+ 
+         auto b = evaluate(lib, args.back());
+-        check_syntax(b.type() == Clingo::SymbolType::number && b.number() >= 0,
++        check_syntax(is_number(b) && b.number() >= 0,
+                      "Invalid Syntax: invalid show statement");
+ 
+         builder.show_signature(a.name(), b.number());
+@@ -757,16 +780,16 @@ void parse_show(Clingo::Library const &lib, AbstractConstraintBuilder &builder,
+         auto args = term.arguments();
+ 
+         auto a = evaluate(lib, args.front());
+-        check_syntax(a.type() == Clingo::SymbolType::number, "Invalid Syntax: invalid dom statement");
++        check_syntax(is_number(a), "Invalid Syntax: invalid dom statement");
+ 
+         auto b = evaluate(lib, args.back());
+-        check_syntax(b.type() == Clingo::SymbolType::number, "Invalid Syntax: invalid dom statement");
++        check_syntax(is_number(b), "Invalid Syntax: invalid dom statement");
+ 
+         return {a.number(), safe_add(b.number(), 1)};
+     }
+ 
+     auto a = evaluate(lib, term);
+-    check_syntax(a.type() == Clingo::SymbolType::number, "Invalid Syntax: invalid dom statement");
++    check_syntax(is_number(a), "Invalid Syntax: invalid dom statement");
+ 
+     return {a.number(), safe_add(a.number(), 1)};
+ }
+@@ -853,7 +876,7 @@ auto to_string(Clingo::TheoryAtom const &atom) -> std::string {
+         check_syntax(match(tuple.front(), "@", 2), "Invalid Syntax: invalid disjoint statement");
+         auto args = tuple.front().arguments();
+         auto val = evaluate(lib, args.back());
+-        check_syntax(val.type() == Clingo::SymbolType::number, "Invalid Syntax: invalid disjoint statement");
++        check_syntax(is_number(val), "Invalid Syntax: invalid disjoint statement");
+         if (val.number() > 0) {
+             start.clear();
+             parse_constraint_elem<CoVarVec>(lib, builder, args.front(), start);
+diff --git a/lib/solver/src/propagator.cc b/lib/solver/src/propagator.cc
+index 8b14f56..2597620 100644
+--- a/lib/solver/src/propagator.cc
++++ b/lib/solver/src/propagator.cc
+@@ -229,6 +229,9 @@ class ConstraintBuilder final : public AbstractConstraintBuilder {
+     //! happen after all elements of the objective have been added.
+     [[nodiscard]] auto finish() -> bool {
+         simplify_minimize_();
++        if (!fix_costs_()) {
++            return false;
++        }
+         if (propagator_.config().sign_minimize != SignMinimize::None) {
+             prefer_small_costs_();
+         }
+@@ -325,6 +328,29 @@ class ConstraintBuilder final : public AbstractConstraintBuilder {
+         }
+     }
+ 
++    //! Replace the objective by constraints on its costs, if they are given.
++    [[nodiscard]] auto fix_costs_() -> bool {
++        auto const &costs = propagator_.config().fixed_costs;
++        if (costs.empty() || levels_.empty()) {
++            return true;
++        }
++        if (costs.size() != levels_.size()) {
++            throw std::runtime_error("there have to be as many fixed costs as priorities in the objective");
++        }
++        auto levels = std::exchange(levels_, {});
++        for (size_t i = 0; i < costs.size(); ++i) {
++            auto rhs = safe_add<sum_t>(costs[i], levels[i].adjust);
++            if (levels[i].co_vars.empty()) {
++                if (rhs < 0) {
++                    return cc_.add_clause({});
++                }
++            } else if (!add_constraint(TRUE_LIT, levels[i].co_vars, check_valid_value(rhs), false)) {
++                return false;
++            }
++        }
++        return true;
++    }
++
+     //! Prefer values with small costs for variables in objectives.
+     //!
+     //! Variables on multiple levels follow the one with the highest priority.
+@@ -403,7 +429,7 @@ void Propagator::on_model(Clingo::Model &model) {
+     for (auto const &[var, sym] : var_map_) {
+         if (shown_(sym)) {
+             auto value = Clingo::Number(get_value(var, model.thread_id()));
+-            symbols.emplace_back(Clingo::Function(lib_, "__csp", {sym, value}));
++            symbols.emplace_back(Clingo::Function(lib_, "__value__", {sym, value}));
+         }
+     }
+ 
+@@ -788,6 +814,10 @@ void Propagator::do_init(Clingo::Assignment assignment, Clingo::PropagateInit in
+             logger_->log(Clingo::MessageCode::warn,
+                          "opt-mode is ignored because the objective has not been translated: "
+                          "see options --translate-opt and --opt-scheme");
++            if (config_.probe_objective) {
++                static_cast<void>(init.add_clause({}));
++                return;
++            }
+         }
+     }
+ 
+diff --git a/lib/solver/src/solver.cc b/lib/solver/src/solver.cc
+index e3d14be..e15db1e 100644
+--- a/lib/solver/src/solver.cc
++++ b/lib/solver/src/solver.cc
+@@ -770,8 +770,14 @@ auto Solver::check(AbstractClauseCreator &cc, bool check_state) -> bool {
+             } else if (!cs.removable(lvl.level()) && !cs.propagate(*this, cc)) {
+                 return false;
+             }
++            // Note: On the top level, new bounds are facts. The next constraints
++            // have to see them. Otherwise, tightening bounds along a chain of
++            // constraints takes as many rounds as there are constraints.
++            if (ass.decision_level() == 0 && !propagate_facts(cc)) {
++                return false;
++            }
+             cs.mark_todo(false);
+-            todo_.pop();
++            todo_.pop(ass.decision_level() == 0);
+             enqueue_changed_();
+         }
+         if (factmap_.empty()) {
+diff --git a/lib/solver/tests/csp.cc b/lib/solver/tests/csp.cc
+index 372e154..595d58f 100644
+--- a/lib/solver/tests/csp.cc
++++ b/lib/solver/tests/csp.cc
+@@ -435,7 +435,7 @@ TEST_CASE_METHOD(Fixture, "sum", "[solving]") {
+                 auto syms = mdl.symbols(Clingo::ShowFlags::theory);
+                 REQUIRE(syms.size() == 1);
+                 REQUIRE(syms.front() ==
+-                        Clingo::Function(lib, "__csp",
++                        Clingo::Function(lib, "__value__",
+                                          {Clingo::Tuple(lib, {Clingo::String(lib, R"(a"b\c)"), Clingo::Number(0)}),
+                                           Clingo::Number(2)}));
+             }
+diff --git a/lib/solver/tests/solve.hh b/lib/solver/tests/solve.hh
+index 4a71154..cb707c5 100644
+--- a/lib/solver/tests/solve.hh
++++ b/lib/solver/tests/solve.hh
+@@ -65,7 +65,7 @@ class SolveEventHandler : public Clingo::SolveEventHandler {
+         std::vector<Clingo::Symbol> symbols = model.symbols();
+         std::ranges::sort(symbols);
+         for (auto &sym : symbols) {
+-            if (!sym.match("__csp", 2) && !sym.match("__csp_cost", 1)) {
++            if (!sym.match("__value__", 2) && !sym.match("__csp_cost", 1)) {
+                 if (sep) {
+                     oss << " ";
+                 }

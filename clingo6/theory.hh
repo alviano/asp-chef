@@ -1,4 +1,5 @@
-// The solver of a theory: clingo-dl, only in the engines that have it (THEORY_DL); in the others it does nothing.
+// The solver of a theory, only in the engines that have one: clingo-dl (THEORY_DL) or clingcon (THEORY_CLINGCON). In the others it
+// does nothing.
 #pragma once
 
 #include <clingo/ast.h>
@@ -17,6 +18,8 @@ class Theory {
 
     auto create(clingo_lib_t *lib) -> bool;
     void destroy();
+    //! Before the options of clingo are read.
+    auto register_options(clingo_options_t *options) -> bool;
     //! Adds the definitions of the theory: before the program.
     auto start(clingo_control_t *control) -> bool;
     //! Sets options written as on the command line of the solver: --key=value, or --flag.
@@ -31,4 +34,6 @@ class Theory {
     clingo_lib_t *lib_ = nullptr;
     clingo_theory_t theory_{};
     clingo_theory_t with_values_{};
+    bool weak_in_objective_ = false;    //!< --weak-in-objective, for clingcon: weak constraints are changed to its &minimize
+    bool has_weak_ = false;
 };

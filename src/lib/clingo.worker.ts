@@ -4,6 +4,11 @@
 import clingo from '$lib/clingo6/clingo.js';
 import clingo_dl_js from '$lib/clingo6/clingo-dl.js?url';
 import clingo_dl_wasm from '$lib/clingo6/clingo-dl.wasm?url';
+import clingcon_js from '$lib/clingo6/clingcon.js?url';
+import clingcon_wasm from '$lib/clingo6/clingcon.wasm?url';
 import { serve } from '$lib/clingo.worker.serve';
 
-serve(clingo, { js: clingo_dl_js, wasm: clingo_dl_wasm });
+serve(clingo, {
+    dl: { js: clingo_dl_js, wasm: clingo_dl_wasm },
+    clingcon: { js: clingcon_js, wasm: clingcon_wasm },
+});
