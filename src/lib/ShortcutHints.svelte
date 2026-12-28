@@ -22,6 +22,8 @@
         const add: [string[], string] = place_index() === -1 ? at_end : [[SHORTCUT_ABOVE, SHORTCUT], 'add above, after it'];
         if (selection.focus === 'ingredient') {
             return [[['Esc'], 'back to the ingredient'], add];
+        } else if (selection.in_filter && $recipe.length > 0) {
+            return [[['Tab'], is_added ? 'edit the new ingredient' : 'go to the recipe'], [['Enter'], 'add the first operation']];
         } else if (is_added) {
             return [[[...selection.focus === 'elsewhere' ? ['Esc'] : [], 'G'], 'select the new ingredient'], [['Enter'], 'then edits it']];
         } else if (selection.focus === 'elsewhere') {

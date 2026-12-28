@@ -380,6 +380,36 @@ test.describe("Adding ingredients", () => {
         await expect(filter).toBeFocused();
     });
 
+    test("Tab goes from that field to the recipe: to the ingredient just added, or the last one in use", async ({ page }) => {
+        await open(page);
+        const filter = page.getByTestId('OperationsDetail-search'), selected = page.locator('.ingredient-selected');
+        const hints = page.getByTestId(/^ShortcutHints/);
+        await page.getByTestId('Operation').nth(1).locator('.cm-content').click();
+        await filter.click();
+        await expect(hints.filter({ hasText: 'go to the recipe' }).first()).toBeVisible();
+        await page.keyboard.press('Tab');
+        await expect(page.getByTestId('Operation').nth(1).locator('.cm-content')).toBeFocused();
+        await page.keyboard.press('Escape');
+        await expect(selected).toContainText('#2. Search Models');
+        await filter.click();
+        await page.keyboard.type('Union');
+        await page.keyboard.press('Enter');
+        await expect(names(page)).toHaveCount(4);
+        await expect(hints.filter({ hasText: 'edit the new ingredient' }).first()).toContainText('Tab');
+        await page.keyboard.press('Tab');
+        const added = page.getByTestId('Operation').filter({ has: page.getByRole('heading', { name: /Union/ }) }).locator('.cm-content');
+        await expect(added).toBeFocused();
+        await page.keyboard.type('d.');
+        await expect(added).toHaveText('d.');
+    });
+
+    test("in an empty recipe, Tab goes to the list", async ({ page }) => {
+        await open(page, { recipe: [] });
+        await page.getByTestId('OperationsDetail-search').click();
+        await page.keyboard.press('Tab');
+        await expect(page.getByRole('button', { name: 'Groups', exact: true })).toBeFocused();
+    });
+
     test("a recipe that cannot be edited has commands only", async ({ page }) => {
         await open(page, { readonly_ingredients: true });
         await expect(page.getByTestId('IngredientGap')).toHaveCount(0);

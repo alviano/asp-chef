@@ -17,6 +17,7 @@
     import {found_sections, group_operations, groups_named, open_groups} from "$lib/operation_groups";
     import OperationGroupTitle from "$lib/OperationGroupTitle.svelte";
     import {related_operations} from "$lib/related_operations";
+    import {current_index, edit_selected, select} from "$lib/selection.svelte";
     import {settings, ui} from "$lib/state.svelte";
     import {recipe} from "$lib/stores";
 
@@ -121,6 +122,14 @@
             type_text(event.currentTarget, digit);
             return;
         }
+        // to the recipe, as Esc, G and Enter
+        if (event.key === 'Tab' && !event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey && index === undefined && $recipe.length > 0) {
+            event.preventDefault();
+            event.currentTarget.blur();
+            select(current_index());
+            edit_selected();
+            return;
+        }
         if (event.key === 'Enter') {
             await add_operation(0);
         } else if (event.key >= '1' && event.key <= '9') {
@@ -210,6 +219,9 @@
                     <p>The text can be a regular expression.</p>
                     <p><code>Enter</code> adds the first operation, and a digit the one with that number.</p>
                     <p>To type a digit, use <code>Alt</code> (e.g., <code>Alt+1</code> for <code>1</code>).</p>
+                    {#if index === undefined}
+                        <p><code>Tab</code> goes to the recipe, to edit the ingredient just added, or the last one in use.</p>
+                    {/if}
                 </div>
             {/snippet}
             <!-- under the pointer, without taking the focus from the field -->
