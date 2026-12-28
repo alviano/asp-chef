@@ -92,6 +92,57 @@ test.describe("Suggestions", () => {
         await expect(editor(page, 2)).toHaveText('#show p(@double)');
     });
 
+    test("templates: their names, the predicates to connect, and those that they define", async ({ page }) => {
+        await open(page, [search('1', '')], 'edge(a,b)');
+        await editor(page, 1).click();
+        await page.keyboard.type('__ap');
+        await shown(page, '__apply_template__');
+        await page.keyboard.press('Enter');
+        // the names are shown at once
+        await shown(page, '@dumbo/');
+        await page.keyboard.type('transitive closure');
+        await shown(page, /^@dumbo\/transitive closure$/);
+        await expect(page.locator('.cm-completionInfo')).toContainText('relation/2, closure/2');
+        await page.screenshot({ path: 'test-results/completion-template.png' });
+        await page.keyboard.press('Enter');
+        await expect(editor(page, 1)).toHaveText('__apply_template__("@dumbo/transitive closure", (relation, relation), (closure, closure)).');
+        await page.keyboard.type('ed');
+        await shown(page, 'edge/2');
+        await page.keyboard.press('Enter');
+        await page.keyboard.press('Tab');
+        await page.keyboard.type('reach');
+        await page.keyboard.press('Tab');
+        await page.keyboard.press('Enter');
+        await expect(editor(page, 1).locator('.cm-line')).toHaveText(['__apply_template__("@dumbo/transitive closure", (relation, edge), (closure, reach)).', '']);
+        await page.keyboard.type('far(X) :- rea');
+        await shown(page, 'reach/2');
+        await page.keyboard.press('Enter');
+        await page.keyboard.type('a');
+        await page.keyboard.press('Tab');
+        await page.keyboard.type('X');
+        await page.keyboard.press('Tab');
+        await page.keyboard.type('.');
+        await expect(page.getByTestId('OutputPanel').locator('.atoms')).toContainText('far(c)', { timeout: 20000 });
+    });
+
+    test("a template of the program, and the constraints of theories", async ({ page }) => {
+        await open(page, [search('1', '')], 'edge(a,b)');
+        await editor(page, 1).click();
+        await page.keyboard.type('__te');
+        await shown(page, '__template__');
+        await page.keyboard.press('Enter');
+        await page.keyboard.type('mine');
+        await page.keyboard.press('Tab');
+        await page.keyboard.type('q(X) :- p(X).');
+        await expect(editor(page, 1).locator('.cm-line')).toHaveText(['__template__("mine").', 'q(X) :- p(X).', '__end__.']);
+        await page.keyboard.press('Control+End');
+        await page.keyboard.press('Enter');
+        await page.keyboard.type('&su');
+        await shown(page, '&sum');
+        await page.keyboard.press('Enter');
+        await expect(editor(page, 1).locator('.cm-line').last()).toHaveText('&sum{ x; y } <= 0');
+    });
+
     test("JavaScript has colors and its suggestions", async ({ page }) => {
         const code = 'const models = input;\nreturn models;';
         await open(page, [{ id: '1', operation: 'Javascript', options: { ...common, height: 200, code, options: {} } }], 'edge(a,b)');
