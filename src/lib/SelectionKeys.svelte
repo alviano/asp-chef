@@ -1,12 +1,15 @@
 <script lang="ts">
     // The keys that select an ingredient, when no field is in use: G, J, K, its number, + or - and how many, Enter, Shift+Backspace and
-    // Esc. If one is selected, also the arrows (else they scroll), and with Ctrl Shift they move it.
-    import {current_index, edit_clicked, edit_selected, ingredient_around, jump_is_complete, jump_target, next_index, outlined_index, select, select_next, selected_index,
-        selection, type_jump} from "$lib/selection.svelte";
+    // Esc. If one is selected, also the arrows (else they scroll). With Shift they select
+    // many, and with Ctrl Shift they move what is selected.
+    import {current_index, edit_clicked, edit_selected, extend, extend_to, ingredient_around, jump_is_complete, jump_target, next_index, outlined_index, outlined_range, select, select_next,
+        select_range, selected_index, selected_range, selection, type_jump} from "$lib/selection.svelte";
     import {end_step} from "$lib/history.svelte";
     import {INTERCEPTOR} from "$lib/insertion";
     import {is_phone} from "$lib/phone.svelte";
     import {Recipe} from "$lib/recipe";
+    import {is_ingredient} from "$lib/selected";
+    import SelectionBar from "$lib/SelectionBar.svelte";
     import {release_shift} from "$lib/shift.svelte";
     import {move_step} from "$lib/shortcut";
     import {ui} from "$lib/state.svelte";
@@ -22,6 +25,11 @@
     const name = (index: number) => $recipe[index] ? `#${index + 1}. ${$recipe[index].operation}` : '';
     const target = $derived(jump_target(selection.jump, selection.jump && from, $recipe.length));
     const selected = $derived($recipe.findIndex(({id}) => id === selection.id));
+    const many = $derived.by(() => {
+        void $recipe;
+        const range = selected_range();
+        return range && range.first < range.last ? range : undefined;
+    });
 
     function end_jump(go: boolean) {
         clearTimeout(timeout);
@@ -51,8 +59,14 @@
         K: () => select_next(1),
     };
 
-    /** The selected ingredient, or the one used last (it has an outline too). Then the next one is selected, to go on: not the line of new ingredients. */
+    /** What is selected, or the one used last (it has an outline too). Then the next one is selected, to go on: not the line of new ingredients. */
     async function remove() {
+        if (many && !ui.readonly_ingredients) {
+            const {first, last} = many;
+            Recipe.remove_many(first, last);
+            await select_from(first);
+            return;
+        }
         const index = outlined_index();
         if (index === -1 || ui.readonly_ingredients) {
             return;
@@ -62,22 +76,47 @@
             Recipe.move_stop($recipe[index].id, $recipe[index - 1].id);
         }
         Recipe.remove_operation(index);
+        await select_from(index);
+    }
+
+    async function select_from(index: number) {
+        selection.id = selection.anchor = undefined;
         await tick();
-        const is_ingredient = ({operation}: {operation: string}) => operation !== INTERCEPTOR;
         const next = $recipe.findIndex((ingredient, i) => i >= index && is_ingredient(ingredient));
         select(next !== -1 ? next : $recipe.findLastIndex(is_ingredient));
     }
 
-    /** The selected ingredient, or the one used last, goes above the previous one or below the next one: it is selected, to go on. */
+    /** What is selected, or the one used last, goes above the previous one or below the next one: it is selected, to go on. */
     async function move(step: 1 | -1) {
-        const index = outlined_index(), to = index === -1 ? -1 : next_index(index, step);
+        const range = outlined_range(), to = range ? next_index(step === -1 ? range.first : range.last, step) : -1;
         if (to === -1 || ui.readonly_ingredients) {
             return;
         }
+        if (many) {
+            const {first, last} = many, by = step === -1 ? to - first : to - last, end = selected_index();
+            Recipe.move_many(first, last, to);
+            await tick();
+            select_range((end === first ? last : first) + by, end + by);
+            return;
+        }
+        const index = range.first;
         end_step();     // each move has its undo
         Recipe.move_operation(index, to);
         await tick();
         select(to);
+    }
+
+    async function duplicate({first, last}: {first: number, last: number}) {
+        const length = $recipe.length;
+        Recipe.duplicate_many(first, last);
+        await tick();
+        select_range(last + 1, last + $recipe.length - length);     // the copies
+    }
+
+    async function group({first, last}: {first: number, last: number}) {
+        Recipe.group_many(first, last);
+        await tick();
+        select(first);
     }
 
     function move_keys(event: KeyboardEvent) {      // the keys of $keydown are without Ctrl
@@ -117,9 +156,16 @@
                 remove();
                 return true;
             }
-            // without a selection they scroll (AspChef.svelte); with Shift they are for a selection of many, not there yet
-            if (!event.shiftKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown') && selected_index() !== -1) {
-                select_next(event.key === 'ArrowUp' ? -1 : 1);
+            const step = event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : undefined;
+            if (step && event.shiftKey) {
+                if (document.getSelection()?.isCollapsed === false) {
+                    return false;       // they change how much text is selected
+                }
+                (ui.readonly_ingredients ? select_next : extend)(step);
+                return true;
+            }
+            if (step && selected_index() !== -1) {      // else they scroll: AspChef.svelte
+                select_next(step);
                 return true;
             }
             keys[event.uKey]?.();
@@ -128,7 +174,7 @@
     });
     onDestroy(() => {
         clearTimeout(timeout);
-        selection.id = selection.added = undefined;
+        selection.id = selection.anchor = selection.added = undefined;
         selection.jump = '';
         $keydown = $keydown.filter(([key]) => key !== uuid);
     });
@@ -161,42 +207,62 @@
             end_jump(false);
             event.stopPropagation();
         } else if (nothing_in_use()) {
-            selection.id = undefined;
+            selection.id = selection.anchor = undefined;
         } else {
             const id = ingredient_around(document.activeElement);
             leaving = setTimeout(() => {
                 selection.last = id ?? selection.last;
                 if (id !== undefined && nothing_in_use()) {
                     selection.id = selection.last = id;
+                    selection.anchor = undefined;
                 }
             });
         }
     }
 
+    const on_title = (element: Element | null) => !!element?.closest('.ingredient-header') && !element.closest('button, a, input, .ingredient-actions');
+    let pressed = false;    // until the button is released
+    const release = () => setTimeout(() => { pressed = false; });
+    let start: number | undefined;      // where a click with Shift selects from
+
     // who uses something else, with the mouse or the keyboard, does not need the selection; windows are above the page
     function use(event: Event) {
         const element = event.target instanceof Element ? event.target : null;
-        if (!element?.closest('dialog')) {
-            selection.id = selection.added = undefined;
+        if (event.type === 'pointerdown') {     // before it is forgotten
+            start = [selection.anchor, selection.id, selection.last].map(id => $recipe.findIndex(ingredient => ingredient.id === id)).find(index => index !== -1);
+            // a press on the title of one of many can drag all of them: if it was a click, only that one is selected (below)
+            const index = $recipe.findIndex(({id}) => id === (on_title(element) ? ingredient_around(element) : undefined));
+            pressed = many !== undefined && !ui.readonly_ingredients && index >= many.first && index <= many.last;
+        }
+        if (!pressed && !element?.closest('dialog, .selection-bar')) {
+            selection.id = selection.anchor = selection.added = undefined;
             selection.last = ingredient_around(element) ?? selection.last;
         }
     }
-    // a click on the title of an ingredient selects it; what is in use elsewhere is not anymore (the title takes no focus)
+    // a click on the title of an ingredient selects it, with Shift also those between it and what was selected or in use; what is in use elsewhere is not anymore (the title takes no focus)
     function click(event: MouseEvent) {
         const element = event.target instanceof Element ? event.target : null;
-        const id = element?.closest('.ingredient-header') && !element.closest('button, a, input, .ingredient-actions') ? ingredient_around(element) : undefined;
+        const id = on_title(element) ? ingredient_around(element) : undefined;
         if (id !== undefined && !is_phone() && !ui.readonly_ingredients) {
             (document.activeElement as HTMLElement | null)?.blur();
-            selection.id = selection.last = id;
+            if (event.shiftKey && start !== undefined) {
+                extend_to($recipe.findIndex(ingredient => ingredient.id === id), start);
+            } else {
+                selection.id = selection.last = id;
+                selection.anchor = undefined;
+            }
         } else if (!(event instanceof PointerEvent && event.pointerType === 'touch')) {
             edit_clicked(element);
         }
     }
 </script>
 
-<svelte:window onclickcapture={(event) => { click(event); read_focus(); }} onkeydowncapture={escape} onkeydown={move_keys} onkeyupcapture={read_focus} onpointerdowncapture={use} onfocusincapture={(event) => { use(event); read_focus(); }} onfocusoutcapture={read_focus} />
+<svelte:window onclickcapture={(event) => { click(event); read_focus(); }} onkeydowncapture={escape} onkeydown={move_keys} onkeyupcapture={read_focus} onpointerdowncapture={use} onpointerupcapture={release} onpointercancelcapture={release} onfocusincapture={(event) => { use(event); read_focus(); }} onfocusoutcapture={read_focus} />
 
-<div role="status" class="sr-only">{selected === -1 ? '' : `${name(selected)} selected`}</div>
+<div role="status" class="sr-only">{many ? `Selected from ${name(many.first)} to ${name(many.last)}` : selected === -1 ? '' : `${name(selected)} selected`}</div>
+{#if many && !ui.readonly_ingredients && selection.jump === ''}
+    <SelectionBar {...many} ongroup={() => group(many)} onskip={() => Recipe.skip_many(many.first, many.last)} onduplicate={() => duplicate(many)} onremove={remove} />
+{/if}
 {#if selection.jump !== ''}
     <div class="jump d-print-none" data-testid="SelectionKeys-jump">
         <kbd>{selection.jump}</kbd>

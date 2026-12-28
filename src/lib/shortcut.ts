@@ -14,6 +14,7 @@ export function is_shortcut(event: KeyboardEvent, letter: 'j' | 'k' = 'k'): bool
 
 // moves the selected ingredient (see SelectionKeys.svelte)
 export const MOVE = mac ? '⇧ ⌘ ↑, ⇧ ⌘ ↓' : 'Ctrl Shift ↑, Ctrl Shift ↓';
+export const MOVE_BRIEF = mac ? '⇧ ⌘ ↑↓' : 'Ctrl Shift ↑↓';
 
 /** Up (-1) or down (1). */
 export function move_step(event: KeyboardEvent): -1 | 1 | undefined {

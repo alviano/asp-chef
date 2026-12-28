@@ -20,7 +20,9 @@ import {type DefaultExtraOptions, get_defaults, Option, type OperationContext, t
 import {show_part} from "$lib/phone.svelte";
 import {selection, show_changed} from "$lib/selection.svelte";
 import {remember_operation} from "$lib/recent_operations";
-import {forget_history, go_back, recipe_history} from "$lib/history.svelte";
+import {end_step, forget_history, go_back, name_step, recipe_history} from "$lib/history.svelte";
+import {link_of} from "$lib/ingredient_clipboard";
+import {duplicated, grouped, is_ingredient, all_skipped, moved, removed, restores_outside, skipped} from "$lib/selected";
 import {RESTORE, restore_problem, store_above} from "$lib/stored";
 import {RecipeError, run_ingredients, run_recipe, stopped_output} from "$lib/core/pipeline";
 
@@ -1216,6 +1218,58 @@ export class Recipe {
     static remove_operations(index: number, how_many = 0) {
         this.invalidate_cached_output(index);
         recipe.set(this.recipe.filter((value, ingredient_index) => ingredient_index < index  || (how_many !== 0 && ingredient_index >= index + how_many)));
+    }
+
+    // for many consecutive ingredients, from `first` to `last` (see selected.ts): each change has its undo
+
+    private static change_many(first: number, last: number, what: string, change: (the_recipe: Ingredient[]) => Ingredient[], from = first) {
+        const how_many = (this.recipe as Ingredient[]).slice(first, last + 1).filter(is_ingredient).length;
+        end_step();
+        this.invalidate_cached_output(from);
+        recipe.set(change(this.recipe));
+        if (how_many > 1) {
+            name_step(`${what} ${how_many} ingredients`);
+        }
+    }
+
+    static move_many(first: number, last: number, to: number) {
+        this.change_many(first, last, 'moved', the_recipe => moved(the_recipe, first, last, to), Math.min(first, to));
+    }
+
+    static remove_many(first: number, last: number) {
+        this.change_many(first, last, 'removed', the_recipe => removed(the_recipe, first, last));
+    }
+
+    /** They are used again if all of them are skipped. */
+    static skip_many(first: number, last: number) {
+        const what = all_skipped(this.recipe, first, last) ? 'stopped skipping' : 'skipped';
+        this.change_many(first, last, what, the_recipe => skipped(the_recipe, first, last));
+    }
+
+    static duplicate_many(first: number, last: number) {
+        this.change_many(first, last, 'duplicated', the_recipe => duplicated(the_recipe, first, last, uuidv4));
+    }
+
+    /** An ingredient Recipe takes their place. */
+    static group_many(first: number, last: number) {
+        const before = this.recipe as Ingredient[], id = uuidv4();
+        const inside = new Set(before.slice(first, last + 1).filter(is_ingredient).map(ingredient => ingredient.id));
+        const [input_inside, output_inside] = [inside.has(ui.input_after), inside.has(ui.output_after)];
+        const restores = restores_outside(before, first, last);
+        const group: Ingredient = {id, operation: 'Recipe', options: {...this.common_default_options(), name: '', url: '', locked: false, predicate_mapping: []}};
+        this.change_many(first, last, 'grouped', the_recipe => grouped(the_recipe, first, last, group, link_of));
+        // the panels that were after one of them
+        if (input_inside) {
+            ui.input_after = id;
+        }
+        if (output_inside) {
+            ui.output_after = id;
+        }
+        if (restores.length > 0) {
+            const fewer = before.length - this.recipe.length;
+            const names = restores.map(index => `#${index + 1 - (index > last ? fewer : 0)}`).join(', ');
+            Utils.snackbar(`The models of a Store in the group are used outside, by Restore in ${names}: keep the group above.`, {color: 'warning'});
+        }
     }
 
     static duplicate_operation(index: number) {
