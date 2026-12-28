@@ -416,13 +416,18 @@
   }
 
   .btn-close {
-    width: 1em;
-    height: 1em;
-    padding: 0.25em;
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    margin-right: -0.5rem;     /* the icon, not its box, is above the buttons at the bottom */
+    padding: 0;
     opacity: 0.5;
     background: transparent;
     border: 0;
-    font-size: 1.25rem;
+    font-size: 1rem;
     line-height: 1;
   }
   .btn-close:hover {

@@ -34,6 +34,7 @@
 
 <Input type="search"
        id="doc-search"
+       class="my-3"
        bind:value={filter}
        placeholder="Filter operations..."
        autocomplete="off"

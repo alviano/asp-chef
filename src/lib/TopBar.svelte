@@ -4,6 +4,7 @@
     import { supports_64_bits } from '$lib/core/clingo6';
     import {resolve} from "$app/paths";
     import AboutModal from "$lib/AboutModal.svelte";
+    import logo_mark from "$lib/images/logo-mark.webp";
     import ReportModal from "$lib/ReportModal.svelte";
     import WhatsNew from "$lib/WhatsNew.svelte";
     import {show_error, show_ingredient} from "$lib/error_marks.svelte";
@@ -347,7 +348,9 @@
 {:else}
 <header class="top-bar d-print-none" data-testid="TopBar">
     <!-- a new recipe: the page is loaded again also if only the part after # is different -->
-    <a class="logo" href={resolve('/')} onclick={() => location.assign(resolve('/'))}>ASP Chef</a>
+    <a class="logo" href={resolve('/')} onclick={() => location.assign(resolve('/'))} aria-label="ASP Chef">
+        <img src={logo_mark} alt="" width="32" height="32" /><span class="logo-name">ASP Chef</span>
+    </a>
     {#if !ui.readonly_ingredients}
         <span class="recipe-name" data-value={ui.recipe_name || 'Name this recipe'}>
             <input type="text" value={ui.recipe_name} placeholder="Name this recipe" aria-label="Name of the recipe" maxlength="100"
@@ -408,6 +411,9 @@
 
     .logo {
         flex: none;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
         margin-right: 0.25rem;
         font-family: 'Rock Salt', cursive;
         font-size: 1.125rem;
@@ -563,8 +569,9 @@
             display: none;
         }
 
-        .top-bar .logo {
-            font-size: 0.875rem;
+        /* the room is for the name of the recipe */
+        .top-bar .logo-name {
+            display: none;
         }
 
         .top-bar .recipe-name, .top-bar .recipe-name-fixed {

@@ -249,4 +249,11 @@
         border: 0;
         box-shadow: none;
     }
+
+    /* only fingers: probably there is no keyboard */
+    @media not all and (any-pointer: fine) {
+        kbd.menu-key {
+            display: none;
+        }
+    }
 </style>

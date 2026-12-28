@@ -22,6 +22,22 @@ test.describe("Top bar", () => {
         await expect(page.getByTestId('TopBar')).toBeVisible({ timeout: 15000 });
     }
 
+    test("the logo opens a new recipe; on a phone its name leaves the room to the name of the recipe", async ({ page }) => {
+        await open(page, { name: 'Graph coloring' });
+        const logo = page.getByTestId('TopBar').getByRole('link', { name: 'ASP Chef' });
+        await expect(logo).toHaveText('ASP Chef');
+        await expect(logo.locator('img')).toHaveJSProperty('complete', true);
+        expect(await logo.locator('img').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+        await page.setViewportSize({ width: 360, height: 740 });
+        await expect(logo.getByText('ASP Chef')).toBeHidden();
+        const name = page.getByRole('textbox', { name: 'Name of the recipe' });
+        await expect(name).toBeVisible();
+        expect(await name.evaluate(field => field.scrollWidth <= field.clientWidth + 1)).toBe(true);     // not cut
+        await logo.click();
+        await expect(page.getByTestId('Operation')).toHaveCount(0);
+        await expect(page).toHaveTitle('ASP Chef');
+    });
+
     test("the name is in the title of the page and in the link; Escape restores it", async ({ page }) => {
         await open(page);
         await expect(page).toHaveTitle('ASP Chef');
@@ -83,6 +99,15 @@ test.describe("Top bar", () => {
         await expect(page.getByRole('menu')).toHaveCount(0);
         await page.keyboard.press('ArrowLeft');     // nothing keeps the focus: the shortcuts of the page work
         await expect(page.getByTestId('OperationsPanel-list')).toBeVisible();
+    });
+
+    test("the shortcuts work after a click in the empty space of the recipe", async ({ page }) => {
+        await open(page);
+        await expect(page.getByTestId('EmptyRecipe')).toBeVisible();
+        const space = await page.locator('#recipe_ingredients').boundingBox();
+        await page.mouse.click(space.x + 20, space.y + 20);
+        await page.keyboard.press('ArrowLeft');
+        await expect(page.getByTestId('OperationsPanel-list')).toBeHidden();
     });
 
     test("? lists the keyboard shortcuts", async ({ page }) => {
