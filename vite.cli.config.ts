@@ -32,7 +32,7 @@ function npm_package(): Plugin {
                 dependencies[name] = range;
             }
             const files: Record<string, string | Uint8Array> = {
-                ...Object.fromEntries(['clingo.js', 'clingo.wasm', 'clingo64.js', 'clingo64.wasm', 'clingo-dl.js', 'clingo-dl.wasm', 'clingo-dl64.js', 'clingo-dl64.wasm', 'templates.json', 'LICENSES.txt'].map(name =>
+                ...Object.fromEntries(['clingo.js', 'clingo.wasm', 'clingo64.js', 'clingo64.wasm', 'clingo-dl.js', 'clingo-dl.wasm', 'clingo-dl64.js', 'clingo-dl64.wasm', 'clingcon.js', 'clingcon.wasm', 'clingcon64.js', 'clingcon64.wasm', 'clingo-lpx.js', 'clingo-lpx.wasm', 'clingo-lpx64.js', 'clingo-lpx64.wasm', 'templates.json', 'LICENSES.txt'].map(name =>
                     [`clingo/${name}`, readFileSync(new URL(`./src/lib/clingo6/${name}`, import.meta.url))])),
                 // the documentation of the operations, for `asp-chef mcp`
                 ...Object.fromEntries(globSync('**/*.md', { cwd: new URL('./static/doc/', import.meta.url) }).map(name =>

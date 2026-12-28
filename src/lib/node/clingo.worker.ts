@@ -22,11 +22,11 @@ async function load_engine(path: string) {
     const { default: factory } = await import(/* @vite-ignore */ pathToFileURL(path.replace(/wasm$/, 'js')).href);
     return { factory, params: { locateFile: () => pathToFileURL(path).href } };
 }
-// clingo.wasm and clingo-dl.wasm, or clingo64.wasm and clingo-dl64.wasm
-const load_clingo_dl = () => load_engine(join(dirname(wasm_path), basename(wasm_path).replace('clingo', 'clingo-dl')));
+// next to clingo.wasm there is clingo-dl.wasm, and next to clingo64.wasm clingo-dl64.wasm
+const load_theory = (name: string) => () => load_engine(join(dirname(wasm_path), basename(wasm_path).replace('clingo', name)));
 
 const run = load_engine(wasm_path).then(({ factory, params }) =>
-    init(factory, { templates: load_templates, clingo_dl: load_clingo_dl }, params));
+    init(factory, { templates: load_templates, theories: { dl: load_theory('clingo-dl'), clingcon: load_theory('clingcon'), lpx: load_theory('clingo-lpx') } }, params));
 
 parentPort!.on('message', async ({ program, number, options }) => {
     try {

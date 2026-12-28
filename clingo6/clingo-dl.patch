@@ -1,5 +1,5 @@
 diff --git a/lib/c-api/src/clingo-dl.cc b/lib/c-api/src/clingo-dl.cc
-index 901abd9..3db4530 100644
+index 901abd9..b1686ea 100644
 --- a/lib/c-api/src/clingo-dl.cc
 +++ b/lib/c-api/src/clingo-dl.cc
 @@ -132,12 +132,12 @@ class PropagatorFacade {
@@ -56,11 +56,34 @@ index 901abd9..3db4530 100644
  };
  
  //! Ascii tolower conversion.
-@@ -770,7 +772,18 @@ struct clingodl_theory {
+@@ -694,6 +696,14 @@ struct clingodl_theory {
+     PropagatorConfig config;
+     MinimizeConfig minimize;
+     std::optional<Optimizer> optimizer; //!< Set as soon as the optimization algorithm runs.
++    std::optional<Clingo::Symbol> objective; //!< The variable of &minimize.
++    std::optional<Clingo::Symbol> cost;      //!< The upper bound for the objective instead of minimizing it.
++    bool probe{false};                       //!< Only check if there is an objective.
++    bool custom{true};                       //!< Whether the solve calls are not those of clingo's main function.
++    uint32_t scale{0};                       //!< The digits after the point.
++    bool show{false};                        //!< Whether there are &show directives.
++    std::vector<Clingo::Symbol> show_variables;
++    std::vector<std::pair<std::string, size_t>> show_signatures;
+     bool searching{false};              //!< Whether the optimization algorithm is running.
+     bool rdl{false};
+     bool shift_constraints{false};
+@@ -769,8 +779,26 @@ struct clingodl_theory {
+                 throw std::runtime_error("minimizing a variable is not supported with incremental solving, main "
                                           "functions in scripts, and custom solve calls");
              }
++            if (theory->custom) {
++                theory->parse_directives(Clingo::Control{control, true});
++                if (theory->objective) {
++                    throw std::runtime_error("&minimize is not supported with incremental solving, main functions in "
++                                             "scripts, and custom solve calls");
++                }
++            }
              if (theory->clingodl == nullptr) {
-+                auto scale = uint32_t{0};
++                auto &scale = theory->scale;
                  if (!theory->rdl) {
 +                    for (auto atom : Clingo::Control{control, true}.base().theory()) {
 +                        if (is_diff(atom)) {
@@ -75,6 +98,156 @@ index 901abd9..3db4530 100644
                      theory->clingodl =
                          std::make_unique<DLPropagatorFacade<int>>(c_cast(theory->lib), control, theory->config);
                  } else {
+@@ -794,7 +822,10 @@ struct clingodl_theory {
+         clingo_theory_value_t value;
+         clingodl->get_value(thread_id, index, value);
+         if (value.type == clingo_theory_value_type_symbol) {
+-            clingo_symbol_release(value.symbol); // NOLINT
++            auto text = Clingo::Symbol{value.symbol, false}.to_string(); // NOLINT
++            if (auto number = Decimal::parse(text); scale > 0 && number) {
++                return number->scaled(scale);
++            }
+             throw std::runtime_error("value of variable to minimize is out of range");
+         }
+         // NOTE: minimizing real values would require an epsilon
+@@ -807,6 +838,28 @@ struct clingodl_theory {
+     static auto solve(void *self, clingo_control_t *control, bool *handled) -> bool {
+         auto *theory = static_cast<clingodl_theory *>(self);
+         CLINGO_TRY {
++            auto ctl = Clingo::Control{control, true};
++            theory->parse_directives(ctl);
++            theory->custom = false;
++            if (theory->objective) {
++                if (theory->probe) {
++                    // NOTE: the text is also in clingcon, and known to the caller
++                    ctl.logger().log(Clingo::MessageCode::warn, "opt-mode is ignored because of &minimize");
++                    *handled = true;
++                    return true;
++                }
++                if (theory->cost) {
++                    Optimizer::add_bound(theory->lib, ctl, *theory->objective, *theory->cost);
++                    *handled = false;
++                    return true;
++                }
++                auto &config = theory->minimize.optimizer;
++                config.symbol = theory->objective;
++                // NOTE: values can be large, and variables without a smallest value should not take forever
++                config.factor = config.factor > 1 ? config.factor : 2;
++                auto models = std::string{ctl.config()["solve"]["models"].value().value_or("0")};
++                config.models = models.starts_with('-') ? 1 : std::stoul(models);
++            }
+             *handled = theory->minimize.optimizer.symbol.has_value();
+             if (!*handled) {
+                 return true;
+@@ -818,6 +871,13 @@ struct clingodl_theory {
+             theory->optimizer.emplace(theory->lib, theory->minimize.optimizer,
+                                       [theory](Clingo::Symbol const &symbol, uint32_t thread_id) -> int_value_t {
+                                           return theory->get_value(symbol, thread_id);
++                                      },
++                                      [theory](int_value_t value) -> Clingo::Symbol {
++                                          return theory->scale > 0 ? to_symbol(theory->lib, value, theory->scale)
++                                                                   : Clingo::Number(numeric_cast<int>(value));
++                                      },
++                                      [theory]() -> int_value_t {
++                                          return theory->scale > 0 ? MIN_BOUND_DECIMAL : MIN_BOUND;
+                                       });
+             struct Guard {
+                 explicit Guard(bool &target) : target{&target} { target = true; }
+@@ -825,11 +885,63 @@ struct clingodl_theory {
+                 ~Guard() { *target = false; }
+                 bool *target;
+             } guard{theory->searching};
+-            theory->optimizer->solve(Clingo::Control{control, true});
++            theory->optimizer->solve(ctl);
++            if (theory->objective && theory->optimizer->unbounded()) {
++                throw std::runtime_error("the variable of &minimize has no smallest value: give it one, for example, "
++                                         "with &diff{ 0 - " +
++                                         theory->objective->to_string() + " } <= 0");
++            }
+         }
+         CLINGO_CATCH;
+     }
+ 
++    //! Get the variables of the &minimize and &show directives.
++    void parse_directives(Clingo::Control const &ctl) {
++        objective.reset();
++        show = false;
++        show_variables.clear();
++        show_signatures.clear();
++        for (auto atom : ctl.base().theory()) {
++            auto name = atom.name();
++            bool is_show = match(name, "show", 0);
++            if (!is_show && !match(name, "minimize", 0)) {
++                continue;
++            }
++            show = show || is_show;
++            for (auto const &element : atom.elements()) {
++                auto tuple = element.tuple();
++                check_syntax(tuple.size() == 1 && element.condition().empty(),
++                             "Invalid Syntax: conditions of &minimize and &show have to be facts");
++                auto term = tuple.front();
++                if (!is_show) {
++                    auto is_name = term.type() != Clingo::TheoryTermType::number;
++                    for (auto const *op : {"+", "-", "*", "/", "\\", "**"}) {
++                        is_name = is_name && !match(term, op, 2) && !match(term, op, 1);
++                    }
++                    check_syntax(is_name && !objective,
++                                 "clingo-dl can minimize only one variable, as in &minimize{ end }: for sums use "
++                                 "clingcon, with __theory__(clingcon)");
++                    objective = parse_name(lib, term);
++                } else if (match(term, "/", 2) && term.arguments().back().type() == Clingo::TheoryTermType::number) {
++                    auto signature = parse_name(lib, term.arguments().front());
++                    check_syntax(signature.type() == Clingo::SymbolType::function && signature.arguments().empty(),
++                                 "Invalid Syntax: expected &show{ name/arity }");
++                    show_signatures.emplace_back(signature.name(), term.arguments().back().number());
++                } else {
++                    show_variables.push_back(parse_name(lib, term));
++                }
++            }
++        }
++    }
++
++    [[nodiscard]] auto shown(Clingo::Symbol const &symbol) const -> bool {
++        return !show || std::ranges::find(show_variables, symbol) != show_variables.end() ||
++               (symbol.type() == Clingo::SymbolType::function &&
++                std::ranges::any_of(show_signatures, [&symbol](auto const &x) -> bool {
++                    return symbol.name() == x.first && symbol.arguments().size() == x.second;
++                }));
++    }
++
+     static void destroy(void *self) {
+         auto *theory = static_cast<clingodl_theory *>(self);
+         std::unique_ptr<clingodl_theory>{theory};
+@@ -859,6 +971,16 @@ struct clingodl_theory {
+                 &theory->minimize, false, "<arg>");
+             opt("minimize-factor", ConfigMinimizeFactor::desc, &c_parse<ConfigMinimizeFactor, MinimizeConfig>,
+                 &theory->minimize, false, "<factor>");
++            opt("@2,fix-costs", "Set an upper bound for the variable of &minimize instead of minimizing it"sv,
++                [](char const *value, size_t size, void *data) -> bool {
++                    CLINGO_TRY {
++                        auto *theory = static_cast<clingodl_theory *>(data);
++                        theory->cost = Clingo::parse_term(theory->lib, {value, size});
++                    }
++                    CLINGO_CATCH;
++                },
++                theory, false, "<n>");
++            flag("@2,probe-objective", "Only check if there is a variable to minimize"sv, theory->probe);
+             flag("rdl", desc_rdl, theory->rdl);
+             flag("shift-constraints", desc_shift, theory->shift_constraints);
+             flag("compute-components", desc_comp, theory->config.calculate_cc);
+@@ -979,3 +1101,12 @@ extern "C" auto clingodl_create(clingo_lib_t *lib, clingo_theory_t *theory) -> b
+     }
+     CLINGO_CATCH;
+ }
++
++extern "C" auto clingodl_objective(clingo_theory_t const *theory, clingo_symbol_t symbol) -> bool {
++    auto const *self = static_cast<clingodl_theory const *>(theory->self);
++    return self->objective && *self->objective == Clingo::Symbol{symbol, true};
++}
++
++extern "C" auto clingodl_shown(clingo_theory_t const *theory, clingo_symbol_t symbol) -> bool {
++    return static_cast<clingodl_theory const *>(theory->self)->shown(Clingo::Symbol{symbol, true});
++}
 diff --git a/lib/solver/CMakeLists.txt b/lib/solver/CMakeLists.txt
 index 36a1f67..87b0666 100644
 --- a/lib/solver/CMakeLists.txt
@@ -197,8 +370,70 @@ index 5bfd2f0..7d75e08 100644
      if (!stopped_) {
          elapsed_ += std::chrono::steady_clock::now() - start_;
          stopped_ = true;
+diff --git a/lib/solver/include/clingo-dl/optimizer.hh b/lib/solver/include/clingo-dl/optimizer.hh
+index cb895be..d553a57 100644
+--- a/lib/solver/include/clingo-dl/optimizer.hh
++++ b/lib/solver/include/clingo-dl/optimizer.hh
+@@ -40,16 +40,21 @@
+ namespace ClingoDL {
+ 
+ //! Type used for integer values.
+-using int_value_t = int;
++//!
++//! Decimals are multiplied by a power of ten.
++using int_value_t = int64_t;
+ 
+ //! The smallest bound that can be passed to the propagator.
+-constexpr auto MIN_BOUND = -std::numeric_limits<int_value_t>::max();
++constexpr auto MIN_BOUND = int_value_t{-std::numeric_limits<int>::max()};
++//! The same if there are decimals.
++constexpr auto MIN_BOUND_DECIMAL = -(int_value_t{1} << 50);
+ 
+ //! The configuration of the optimization algorithm.
+ struct OptimizerConfig {
+     std::optional<Clingo::Symbol> symbol; //!< The variable to minimize.
+     std::optional<int_value_t> initial;   //!< The initial upper bound.
+     double factor{1.0};                   //!< The factor by which to increase the optimization step size.
++    size_t models{0};                     //!< The number of models to stop at, or zero.
+ };
+ 
+ //! Class providing a configurable optimization algorithm.
+@@ -67,10 +72,21 @@ class Optimizer : private Clingo::SolveEventHandler {
+     //! Function to get the value of a symbol in the current model of a thread.
+     using GetValue = std::function<int_value_t(Clingo::Symbol const &symbol, uint32_t thread_id)>;
+ 
++    //! Function to get the number passed to the propagator for a bound.
++    using GetNumber = std::function<Clingo::Symbol(int_value_t)>;
++    //! Function to get the smallest bound, once the theory has been prepared.
++    using GetMinBound = std::function<int_value_t()>;
++
+     //! Construct the optimizer.
+-    Optimizer(Clingo::Library lib, OptimizerConfig const &config, GetValue get_value);
++    Optimizer(Clingo::Library lib, OptimizerConfig const &config, GetValue get_value, GetNumber get_number,
++              GetMinBound get_min_bound);
++    //! Add a fixed upper bound for a variable.
++    static void add_bound(Clingo::Library const &lib, Clingo::Control const &ctl, Clingo::Symbol const &symbol,
++                          Clingo::Symbol const &bound);
+     //! Run the optimization algorithm.
+     void solve(Clingo::Control const &ctl);
++    //! Check if there is no smallest value.
++    [[nodiscard]] auto unbounded() const -> bool { return optimization_ && *optimization_ <= get_min_bound_(); }
+     //! Add information about bounds to the given user statistics.
+     void add_stats(Clingo::StatsMap root) const;
+ 
+@@ -90,6 +106,10 @@ class Optimizer : private Clingo::SolveEventHandler {
+     Clingo::Symbol symbol_;   //!< The variable to minimize.
+     double factor_;           //!< The factor to increase the step size.
+     GetValue get_value_;      //!< Function to get the value of the variable.
++    GetNumber get_number_;    //!< Function to get the number for a bound.
++    GetMinBound get_min_bound_; //!< Function to get the smallest bound.
++    size_t models_;           //!< The number of models to stop at, or zero.
++    size_t found_{0};         //!< The number of models found.
+     Bound search_bound_;      //!< The current (volatile) search bound.
+     Bound search_bound_last_; //!< The previous search bound.
+     Bound lower_bound_;       //!< The current lower bound (from UNSAT results).
 diff --git a/lib/solver/include/clingo-dl/parsing.hh b/lib/solver/include/clingo-dl/parsing.hh
-index 3526437..c64da23 100644
+index 3526437..85488e0 100644
 --- a/lib/solver/include/clingo-dl/parsing.hh
 +++ b/lib/solver/include/clingo-dl/parsing.hh
 @@ -25,6 +25,7 @@
@@ -209,7 +444,18 @@ index 3526437..c64da23 100644
  #include <clingo-dl/theory.hh>
  
  #include <clingo/ast.hh>
-@@ -72,6 +73,12 @@ void rewrite(Clingo::Library &lib, Clingo::AST::Node ast, NodeCallback const &cb
+@@ -44,7 +45,9 @@ term {
+   ** : 4, binary, right
+ };
+ &__diff_h/0 : term, {<=,>=,<,>,=,!=}, term, head;
+-&__diff_b/0 : term, {<=,>=,<,>,=,!=}, term, body
++&__diff_b/0 : term, {<=,>=,<,>,=,!=}, term, body;
++&minimize/0 : term, directive;
++&show/0 : term, directive
+ }.)";
+ 
+ //! Throw a syntax error with the given message.
+@@ -72,6 +75,15 @@ void rewrite(Clingo::Library &lib, Clingo::AST::Node ast, NodeCallback const &cb
  //! Return true if the given theory term matches the given signature.
  [[nodiscard]] auto match(Clingo::TheoryTerm const &term, std::string_view name, size_t arity) -> bool;
  
@@ -218,6 +464,9 @@ index 3526437..c64da23 100644
 +
 +//! Get the digits after the point needed by the constants of a difference constraint, zero if they are integers.
 +[[nodiscard]] auto digits(Clingo::Library &lib, Clingo::TheoryAtom const &atom) -> uint32_t;
++
++//! Get the name of the variable that a theory term is.
++[[nodiscard]] auto parse_name(Clingo::Library &lib, Clingo::TheoryTerm const &term) -> Clingo::Symbol;
 +
  //! Parse a theory atom for a difference constraint.
  template <class N>
@@ -461,8 +710,108 @@ index fd17967..ea12e5e 100644
  template class Graph<double>;
  
  } // namespace ClingoDL
+diff --git a/lib/solver/src/optimizer.cc b/lib/solver/src/optimizer.cc
+index e6764f5..66b5740 100644
+--- a/lib/solver/src/optimizer.cc
++++ b/lib/solver/src/optimizer.cc
+@@ -50,21 +50,34 @@ constexpr std::string_view BOUNDS =
+     "#external __sb(b). [true]"
+     "&diff { s-0 } <= b :- __sb(b).";
+ 
++//! Add the programs for bounds.
++void add_programs(Clingo::Library lib, Clingo::Control const &ctl) {
++    auto prg = Clingo::AST::Program{lib};
++    Clingo::AST::parse(
++        lib, BOUNDS,
++        [&](Clingo::AST::Node const &stm) -> void {
++            rewrite(lib, stm, [&prg](Clingo::AST::Node const &stm) -> void { prg.add(stm); }, false);
++        },
++        &ctl);
++    ctl.join(prg);
++}
++
+ } // namespace
+ 
+-Optimizer::Optimizer(Clingo::Library lib, OptimizerConfig const &config, GetValue get_value)
++void Optimizer::add_bound(Clingo::Library const &lib, Clingo::Control const &ctl, Clingo::Symbol const &symbol,
++                          Clingo::Symbol const &bound) {
++    add_programs(lib, ctl);
++    ctl.ground({{"__ub", {symbol, bound}}});
++}
++
++Optimizer::Optimizer(Clingo::Library lib, OptimizerConfig const &config, GetValue get_value, GetNumber get_number,
++                     GetMinBound get_min_bound)
+     : lib_{std::move(lib)}, symbol_{config.symbol.value()}, factor_{config.factor}, get_value_{std::move(get_value)},
++      get_number_{std::move(get_number)}, get_min_bound_{std::move(get_min_bound)}, models_{config.models},
+       upper_bound_{config.initial} {}
+ 
+ void Optimizer::solve(Clingo::Control const &ctl) {
+-    auto prg = Clingo::AST::Program{lib_};
+-    Clingo::AST::parse(
+-        lib_, BOUNDS,
+-        [&](Clingo::AST::Node const &stm) -> void {
+-            rewrite(lib_, stm, [&prg](Clingo::AST::Node const &stm) -> void { prg.add(stm); }, false);
+-        },
+-        &ctl);
+-    ctl.join(prg);
++    add_programs(lib_, ctl);
+     for (;;) {
+         prepare_(ctl);
+         // NOTE: errors raised because a signal stopped the search have to be passed on
+@@ -81,7 +94,7 @@ void Optimizer::solve(Clingo::Control const &ctl) {
+             if (!lower_bound_ || !upper_bound_ || *lower_bound_ > *upper_bound_) {
+                 break;
+             }
+-        } else if (!ret.satisfiable() || *optimization_ <= MIN_BOUND) {
++        } else if (!ret.satisfiable() || unbounded() || (models_ > 0 && found_ >= models_)) {
+             // NOTE: either a limit stopped the search or the bound cannot be tightened any further
+             break;
+         }
+@@ -103,9 +116,13 @@ void Optimizer::add_stats(Clingo::StatsMap root) const {
+ auto Optimizer::do_model(Clingo::Model model) -> bool {
+     // update (upper) bound
+     optimization_ = get_value_(symbol_, model.thread_id());
+-    if (*optimization_ <= MIN_BOUND) {
++    if (!model.cost().empty()) {
++        throw std::runtime_error("&minimize cannot be used together with #minimize or weak constraints");
++    }
++    if (unbounded()) {
+         return false;
+     }
++    ++found_;
+     upper_bound_ = *optimization_ - 1;
+ 
+     // determine search bound
+@@ -114,7 +131,7 @@ auto Optimizer::do_model(Clingo::Model model) -> bool {
+         // NOTE: at least halving the interval avoids degrading to small steps after overshooting
+         aux = std::max(aux, std::floor((static_cast<double>(*lower_bound_) + *upper_bound_) / 2));
+     }
+-    aux = std::max<double>(aux, MIN_BOUND);
++    aux = std::max<double>(aux, static_cast<double>(get_min_bound_()));
+     search_bound_ = std::min(static_cast<int_value_t>(aux), *upper_bound_);
+ 
+     // update (exponential) adjustment value
+@@ -129,15 +146,15 @@ void Optimizer::prepare_(Clingo::Control const &ctl) {
+     parts.reserve(3);
+     if (upper_bound_ && upper_bound_ != upper_bound_last_) {
+         upper_bound_last_ = upper_bound_;
+-        parts.push_back({"__ub", {symbol_, Clingo::Number(*upper_bound_)}});
++        parts.push_back({"__ub", {symbol_, get_number_(*upper_bound_)}});
+     }
+     if (search_bound_ != search_bound_last_) {
+         if (search_bound_last_) {
+-            parts.push_back({"__rb", {Clingo::Number(*search_bound_last_)}});
++            parts.push_back({"__rb", {get_number_(*search_bound_last_)}});
+         }
+         if (search_bound_ && search_bound_ != upper_bound_) {
+             search_bound_last_ = search_bound_;
+-            parts.push_back({"__sb", {symbol_, Clingo::Number(*search_bound_)}});
++            parts.push_back({"__sb", {symbol_, get_number_(*search_bound_)}});
+         } else {
+             search_bound_last_ = Bound{};
+         }
 diff --git a/lib/solver/src/parsing.cc b/lib/solver/src/parsing.cc
-index 81e51e5..e3e3d38 100644
+index 81e51e5..1aa791e 100644
 --- a/lib/solver/src/parsing.cc
 +++ b/lib/solver/src/parsing.cc
 @@ -213,6 +213,11 @@ constexpr int INVALID_VAR{std::numeric_limits<int>::max()};
@@ -569,7 +918,7 @@ index 81e51e5..e3e3d38 100644
  //! Simplify the given vector of terms.
  template <class N> [[nodiscard]] auto simplify(CoVarVec<N> &vec) -> N {
      static thread_local std::unordered_map<int, typename CoVarVec<N>::iterator> seen;
-@@ -485,6 +532,22 @@ void rewrite(Clingo::Library &lib, Clingo::AST::Node ast, NodeCallback const &cb
+@@ -485,6 +532,26 @@ void rewrite(Clingo::Library &lib, Clingo::AST::Node ast, NodeCallback const &cb
      }
  }
  
@@ -589,10 +938,14 @@ index 81e51e5..e3e3d38 100644
 +    return found ? parse<Decimal>(lib, atom, [](Clingo::Symbol const &) -> int { return 0; }).rhs.scale() : 0;
 +}
 +
++auto parse_name(Clingo::Library &lib, Clingo::TheoryTerm const &term) -> Clingo::Symbol {
++    return evaluate_name<Decimal>(lib, term);
++}
++
  template <class N>
  auto parse(Clingo::Library &lib, Clingo::TheoryAtom const &atom,
             std::function<int(Clingo::Symbol const &)> const &map_vert) -> EdgeAtom<N> {
-@@ -523,6 +586,8 @@ auto parse(Clingo::Library &lib, Clingo::TheoryAtom const &atom,
+@@ -523,6 +590,8 @@ auto parse(Clingo::Library &lib, Clingo::TheoryAtom const &atom,
  
  template EdgeAtom<int> parse<int>(Clingo::Library &lib, Clingo::TheoryAtom const &,
                                    std::function<int(Clingo::Symbol const &)> const &);

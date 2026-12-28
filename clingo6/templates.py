@@ -2,7 +2,7 @@
 
     PYTHONPATH=<folder of dumbo-asp> python clingo6/templates.py
 
-It needs also clingo-dl, for the answer sets of the templates on it.
+It needs also clingo-dl, clingcon and clingo-lpx, for the answer sets of the templates on them.
 Run it when dumbo-asp changes its templates. The rules of a template are already expanded: each one is enough by itself.
 """
 import gzip
@@ -52,17 +52,17 @@ MAX_MODELS = 2000
 
 def answers(program: str, rules: list[str]) -> dict | None:
     """The answer sets (the optimal ones, if there are costs) on the predicates that are not local, and their cost. The
-    values of the variables of clingo-dl are the atoms __value__(Variable,Value)."""
+    values of the variables of a theory are the atoms __value__(Variable,Value)."""
     text = "\n".join(rules)
     if "#external __query" in text or "__max_steps__" in text or "#program" in text:
         return None     # grounded step by step
     _, names, options = Template.expand_program_with_theories(SymbolicProgram.parse(program), prefix="t")
-    if names not in [(), ("dl",)] or ("&" in text and not names):
+    if names not in [(), ("dl",), ("clingcon",), ("lpx",)] or ("&" in text and not names):
         return None     # for a solver that is not in ASP Chef
     control = clingo.Control([f"--models={MAX_MODELS + 1}", "--opt-mode=optN", "--warn=none"])
-    theory = theories.load_theory("dl") if names else None
+    theory = theories.load_theory(names[0]) if names else None
     if theory:
-        theories.configure(theory, "dl", options)
+        theories.configure(theory, names[0], options)
         theory.register(control)
     theories.add_program(control, theory, text)
     control.ground([("base", [])])

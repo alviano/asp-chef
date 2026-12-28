@@ -72,16 +72,64 @@ The first rule says `0 - start(T) <= 0`, that is, no task starts before 0; the s
 
 With input `task(a,3). task(b,1.5). before(a,b).` the output also has `__value__(start(a),0.0). __value__(start(b),3.0).`
 
-- The values are the smallest ones, and always in the output: `#show` does not hide them. The rules of the same program cannot read them: read `__value__(X,V)` in an ingredient below.
+- The values are the smallest ones, and always in the output: `#show` does not hide them. With `&show{ end; start/1 }` only the values of these variables are there, and with `&show{ }` none. The rules of the same program cannot read them: read `__value__(X,V)` in an ingredient below.
 - The values of an ingredient above are facts like others, and stay in the output: remove them before asking for new ones, e.g., with **Select Predicates**.
 - If one of the numbers of the constraints is a decimal, all the values are decimals, with as many digits as the most precise number: with `1.5`, times go by 0.1, and `< 1.5` is `<= 1.4`. The calculation is exact.
-- A lower total time cannot be asked with `#minimize` on the values. Limit it: `1 { bound(1..20) } 1. &diff{ start(T) - 0 } <= B-D :- task(T,D), bound(B). #minimize{ B : bound(B) }.`
+- For the shortest total time, use **Optimize** with a variable that is after all the tasks: `&diff{ start(T) - end } <= -D :- task(T,D). &minimize{ end }.` It can be only one variable, and there cannot be also `#minimize` or weak constraints: for these, add `__theory__(clingcon).`, with integers only.
+- In the body, a constraint is something that can be true or false: `late(T) :- &diff{ start(T) - 0 } >= 2, task(T,D).` The solver tries both, also when it is not needed, so there are more models: `T` is late in some of them, and starts before 2 in the others.
 - **Union** and **Intersection** use the constraints, but have no values, as each model has its own.
 - `__theory__(dl, "--propagate=full").` gives an option to the solver, clingo-dl.
 
-It is downloaded the first time that a program needs it. The templates of `@dumbo` whose names start with `@dumbo/dl` use it. Those for clingcon (`&sum`) and clingo-lpx are not supported yet.
+It is downloaded the first time that a program needs it. The templates of `@dumbo` whose names start with `@dumbo/dl` use it.
 
 [Open an example](/example/TimesofTasks)
+
+#### Sums of integer variables
+
+With `&sum`, a constraint can have more variables, each multiplied by a number. The solver, here clingcon, gives an integer to each of them:
+```asp
+&dom{ 0..M } = made(P) :- product(P, M).
+&sum{ H*made(P) : hours(P, H) } <= T :- time(T).
+```
+The first rule says that `made(P)` is from 0 to `M`; the second one that the hours needed by all the products are at most `T`. With input `product(chair,9). product(table,9). hours(chair,2). hours(table,5). time(6).` one of the models has `__value__(made(chair),3). __value__(made(table),0).`
+
+- Each assignment of the variables is another model, and there can be many: give a small domain to each variable with `&dom`, and do not ask for all the models if you do not need them. A variable without a domain goes from about minus one billion to one billion.
+- All the elements of a sum count, also equal ones: `&sum{ x; x } = 2` is `2*x = 2`.
+- Only integers: a decimal is an error. Multiply all the constraint, `&sum{ 3*x } <= 7` instead of `&sum{ 1.5*x } <= 3.5`, or use rational numbers: see below.
+- `&distinct{ place(X) : item(X) }` gives a different value to each variable. `&disjoint{ start(T)@D : task(T,D) }` says that tasks, each with its duration, do not overlap: it is faster than choosing their order with rules.
+- `&minimize{ x; 2*y }` and `&maximize{ ... }` say what is best, for **Optimize**. They can be used with `#minimize` and weak constraints.
+- The values are always in the output, but if there is `&show{ x; made/1 }`: then, only those of these variables.
+- `&diff` can be used together with these. Alone, or with `&show` and `&minimize` for one variable, it is solved by clingo-dl as said above: it gives only the smallest values, and not a model for each assignment.
+- `__theory__(clingcon, "--propagate-hall").` gives an option to the solver.
+
+The templates of `@dumbo` whose names start with `@dumbo/csp` use it.
+
+[Open an example](/example/ProductionPlan)
+
+#### Sums of rational numbers
+
+With `__theory__(lpx).` in the program, the variables of `&sum` can have any value, also 1/3 or 2.5, for example amounts to mix. The solver is clingo-lpx, which does linear programming:
+```asp
+__theory__(lpx).
+&sum{ kilos(F) } >= 0 :- food(F, P).
+&sum{ kilos(F) : food(F, P) } = 1.
+&sum{ P*kilos(F) : food(F, P) } = 0.2.
+```
+The first rule says that no amount is negative; the others that the mix weighs 1 kilo, and has 0.2 kilos of proteins. With input `food(oats,0.12). food(soy,0.36).` the output also has `__value__(kilos(oats),"2/3",0.6666666667). __value__(kilos(soy),"1/3",0.3333333333).`
+
+- A value has two forms: the exact one, a string, and a number for the calculations of the ingredients below, that is rounded to 10 digits after the point if it needs more: `amount(F, V) :- __value__(kilos(F), _, V).`
+- The exact value can be used in the constraints of an ingredient below: `&sum{ x } = V :- __value__(kilos(oats), V, _)`.
+- There is one assignment for each model, not all of them. With `&minimize{ C*kilos(F) : price(F, C) }` or `&maximize{ ... }`, **Search Models** gives the best one for each model, and **Optimize** the best models. They cannot be used with `#minimize` or weak constraints.
+- `&int{ pieces }` says that a variable is an integer. It is only of this solver, so `__theory__(lpx)` is not needed with it.
+- Constraints can use `<`, `>` and `!=`, and be in a body, as those of `&diff`. After `&sum{ x } > 1` the exact value can be `"1+e"`: a bit more than 1, as little as you want.
+- Give a limit to the variables of the objective: if it can improve forever, **Optimize** gives an error.
+- `&dom{ 0..2.5 } = x`, `&diff` and `&show{ x; kilos/1 }` are as above. `&distinct` and `&disjoint` are only of clingcon.
+- Write numbers over two billions as strings: `&sum{ x } <= "3000000000"`.
+- With hundreds of variables that are all in the same constraints it can be slow, as the calculation is exact.
+
+The templates of `@dumbo` whose names start with `@dumbo/lpx` use it.
+
+[Open an example](/example/CheapestMix)
 
 #### Strings and functions
 
