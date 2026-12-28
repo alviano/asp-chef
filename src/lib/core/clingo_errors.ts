@@ -314,6 +314,25 @@ function line_of_script(program: string, line: number, message: string): number 
     return found.length === 1 ? found[0].first + line - 1 : undefined;
 }
 
+/** The line of the program where a function of Lua is defined, if there is only one. */
+function line_of_function(program: string, name: string): number | undefined {
+    const definition = new RegExp(`(?<![\\w.:])(?:function\\s+${name}\\s*\\(|${name}\\s*=\\s*function\\b)`, 'g');
+    const found = [...program.matchAll(/#script\s*\(\s*lua\s*\)[\s\S]*?#end\b/g)].flatMap(script =>
+        [...script[0].matchAll(definition)].map(match => count(program.slice(0, script.index + match.index), '\n') + 1));
+    return found.length === 1 ? found[0] : undefined;
+}
+
+/** What is wrong with the value given by a function of Lua. */
+function hint_of_value(message: string): string | undefined {
+    switch (/cannot convert to value \(got (\w+)\)/.exec(message)?.[1]) {
+        case undefined: return undefined;
+        case 'nil': return 'the function gives no value, at least for these arguments: is a `return` missing?';
+        case 'boolean': return 'for true and false, return `1` and `0`, or `clingo.Function("true")`.';
+        case 'nan': return 'the result is not a number, as for `0/0`: check the arguments before calculating.';
+        default: return 'a function gives a number, a string, a term, or a list of them.';
+    }
+}
+
 /** The message for the user, and the places of the errors (those that are in some source). */
 export function explain(message: string, program: string, sources: Source[] = [], what?: string): {message: string, places: ErrorPlace[]} {
     const lines = lines_of(program);
@@ -351,7 +370,17 @@ export function explain(message: string, program: string, sources: Source[] = []
             const lua_line = lua && !text.startsWith('*** Info') ? line_of_script(program, +lua[1], text) : undefined;
             const clean = text.replace(/^\*\*\* (?:ERROR|Info ?): \(clingo\): /, '').replace(/\b__A_\d+\b/g, '_');
             if (lua_line === undefined) {
-                return clean;
+                // the value of a function has no line: where the function is, if the user wrote it (not in our libraries)
+                const name = lua || text.startsWith('*** Info') ? undefined : /error calling (\w+): /.exec(text)?.[1];
+                const line = name && line_of_function(program, name);
+                if (!line || !find_place(program, line, 1, 2, sources)) {
+                    return clean;
+                }
+                const code = lines[line - 1];
+                return {
+                    text: `${locate(line, [...code].length - [...code.trimStart()].length + 1, [...code].length + 1, true)}\n${clean}`,
+                    advice: hint_of_value(text),
+                };
             }
             const code = lines[lua_line - 1];
             return `${locate(lua_line, [...code].length - [...code.trimStart()].length + 1, [...code].length + 1, true)}\n${clean.replace(LUA_POSITION, '')}`;
