@@ -68,9 +68,9 @@ test.describe('Selecting ingredients with the keyboard', () => {
         await expect(selected(page)).toHaveCount(0);
         await page.keyboard.press('ArrowUp');
         await expect.poll(scroll_top).toBe(0);
-        for (const [key, number] of [['g', 1], ['ArrowDown', 2], ['ArrowDown', 3], ['k', 4], ['ArrowUp', 3], ['Shift+ArrowDown', 3], ['Shift+ArrowUp', 3], ['ArrowUp', 2], ['ArrowUp', 1], ['ArrowUp', 1]] as const) {
+        for (const [key, number] of [['g', 1], ['ArrowDown', 2], ['ArrowDown', 3], ['k', 4], ['ArrowUp', 3], ['ArrowUp', 2], ['ArrowUp', 1], ['ArrowUp', 1]] as const) {
             await page.keyboard.press(key);
-            await expect_selected(page, number, !key.startsWith('Shift'));
+            await expect_selected(page, number);
         }
         await page.keyboard.press('Escape');    // only the outline: they scroll again
         await page.waitForTimeout(700);     // the scroll to the selected one is over

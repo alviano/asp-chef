@@ -20,7 +20,9 @@ import {type DefaultExtraOptions, get_defaults, Option, type OperationContext, t
 import {show_part} from "$lib/phone.svelte";
 import {selection, show_changed} from "$lib/selection.svelte";
 import {remember_operation} from "$lib/recent_operations";
-import {forget_history, go_back, recipe_history} from "$lib/history.svelte";
+import {end_step, forget_history, go_back, name_step, recipe_history} from "$lib/history.svelte";
+import {link_of} from "$lib/ingredient_clipboard";
+import {all_skipped, duplicated, exploded, grouped, is_ingredient, moved, pasted, removed, renames, restores_outside, skipped, ungrouped} from "$lib/selected";
 import {RESTORE, restore_problem, store_above} from "$lib/stored";
 import {RecipeError, run_ingredients, run_recipe, stopped_output} from "$lib/core/pipeline";
 
@@ -1216,6 +1218,127 @@ export class Recipe {
     static remove_operations(index: number, how_many = 0) {
         this.invalidate_cached_output(index);
         recipe.set(this.recipe.filter((value, ingredient_index) => ingredient_index < index  || (how_many !== 0 && ingredient_index >= index + how_many)));
+    }
+
+    // for many consecutive ingredients, from `first` to `last` (see selected.ts): each change has its undo
+
+    private static change_many(first: number, last: number, what: string, change: (the_recipe: Ingredient[]) => Ingredient[], from = first) {
+        const how_many = (this.recipe as Ingredient[]).slice(first, last + 1).filter(is_ingredient).length;
+        end_step();
+        this.invalidate_cached_output(from);
+        recipe.set(change(this.recipe));
+        if (how_many > 1) {
+            name_step(`${what} ${how_many} ingredients`);
+        }
+    }
+
+    static move_many(first: number, last: number, to: number) {
+        this.change_many(first, last, 'moved', the_recipe => moved(the_recipe, first, last, to), Math.min(first, to));
+    }
+
+    static remove_many(first: number, last: number, what = 'removed') {
+        this.change_many(first, last, what, the_recipe => removed(the_recipe, first, last));
+    }
+
+    /** They are used again if all of them are skipped. */
+    static skip_many(first: number, last: number) {
+        const what = all_skipped(this.recipe, first, last) ? 'stopped skipping' : 'skipped';
+        this.change_many(first, last, what, the_recipe => skipped(the_recipe, first, last));
+    }
+
+    static duplicate_many(first: number, last: number) {
+        this.change_many(first, last, 'duplicated', the_recipe => duplicated(the_recipe, first, last, uuidv4));
+    }
+
+    /** Others are added at `index`: how many. */
+    static paste(index: number, ingredients: Ingredient[]): number {
+        const length = this.recipe.length;
+        end_step();
+        this.invalidate_cached_output(index);
+        recipe.set(pasted(this.recipe, index, ingredients, uuidv4));
+        const added = this.recipe.length - length;
+        if (added > 1) {
+            name_step(`pasted ${added} ingredients`);
+        }
+        return added;
+    }
+
+    /** The ingredients in an ingredient Recipe, and its index. With an error, if there are none. */
+    private static async inside_of(id: string): Promise<{index: number, inside: Ingredient[]}> {
+        const find = () => (this.recipe as Ingredient[]).findIndex(ingredient => ingredient.id === id);
+        const {name, url} = (this.recipe[find()] as Ingredient).options as {name: string, url: string};
+        const link = url && (await this.saved_recipe(name, url) ?? await this.expand_if_short_link(url));
+        const inside = link ? this.extract_recipe_from_serialization(link.split('#')[1] ?? '').filter(is_ingredient) : [];
+        if (inside.length === 0) {
+            throw new Error('It has no ingredients.');
+        }
+        const index = find();
+        if (index === -1 || (this.recipe[index] as Ingredient).options.url !== url) {
+            throw new Error('It has changed in the meantime.');
+        }
+        return {index, inside};
+    }
+
+    private static open_group(what: string, {index, inside}: {index: number, inside: Ingredient[]}, change: typeof ungrouped) {
+        end_step();
+        this.invalidate_cached_output(index);
+        recipe.set(change(this.recipe, index, inside, uuidv4));
+        name_step(`${what} ${inside.length} ingredient${inside.length === 1 ? '' : 's'}`);
+    }
+
+    /** The ingredients of an ingredient Recipe take its place: how many. With an error, if they would not do the same. */
+    static async ungroup(id: string): Promise<number> {
+        if (renames((this.recipe as Ingredient[]).find(ingredient => ingredient.id === id))) {
+            throw new Error('It renames predicates of its input: remove its predicate mapping first.');
+        }
+        const group = await this.inside_of(id), how_many = group.inside.length;
+        const [input_here, output_here] = [ui.input_after === id, ui.output_after === id];
+        this.open_group('ungrouped', group, ungrouped);
+        const last = this.recipe[group.index + how_many - 1].id;     // the panels that were after it
+        if (input_here) {
+            ui.input_after = last;
+        }
+        if (output_here) {
+            ui.output_after = last;
+        }
+        return how_many;
+    }
+
+    /** The ingredients of an ingredient Recipe are added below it, and it is skipped: how many. */
+    static async explode(id: string): Promise<number> {
+        const group = await this.inside_of(id);
+        this.open_group('exploded', group, exploded);
+        if (renames(this.recipe[group.index])) {
+            Utils.snackbar("The ingredients do not have the predicate mapping of the Recipe: their results can be others", {color: 'warning'});
+        }
+        return group.inside.length;
+    }
+
+    /** An ingredient Recipe with this link. */
+    static nested_recipe(url: string, id: string = uuidv4()): Ingredient {
+        return {id, operation: 'Recipe', options: {...this.common_default_options(), name: '', url, locked: false, predicate_mapping: []}};
+    }
+
+    /** An ingredient Recipe takes their place. */
+    static group_many(first: number, last: number) {
+        const before = this.recipe as Ingredient[], id = uuidv4();
+        const inside = new Set(before.slice(first, last + 1).filter(is_ingredient).map(ingredient => ingredient.id));
+        const [input_inside, output_inside] = [inside.has(ui.input_after), inside.has(ui.output_after)];
+        const restores = restores_outside(before, first, last);
+        const group = this.nested_recipe('', id);
+        this.change_many(first, last, 'grouped', the_recipe => grouped(the_recipe, first, last, group, link_of));
+        // the panels that were after one of them
+        if (input_inside) {
+            ui.input_after = id;
+        }
+        if (output_inside) {
+            ui.output_after = id;
+        }
+        if (restores.length > 0) {
+            const fewer = before.length - this.recipe.length;
+            const names = restores.map(index => `#${index + 1 - (index > last ? fewer : 0)}`).join(', ');
+            Utils.snackbar(`The models of a Store in the group are used outside, by Restore in ${names}: keep the group above.`, {color: 'warning'});
+        }
     }
 
     static duplicate_operation(index: number) {

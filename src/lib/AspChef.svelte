@@ -245,8 +245,8 @@
         delayed_process(ui.recipe_input, ui.encode_input, ui.decode_output, ui.pause_baking);
     }
 
-    // else they go to the previous and to the next ingredient: SelectionKeys.svelte
-    const arrows_scroll = (event) => event.shiftKey || selected_index() === -1;
+    // else they select ingredients: SelectionKeys.svelte
+    const arrows_scroll = (event) => !event.shiftKey && selected_index() === -1;
 
     onMount(() => {
         $keydown.push([keydown_uuid, (event) => {

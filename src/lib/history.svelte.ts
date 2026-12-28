@@ -68,7 +68,7 @@ let known: Ingredient[] = [];
 let used: {field: Element, id: string | undefined} | undefined;
 /** What the user is writing: `options` are those of the ingredient before it, `input` is the input before it. */
 let visit: {field: Element | undefined, id?: string, options?: Ingredient['options'], keys: Set<string>, input?: Input} | undefined;
-let pending: {before: Ingredient[], places: Places, used: typeof used, contents?: boolean, timeout: ReturnType<typeof setTimeout>} | undefined;
+let pending: {before: Ingredient[], places: Places, used: typeof used, contents?: boolean, label?: string, timeout: ReturnType<typeof setTimeout>} | undefined;
 
 function describe(before: Ingredient[], after: Ingredient[], changed: Step['changed']): string {
     const name = (the_recipe: Ingredient[], id: string) => {
@@ -245,12 +245,13 @@ function take_step(contents = false): Step | undefined {
     if (pending === undefined) {
         return undefined;
     }
-    const {before, places, timeout} = pending;
+    const {before, places, timeout, label} = pending;
     contents ||= pending.contents ?? false;
     clearTimeout(timeout);
     pending = undefined;
     known = copy(get(recipe) as Ingredient[]);
-    return compare(before, known, places, contents);
+    const step = compare(before, known, places, contents);
+    return step && label ? {...step, label} : step;
 }
 
 /** Ends the step, if something changed. */
@@ -282,6 +283,13 @@ export function finish_writing() {
 export function include_contents() {
     if (pending) {
         pending.contents = true;
+    }
+}
+
+/** What the step that has just begun does, if it is not clear from the recipe before and after: call it after the first change. */
+export function name_step(label: string) {
+    if (pending) {
+        pending.label = label;
     }
 }
 

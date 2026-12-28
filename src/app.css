@@ -448,6 +448,32 @@ kbd.key {
   outline-offset: -2px;
 }
 
+/* many are dragged: the others wait in their places (see RecipePanel.svelte) */
+.ingredient-dragged-too {
+  opacity: 0.45;
+}
+
+body.dragging .selection-bar {
+  display: none;
+}
+
+/* the one under the pointer is out of the recipe: the focus of the keyboard has no outline there, too */
+#dnd-action-dragged-el {
+  outline: none !important;
+}
+
+.dragged-many {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.75rem;
+  padding: 0.25rem 0.75rem;
+  border-radius: 99px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-primary-content);
+  background-color: var(--color-primary);
+}
+
 /* not selected anymore: G selects it again */
 .ingredient-left .ingredient-with-header:not(.ingredient-error),
 .ingredient-left:not(:has(.ingredient-with-header)) {

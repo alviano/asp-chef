@@ -39,6 +39,9 @@ These keys work when no field is in use (`Esc` leaves a field):
 |---|---|
 | `Ctrl K`, `Ctrl J` | add an ingredient after the one in use, or above it (also in a field) |
 | `G`, then `J`, `K` or `↑`, `↓` | select an ingredient, then the previous, the next; `Enter` edits it, `Shift+Backspace` removes it, `Ctrl+Shift+↑`, `Ctrl+Shift+↓` move it |
+| `Shift+↑`, `Shift+↓` | select many ingredients (also `Shift` and a click on a title): the same keys move and remove them, and a bar groups them into a Recipe, skips or duplicates them |
+| `X` | skip what is selected, or use it again |
+| `Ctrl C`, `Ctrl X`, `Ctrl V` | copy, cut and paste ingredients, also in another recipe. What is copied is a link to a recipe, and links can be pasted |
 | `F` | find an operation in the list |
 | `I` | write in the input |
 | `P` | pause, or resume |

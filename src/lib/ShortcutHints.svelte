@@ -1,8 +1,8 @@
 <script lang="ts">
     // A few keys, those useful now: below the ingredient in use, or in the empty space below the recipe. All of them are in ShortcutsModal.svelte.
     import {interceptor_index} from "$lib/insertion";
-    import {next_index, outlined_index, place_index, selected_index, selection} from "$lib/selection.svelte";
-    import {SHORTCUT, SHORTCUT_ABOVE} from "$lib/shortcut";
+    import {next_index, outlined_index, place_index, selected_index, selected_range, selection} from "$lib/selection.svelte";
+    import {MOVE_BRIEF, SHORTCUT, SHORTCUT_ABOVE} from "$lib/shortcut";
     import {recipe} from "$lib/stores";
 
     interface Props {
@@ -18,7 +18,7 @@
 
     const hints: [string[], string][] = $derived.by(() => {
         const at_end: [string[], string] = [[SHORTCUT], interceptor_index($recipe) === -1 ? 'add at the end' : 'add at the line'];
-        void [selection.id, selection.focus_id, selection.last];
+        void [selection.id, selection.anchor, selection.focus_id, selection.last];
         const add: [string[], string] = place_index() === -1 ? at_end : [[SHORTCUT_ABOVE, SHORTCUT], 'add above, after it'];
         if (selection.focus === 'ingredient') {
             return [[['Esc'], 'back to the ingredient'], add];
@@ -28,6 +28,10 @@
             return [[['Esc'], 'leave the field, to use the other keys'], [[SHORTCUT], 'add an ingredient']];
         } else if ($recipe.length === 0) {
             return [[[SHORTCUT], 'add the first ingredient'], [['I'], 'go to the input'], ALL];
+        }
+        const range = selected_range();
+        if (range && range.first < range.last) {
+            return [[['Shift ↑↓'], 'more, fewer'], [[MOVE_BRIEF], 'move them'], [['Shift ⌫'], 'remove them'], ESC, ALL];
         } else if (outlined_index() !== -1) {      // the same keys in the same places, selected or not
             const is_selected = selected_index() !== -1;
             return [is_selected ? [['Enter'], 'edit'] : [['G'], 'select it again'], [['J', 'K'], 'previous, next'],

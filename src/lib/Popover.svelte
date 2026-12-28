@@ -42,7 +42,7 @@
   let target: HTMLElement | null = $state(null);
   let box: HTMLElement | undefined = $state();
   let position = $state({top: -10000, left: -10000});
-  const open = $derived(ui.show_help && (isOpen ?? active) && target !== null);
+  const open = $derived(ui.show_help && Boolean(title || value) && (isOpen ?? active) && target !== null);     // never empty
 
   const GAP = 8;
   const PAUSE = 250;
