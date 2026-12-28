@@ -20,6 +20,7 @@
     import LazyOperation from "$lib/LazyOperation.svelte";
     import Nop from "$lib/operations/Nop.svelte";
     import RecipeOperation from "$lib/operations/Recipe.svelte";
+    import {ungroup} from "$lib/ungroup";
 
     let {
         id,
@@ -254,7 +255,8 @@
             </InputGroupText>
         </InputGroup>
         <InputGroup>
-            <Button onclick={explode}>Explode</Button>
+            <Button onclick={explode} title="Add its ingredients below it">Explode</Button>
+            <Button onclick={() => ungroup(index)} title="Its ingredients take its place">Ungroup</Button>
             <InputGroupText>
                 <Popover title="Ingredients in the Recipe">
                     {#snippet value()}

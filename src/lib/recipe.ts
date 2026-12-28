@@ -22,7 +22,7 @@ import {selection, show_changed} from "$lib/selection.svelte";
 import {remember_operation} from "$lib/recent_operations";
 import {end_step, forget_history, go_back, name_step, recipe_history} from "$lib/history.svelte";
 import {link_of} from "$lib/ingredient_clipboard";
-import {duplicated, grouped, is_ingredient, all_skipped, moved, removed, restores_outside, skipped} from "$lib/selected";
+import {duplicated, grouped, is_ingredient, all_skipped, moved, removed, renames, restores_outside, skipped, ungrouped} from "$lib/selected";
 import {RESTORE, restore_problem, store_above} from "$lib/stored";
 import {RecipeError, run_ingredients, run_recipe, stopped_output} from "$lib/core/pipeline";
 
@@ -1248,6 +1248,38 @@ export class Recipe {
 
     static duplicate_many(first: number, last: number) {
         this.change_many(first, last, 'duplicated', the_recipe => duplicated(the_recipe, first, last, uuidv4));
+    }
+
+    /** The ingredients of an ingredient Recipe take its place: how many. With an error, if they would not do the same. */
+    static async ungroup(id: string): Promise<number> {
+        const find = () => (this.recipe as Ingredient[]).findIndex(ingredient => ingredient.id === id);
+        const group = this.recipe[find()] as Ingredient;
+        if (renames(group)) {
+            throw new Error('It renames predicates of its input: remove its predicate mapping first.');
+        }
+        const {name, url} = group.options as {name: string, url: string};
+        const link = url && (await this.saved_recipe(name, url) ?? await this.expand_if_short_link(url));
+        const inside = link ? this.extract_recipe_from_serialization(link.split('#')[1] ?? '').filter(is_ingredient) : [];
+        if (inside.length === 0) {
+            throw new Error('It has no ingredients.');
+        }
+        const index = find();
+        if (index === -1 || (this.recipe[index] as Ingredient).options.url !== url) {
+            throw new Error('It has changed in the meantime.');
+        }
+        const [input_here, output_here] = [ui.input_after === id, ui.output_after === id];
+        end_step();
+        this.invalidate_cached_output(index);
+        recipe.set(ungrouped(this.recipe, index, inside, uuidv4));
+        name_step(`ungrouped ${inside.length} ingredient${inside.length === 1 ? '' : 's'}`);
+        const last = this.recipe[index + inside.length - 1].id;     // the panels that were after it
+        if (input_here) {
+            ui.input_after = last;
+        }
+        if (output_here) {
+            ui.output_after = last;
+        }
+        return inside.length;
     }
 
     /** An ingredient Recipe takes their place. */

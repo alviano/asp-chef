@@ -1,5 +1,5 @@
 import {expect, test} from "vitest";
-import {all_skipped, duplicated, gathered, grouped, moved, removed, restores_outside, skipped} from "$lib/selected";
+import {all_skipped, duplicated, gathered, grouped, moved, removed, renames, restores_outside, skipped, ungrouped} from "$lib/selected";
 
 const ingredient = (id: string, operation = 'Nop', options = {}) => ({id, operation, options: {apply: true, stop: false, ...options}}) as any;
 const recipe = ['a', 'b', 'c', 'd', 'e'].map(id => ingredient(id));
@@ -40,6 +40,20 @@ test("a copy of Restore uses the copy of its Store", () => {
     expect(copies.map(({options}) => options.store)).toEqual([undefined, '1', 's']);
     expect(restores_outside(stored, 0, 1)).toEqual([2]);
     expect(restores_outside(stored, 1, 3)).toEqual([]);
+});
+
+test("an ingredient Recipe is ungrouped, and does the same", () => {
+    const group = (options = {}) => [ingredient('a'), ingredient('G', 'Recipe', options), ingredient('z')];
+    const states = (some: any[]) => some.map(({id, options}) => `${id}${options.apply ? '' : '-'}${options.stop ? '!' : ''}`).join(' ');
+    const inside = [ingredient('b'), ingredient('c', 'Nop', {stop: true}), ingredient('d')];
+    const result = (options: any, parts = inside) => states(ungrouped(group(options), 1, parts, () => 'new'));
+    expect(result({}, [ingredient('b'), ingredient('a')])).toBe('a b new z');
+    expect(result({})).toBe('a b c d- z');              // d was not run, and z was
+    expect(result({stop: true})).toBe('a b c! d z');
+    expect(result({stop: true}, [ingredient('b'), ingredient('c')])).toBe('a b c! z');
+    expect(result({apply: false})).toBe('a b- c- d- z');
+    expect(ungrouped(group({on_error: 'continue'}), 1, inside, () => 'new').map(({options}) => options.on_error)).toEqual([undefined, 'continue', 'continue', 'continue', undefined]);
+    expect([[], [['p', '']], [['p', 'p']], [['p', 'q']]].map(predicate_mapping => renames(ingredient('G', 'Recipe', {predicate_mapping})))).toEqual([false, false, false, true]);
 });
 
 test("a group is in their place, and the recipe still stops there", () => {

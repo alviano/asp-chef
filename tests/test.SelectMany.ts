@@ -224,6 +224,56 @@ test.describe('Selecting many ingredients', () => {
         await expect(page.locator('#recipe_ingredients > *')).toHaveCount(1);
     });
 
+    test("X skips what is selected, or the one used last, and uses it again", async ({ page }) => {
+        await open(page);
+        const skipped = page.locator('#recipe_ingredients').getByText('Skipped', { exact: true });
+        await page.keyboard.press('x');     // nothing is selected
+        await page.keyboard.press('2');
+        await page.keyboard.press('x');
+        await expect(skipped).toHaveCount(1);
+        await page.keyboard.press('Shift+ArrowDown');
+        await page.keyboard.press('x');
+        await expect(skipped).toHaveCount(2);
+        await page.keyboard.press('x');
+        await expect(skipped).toHaveCount(0);
+        await page.keyboard.press('Escape');
+        await page.keyboard.press('x');
+        await expect(skipped).toHaveCount(1);
+        await page.keyboard.press('e');
+        await page.keyboard.press('x');
+        await page.keyboard.press('e');
+        await expect(skipped).toHaveCount(1);
+    });
+
+    test("a group is ungrouped, from its menu or its button", async ({ page }) => {
+        await open(page);
+        for (const from of ['menu', 'button']) {
+            await page.keyboard.press('2');
+            await page.keyboard.press('Shift+ArrowDown');
+            await button(page, 'Group into a Recipe').click();
+            await expect(page.locator('#recipe_ingredients > *')).toHaveCount(5);
+            await expect(page.locator('#recipe_ingredients > *').nth(1)).toContainText('2 ingredients');
+            if (from === 'menu') {
+                await page.getByTestId('IngredientHeader-menu').nth(1).click();
+                await page.getByTestId('IngredientHeader-ungroup').click();
+            } else {
+                await page.getByRole('button', { name: 'Ungroup' }).click();
+            }
+            await expect_order(page, 1, 2, 3, 4, 5, 6);
+            await expect_selected(page, 2, 3);
+        }
+        await page.keyboard.press('ControlOrMeta+z');
+        await expect(page.locator('#recipe_ingredients > *')).toHaveCount(5);
+    });
+
+    test("a Recipe that renames predicates is not ungrouped", async ({ page }) => {
+        const nested = { id: 'n', operation: 'Recipe', options: { ...common, name: '', locked: false, predicate_mapping: [['p', 'a']], url: `http://localhost/#${compress({ version: 2, recipe: [search('1')] })}!` } };
+        await open(page, { recipe: [nested] });
+        await page.getByRole('button', { name: 'Ungroup' }).click();
+        await expect(page.getByText('remove its predicate mapping first')).toBeVisible();
+        await expect(page.locator('#recipe_ingredients > *')).toHaveCount(1);
+    });
+
     test("not if editing is not allowed", async ({ page }) => {
         await open(page);
         await page.keyboard.press('2');

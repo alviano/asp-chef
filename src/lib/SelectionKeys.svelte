@@ -1,6 +1,6 @@
 <script lang="ts">
     // The keys that select an ingredient, when no field is in use: G, J, K, its number, + or - and how many, Enter, Shift+Backspace and
-    // Esc. If one is selected, also the arrows (else they scroll). With Shift they select
+    // Esc. X skips. If one is selected, also the arrows (else they scroll). With Shift they select
     // many, and with Ctrl Shift they move what is selected.
     import {current_index, edit_clicked, edit_selected, extend, extend_to, ingredient_around, jump_is_complete, jump_target, next_index, outlined_index, outlined_range, select, select_next,
         select_range, selected_index, selected_range, selection, type_jump} from "$lib/selection.svelte";
@@ -57,6 +57,7 @@
         G: () => select(current_index()),
         J: () => select_next(-1),
         K: () => select_next(1),
+        X: skip,
     };
 
     /** What is selected, or the one used last (it has an outline too). Then the next one is selected, to go on: not the line of new ingredients. */
@@ -117,6 +118,14 @@
         Recipe.group_many(first, last);
         await tick();
         select(first);
+    }
+
+    /** What is selected, or the one used last: skipped, or used again. */
+    function skip() {
+        const range = outlined_range();
+        if (range && !ui.readonly_ingredients && $recipe.slice(range.first, range.last + 1).some(is_ingredient)) {
+            Recipe.skip_many(range.first, range.last);
+        }
     }
 
     function move_keys(event: KeyboardEvent) {      // the keys of $keydown are without Ctrl

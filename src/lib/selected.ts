@@ -62,6 +62,25 @@ export function pasted(recipe: Ingredient[], index: number, ingredients: Ingredi
 }
 
 /**
+ * The ingredients `inside` an ingredient Recipe, in its place. They do what it did: a nested recipe that stops does not stop the
+ * others, so what is after its stop is skipped.
+ */
+export function ungrouped(recipe: Ingredient[], index: number, inside: Ingredient[], new_id: () => string): Ingredient[] {
+    const {apply, stop, on_error} = recipe[index].options, others = recipe.filter((_, position) => position !== index);
+    const parts = with_free_ids(inside.filter(is_ingredient), others.map(({id}) => id), new_id);
+    const stopped = parts.findIndex(({options}) => options.stop), end = stopped === -1 ? parts.length - 1 : stopped;
+    return [...recipe.slice(0, index), ...parts.map((ingredient, position) => ({...ingredient, options: {
+        ...ingredient.options,
+        apply: Boolean(apply && ingredient.options.apply && (stop || position <= end)),
+        stop: Boolean(stop && position === end),
+        ...(on_error === 'continue' && {on_error}),
+    }})), ...recipe.slice(index + 1)];
+}
+
+/** Whether an ingredient Recipe gives other names to the predicates of its input: its ingredients alone would not. */
+export const renames = ({options}: Ingredient) => ((options.predicate_mapping ?? []) as [string, string][]).some(([predicate, source]) => predicate && source && predicate !== source);
+
+/**
  * One ingredient Recipe in their place; `url_of` gives its link. If the recipe stops at one of them, it stops at the new one:
  * a nested recipe that stops does not stop the others.
  */

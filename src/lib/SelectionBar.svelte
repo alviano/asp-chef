@@ -30,7 +30,7 @@
 <div class="selection-bar d-print-none" role="toolbar" tabindex="-1" aria-label="Selected ingredients" data-testid="SelectionBar" onmousedown={(event) => event.preventDefault()}>
     <span class="how-many">{how_many} selected{hidden > 0 ? ` (${hidden} hidden)` : ''}</span>
     <Button size="sm" title="Put them in one ingredient Recipe" onclick={ongroup}><Icon name="box-arrow-in-down" /> Group into a Recipe</Button>
-    <Button size="sm" onclick={onskip}><Icon name={use_again ? 'play' : 'skip-forward'} /> {use_again ? 'Use again' : 'Skip'}</Button>
+    <Button size="sm" title="X" onclick={onskip}><Icon name={use_again ? 'play' : 'skip-forward'} /> {use_again ? 'Use again' : 'Skip'}</Button>
     <Button size="sm" title="Add copies below them" onclick={onduplicate}><Icon name="copy" /> Duplicate</Button>
     <Button size="sm" title="Shift+Backspace" onclick={onremove}><Icon name="trash" /> Remove</Button>
 </div>

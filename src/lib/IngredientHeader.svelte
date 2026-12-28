@@ -8,6 +8,7 @@
     import Popover from "$lib/Popover.svelte";
     import {Recipe} from "$lib/recipe";
     import {shift} from "$lib/shift.svelte";
+    import {ungroup} from "$lib/ungroup";
     import ShiftBin from "$lib/ShiftBin.svelte";
 
     interface Props {
@@ -48,6 +49,8 @@
                 onclick: () => Recipe.swap_operations(index, index + 1)},
             {label: 'Duplicate', icon: 'copy', testid: 'IngredientHeader-duplicate', onclick: () => Recipe.duplicate_operation(index),
                 help: 'Add a copy of the ingredient below it.'},
+            ...($recipe[index]?.operation === 'Recipe' && !options.locked ? [{label: 'Ungroup', icon: 'box-arrow-up', testid: 'IngredientHeader-ungroup',
+                onclick: () => ungroup(index), help: 'Its ingredients take its place.'}] : []),
         ]},
         {title: 'New ingredients go', entries: [
             {label: 'Above this one', icon: 'box-arrow-in-up', testid: 'IngredientHeader-interceptor-above',
