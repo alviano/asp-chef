@@ -47,7 +47,7 @@ After **Run Rules** the output has a model with `target("room1").` and `alert("r
 - The rules see only the atoms of the twins, not those of the models in input.
 - Only the first answer set is used. If there is none, *UNSATISFIABLE* is shown.
 - Decimals are numbers: compare and sum them as the others. A value as `21.0` is given as `21`. Objects and arrays are left out.
-- You can also use `@expr` and `@exprf` (see **Lua Expression @-terms**). Rules of version 1, where a decimal was `real("21.5")` to compare with `@expr`, still work.
+- You can also use `@expr` and `@exprf` (see **Lua @-terms**). Rules of version 1, where a decimal was `real("21.5")` to compare with `@expr`, still work.
 - The derived atoms are not saved: after you open the recipe again, press **Refresh** and **Run Rules**.
 
 #### Options

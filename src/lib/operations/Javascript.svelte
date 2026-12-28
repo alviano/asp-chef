@@ -117,7 +117,7 @@
             <Button block outline={!show_remote_code} onclick={toggle_show_remote_code}>Show code</Button>
         </InputGroup>
     {:else if doc}
-        <Popover block title={name} class="mw-70">
+        <Popover block interactive title={name} class="mw-70">
             {#snippet value()}
                                 <div >
                     {@html Utils.render_markdown(doc)}

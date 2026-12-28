@@ -27,7 +27,7 @@ export async function apply(input: Model[], options: Options<typeof default_extr
                     policy = decode_content(atom);
                 } else if (atom.predicate === options.json) {
                     if (isNaN(idx) || idx < 1) {
-                        throw new Error('Index variable must be a number greater or equal to 0');
+                        throw new Error('Index variable must be a number greater than or equal to 1');
                     }
                     json = Base64.decode(atom.terms[idx - 1].string);
                 } else if (atom.predicate === options.output_predicate) {

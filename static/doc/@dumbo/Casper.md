@@ -75,6 +75,6 @@ these lines of the program take the place of the facts and of the constraint on 
 
 #### If there is no model
 
-There is no model if the program has no answer set, but also if none is found in time: the solver is stopped after 5 seconds, or the time given with **Set Timeout** above. There is also no model, and no error, if `casper` cannot start on the server: try the command in a terminal.
+There is no model if the program has no answer set, but also if none is found in time: the solver is stopped after 5 seconds, or the time given with **Set Timeout** above. If `casper` cannot start on the server, the error is `Casper cannot start on the server`: try the command in a terminal. (Up to version 0.5.6 of ASP Chef CLI, there is no model and no error.)
 
 **@dumbo/PyQASP** solves the same problems, with another solver.

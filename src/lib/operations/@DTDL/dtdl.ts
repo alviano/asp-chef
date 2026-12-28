@@ -26,6 +26,10 @@ export class DTDL {
         return `(${ownerId}, ${/^[A-Z]/.test(name) ? `"${name}"` : name})`;
     }
 
+    private static unit_name(unit: any): string {
+        return DTDL.escapeString(typeof unit === 'string' ? unit : String(unit['@id'] ?? unit.name ?? JSON.stringify(unit)));
+    }
+
     private static mapMetadata(obj: any, id: string, res: string[]) {
         if (obj.comment) {
             res.push(`comment(${id}, "${DTDL.escapeString(obj['comment'])}").`);
@@ -90,7 +94,7 @@ export class DTDL {
                     schema.fields.forEach((field) => {
                         const fieldSchemaId = this.schemaId(field.schema, id, field.name);
                         res.push(`has_field(${id}, "${field.name}", ${fieldSchemaId}).`);
-                        this.mapMetadata(field, id, res);
+                        this.mapMetadata(field, `(${id}, "${field.name}")`, res);     // not of the object
                         DTDL.processSchema(fieldSchemaId, field.schema, res);
                     });
                 }
@@ -120,7 +124,7 @@ export class DTDL {
         }
 
         if (property.unit) {
-            res.push(`unit(${id}, "${property.unit}").`);
+            res.push(`unit(${id}, "${this.unit_name(property.unit)}").`);
         }
 
         DTDL.processSchema(schemaId, property.schema, res);
@@ -139,7 +143,7 @@ export class DTDL {
         }
 
         if (telemetry.unit) {
-            res.push(`unit(${id}, "${telemetry.unit}").`);
+            res.push(`unit(${id}, "${this.unit_name(telemetry.unit)}").`);
         }
 
         DTDL.processSchema(schemaId, telemetry.schema, res);
@@ -278,13 +282,10 @@ export class DTDL {
 
     private static async validateDtdl(dtdlDocument: object) {
         // ajv is loaded when a DTDL document is validated, not when the app starts
-        const [{ default: Ajv }, { default: addFormats }] = await Promise.all([import('ajv'), import('ajv-formats')]);
-        const ajv: any = new Ajv({ allErrors: true });
+        const [{ default: Ajv }, { default: addFormats }, { default: dtdlSchema }] = await Promise.all([import('ajv'), import('ajv-formats'), import('./res/dtdl.v4.schema.min.json')]);
+        const ajv: any = new Ajv({ allErrors: true, strict: false })     // strict is on the style of the schema, not on the document;
         addFormats(ajv);
 
-        const dtdlSchema = await fetch('/schema/dtdl.v4.schema.min.json').then((response) =>
-            response.json()
-        );
         const validator: any = ajv.compile(dtdlSchema);
 
         if (Array.isArray(dtdlDocument)) {

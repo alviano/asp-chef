@@ -26,6 +26,9 @@ export async function apply(input: Model[], options: Options<typeof default_extr
         const response = await context.fetch(url, {
             cache: context.config.cache_policy,
         });
+        if (!response.ok) {
+            throw new Error(`${options.url} cannot be read (HTTP status ${response.status}): is the note public?`);
+        }
         const text = await response.text();
         const content = Base64.encode(text);
         const encoded_content = `${options.predicate}("${content}")`;

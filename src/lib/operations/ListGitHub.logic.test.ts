@@ -3,7 +3,7 @@ import {Base64} from 'js-base64';
 import {apply} from './ListGitHub.logic';
 import {models, strings, test_context} from '$lib/core/testing';
 
-const API = 'https://api.github.com/repos/user/repo/contents/folder';
+const API = 'https://api.github.com/repos/user/repo/contents/folder?ref=main';
 const CDN = 'https://cdn.jsdelivr.net/gh/user/repo@main/folder/';
 const FILES = ['a.lp', 'b.lp'].map(file => `https://github.com/user/repo/blob/main/folder/${file}`);
 

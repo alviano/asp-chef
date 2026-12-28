@@ -4,7 +4,7 @@ Each URL is Base64-encoded in an atom of **Predicate** (default `__base64__`), f
 
 The URL has the form `https://cdn.jsdelivr.net/npm/package@version/directory/`, and ends with a slash: write its parts in **Make URL**, and press **Use**.
 
-**Filter** is a regular expression, and keeps only the URLs that match it: for example, `\.js$` for JavaScript files. If the package or the folder does not exist there is no error, and nothing is added.
+**Filter** is a regular expression, and keeps only the URLs that match it: for example, `\.js$` for JavaScript files. If the package or the folder does not exist, the recipe stops with an error.
 
 [Open an example](/example/Listnpm)
 

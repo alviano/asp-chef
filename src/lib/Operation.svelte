@@ -69,7 +69,9 @@
                 {#if !ui.readonly_ingredients && !options.readonly}
                     {@render children?.()}
                 {/if}
-                {@render output?.()}
+                {#if output}
+                    <div class="ingredient-output">{@render output()}</div>
+                {/if}
                 {#if ui.errors_at_index[index]}
                     <div class="alert-danger p-3">
                         <h5 class="alert-heading">Errors</h5>
@@ -94,7 +96,7 @@
         {/if}
     </Card>
 {:else}
-    <Popover block placement="right" title="Add {operation} Operation" class="mw-70">
+    <Popover block interactive placement="right" title="Add {operation} Operation" class="mw-70">
         {#snippet value()}
             <div>
                 {#await Recipe.operation_doc(operation, true)}

@@ -89,7 +89,7 @@ test.describe('@DTDL/Instances', () => {
         await expect(field('name')).toHaveValue('mine');
 
         await page.getByRole('button', { name: 'Push to Azure' }).click();
-        await page.getByRole('button', { name: 'Conferma push' }).click();
+        await page.getByRole('button', { name: 'Confirm push' }).click();
         await expect(page.getByText('Push completed successfully')).toBeVisible();
         expect(patches).toEqual([[{ op: 'replace', path: '/name', value: 'mine' }]]);
 
@@ -106,8 +106,8 @@ test.describe('@DTDL/Instances', () => {
             const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name }).click()]);
             return readFileSync(await download.path(), 'utf8');
         };
-        expect(await exported('CSV (tutti)')).toBe('"$dtId","$model","temp","name"\n"my-twin","dtmi:ex:A;1",21.5,"the ""best"""');
-        expect(JSON.parse(await exported('JSON (tutti)'))).toEqual([{ $dtId: 'my-twin', $model: 'dtmi:ex:A;1', temp: 21.5, name: 'the "best"' }]);
+        expect(await exported('CSV (all)')).toBe('"$dtId","$model","temp","name"\n"my-twin","dtmi:ex:A;1",21.5,"the ""best"""');
+        expect(JSON.parse(await exported('JSON (all)'))).toEqual([{ $dtId: 'my-twin', $model: 'dtmi:ex:A;1', temp: 21.5, name: 'the "best"' }]);
     });
 
     test('does not send the token of Azure to the site of a recipe', async ({ page }) => {

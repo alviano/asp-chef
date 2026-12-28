@@ -46,7 +46,7 @@ Strings are written without their quotes, and between quotes if they contain the
 #### Common mistakes
 
 - Two values for the same cell: only the last one is written, without a message.
-- A row or a column that is 0 or not a number stops the recipe with an error that does not tell which one: `Cannot read properties of undefined`.
+- `rows and columns must be integers from 1`: the error has the atom with a wrong row or column.
 - Atoms of the predicate with other than 3 arguments stop the recipe: `expecting 3 arguments`.
 
 **Parse CSV** does the opposite.

@@ -2,7 +2,7 @@ The **Wrap** operation puts each atom of a model inside another predicate: `pers
 
 In this way rules can use atoms of any predicate as values, e.g., `2 {chosen(A) : __atom__(A)} 2.` chooses two of them. **Unwrap** takes the atoms out again.
 
-The name `__atom__` can be changed. Models with negated atoms, as `-p(1)`, are not supported: they stop the recipe with an error.
+The name `__atom__` can be changed. Negated atoms are wrapped too: `-p(1)` becomes `__atom__(-p(1))`.
 
 [Open an example](/example/Wrap)
 

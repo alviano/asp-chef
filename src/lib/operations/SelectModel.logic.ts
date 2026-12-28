@@ -9,7 +9,7 @@ export const default_extra_options = {
 export async function apply(input: Model[], options: Options<typeof default_extra_options>, context: OperationContext): Promise<Model[]> {
 
     await context.show(input);
-    if (options.model_index <= input.length) {
+    if (options.model_index >= 1 && options.model_index <= input.length) {
         return [input[options.model_index - 1]];
     }
     throw new Error('invalid index ' + options.model_index);

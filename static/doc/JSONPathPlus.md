@@ -13,7 +13,7 @@ Texts are quoted, arrays give more arguments, and objects give functions, as `na
 | JSON | ASP |
 |---|---|
 | `7`, `-2` | the same number |
-| `1.5` | a string: `"1.5"` |
+| `1.5` | a decimal: `1.5` |
 | `"Anna"` | a string: `"Anna"` |
 | `true`, `false` | the constants `true` and `false` |
 | `[1,2]` | more arguments: `1,2` (also for arrays in arrays) |
@@ -57,9 +57,7 @@ The syntax is the one of [JSONPath Plus](https://github.com/JSONPath-Plus/JSONPa
 #### What stops the recipe with an error
 
 - A JSON that is not valid: names and texts need double quotes, and comments are not allowed.
-- `null` in the result: query only the properties that you need.
 - Keys that are not names of ASP functions, as `"Name"` or `"first name"`, in the objects of the result: ask for the values, as in `$.users[*]["first name"]`.
-- Texts with a backslash or a newline.
 
 #### Other operations
 

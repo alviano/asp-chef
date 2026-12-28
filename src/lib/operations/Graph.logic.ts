@@ -123,7 +123,7 @@ function process_defaults(context, defaults, term) {
     } else if (property === 'link_color' && terms.length === 1) {
         defaults.link_color = terms[0].string || terms[0].str;
     } else if (property === 'link_text_color' && terms.length === 1) {
-        defaults.link_text_color = terms[0].string;
+        defaults.link_text_color = terms[0].string || terms[0].str;
     } else if (property === 'link_opacity' && terms.length === 1) {
         defaults.link_opacity = terms[0].number / 100;
     } else if (property === 'undirected' && terms.length === 0) {

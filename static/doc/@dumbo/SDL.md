@@ -92,4 +92,4 @@ Without the facts, as in the examples above, the translation fails with a `Domai
 
 #### Errors
 
-A mistake in the SDL program does not stop this ingredient: its message (`Parsing error: ...`) takes the place of the translation, and the error comes from the ingredient below, as a strange syntax error. Use **Output Encoded Content** to read the message.
+A mistake in the SDL program stops the recipe here, with the message of the compiler (`Parsing error: ...`). Up to version 0.5.6 of ASP Chef CLI, the message takes the place of the translation instead, and the ingredient below gives a strange syntax error.

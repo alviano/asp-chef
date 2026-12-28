@@ -9,6 +9,7 @@ import { get_defaults } from '$lib/core/operation';
 import { compress, decode_recipe_hash, encode_recipe_json, type Ingredient, type RecipeData } from '$lib/core/recipe_format';
 import type { Model } from '$lib/core/atoms';
 import { format_decoded_models, format_models } from '$lib/core/pipeline';
+import { apply as minizinc_apply } from '$lib/operations/MiniZinc.logic';
 import { type LoadedOperations, load_operations, node_clingo_run, type NodeClingoRun, run_recipe_in_node } from '$lib/node/runner';
 
 let loaded: LoadedOperations;
@@ -185,6 +186,28 @@ describe('Node runner', () => {
             expect(format_models(report.output)).toBe('__output__("x",value).\n__output__("x",2).\n§\n__output__("x",value).\n__output__("x",3).');
         }, 30000);
 
+        it('gives the best solutions, if there is an objective', async () => {
+            const model = 'var 1..9: x; var 1..9: y; constraint x + y <= 10; solve maximize 2 * x + 3 * y;';
+            const last = async (number: number) => (await run([minizinc(model, { number })], 'a.')).output.map(part => part.filter(atom => atom.terms[1]?.number).map(atom => atom.terms[1].number));
+            expect(await last(1)).toEqual([[1, 9]]);
+            expect(await last(2)).toEqual([[2, 8], [1, 9]]);
+            expect((await last(0)).length).toBeGreaterThan(2);
+        }, 30000);
+
+        it('gives an error, and not a solution that may not be the best, after the timeout', async () => {
+            const model = `array[1..150] of var 0..1: x; constraint forall(i in 1..148)(x[i] + x[i+1] + x[i+2] <= 2);
+                constraint sum(i in 1..150)((i * 7919 mod 101) * x[i]) <= 3000; solve maximize sum(i in 1..150)((i * 6007 mod 97) * x[i]);`;
+            const report = await run([minizinc(model)], 'a.', false, 1);
+            expect(report.errors).toEqual(['#1. MiniZinc: TIMEOUT 1 seconds (it can be increased with a Set Timeout ingredient)']);
+        }, 30000);
+
+        it('has elements of enums as strings, and nothing for absent values', async () => {
+            const report = await run([minizinc('enum A = {P}; enum C = {R, G}; enum D = K(A) ++ {Z}; var C: x; constraint x = G; var set of C: s; constraint s = {R}; var D: d; constraint d = K(P); var opt 1..3: z; constraint absent(z); array[1..2] of var opt 1..3: w; constraint absent(w[1]) /\\ w[2] = 3; solve satisfy;')], 'a.');
+            expect(report.errors).toEqual([]);
+            expect(report.output[0].map(atom => atom.str.replaceAll('__output__', '')).filter(atom => !/"[a-z]",value/.test(atom)).sort())
+                .toEqual(['a', '("d","K(P)")', '("s","R")', '("s",set)', '("w",2,3)', '("w",array)', '("x","G")'].sort());
+        }, 30000);
+
         it('reports errors, and runs again', async () => {
             expect((await run([minizinc('bad bad;')], 'a.')).errors[0]).toBe("#1. MiniZinc: Line 1, column 5:\n    bad bad;\n        ^^^\nerror: syntax error, unexpected identifier, expecting ++ or ':'");
             expect(format_models((await run([minizinc('var {4}: x;')], 'a.')).output)).toContain('__output__("x",4)');
@@ -195,6 +218,115 @@ describe('Node runner', () => {
                 constraint forall(i, j in 1..13 where i < j)(p[i] != p[j]); solve satisfy;`)], 'a.', false, 1);
             expect(report.errors).toEqual(['#1. MiniZinc: TIMEOUT 1 seconds (it can be increased with a Set Timeout ingredient)']);
         }, 30000);
+
+        it.each([
+            ['UNKNOWN', 1, 0, true], ['SATISFIED', 0, 2, true], ['SATISFIED', 3, 2, true],
+            ['SATISFIED', 2, 2, false], ['ALL_SOLUTIONS', 0, 2, false], ['ALL_SOLUTIONS', 3, 2, false], ['UNSATISFIABLE', 1, 0, false],
+        ])('stopped by MiniZinc itself: %s, %i asked, %i found', async (status, number, found, stopped) => {
+            const errors: string[] = [];
+            class Model {
+                addString() {}
+                solve() {
+                    const solve = Promise.resolve({ status });
+                    return Object.assign(solve, { cancel() {}, on(event, listener) {
+                        for (let x = 1; event === 'solution' && x <= found; x++) {
+                            listener({ output: { json: { x } } });
+                        }
+                    } });
+                }
+            }
+            const context = { config: { clingo_timeout: 5 }, load_minizinc: async () => ({ Model }), error: message => errors.push(message) };
+            const output = await minizinc_apply([[]], { model: 'var 1..2: x;', number, output_predicate: '__output__' } as any, context as any);
+            expect(errors).toEqual(stopped ? ['TIMEOUT 5 seconds (it can be increased with a Set Timeout ingredient)'] : []);
+            expect(output).toHaveLength(stopped ? 0 : found);
+        });
+    });
+
+    describe('operations on atoms and texts', () => {
+        const strings = async (recipe, input = '', encode = false) => {
+            const report = await run(recipe, input, encode);
+            expect(report.errors).toEqual([]);
+            return report.output.map(model => model.map(atom => atom.str));
+        };
+
+        it.each(['JSON Path', 'JSON Path Plus'])('%s reads null, decimals and special characters', async (operation) => {
+            const json = JSON.stringify({ a: [null, 1.5, 2, 1e-7, true, 'x"y\\z\nw', { k: null, n: [1, 2.5] }] });
+            expect((await strings([ingredient(operation, { query: '$.a[*]', output_predicate: 'v' })], json, true))[0].sort()).toEqual([
+                'v("x\\"y\\\\z\\nw")', 'v(0.0000001)', 'v(1.5)', 'v(2)', 'v(k(null),n(1,2.5))', 'v(null)', 'v(true)',
+            ].sort());
+        });
+
+        it('Project Argument keeps the negation', async () => {
+            expect(await strings([ingredient('Project Argument', { index: 1 })], '-p(1,2). q(3,4).')).toEqual([['-p(2)', 'q(4)']]);
+        });
+
+        it('Wrap accepts negated atoms', async () => {
+            expect(await strings([ingredient('Wrap', { predicate: 'w' })], '-q(2). -r.')).toEqual([['w(-q(2))', 'w(-r)']]);
+        });
+
+        it('Generate CSV and Select Model tell which number is wrong', async () => {
+            expect((await run([ingredient('Generate CSV')], '__cell__(0,1,x).')).errors[0]).toContain('rows and columns must be integers from 1, found __cell__(0,1,x)');
+            expect((await run([ingredient('Select Model', { model_index: 0 })], 'a.')).errors[0]).toContain('invalid index 0');
+        });
+
+        it('Introspection Terms: @error in a rule', async () => {
+            const [model] = await strings([ingredient('Introspection Terms'), ingredient('Search Models', {
+                decode_predicate: '__at_term__', rules: 'e(@error("bad %s", 1)). m(@error_message(@error("bad %s", 1))). f(@error_message(@argument(g(1),2))).',
+            })], 'a.');
+            expect(model.slice(1).sort()).toEqual(['e(error("bad %s",1))', 'f("g(1) has no argument at index 2")', 'm("bad 1")']);
+        });
+
+        it('@string_gmatch gives a term for each match', async () => {
+            const [model] = await strings([ingredient('Search Models', {
+                rules: 'w(@string_gmatch("one two", "%a+")). kv(@string_gmatch("a=1,b=2", "(%a)=(%d)")). none(@string_gmatch("x", "y")).',
+            })]);
+            expect(model.sort()).toEqual(['kv(("a","1"))', 'kv(("b","2"))', 'w("one")', 'w("two")']);
+        });
+
+        it.each(['return 5;', 'return [["a b("]];', 'return [5];'])('Javascript: what is not a list of models is an error (%s)', async (code) => {
+            const report = await run_recipe_in_node(
+                { input: 'a.', encode_input: false, recipe: [ingredient('Javascript', { code })] } as any,
+                { clingo_run, operations: loaded.operations, allow_javascript: true });
+            expect(report.errors[0]).toContain('must return a list of models');
+        });
+    });
+
+    describe('the functions for strings and expressions', () => {
+        const output_of = async (recipe: Parameters<typeof run>[0], input = 'n(4).') => {
+            const report = await run(recipe, input);
+            expect(report.errors).toEqual([]);
+            expect(report.warnings).toEqual([]);
+            return format_models(report.output);
+        };
+        const RULES = 'a(@string_concat("x", N)) :- n(N). b(@expr("math.sqrt(", N, ")")) :- n(N).\n#show a/1. #show b/1.';
+
+        it.each(['Search Models', 'Optimize', 'Union', 'Intersection'])('need no ingredient in %s', async (operation) => {
+            expect((await output_of([ingredient(operation, {rules: RULES, raises: false})])).split('\n').sort()).toEqual(['a("x4").', 'b(2).']);
+        });
+
+        it('have optional arguments, as in Lua', async () => {
+            expect(await output_of([ingredient('Search Models', {rules: 'a(@string_sub("hello", 2), @string_find("hello", "l"), @string_match("ab12", "%d+"), @string_byte("A")).'})], ''))
+                .toBe('a("ello",3,"12",65).');
+        });
+
+        it('leave their place to those of the user, and can be called by them', async () => {
+            const script = '#script (lua)\nfunction string_len(s) return 99 end\nfunction twice(s) return string_concat(s, s) end\n#end.\n';
+            expect(await output_of([ingredient('Search Models', {rules: `${script}a(@string_len("ab"), @twice("ab")).`})], '')).toBe('a(99,"abab").');
+        });
+
+        it('do not change the lines of the errors', async () => {
+            const report = await run([ingredient('Search Models', {rules: 'a(@string_upper("a")).\nb(X) :- c.'})]);
+            expect(report.errors[0]).toMatch(/^#1\. Search Models: Line 2, column /);
+            const wrong = await run([ingredient('Search Models', {rules: 'a.\nb(@string_split("a")).'})]);
+            expect(wrong.warnings[0]).toContain('Line 2, column 3');
+        });
+
+        it('are still given by the deprecated ingredients, with their old names, prefixes and predicates', async () => {
+            const old = (operation: string, options = {}) => ({...ingredient(`@deprecated/${operation}`, options), operation});
+            expect(await output_of([old('Lua String @-terms'), old('Lua Expression @-terms'), ingredient('Search Models', {rules: RULES})])).toBe('a("x4").\nb(2).');
+            expect(await output_of([old('Lua String @-terms', {prefix: 's_', encode_predicate: 'lib'}),
+                ingredient('Search Models', {rules: 'a(@s_upper("a")).', decode_predicate: 'lib'})], '')).toBe('a("A").');
+        });
     });
 
     it('Timer gives the time, once', async () => {

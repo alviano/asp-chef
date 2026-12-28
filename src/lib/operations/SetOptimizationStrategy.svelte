@@ -32,7 +32,7 @@
         ...!options.algorithm.startsWith('usc,') ? [] : [
             ...options.algorithm !== 'usc,k' ? [] : [{key: 'k_parameter', label: 'k size', help: "Bound for the size of constraints (0: dynamic)", min: 0, testid: 'SetOptimizationStrategy-k'}],
             {key: 'shrink_algorithm', label: 'Shrinking', wide: true, choices: choices(shrink_algorithms)},
-            {key: 'shrink_limit', label: 'Limit conflicts', help: "While shrinking a core (0: no limit)", min: 0, testid: 'SetOptimizationStrategy-limit'},
+            {key: 'shrink_limit', label: 'Limit conflicts', help: "While shrinking a core, 2 to this power (0: no limit)", min: 0, testid: 'SetOptimizationStrategy-limit'},
             {key: 'disjoint', label: 'Disjoint cores', help: usc_options['disjoint']},
             {key: 'succinct', label: 'Succinct', help: usc_options['succinct']},
             {key: 'stratify', label: 'Stratify', help: usc_options['stratify']},

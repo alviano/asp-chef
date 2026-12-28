@@ -33,7 +33,7 @@ With the prefix `user`, this is the operation `&js-user/Multiply`. Without a nam
 - **URL(s)** (default `__url__`): an address, or a predicate. Each atom of the predicate has one or more addresses, one per line.
 - **Local** (default `__local__`): a predicate whose atoms have the code.
 
-Addresses of files on GitHub and notes on HackMD can be the ones of the page: ASP Chef finds the text. An address that starts with `http:` is ignored.
+Addresses of files on GitHub and notes on HackMD can be the ones of the page: ASP Chef finds the text.
 
 #### Recipes that use the operation
 

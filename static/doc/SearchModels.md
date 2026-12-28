@@ -41,6 +41,15 @@ For example, with **Input as constraints**, input `in(b).` and the rule `1 { in(
 - The division of integers rounds down: `7/2` is `3`, and `-7/2` is `-4`.
 - To say that there is no atom with some argument, write `not p(*)`.
 
+#### Strings and functions
+
+Some functions are always there, for what is hard to write in rules:
+```asp
+email(@string_lower(@string_concat(N, "@example.org"))) :- person(N).
+side(@expr("math.sqrt(", A, ")")) :- area(A).
+```
+With `person("Ann"). area(2).` they give `email("ann@example.org").` and `side(1.4142135623731).` The documentation of **Lua @-terms** has the list, and says how to write your own.
+
 #### Errors
 
 - `Expecting 1 models, found 0`: the constraints cannot be all satisfied. Turn off **Error if the number differs** if this is a possible answer.

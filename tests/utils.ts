@@ -506,7 +506,7 @@ export class TestRecipe {
     async lua_string_at_terms({
         predicate = '__base64__',
                  } = {}) {
-        return this.ingredient('Lua String @-terms', async ingredient => {
+        return this.ingredient('@deprecated/Lua String @-terms', async ingredient => {
             await open_options(ingredient);
             await ingredient.getByTestId('LuaString@-terms-encode-predicate').fill(predicate);
         });

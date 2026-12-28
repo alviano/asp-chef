@@ -13,6 +13,7 @@ terms
 
 term
 = functor:string_id args:(space? "(" space? t:terms space? ")" space? { return t; })? { return { functor : functor, terms : args !== null ? args : [], str : args !== null ? functor + '(' + args.map(term => term.str).join(',') + ')' : functor }; }
+/ '-' functor:string_id args:(space? "(" space? t:terms space? ")" space? { return t; })? { return { functor : functor, strongly_negated : true, terms : args !== null ? args : [], str : '-' + functor + (args !== null ? '(' + args.map(term => term.str).join(',') + ')' : '') }; }
 / functor:string_id { return { functor : functor, str : functor }; }
 / the_string:quoted_string { return { string : the_string, str : '"' + the_string + '"' }; }
 / the_number:number { return the_number; }

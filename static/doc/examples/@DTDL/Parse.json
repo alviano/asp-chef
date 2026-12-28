@@ -34,5 +34,5 @@
             }
         }
     ],
-    "output": null
+    "output": "node(\"dtmi:home:Room;1\",\"Room\",\"interface\").\nnode(\"dtmi:home:Thermostat;1\",\"Thermostat\",\"interface\").\nnode(\"dtmi:home:Lamp;1\",\"Lamp\",\"interface\").\nnode((\"dtmi:home:Room;1\",\"floor\"),\"floor\",\"property\").\nnode((\"dtmi:home:Thermostat;1\",\"target\"),\"target\",\"property\").\nnode((\"dtmi:home:Lamp;1\",\"brightness\"),\"brightness\",\"property\").\nnode((\"dtmi:home:Thermostat;1\",\"temperature\"),\"temperature\",\"telemetry\").\nnode((\"dtmi:home:Lamp;1\",\"toggle\"),\"toggle\",\"command\").\nedge(\"dtmi:home:Room;1\",\"dtmi:home:Thermostat;1\",\"heatedBy\").\nedge(\"dtmi:home:Room;1\",\"dtmi:home:Lamp;1\",\"litBy\").\nedge(\"dtmi:home:Room;1\",(\"dtmi:home:Room;1\",\"floor\"),\"\").\nedge(\"dtmi:home:Thermostat;1\",(\"dtmi:home:Thermostat;1\",\"target\"),\"\").\nedge(\"dtmi:home:Lamp;1\",(\"dtmi:home:Lamp;1\",\"brightness\"),\"\").\nedge(\"dtmi:home:Thermostat;1\",(\"dtmi:home:Thermostat;1\",\"temperature\"),\"\").\nedge(\"dtmi:home:Lamp;1\",(\"dtmi:home:Lamp;1\",\"toggle\"),\"\")."
 }

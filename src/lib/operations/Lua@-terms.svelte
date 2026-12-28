@@ -4,6 +4,12 @@
 
     const operation = logic.operation;
     export const default_extra_options = logic.default_extra_options;
+
+    // colors of the editor
+    import {StreamLanguage} from "@codemirror/language";
+    import {lua} from "@codemirror/legacy-modes/mode/lua";
+
+    const extensions = [StreamLanguage.define(lua)];
 </script>
 
 <script>
@@ -35,6 +41,7 @@
         <CodeMirror bind:value={options.content}
                     placeholder="One or more lines..."
                     lineWrapping={true}
+                    {extensions}
                     onchange={edit}
         />
         <pre class="d-test">{options.content}</pre>

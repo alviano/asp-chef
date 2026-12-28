@@ -6,7 +6,8 @@ export const HOW_TO_TRY = `You can try a program, on its own and with facts of y
 link(a,b). link(b,c).
 reach(X,Y) :- link(X,Y).
 \`\`\`
-Try the rules that are not trivial, or that the user wants tested, before you suggest them. Never put the facts of the example in the recipe.`;
+Try the rules that are not trivial, or that the user wants tested, before you suggest them. Never put the facts of the example in the recipe.
+Programs can call functions for strings and numbers, that need no ingredient and no script: \`@string_concat("a", X)\`, \`@string_upper(S)\`, \`@string_sub(S, 1, 3)\`, \`@string_format("%.2f", X)\`, \`@expr("math.sqrt(", X, ")")\`. The documentation of Lua @-terms has them all.`;
 
 /** Only if the user or the recipe names them: qwen3.6 looked for templates also for rules of two lines. */
 export const HOW_TO_USE_TEMPLATES = `There are also templates of dumbo-asp, that is, rules for common problems (graphs, grids, orders, aggregates...). If the user wants them:

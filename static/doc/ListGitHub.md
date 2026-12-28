@@ -25,7 +25,7 @@ https://github.com/potassco/clingo/blob/master/examples/gringo/toh/tohI.lp
 - The URL (default empty): the address of a folder, or `*`. If it is empty, the input does not change.
 - **Filter** (default empty, that is, everything): upper and lower case are the same, and the whole URL is searched. So, `test` also matches a file in a folder `tests`; `/test[^/]*$` looks only at the name of the file.
 
-The version in the URL is not used now: the folder is read from the default branch of the repository.
+The version in the URL is a branch, a tag or a commit; `HEAD` is the default branch.
 
 #### What to do with the list
 

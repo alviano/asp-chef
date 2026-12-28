@@ -10,7 +10,7 @@ export async function apply(input: Model[], options: Options<typeof default_extr
 
     const mapper =
         atom => {
-            return atom.terms ? `${atom.predicate}(` + atom.terms.filter(
+            return atom.predicate !== undefined && atom.terms ? `${atom.strongly_negated ? '-' : ''}${atom.predicate}(` + atom.terms.filter(
                 (term, index) => index + 1 !== options.index
             ).map(term => term.str).join(',') + ').' : atom.str + '.'
         }
