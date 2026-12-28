@@ -46,7 +46,8 @@ export class Utils {
 
     private static _clingo_timeout = 5;
     private static _clingo_reject = null;
-    private static _clingo_lock = new AsyncLock();
+    // the operations on each model wait here all together: by default more than 1000 are an error
+    private static _clingo_lock = new AsyncLock({ maxPending: Infinity });
     private static _clingo_options = new Map();
     private static _clingo_worker: Worker | null = null;
     private static _clingo_worker_64 = false;
