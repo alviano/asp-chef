@@ -61,6 +61,26 @@ So a `reach/2` computed here does not change if an ingredient below adds a `link
 
 **@dumbo/Template Documentation** has the list of the templates, and the documentation of **@dumbo/Expand Templates** says how to write yours.
 
+#### Programs in steps
+
+When you don't know how many steps are needed, for example in the shortest plan, the program can be solved step by step, up to the first step with a model:
+```asp
+#program base.
+at(0,0).
+#program step(t).
+{ at(X+1,t) } :- at(X,t-1).
+#program check(t).
+:- query(t), not at(3,t).
+```
+`base` is used once, `step(t)` for each `t` from 1, and the constraints of `check(t)` with `query(t)` hold only for the last step. The output has the plan of three steps, and `query(3)`.
+
+- `#include <incmode>.` is not needed if there are both `step(t)` and `check(t)`.
+- If no step has a model, clingo goes on until the time is over (see **Set Timeout**). `#const imax = 20.` stops it after 20 steps, counting step 0.
+- **Optimize**, **Union** and **Intersection** give the answer of that step, too.
+- The templates of `@dumbo` whose names start with `@dumbo/incremental` are for plans: `@dumbo/incremental STRIPS planning` needs only the actions, with what they need and change.
+
+[Open an example](/example/ShortestPlan)
+
 #### Times and differences
 
 With `&diff`, the solver finds the value of variables that are not atoms, for example the start of each task. The program does not list the possible values, so it stays small also with large numbers:
