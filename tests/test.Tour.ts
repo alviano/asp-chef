@@ -27,7 +27,7 @@ test.describe("Tour", () => {
         await expect(notice).toBeHidden();      // it is back after the tour
 
         const tour = page.getByTestId('Tour');
-        for (const title of ['The input', 'The operations', 'The recipe', 'The output', 'Between ingredients', 'More ingredients']) {
+        for (const title of ['The input', 'The operations', 'The recipe', 'The output', 'Between ingredients', 'More ingredients', 'Several at once']) {
             await expect(tour.getByRole('heading')).toHaveText(title);
             if (title === 'The output') {
                 await expect(page.getByTestId('OutputPanel-textarea')).toContainText(/color\(puglia,(tomato|gold|skyblue)\)/, { timeout: 15000 });
@@ -39,7 +39,10 @@ test.describe("Tour", () => {
         }
         // back and forth: the ingredients are not added again
         await tour.getByRole('button', { name: 'Back' }).click();
-        await expect(tour.getByRole('heading')).toHaveText('More ingredients');
+        await expect(tour.getByRole('heading')).toHaveText('Several at once');
+        await page.locator('.ingredient-header h5').nth(1).click();
+        await page.locator('.ingredient-header h5').nth(2).click({ modifiers: ['Shift'] });
+        await expect(page.getByTestId('SelectionBar')).toContainText('2 selected');
         await tour.getByRole('button', { name: 'Next' }).click();
         await tour.getByRole('button', { name: 'Start cooking' }).click();
         await expect(tour).toBeHidden();

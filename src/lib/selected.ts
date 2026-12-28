@@ -77,6 +77,14 @@ export function ungrouped(recipe: Ingredient[], index: number, inside: Ingredien
     }})), ...recipe.slice(index + 1)];
 }
 
+/** The same, but the ingredient Recipe is still there, above them and skipped: nothing is done twice. */
+export function exploded(recipe: Ingredient[], index: number, inside: Ingredient[], new_id: () => string): Ingredient[] {
+    const group = recipe[index], used = {...group, options: {...group.options, apply: true}};
+    const parts = inside.map(ingredient => ingredient.id === group.id ? {...ingredient, id: ''} : ingredient);
+    return [...recipe.slice(0, index), {...group, options: {...group.options, apply: false, stop: false}},
+        ...ungrouped(recipe.with(index, used), index, parts, new_id).slice(index)];
+}
+
 /** Whether an ingredient Recipe gives other names to the predicates of its input: its ingredients alone would not. */
 export const renames = ({options}: Ingredient) => ((options.predicate_mapping ?? []) as [string, string][]).some(([predicate, source]) => predicate && source && predicate !== source);
 

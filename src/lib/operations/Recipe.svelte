@@ -20,7 +20,7 @@
     import LazyOperation from "$lib/LazyOperation.svelte";
     import Nop from "$lib/operations/Nop.svelte";
     import RecipeOperation from "$lib/operations/Recipe.svelte";
-    import {ungroup} from "$lib/ungroup";
+    import {explode, ungroup} from "$lib/ungroup";
 
     let {
         id,
@@ -77,22 +77,9 @@
         Recipe.edit_operation(id, index, options);
     }
 
-    async function explode() {
-        const stores = new Map();
-        for (const [ingredient_index, ingredient] of ingredients.entries()) {
-            const id = await Recipe.add_operation(ingredient.operation, ingredient.options, index + ingredient_index + 1);
-            if (ingredient.operation === 'Store') {
-                stores.set(ingredient.id, Recipe.id_of_ingredient(index + ingredient_index + 1));
-            } else if (ingredient.operation === 'Restore') {
-                const the_options = JSON.parse(JSON.stringify(ingredient.options));
-                the_options.store = stores.get(ingredient.options.store) ?? ingredient.options.store;
-                Recipe.edit_operation(id, index + ingredient_index + 1, the_options);
-            }
-        }
-    }
-
     function implode(number) {
         options.url = `${consts.DOMAIN}${resolve('/')}#${Recipe.serialize_ingredients(index + 1, number)}`;
+        options.apply = true;   // it was skipped, if it was exploded
         edit();
         Recipe.remove_operations(index + 1, number);
     }
@@ -255,7 +242,7 @@
             </InputGroupText>
         </InputGroup>
         <InputGroup>
-            <Button onclick={explode} title="Add its ingredients below it">Explode</Button>
+            <Button onclick={() => explode(index)} title="Add its ingredients below it, and skip it">Explode</Button>
             <Button onclick={() => ungroup(index)} title="Its ingredients take its place">Ungroup</Button>
             <InputGroupText>
                 <Popover title="Ingredients in the Recipe">

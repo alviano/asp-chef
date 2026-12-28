@@ -266,6 +266,27 @@ test.describe('Selecting many ingredients', () => {
         await expect(page.locator('#recipe_ingredients > *')).toHaveCount(5);
     });
 
+    test("Explode skips the Recipe, and Implode uses it again", async ({ page }) => {
+        await open(page, { recipe: [search('1'), { id: 'st', operation: 'Store', options: { ...common, name: '' } }, search('2'), { id: 're', operation: 'Restore', options: { ...common, store: 'st', echo: false } }] });
+        await page.keyboard.press('1');
+        await page.keyboard.press('Shift+ArrowDown');
+        await button(page, 'Group into a Recipe').click();
+        await expect(page.locator('#recipe_ingredients > *').first()).toContainText('2 ingredients');
+        await page.getByRole('button', { name: 'Explode' }).click();
+        await expect_selected(page, 2, 3);
+        await expect(page.locator('#recipe_ingredients > *')).toHaveCount(5);
+        const skipped = page.locator('#recipe_ingredients').getByText('Skipped', { exact: true });
+        await expect(skipped).toHaveCount(1);
+        await expect(output(page)).toContainText('r1.');        // the Store is the one that Restore uses
+        await expect(output(page)).not.toContainText('r2.');
+        await page.getByTestId('Recipe-number-of-ingredients-to-implode').fill('2');
+        await page.getByRole('button', { name: 'Implode' }).click();
+        await expect(page.locator('#recipe_ingredients > *')).toHaveCount(3);
+        await expect(skipped).toHaveCount(0);
+        await expect(output(page)).toContainText('r1.');
+        await expect(output(page)).not.toContainText('r2.');
+    });
+
     test("a Recipe that renames predicates is not ungrouped", async ({ page }) => {
         const nested = { id: 'n', operation: 'Recipe', options: { ...common, name: '', locked: false, predicate_mapping: [['p', 'a']], url: `http://localhost/#${compress({ version: 2, recipe: [search('1')] })}!` } };
         await open(page, { recipe: [nested] });

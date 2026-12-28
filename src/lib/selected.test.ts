@@ -1,5 +1,5 @@
 import {expect, test} from "vitest";
-import {all_skipped, duplicated, gathered, grouped, moved, pasted, removed, renames, restores_outside, skipped, ungrouped} from "$lib/selected";
+import {all_skipped, duplicated, exploded, gathered, grouped, moved, pasted, removed, renames, restores_outside, skipped, ungrouped} from "$lib/selected";
 
 const ingredient = (id: string, operation = 'Nop', options = {}) => ({id, operation, options: {apply: true, stop: false, ...options}}) as any;
 const recipe = ['a', 'b', 'c', 'd', 'e'].map(id => ingredient(id));
@@ -61,6 +61,11 @@ test("an ingredient Recipe is ungrouped, and does the same", () => {
     expect(result({stop: true})).toBe('a b c! d z');
     expect(result({stop: true}, [ingredient('b'), ingredient('c')])).toBe('a b c! z');
     expect(result({apply: false})).toBe('a b- c- d- z');
+    const kept = (options: any) => states(exploded(group(options), 1, inside, () => 'new'));
+    expect(kept({})).toBe('a G- b c d- z');
+    expect(kept({stop: true})).toBe('a G- b c! d z');
+    expect(kept({apply: false})).toBe('a G- b c d- z');         // to work on them
+    expect(ids(exploded(group(), 1, [ingredient('G'), ingredient('a')], () => 'new'))).toBe('aGnewnewz');
     expect(ungrouped(group({on_error: 'continue'}), 1, inside, () => 'new').map(({options}) => options.on_error)).toEqual([undefined, 'continue', 'continue', 'continue', undefined]);
     expect([[], [['p', '']], [['p', 'p']], [['p', 'q']]].map(predicate_mapping => renames(ingredient('G', 'Recipe', {predicate_mapping})))).toEqual([false, false, false, true]);
 });
