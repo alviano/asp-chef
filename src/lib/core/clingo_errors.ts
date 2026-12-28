@@ -406,7 +406,7 @@ export function explain(message: string, program: string, sources: Source[] = []
     });
     // "parsing failed" and the like say nothing more
     const useful = positions === 0 ? res : res.filter(text => typeof text !== 'string' ||
-        !/^(?:parsing failed|rewriting failed|grounding failed|evaluation of const statements failed|grounding stopped because of errors)$/.test(text));
+        !/^(?:parsing failed|expansion of the templates failed|rewriting failed|grounding failed|evaluation of const statements failed|grounding stopped because of errors)$/.test(text));
     // a hint goes after all that clingo says of its error, which can be more lines (e.g., the unsafe variables)
     const written: string[] = [];
     let advice: string | undefined;

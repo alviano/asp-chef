@@ -23,6 +23,7 @@ import AsyncLock from 'async-lock';
 import ClingoWorker from '$lib/clingo.worker?worker';
 import Clingo64Worker from '$lib/clingo64.worker?worker';
 import { supports_64_bits } from '$lib/core/clingo6';
+import { EXPAND_TEMPLATES, has_templates, only_on_templates, to_clingo_5 } from '$lib/core/templates';
 import JavascriptWorker from '$lib/javascript.worker?worker';
 import {settings, ui} from "$lib/state.svelte";
 import { v4 as uuidv4 } from 'uuid';
@@ -330,7 +331,7 @@ export class Utils {
                 ...options,
                 ...Array.from(this._clingo_options, ([key, value]) => `${key}${value}`)
             ];
-            const run = settings.clingo_remote_on ?
+            const run = settings.clingo_remote_on && !only_on_templates(options) ?
                 this._clingo_run_on_server(program, number, the_options, the_timeout) :
                 this._clingo_run_in_worker(program, number, the_options, the_timeout);
             run.then(resolve, reject);
@@ -346,6 +347,13 @@ export class Utils {
     }
 
     private static async _clingo_run_on_server(program: string, number: number, options: string[], timeout: number) {
+        if (has_templates(program)) {       // they are expanded here: a server may have any clingo
+            const expanded = await this._clingo_run_in_worker(program, 0, [EXPAND_TEMPLATES], timeout);
+            if (expanded.Result === 'ERROR') {
+                return expanded;
+            }
+            program = to_clingo_5(expanded.atoms.join('\n'));
+        }
         const timeout_ref = this._start_clingo_timeout(timeout);
         try {
             const data = await this.__remote_clingo_run(program, number, options, timeout);
@@ -407,6 +415,14 @@ export class Utils {
 
     static async brave_consequences(program: string) {
         return this._clingo_calls.brave_consequences(program);
+    }
+
+    static async expand_templates(program: string) {
+        return this._clingo_calls.expand_templates(program);
+    }
+
+    static async describe_templates(program: string) {
+        return this._clingo_calls.describe_templates(program);
     }
 
     static async reify_program(program: string) {

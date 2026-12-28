@@ -4,6 +4,7 @@
  * in clingo 6 is changed here. The Emscripten module is given by the caller.
  */
 import { costs_as_text, options_of_clingo_6, reified_as_in_clingo_5, to_clingo_6 } from './core/clingo6';
+import { DESCRIBE_TEMPLATES, only_on_templates, templates_for, type TemplateLibrary } from './core/templates';
 import type clingo_factory from './clingo6/clingo.js';
 
 type ClingoFactory = typeof clingo_factory;
@@ -22,7 +23,7 @@ export interface ClingoResult {
     Warnings: string[];
 }
 
-/** The lines written with --output=... (e.g., reify). */
+/** The lines written with --output=... (e.g., reify), the statements of an expanded program, or its templates. */
 export interface ClingoText {
     atoms: string[];
     Warnings: string[];
@@ -39,8 +40,16 @@ export type RunFunction = (program: string, models?: number, options?: string[])
 // exit codes of failed runs (clasp/cli/clasp_app.h): a wrong option, out of memory, internal error, syntax error
 const ERROR_STATUS = [1, 33, 65, 128];
 
-/** Load clingo (it fails if the wasm cannot be loaded), and return the function to run it. */
-export async function init(factory: ClingoFactory, params: Record<string, unknown> = {}): Promise<RunFunction> {
+/**
+ * Load clingo (it fails if the wasm cannot be loaded), and return the function to run it. `load_templates` gives the core
+ * templates of dumbo-asp, for the programs that apply them.
+ */
+export async function init(factory: ClingoFactory, load_templates?: () => Promise<TemplateLibrary>, params: Record<string, unknown> = {}): Promise<RunFunction> {
+    let library: Promise<TemplateLibrary> | undefined;
+    const load_library = () => library ??= (load_templates?.() ?? Promise.reject(new Error('they are not available here'))).catch((error) => {
+        library = undefined;    // the next run tries again
+        throw error;
+    });
     let output: string[] = [];
     let errors: string[] = [];
     const load = () => factory({
@@ -62,10 +71,22 @@ export async function init(factory: ClingoFactory, params: Record<string, unknow
         const is_text = options.some(option => option.startsWith('--convert='));
         const error = (message: string): ClingoError => ({ Result: 'ERROR', Error: errors.join('\n').trim() || message });
 
-        let status: number;
+        let templates: string;
         try {
-            status = instance.ccall('run', 'number', ['pointer', 'string'],
-                [instance.stringToNewUTF8(to_clingo_6(program)), `--outf=${is_text ? 3 : 2} --sort-atoms=no ${options.join(' ')} ${models}`]);
+            templates = await templates_for(program, load_library);
+        } catch (exception) {
+            return error(`Cannot load the templates of dumbo-asp (${exception}). Check your connection.`);
+        }
+
+        let status: number;
+        const is_on_templates = only_on_templates(options);
+        try {
+            const the_program = instance.stringToNewUTF8(to_clingo_6(program));
+            const the_templates = instance.stringToNewUTF8(templates);
+            status = options.includes(DESCRIBE_TEMPLATES) ? instance.ccall('describe', 'number', ['pointer', 'pointer'], [the_program, the_templates]) :
+                is_on_templates ? instance.ccall('expand', 'number', ['pointer', 'pointer', 'string'], [the_program, the_templates, '']) :
+                instance.ccall('run', 'number', ['pointer', 'string', 'pointer'],
+                    [the_program, `--outf=${is_text ? 3 : 2} --sort-atoms=no ${options.join(' ')} ${models}`, the_templates]);
         } catch (exception) {
             // e.g., out of memory: the instance cannot be used any more
             clingo = load();
@@ -77,6 +98,9 @@ export async function init(factory: ClingoFactory, params: Record<string, unknow
             return error(`clingo failed with status ${status}`);
         }
         const Warnings = errors.join('\n').split('\n\n');
+        if (is_on_templates) {
+            return { atoms: output, Warnings };
+        }
         if (is_text) {
             return { atoms: options.includes('--convert=reify') ? reified_as_in_clingo_5(output) : output, Warnings };
         }

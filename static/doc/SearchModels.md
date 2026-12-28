@@ -41,6 +41,26 @@ For example, with **Input as constraints**, input `in(b).` and the rule `1 { in(
 - The division of integers rounds down: `7/2` is `3`, and `-7/2` is `-4`.
 - To say that there is no atom with some argument, write `not p(*)`.
 
+#### Templates
+
+A program can apply a template of `@dumbo`, that is, ready-made rules with your names for their predicates:
+```asp
+__apply_template__("@dumbo/transitive closure", (relation, link), (closure, reach)).
+```
+With input `link(1,2). link(2,3).` the output also has `reach(1,2). reach(2,3). reach(1,3).`
+
+A template acts only on the program where it is written, not on the ingredients below:
+
+| Written in | Applied to |
+|---|---|
+| the rules of an ingredient | that ingredient only |
+| the input | the input only, before the first ingredient |
+| **Encode** | each ingredient that decodes it |
+
+So a `reach/2` computed here does not change if an ingredient below adds a `link/2`. To define a template once and use it in many ingredients, write its `__template__` in **Encode**. Each `__apply_template__` must be a fact: it cannot be in a choice, or have a body.
+
+**@dumbo/Template Documentation** has the list of the templates, and the documentation of **@dumbo/Expand Templates** says how to write yours.
+
 #### Strings and functions
 
 Some functions are always there, for what is hard to write in rules:

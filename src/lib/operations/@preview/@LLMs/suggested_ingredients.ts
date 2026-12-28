@@ -148,21 +148,6 @@ export function quote_texts(yaml: string): string {
 
 const EXPANDS_TEMPLATES = '@dumbo/Expand Templates';
 
-/**
- * Whether the rules of an ingredient apply templates that nobody expands: they are only facts for clingo, which gives
- * no error, and the rules of the templates are missing. `others`: the operations that can come after it.
- */
-export function templates_problem({operation, options}: {operation: string, options: Record<string, unknown>}, others: string[]): string | undefined {
-    const encodes = operation === 'Encode';
-    const text = encodes ? options.content : ['Search Models', 'Optimize', 'Union', 'Intersection'].includes(operation) ? options.rules : undefined;
-    if (typeof text !== 'string' || !/\b__(apply_)?template__\s*\(/.test(text.replace(/%\*[^]*?\*%|%.*/g, ''))
-        || others.some(name => name === EXPANDS_TEMPLATES || (encodes && name.startsWith('@dumbo/')))) {
-        return undefined;
-    }
-    return `${encodes ? 'No ingredient expands the templates in Encode' : `${operation} does not expand templates`}: \`__apply_template__\` is only a fact for clingo, and the rules of the template are missing. `
-        + `Use Encode with the program, ${EXPANDS_TEMPLATES}, and Search Models that decodes the result; or write the expanded rules`;
-}
-
 type Step = {operation: string, options: Record<string, unknown>, from?: Suggestion};
 
 /** The recipe with the suggestions, from the first ingredient that the model saw to the assistant. */
@@ -355,10 +340,6 @@ export async function read_suggestions(yaml: string, kitchen: Kitchen): Promise<
     const all: Suggestion[] = items.map((item: any) => check(item, kitchen, load));
     // some models write again also what stays as it is
     const ingredients = all.some(({idle}) => !idle) ? all.filter(({idle, problem}) => !idle || !problem?.endsWith(ALREADY)) : all;
-    const operations = [...kitchen.ingredients.values(), ...ingredients.filter(({kind}) => kind !== 'remove')].map(({operation}) => operation);
-    for (const ingredient of ingredients) {
-        ingredient.problem ??= templates_problem(ingredient, operations);
-    }
     const first = ingredients.find(({kind}) => kind === 'add');
     if (first && first.after === undefined && Number.isInteger(read?.after) && read.after >= 0) {
         first.after = read.after;

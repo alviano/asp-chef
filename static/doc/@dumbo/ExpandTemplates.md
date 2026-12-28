@@ -4,11 +4,11 @@ A template is a ready-made piece of program, whose predicates can be renamed:
 ```asp
 __apply_template__("@dumbo/reachable nodes", (link, edge)).
 ```
-The program is the Base64-encoded text in `__program__`; the new program takes its place. To run it, add **Search Models** with `__program__` as **Decode predicate**.
+To run a program with templates you do not need this operation: **Search Models**, **Optimize** and the others that run clingo expand them. Use it to see the rules, or to work on them.
+
+The program is the Base64-encoded text in `__program__`; the new program takes its place.
 
 The templates are those of `@dumbo` (see **@dumbo/Template Documentation**), and yours. **@dumbo/Apply Template Helper** writes the line for you.
-
-It needs the server of [ASP Chef CLI](https://github.com/alviano/asp-chef-cli) (`python -m asp_chef_cli server`), at the address in **Server** of the options of ASP Chef.
 
 §§§§
 
@@ -24,14 +24,15 @@ It needs the server of [ASP Chef CLI](https://github.com/alviano/asp-chef-cli) (
    edge(3,4).
    edge(4,1).
    ```
-2. **Search Models** adds the maximum length, and the template with the names of our predicates (`max_length` is not renamed, so it is not mentioned):
+2. **Encode**, with `__program__` as **Predicate**, has the maximum length, and the template with the names of our predicates (`max_length` is not renamed, so it is not mentioned):
    ```asp
    max_length(N) :- N = #count{X : vertex(X)}.
    __apply_template__("@dumbo/all simple directed paths", (node, vertex), (link, edge)).
    ```
-3. **Encode Input**, with `__program__` as **Predicate**, makes a program of all these atoms.
-4. **@dumbo/Expand Templates** adds the rules of the template.
-5. **Search Models**, with no rules and `__program__` as **Decode predicate**, runs them.
+3. **@dumbo/Expand Templates** puts the rules of the template in the program.
+4. **Search Models**, with no rules and `__program__` as **Decode predicate**, runs them.
+
+Without the third ingredient the output is the same: **Search Models** expands the template.
 
 The output has 22 paths, from the last node to the first. For example, this is the path 1, 2, 3, 4:
 ```asp

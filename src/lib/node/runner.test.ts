@@ -291,6 +291,42 @@ describe('Node runner', () => {
         });
     });
 
+    describe('templates', () => {
+        const DEFINITION = '__template__("t"). q(X) :- p(X). __end__.';
+        const APPLICATION = '__apply_template__("t").';
+        const CLOSURE = '__apply_template__("@dumbo/transitive closure", (relation, link)).';
+        const search = (rules: string, options = {}) => ingredient('Search Models', {rules, ...options});
+        const atoms_of = async (recipe: Parameters<typeof run>[0], input: string) => {
+            const report = await run(recipe, input);
+            expect(report.errors).toEqual([]);
+            return format_models(report.output).split('\n').join(' ').split('. ').map(atom => atom.replace(/\.$/, '')).sort();
+        };
+
+        it('are applied only to the program that has them, not by the ingredients below', async () => {
+            expect(await atoms_of([search(DEFINITION + APPLICATION), search('p(2).')], 'p(1).')).toEqual(['p(1)', 'p(2)', 'q(1)']);
+            expect(await atoms_of([search(CLOSURE), search('link(2,3).')], 'link(1,2).')).toEqual(['closure(1,2)', 'link(1,2)', 'link(2,3)']);
+        });
+
+        it('are applied to the input, if they are written there', async () => {
+            expect(await atoms_of([search('link(2,3).')], `link(1,2). ${CLOSURE}`)).toEqual(['closure(1,2)', 'link(1,2)', 'link(2,3)']);
+        });
+
+        it('are not defined for the ingredients below', async () => {
+            expect((await run([search(DEFINITION), search(APPLICATION)], 'p(1).')).errors).toEqual([expect.stringMatching(/^#2\. Search Models: [^]*unknown template: t/)]);
+        });
+
+        it('can be a library, encoded once and used by many ingredients', async () => {
+            const use = {decode_predicate: '__lib__', echo_encoded_content: true};
+            const library = ingredient('Encode', {predicate: '__lib__', content: DEFINITION});
+            const atoms = await atoms_of([library, search(APPLICATION, use), search(`r(2). ${APPLICATION.replace(')', ', (p, r), (q, s))')}`, use)], 'p(1).');
+            expect(atoms.filter(atom => !atom.startsWith('__lib__'))).toEqual(['p(1)', 'q(1)', 'r(2)', 's(2)']);
+        });
+
+        it.each(['Optimize', 'Union', 'Intersection'])('are expanded by %s', async (operation) => {
+            expect(await atoms_of([ingredient(operation, {rules: `${CLOSURE}${operation === 'Optimize' ? ' :~ closure(X,Y). [1,X,Y]' : ''}`})], 'link(1,2). link(2,3).')).toContain('closure(1,3)');
+        });
+    });
+
     describe('the functions for strings and expressions', () => {
         const output_of = async (recipe: Parameters<typeof run>[0], input = 'n(4).') => {
             const report = await run(recipe, input);
@@ -312,6 +348,15 @@ describe('Node runner', () => {
         it('leave their place to those of the user, and can be called by them', async () => {
             const script = '#script (lua)\nfunction string_len(s) return 99 end\nfunction twice(s) return string_concat(s, s) end\n#end.\n';
             expect(await output_of([ingredient('Search Models', {rules: `${script}a(@string_len("ab"), @twice("ab")).`})], '')).toBe('a(99,"abab").');
+        });
+
+        it('work with templates, also inside of them', async () => {
+            const rules = `__apply_template__("@dumbo/transitive closure", (relation, link), (closure, reach)).
+__template__("greeting"). hello(@string_concat("hello ", X)) :- who(X). __end__.
+__apply_template__("greeting", (who, person)).
+name(@string_upper(X)) :- person(X). #show reach/2. #show hello/1. #show name/1.`;
+            expect((await output_of([ingredient('Search Models', {rules})], 'link(1,2). link(2,3). person("ann").')).split('\n').sort())
+                .toEqual(['hello("hello ann").', 'name("ANN").', 'reach(1,2).', 'reach(1,3).', 'reach(2,3).']);
         });
 
         it('do not change the lines of the errors', async () => {
