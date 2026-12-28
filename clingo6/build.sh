@@ -33,7 +33,7 @@ git -C clingo/third_party/clasp checkout -q . && git -C clingo/third_party/clasp
 git -C clingo checkout -q lib && git -C clingo/third_party/clasp/libpotassco checkout -q . && rm -f clingo/third_party/clasp/clasp/cost_scale.h
 patch -d clingo -p1 --batch --quiet < "$here/decimals.patch"
 [ -z "${ONLY_SOURCES:-}" ] || exit 0     # for test.sh
-cp "$here"/{CMakeLists.txt,main.cc,output.js,lua_script.cc,lua_script.hh} clingo/web/
+cp "$here"/{CMakeLists.txt,main.cc,output.js,lua_script.cc,lua_script.hh,templates.cc,templates.hh} clingo/web/
 mkdir -p "$here/../src/lib/clingo6"
 build() {   # name, flags, maximum memory, more options of the linker
     # no paths of this computer inside, also in the names of the profile: the result is always the same
@@ -46,7 +46,7 @@ build() {   # name, flags, maximum memory, more options of the linker
 # what the engines are made from, and the results: a unit test checks that clingo.sha256 is up to date
 sources() {
     echo "# $(emcc --version | head -n 1)"
-    (cd "$here" && sha256sum build.sh train.mjs clasp-64.patch decimals.patch CMakeLists.txt main.cc output.js lua_script.cc lua_script.hh)
+    (cd "$here" && sha256sum build.sh train.mjs clasp-64.patch decimals.patch CMakeLists.txt main.cc output.js lua_script.cc lua_script.hh templates.cc templates.hh)
 }
 results() { (cd "$here" && sha256sum clingo.profdata ../src/lib/clingo6/clingo{,64}.{js,wasm}); }
 sources=$(sources)

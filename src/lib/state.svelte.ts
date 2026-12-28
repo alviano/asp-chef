@@ -76,6 +76,7 @@ export const settings = $state({
     input_height: stored_int_in_range('input-height', consts.INPUT_HEIGHT_MIN_VALUE, consts.INPUT_HEIGHT_MAX_VALUE, consts.INPUT_HEIGHT_DEFAULT_VALUE),
     baking_delay: stored_int_in_range('baking-delay', consts.BAKING_DELAY_MIN_VALUE, consts.BAKING_DELAY_MAX_VALUE, consts.BAKING_DELAY_DEFAULT_VALUE),
     registered_javascript: stored_json('registered-javascript') as Record<string, unknown>,
+    registered_python: stored_json('registered-python') as Record<string, unknown>,
     registered_recipes: stored_json('registered-recipes') as Record<string, unknown>,
     operations_order: (stored('operations-order') === 'name' ? 'name' : 'groups') as 'groups' | 'name',
     open_groups: stored_json('open-groups') as string[],     // see operation_groups.ts: it can be anything
@@ -105,6 +106,7 @@ const STORAGE: Record<Setting, [string, 'string' | 'json', boolean]> = {
     input_height: ['input-height', 'string', false],
     baking_delay: ['baking-delay', 'string', true],
     registered_javascript: ['registered-javascript', 'json', true],
+    registered_python: ['registered-python', 'json', true],
     registered_recipes: ['registered-recipes', 'json', true],
     operations_order: ['operations-order', 'string', true],
     open_groups: ['open-groups', 'json', true],

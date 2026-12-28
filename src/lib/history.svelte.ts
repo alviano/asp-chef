@@ -46,7 +46,9 @@ interface Step {
 class History {
     undo = $state.raw<Step[]>([]);
     redo = $state.raw<Step[]>([]);
-    /** What was just done, for UndoNotice.svelte. */
+    /** The user has written something that is not a step yet. */
+    writing = $state(false);
+    /** What was just done, for UndoNotice.svelte and the top bar. */
     notice = $state.raw<string | undefined>(undefined);
 }
 
@@ -132,6 +134,7 @@ function go_on_writing(before: Ingredient[], by: typeof used) {
     if (visit?.id !== by.id || visit.field !== by.field) {
         end_visit();
         visit = {field: by.field, id: by.id, options: was.options, keys: new Set()};
+        recipe_history.writing = true;
         recipe_history.redo = [];
     }
     keys.forEach(key => visit.keys.add(key));
@@ -144,6 +147,7 @@ function end_visit() {
     }
     const {id, options, keys, input} = visit;
     visit = undefined;
+    recipe_history.writing = false;
     const ids = ids_of(known), here = {before: places(), after: places()};
     if (input) {
         const after = input_now();
@@ -204,7 +208,24 @@ export function edit_input(change: () => void) {
     if (visit?.input === undefined || visit.field !== used?.field) {
         end_visit_before(before);
         visit = {field: used?.field, keys: new Set(), input: before};
+        recipe_history.writing = true;
         recipe_history.redo = [];
+    }
+}
+
+/** Removes the input: a step by itself, with a notice to undo it. */
+export function clear_input() {
+    end_step();
+    end_visit();
+    const before = input_now(), ids = ids_of(known), here = places();
+    if (before.text === '') {
+        return;
+    }
+    ui.recipe_input = '';
+    if (!ui.readonly_ingredients) {
+        push({label: 'cleared Input', before: ids, after: ids, changed: new Map(), places: {before: here, after: here}, contents: true,
+            input: {before, after: input_now()}});
+        recipe_history.notice = 'Cleared Input';
     }
 }
 
@@ -251,6 +272,12 @@ export function end_step() {
     }
 }
 
+/** What was written until now is a step, also if the user has not left the field. */
+export function finish_writing() {
+    end_step();
+    end_visit();
+}
+
 /** The step that has just begun is also of what is written in the ingredients: call it after the first change. */
 export function include_contents() {
     if (pending) {
@@ -262,6 +289,7 @@ export function include_contents() {
 export function forget_history() {
     take_step();
     visit = used = undefined;
+    recipe_history.writing = false;
     known = copy(get(recipe) as Ingredient[]);
     recipe_history.undo = recipe_history.redo = [];
     recipe_history.notice = undefined;

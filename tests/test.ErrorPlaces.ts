@@ -14,7 +14,7 @@ async function open(page: Page, input: string, recipe: [string, Record<string, u
     const json = { version: 2, input: [input], encode_input: false, decode_output: true,
         recipe: recipe.map(([operation, options], i) => ({ id: `i${i}`, operation, options })) };
     await page.goto(`/#${compress(json)}%21`);
-    await expect(page.getByTestId('Operation')).toHaveCount(recipe.length, { timeout: 15000 });
+    await expect(page.getByTestId('Operation')).toHaveCount(recipe.filter(([operation]) => operation !== 'Interceptor').length, { timeout: 15000 });
 }
 
 const selected = (page: Page) => page.evaluate(() => getSelection()?.toString());
@@ -35,6 +35,65 @@ test.describe('Places of errors', () => {
         await expect(ingredient.locator('.error-line')).toHaveCount(0);
         await expect(ingredient.getByRole('heading', { name: 'Errors' })).toHaveCount(0, { timeout: 15000 });
         await expect(page.getByTestId('OutputPanel')).toContainText('n(3)');
+    });
+
+    for (const interceptor of [false, true]) {
+        test(`an error of what is being typed does not move the page${interceptor ? ', with the line of new ingredients below' : ''}`, async ({ page }) => {
+            const next: [string, Record<string, unknown>][] = interceptor ? [['Interceptor', OPTIONS]] : [];
+            await open(page, 'n(1).', [['Search Models', { ...SEARCH, rules: 'a.' }], ...next, ['Search Models', { ...SEARCH, rules: 'z.' }]]);
+            const atoms = page.getByTestId('OutputPanel').locator('.atoms'), ingredient = page.getByTestId('Operation').first();
+            await expect(atoms).toContainText('z.', { timeout: 15000 });
+            const quiet = page.getByTestId('QuietError'), heading = ingredient.getByRole('heading', { name: 'Errors' });
+            await ingredient.locator('.cm-content').click();
+            await page.keyboard.press('Control+End');
+            // the heights of the ingredient at every frame
+            await page.evaluate(() => {
+                const element = document.querySelector('[data-testid="Operation"]')!, seen = (window as any).heights = new Set<number>();
+                const look = () => { seen.add(Math.round(element.getBoundingClientRect().height)); requestAnimationFrame(look); };
+                look();
+            });
+            for (const text of [' b :- ', 'c ', 'd']) {
+                await page.keyboard.type(text);
+                await expect(quiet).toContainText('Line 1: ', { timeout: 15000 });
+                await page.waitForTimeout(1000);
+            }
+            await expect(heading).toHaveCount(0);
+            await expect(ingredient.locator('.error-line')).toHaveCount(1);
+            await page.screenshot({ path: `test-results/quiet-error${interceptor ? '-interceptor' : ''}.png` });
+            const heights = await page.evaluate(() => [...(window as any).heights]);
+            expect(heights).toHaveLength(interceptor ? 2 : 1);      // only there, a line is added once
+
+            await quiet.click();
+            await expect(heading).toBeVisible();
+            await expect(ingredient.locator('.cm-content')).toBeFocused();
+            await page.keyboard.type('d');
+            await page.waitForTimeout(1000);
+            await expect(heading).toBeVisible();
+            await ingredient.getByRole('button', { name: 'Hide' }).click();
+            await expect(quiet).toBeVisible();
+            await ingredient.locator('.cm-content').click();
+            await page.keyboard.press('Control+End');
+            for (let i = 0; i < 4; i++) {
+                await page.keyboard.press('Backspace');
+            }
+            await page.keyboard.type('.');
+            await expect(quiet).toHaveCount(0, { timeout: 15000 });
+        });
+    }
+
+    test('the selection is visible on a line with an error', async ({ page }) => {
+        await open(page, 'n(1).', [['Search Models', { ...SEARCH, rules: '{a; b}.\nc :- d e.' }]]);
+        const line = page.getByTestId('Operation').first().locator('.error-line');
+        await expect(line).toHaveText('c :- d e.', { timeout: 15000 });
+        // the selection is drawn below the text: the background of the line must let it be seen
+        const alpha = await line.evaluate(element => {
+            const context = document.createElement('canvas').getContext('2d')!;
+            context.fillStyle = getComputedStyle(element).backgroundColor;
+            context.fillRect(0, 0, 1, 1);
+            return context.getImageData(0, 0, 1, 1).data[3];
+        });
+        expect(alpha).toBeGreaterThan(0);
+        expect(alpha).toBeLessThan(128);
     });
 
     test('an error in a program encoded above is there', async ({ page }) => {

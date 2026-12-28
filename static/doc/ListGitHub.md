@@ -30,7 +30,7 @@ The version in the URL is a branch, a tag or a commit; `HEAD` is the default bra
 #### What to do with the list
 
 - **GitHub** with URL `*`: replaces each URL with the content of the file. Folders are not files: filter them out.
-- **@config/Register Javascript**: registers the JavaScript operations in the files.
+- **@config/Register Javascript** and **@config/Register Python**: register the operations in the files.
 - **Open URLs**, with the same predicate: gives a button for each file.
 
 #### Limits and cache

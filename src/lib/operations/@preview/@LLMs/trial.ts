@@ -15,22 +15,7 @@ export const HOW_TO_USE_TEMPLATES = `There are also templates of dumbo-asp, that
 {"system_call":{"type":"template","names":["@dumbo/transitive closure"]}} gives the predicates and the rules of some.
 A program applies a template with the line that is given with it. By default the predicates have the names of the template; each pair (NAME IN THE TEMPLATE, NAME IN THE PROGRAM) changes one: \`__apply_template__("@dumbo/transitive closure", (relation, link), (closure, reach)).\` reads link/2 and computes reach/2. A \`run\` block can have it, and an \`expand\` block, written as the \`run\` one, gives the expanded rules.
 
-In the recipe Search Models does NOT expand templates: \`__apply_template__\` is only a fact there, without an error, and the rules are missing. Write the expanded rules in it. Only if the user wants the template itself in the recipe, use these three ingredients, with the server of asp-chef-cli running:
-\`\`\`
-- operation: Encode
-  options:
-    predicate: __program__
-    content: |
-      __apply_template__("@dumbo/transitive closure", (relation, link), (closure, reach)).
-- operation: "@dumbo/Expand Templates"
-  options:
-    program_predicate: __program__
-- operation: Search Models
-  options:
-    rules: ""
-    decode_predicate: __program__
-\`\`\`
-The order matters: if you change a Search Models that is there to decode the program, add the other two above it.`;
+In the recipe, write that line in the \`rules\` of Search Models, Optimize, Union or Intersection, with your other rules: they expand it. No other ingredient is needed. Write the expanded rules instead only if the user wants to see or to change them.`;
 
 export interface Template {
     name: string;

@@ -32,7 +32,7 @@
 
 <Operation {id} {operation} {options} {index} {default_extra_options} {add_to_recipe} {keybinding}>
     <div style="height: {options.height}px; overflow-y: auto" data-testid="ExtensionalRelation-content">
-        <CodeMirror asp bind:value={options.instances}
+        <CodeMirror asp bind:value={options.instances} completion={() => ({models: Recipe.models_before(id), terms: true})}
                     placeholder="One or more instances..."
                     lineWrapping={true}
                     onchange={edit}

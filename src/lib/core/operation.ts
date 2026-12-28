@@ -6,6 +6,7 @@
  * that it can run in unit tests and, later, outside the browser.
  */
 import type { Model } from '$lib/core/atoms';
+import type { TemplateDescription } from '$lib/core/templates';
 import type { PrologTask } from '$lib/operations/@preview/prolog';
 import type { Ingredient } from '$lib/core/recipe_format';
 
@@ -69,6 +70,8 @@ export interface Clingo {
     cautious_consequences(program: string): Promise<string[]>;
     brave_consequences(program: string): Promise<string[]>;
     reify_program(program: string): Promise<string[]>;
+    expand_templates(program: string): Promise<string>;
+    describe_templates(program: string): Promise<TemplateDescription[]>;
 }
 
 /** Settings that operations of the recipe can change for the following operations (reset at every run). */
@@ -123,8 +126,10 @@ export interface OperationContext {
     };
     /** Don't reuse the cached output of this ingredient and of the following ones in the next run. */
     invalidate_cached_output(): void;
-    /** Run JavaScript code (of a Javascript operation) on the input, isolated from the page (a web worker). */
-    run_javascript(code: string, input: Model[], options: any): Promise<Model[]>;
+    /** What JavaScript code (of a Javascript operation) returns for the input, isolated from the page (a web worker). */
+    run_javascript(code: string, input: Model[], options: unknown): Promise<unknown>;
+    /** The same for Python code. The first run waits for Python, and its time does not count. */
+    run_python(code: string, input: Model[], options: unknown): Promise<unknown>;
     /**
      * Run the recipe again from this ingredient every `seconds` (null: no longer), as Timer does. Missing where a
      * recipe runs once (the command line).

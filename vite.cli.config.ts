@@ -32,7 +32,7 @@ function npm_package(): Plugin {
                 dependencies[name] = range;
             }
             const files: Record<string, string | Uint8Array> = {
-                ...Object.fromEntries(['clingo.js', 'clingo.wasm', 'clingo64.js', 'clingo64.wasm', 'LICENSES.txt'].map(name =>
+                ...Object.fromEntries(['clingo.js', 'clingo.wasm', 'clingo64.js', 'clingo64.wasm', 'templates.json', 'LICENSES.txt'].map(name =>
                     [`clingo/${name}`, readFileSync(new URL(`./src/lib/clingo6/${name}`, import.meta.url))])),
                 // the documentation of the operations, for `asp-chef mcp`
                 ...Object.fromEntries(globSync('**/*.md', { cwd: new URL('./static/doc/', import.meta.url) }).map(name =>
@@ -79,14 +79,15 @@ export default defineConfig({
             'fast-deep-equal', 'fast-uri', 'json-schema-traverse', 'require-from-string'],
     },
     build: {
-        // the command line, and the workers running clingo and SWI Prolog (started by the runner, from the same folder)
+        // the command line, and the workers running clingo, SWI Prolog and Python (started by the runner, from the same folder)
         ssr: true,
         outDir: 'build-cli',
         target: 'node22',
         emptyOutDir: true,
         copyPublicDir: false,
         rolldownOptions: {
-            input: { 'asp-chef': 'src/lib/node/cli.ts', 'clingo-worker': 'src/lib/node/clingo.worker.ts', 'prolog-worker': 'src/lib/node/prolog.worker.ts' },
+            input: { 'asp-chef': 'src/lib/node/cli.ts', 'clingo-worker': 'src/lib/node/clingo.worker.ts', 'prolog-worker': 'src/lib/node/prolog.worker.ts',
+                'python-worker': 'src/lib/node/python.worker.ts' },
             output: {
                 entryFileNames: '[name].js',
                 banner: chunk => chunk.name === 'asp-chef' ? '#!/usr/bin/env node' : '',

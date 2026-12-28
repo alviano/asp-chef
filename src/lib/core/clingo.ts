@@ -3,6 +3,7 @@
 import { ClingoFailure, warnings_of } from '$lib/core/clingo_errors';
 import { lua_lib, with_lua_library } from '$lib/core/helpers';
 import type { Clingo } from '$lib/core/operation';
+import { DESCRIBE_TEMPLATES, EXPAND_TEMPLATES, type TemplateDescription } from '$lib/core/templates';
 
 /** The JSON output of clingo (`--outf=2`), as given by clingo in the browser, or by a remote server. */
 export type ClingoOutput = any;
@@ -129,6 +130,24 @@ export class ClingoCalls implements Clingo {
         } else {
             return result.Call[0].Witnesses[result.Call[0].Witnesses.length - 1].Value;
         }
+    }
+
+    /** The program with the rules of the templates of dumbo-asp that it applies. */
+    async expand_templates(program: string): Promise<string> {
+        const result = await this.run(program, 0, [EXPAND_TEMPLATES]);
+        if (result.Result === 'ERROR') {
+            throw new ClingoFailure(result.Error, program);
+        }
+        return result.atoms.join('\n');
+    }
+
+    /** The templates of dumbo-asp that the program defines. */
+    async describe_templates(program: string): Promise<TemplateDescription[]> {
+        const result = await this.run(program, 0, [DESCRIBE_TEMPLATES]);
+        if (result.Result === 'ERROR') {
+            throw new ClingoFailure(result.Error, program);
+        }
+        return result.atoms.map(line => JSON.parse(line));
     }
 
     async reify_program(program: string) {

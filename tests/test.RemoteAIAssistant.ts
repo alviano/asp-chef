@@ -59,6 +59,14 @@ test.describe('@LLMs/Remote AI Assistant', () => {
         expect(last(sent[0])).toMatch(/Input: from_the_names\/1, other\/0\nAfter #1: [^\n]*b\/0/);
     });
 
+    test('sends the usual instructions if the recipe has none', async ({ page }) => {
+        const sent = await open(page, [say('Fine')], { options: { system_prompt: undefined } });
+        await ask(page, 'How?');
+        await expect(page.getByText('Fine', { exact: true })).toBeVisible();
+        expect(sent[0].messages[0].content).toMatch(/^You are the "ASP Chef Sous-Chef"/);
+        expect(sent[0].messages[0].content).not.toMatch(/^undefined/m);
+    });
+
     test('sends the input and the models if the user wants', async ({ page }) => {
         const sent = await open(page, [say('Fine')], { options: { send_data: true } });
         await ask(page, 'How?');
@@ -505,40 +513,19 @@ test.describe('@LLMs/Remote AI Assistant', () => {
         await expect(page.getByRole('button', { name: 'Asked for the documentation of graph, Table, Vega, Unique, Tabulator, Nothing' })).toBeVisible();
     });
 
-    test('tries programs, also with the templates of the server', async ({ page }) => {
-        const asked: any[] = [];
-        await page.route('http://localhost:8000/dumbo/template/**', route => {
-            if (route.request().method() === 'OPTIONS') return route.fulfill({ headers: CORS });
-            const data = route.request().postDataJSON();
-            asked.push(data);
-            return route.fulfill({ headers: CORS, json: data.program ? { program: 'reach(X,Y) :- link(X,Y). link(a,b).' }
-                : data.name ? { name: data.name, documentation: 'The nodes reached.', predicates: ['reach/2'], program: 'reach.' } : ['@dumbo/reachable nodes'] });
-        });
+    test('tries programs, also with templates', async ({ page }) => {
         const block = (type: string, program: string) => '```' + type + '\n' + program + '\n```';
         const sent = await open(page, [say('{"system_call":{"type":"templates","search":"reachability"}}', 'stop'),
-            say(block('run', '__apply_template__("@dumbo/reachable nodes"). link(a,b).'), 'stop'),
+            say(block('run', '__apply_template__("@dumbo/reachable nodes"). start(a). link(a,b).'), 'stop'),
             say(`${block('run', 'b(X).')}\n${block('run', '{c} = 1. d :- c.')}\n${block('expand', '#include "/etc/passwd".')}`, 'stop'), say('Tried.', 'stop')]);
         await ask(page, 'Find a template');
         await expect(page.getByText('Tried.', { exact: true })).toBeVisible();
-        expect(last(sent[1])).toContain('- @dumbo/reachable nodes (reach/2): The nodes reached.');
-        expect(last(sent[2])).toMatch(/It has 1 answer set:\n(link\(a,b\) reach\(a,b\)|reach\(a,b\) link\(a,b\))/);
+        expect(last(sent[1])).toContain('- @dumbo/reachable nodes (link/2, reach/1, start/1): Compute the nodes reached');
+        expect(last(sent[2])).toMatch(/It has 1 answer set:\n.*reach\(b\)/);
         expect(last(sent[3])).toContain('unsafe');
         expect(last(sent[3])).toMatch(/It has 1 answer set:\n(c d|d c)/);
         expect(last(sent[3])).toContain('#include are not accepted');
-        expect(asked.filter(({ program }) => program)).toHaveLength(1);
         await expect(page.getByRole('button', { name: 'Asked for the templates for "reachability"' })).toBeVisible();
-    });
-
-    test('says that the server of the templates does not reply', async ({ page }) => {
-        await page.route('http://localhost:8000/**', route => route.abort());
-        const sent = await open(page, [say('{"system_call":{"type":"templates","search":"grid"}}', 'stop'),
-            say('```run\n__apply_template__("@dumbo/grid").\n```', 'stop'), say('```run\na.\n```', 'stop'), say('```run\na.\n```', 'stop'), say('Start it.', 'stop')]);
-        await ask(page, 'Find a template');
-        await expect(page.getByText('Start it.', { exact: true })).toBeVisible();
-        expect(last(sent[1])).toContain('start the server of asp-chef-cli');
-        expect(last(sent[2])).toContain('still not available: do not request them again');
-        expect(last(sent[3])).toContain('It has 1 answer set');        // a program without templates needs no server
-        expect(last(sent[4])).toContain('do not repeat it');
     });
 
     test('corrects wrong rules before the user sees them', async ({ page }) => {
@@ -550,13 +537,14 @@ test.describe('@LLMs/Remote AI Assistant', () => {
         expect(last(sent[1])).toMatch(/The rules of Search Models are wrong: [^]*unsafe/);
     });
 
-    test('is told of the templates that nobody expands', async ({ page }) => {
-        const sent = await open(page, [say('```recipe\n- change: 1\n  options:\n    rules: |\n      __apply_template__("@dumbo/grid").\n```', 'stop'), say('Write the rules.', 'stop')],
+    test('can suggest templates in the rules', async ({ page }) => {
+        const sent = await open(page, [say('```recipe\n- change: 1\n  options:\n    rules: |\n      __apply_template__("@dumbo/transitive closure", (relation, link)).\n```', 'stop')],
             { rules: '__apply_template__("@dumbo/transitive closure").' });
         await ask(page, 'Use templates');
-        await expect(page.getByText('Write the rules.', { exact: true })).toBeVisible();
-        expect(last(sent[0])).toContain('Ingredient #1: Search Models does not expand templates');
-        expect(last(sent[1])).toContain('cannot be done: Search Models does not expand templates');
+        await expect(page.getByTestId('SuggestedIngredients')).toContainText('(relation, link)');
+        expect(sent).toHaveLength(1);
+        expect(JSON.stringify(sent[0])).toContain('they expand it');
+        expect(JSON.stringify(sent[0])).not.toMatch(/not expand/i);
     });
 
     test('stops the requests without asking the user', async ({ page }) => {

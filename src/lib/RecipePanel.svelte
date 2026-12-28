@@ -15,6 +15,7 @@
     import {left_id, selection} from "$lib/selection.svelte";
     import {INTERCEPTOR} from "$lib/insertion";
     import Nop from "$lib/operations/Nop.svelte";
+    import {has_gap as has_line_below} from "$lib/ingredient_errors.svelte";
     import LazyOperation from "$lib/LazyOperation.svelte";
     import {onDestroy, onMount} from "svelte";
     import {has_mouse, is_phone} from "$lib/phone.svelte";
@@ -22,7 +23,7 @@
     import EmptyRecipe from "$lib/EmptyRecipe.svelte";
     import NewVersion from "$lib/NewVersion.svelte";
     import Welcome from "$lib/Welcome.svelte";
-    import Javascript from "$lib/operations/Javascript.svelte";
+    import RegisteredCode from "$lib/RegisteredCode.svelte";
     import RecipeOperation from "$lib/operations/Recipe.svelte";
 
     function fix_ingredient(index, id) {
@@ -68,11 +69,7 @@
     }
 
     // the space after an ingredient; the interceptor has its own line, and ingredients without title bar are together
-    function has_gap(index) {
-        const item = items[index], next = items[index + 1];
-        return item.operation !== INTERCEPTOR && (item.options.stop ||
-            (next?.operation !== INTERCEPTOR && !(item.options.hide_header && next?.options.hide_header)));
-    }
+    const has_gap = (index) => has_line_below(items, index);
 
     // the keys useful now: below the ingredient selected, in use, just added or used last (there, in the line of the interceptor, or below
     // the ingredients without title bar that are with it), or at the end (-1)
@@ -169,8 +166,8 @@
                     <div class="ingredient-content" bind:offsetHeight={heights[item.id]}>
                     {#if item.operation === INTERCEPTOR}
                         {#if small_bars}<InterceptorLine {index} hints={with_hints && hints_at === index} />{/if}
-                    {:else if Recipe.is_remote_javascript_operation(item.operation)}
-                        <Javascript remote_name={item.operation} id={item.id} bind:options={() => reactive_options(item.options), (options) => Recipe.edit_operation(item.id, index, options)} {index} add_to_recipe={undefined} keybinding={undefined} />
+                    {:else if Recipe.is_remote_code_operation(item.operation)}
+                        <RegisteredCode remote_name={item.operation} id={item.id} bind:options={() => reactive_options(item.options), (options) => Recipe.edit_operation(item.id, index, options)} {index} add_to_recipe={undefined} keybinding={undefined} />
                     {:else if Recipe.is_remote_recipe_operation(item.operation)}
                         <RecipeOperation remote_name={item.operation} id={item.id} bind:options={() => reactive_options(item.options), (options) => Recipe.edit_operation(item.id, index, options)} {index} add_to_recipe={undefined} keybinding={undefined} />
                     {:else if Recipe.has_operation_type(item.operation)}

@@ -40,6 +40,9 @@ const PROGRAMS = [
         ['{x(J,1..4)} = 1 :- J = 1..9. #minimize{(J*M*7)\\11*0.5@2,J : x(J,M)}. :~ x(J,M), x(K,M), J < K. [1@1,J,K]', `0 --opt-mode=optN${options}`],
     ]),
     ...['cautious', 'brave'].map(mode => ['{a(X); b(X)} = 1 :- X = 1..80. c(X) :- a(X). c(X) :- b(X). :- a(X), a(X+1), X < 40.', `0 --enum-mode=${mode} --opt-mode=optN --quiet=1`]),
+    // templates
+    ['__template__("reachable"). __reach(X) :- from(X). __reach(Y) :- __reach(X), link(X,Y). reachable(X) :- __reach(X). __end__. ' +
+        '__apply_template__("reachable", (from, first), (link, edge), (reachable, seen)). first(1). edge(X,X+1) :- X = 1..40.'],
     // reified programs
     ['{a(1..60)}. b(X) :- a(X), not a(X+1). :- #count{X : a(X)} > 9.', '1 --outf=3 --convert=reify'],
 ];
@@ -47,8 +50,8 @@ const ERRORS = ['a(X) :- not b(X).', 'a :- b(X, .', 'a(X+1) :- b(X). b("text"). 
 
 const { default: clingo } = await import(pathToFileURL(resolve(engine)));
 const instance = await clingo({ print() { /* not needed */ }, printErr() { /* not needed */ } });
-const run = (program, options = '1') => instance.ccall('run', 'number', ['pointer', 'string'],
-    [instance.stringToNewUTF8(program), `${options.includes('--outf') ? '' : JSON_OUTPUT} ${options}`]);
+const run = (program, options = '1') => instance.ccall('run', 'number', ['pointer', 'string', 'pointer'],
+    [instance.stringToNewUTF8(program), `${options.includes('--outf') ? '' : JSON_OUTPUT} ${options}`, 0]);
 
 for (const [program, options] of PROGRAMS) {
     const status = run(program, options);

@@ -11,7 +11,7 @@ The atoms in input are lost if the code does not return them. The code runs apar
 
 §§§§
 
-Use this operation for what is hard to write in ASP: dates, texts, numeric functions, data in unusual formats. With no code, the input is forwarded.
+Use this operation for what is hard to write in ASP: dates, texts, numeric functions, data in unusual formats. With no code, the input is forwarded. **@preview/Python** does the same with Python.
 
 #### Input
 
@@ -87,7 +87,7 @@ To use the same code in many recipes as an operation with its own name, see **@c
 
 #### Libraries
 
-The code runs in a web worker: it cannot access the page, nor the libraries of ASP Chef. It can import modules from the web:
+The code runs in a web worker: it cannot access the page, nor the libraries of ASP Chef. It has no databases, caches or other workers (`indexedDB`, `caches`, `BroadcastChannel`, `Worker`, `URL.createObjectURL`...), so a library that needs them does not work. It can import modules from the web:
 ```javascript
 const _ = (await import("https://esm.run/lodash")).default;
 ```
@@ -95,8 +95,8 @@ The time to download libraries and data counts for the timeout.
 
 #### Errors
 
-An error stops the recipe, as for the other operations:
-- `The code returned nothing (is a return statement missing?)`;
+An error stops the recipe, as for the other operations. If it is thrown while the code runs, its line is marked in the code. Other errors:
+- `The code returned nothing (is a return statement missing?)`, or which model or atom is not as it must be;
 - `"Hello" cannot be the name of a predicate`, or `This is not an atom`: a `str` is not an atom;
 - `TIMEOUT 5 seconds`: the code needs more time, or it never ends;
 - `Terminated`: the recipe was changed while the code was running.

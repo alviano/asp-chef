@@ -20,7 +20,7 @@ import {type DefaultExtraOptions, get_defaults, Option, type OperationContext, t
 import {show_part} from "$lib/phone.svelte";
 import {selection, show_changed} from "$lib/selection.svelte";
 import {remember_operation} from "$lib/recent_operations";
-import {forget_history, go_back} from "$lib/history.svelte";
+import {forget_history, go_back, recipe_history} from "$lib/history.svelte";
 import {RESTORE, restore_problem, store_above} from "$lib/stored";
 import {RecipeError, run_ingredients, run_recipe, stopped_output} from "$lib/core/pipeline";
 
@@ -37,8 +37,21 @@ interface OperationComponent {
     default_extra_options?: DefaultExtraOptions;
 }
 
-/** A JavaScript operation of the user, in the local storage of the browser (shared by all the versions of ASP Chef). */
-export interface RegisteredJavascript {
+export type CodeLanguage = 'Javascript' | 'Python';
+
+/** The operations that run the code of registered ones, and the start of the names of these. */
+const REGISTERED_CODE = {
+    Javascript: {operation: 'Javascript', prefix: '&js-'},
+    Python: {operation: '@preview/Python', prefix: '&py-'},
+};
+
+/**
+ * An operation of the user, with its code, in the local storage of the browser. It is shared by all the versions of ASP Chef:
+ * each language has its own setting, as version 1 would run everything in `registered-javascript` as JavaScript.
+ */
+export interface RegisteredCode {
+    /** Not in the operations saved by other versions: it is given by the setting. */
+    language: CodeLanguage;
     prefix: string;
     name: string;
     url: string;
@@ -78,7 +91,7 @@ export class Recipe {
     // documentation of the operations, fetched on first use (e.g., when a popover shows it): about 140 files
     private static _operation_doc = new Map<string, string | Promise<string>>();
     private static uncachable_operations_types = new Set();
-    private static _remote_javascript_operations = new Map<string, RegisteredJavascript>();
+    private static _remote_code_operations = new Map<string, RegisteredCode>();
     private static _remote_recipe_operations = new Map<string, RegisteredRecipe>();
     private static last_serialization = null;
     private static cached_output = [];
@@ -180,10 +193,13 @@ export class Recipe {
                 eager_components.push(key);
             }
         }
-        this._remote_javascript_operations = new Map(Object.entries(settings.registered_javascript as Record<string, RegisteredJavascript>));
+        const registered = (operations: Record<string, unknown>, language: CodeLanguage) =>
+            Object.entries(operations as Record<string, RegisteredCode>).map(([key, value]): [string, RegisteredCode] => [key, {...value, language}]);
+        this._remote_code_operations = new Map([
+            ...registered(settings.registered_javascript, 'Javascript'), ...registered(settings.registered_python, 'Python')]);
         this._remote_recipe_operations = new Map(Object.entries(settings.registered_recipes as Record<string, RegisteredRecipe>));
         const total = logic_modules.length + eager_components.length +
-            this._remote_javascript_operations.size + this._remote_recipe_operations.size;
+            this._remote_code_operations.size + this._remote_recipe_operations.size;
         let processed = 0;
         feedback(processed, total, '', true, null);
         await Promise.all([
@@ -205,8 +221,8 @@ export class Recipe {
         ]);
 
         // the saved code is used: updates are proposed to the user (see registered.svelte.ts)
-        for (const [key, value] of [...this._remote_javascript_operations.entries()]) {
-            this._add_remote_javascript_operation(value);
+        for (const [key, value] of [...this._remote_code_operations.entries()]) {
+            this._add_remote_code_operation(value);
             processed++;
             feedback(processed, total, key, false, null);
         }
@@ -302,6 +318,7 @@ export class Recipe {
             rerun_every: (seconds) => this.rerun_every(id, seconds),
             run_javascript: (code, input, options) => Utils.worker_run(code, input, options, Utils.clingo_timeout),
             run_prolog: task => Utils.run_prolog(task),
+            run_python: (code, input, options) => Utils.run_python(code, input, options),
             api_key: (server) => LLMs.access_api_key(server, Utils.ask),
             expand_short_link: (url) => Utils.remember(`link ${url}`, () => this.expand_if_short_link(url)),
             saved_recipe: (name, url) => this.saved_recipe(name, url),
@@ -416,20 +433,20 @@ export class Recipe {
         this.uncachable_operations_types.add(operation);
     }
 
-    static make_remote_javascript_operation_name(prefix: string, name: string) : string {
-        return `&js-${prefix}/${name}`;
+    static make_remote_code_operation_name(language: CodeLanguage, prefix: string, name: string) : string {
+        return `${REGISTERED_CODE[language].prefix}${prefix}/${name}`;
     }
 
     static make_remote_recipe_operation_name(name: string) : string {
         return `&r/${name}`;
     }
 
-    private static _add_remote_javascript_operation(remote: RegisteredJavascript) {
-        const {prefix, name, doc} = remote;
-        const operation = this.make_remote_javascript_operation_name(prefix, name);
-        this._remote_javascript_operations.set(operation, {...remote});
+    private static _add_remote_code_operation(remote: RegisteredCode) {
+        const {language, prefix, name, doc} = remote;
+        const operation = this.make_remote_code_operation_name(language, prefix, name);
+        this._remote_code_operations.set(operation, {...remote});
         this._operation_components.set(this.operation_type_filename(operation), operation);
-        this._operation_types.set(operation, this._operation_types.get("Javascript"));
+        this._operation_types.set(operation, this._operation_types.get(REGISTERED_CODE[language].operation));
         this._operation_doc.set(operation, doc);
         this._operation_default_extra_options.set(this.operation_type_filename(operation), Object.fromEntries((remote.options ?? []).map(option => {
             const [name, type, placeholder, value] = Utils.split_with_limit(option, '|', 4);
@@ -455,38 +472,40 @@ export class Recipe {
         return operation;
     }
 
-    private static _update_registered_javascript_store() {
-        settings.registered_javascript = Object.fromEntries(this._remote_javascript_operations.entries());
+    private static _update_registered_code_store() {
+        const saved = (wanted: CodeLanguage) => Object.fromEntries(this.remote_code_operations().filter(([, {language}]) => language === wanted));
+        settings.registered_javascript = saved('Javascript');
+        settings.registered_python = saved('Python');
     }
 
     private static _update_registered_recipes_store() {
         settings.registered_recipes = Object.fromEntries(this._remote_recipe_operations.entries());
     }
 
-    static async new_remote_javascript_operation(prefix: string, url: string) {
+    static async new_remote_code_operation(language: CodeLanguage, prefix: string, url: string) {
         const {code, with_token, error} = await Utils.fetch_registered_code(url, 'ask');
         if (code === undefined) {
             throw error;
         }
-        const {name, doc, options} = await Utils.describe_code(code);
-        const operation = this._add_remote_javascript_operation({prefix, name, url, code, doc, options, with_token});
-        this._update_registered_javascript_store();
+        const {name, doc, options} = await Utils.describe_code(language, code);
+        const operation = this._add_remote_code_operation({language, prefix, name, url, code, doc, options, with_token});
+        this._update_registered_code_store();
         return operation;
     }
 
     /** Replace the code of a registered operation, also in the open recipe. Its name may change: the result is the new one. */
-    static async update_remote_javascript_operation(operation: string, code: string) {
-        const {prefix, url, with_token} = this.get_remote_javascript_operation(operation);
-        const {name, doc, options} = await Utils.describe_code(code);
-        const updated = this.make_remote_javascript_operation_name(prefix, name);
+    static async update_remote_code_operation(operation: string, code: string) {
+        const {language, prefix, url, with_token} = this.get_remote_code_operation(operation);
+        const {name, doc, options} = await Utils.describe_code(language, code);
+        const updated = this.make_remote_code_operation_name(language, prefix, name);
         if (updated !== operation) {
-            if (this.is_remote_javascript_operation(updated)) {
+            if (this.is_remote_code_operation(updated)) {
                 throw new Error(`its new name is ${updated}, that is the name of another operation`);
             }
-            this.unregister_remote_javascript_operation(operation, false);
+            this.unregister_remote_code_operation(operation, false);
         }
-        this._add_remote_javascript_operation({prefix, name, url, code, doc, options, with_token});
-        this._update_registered_javascript_store();
+        this._add_remote_code_operation({language, prefix, name, url, code, doc, options, with_token});
+        this._update_registered_code_store();
 
         const the_recipe = this.recipe as Ingredient[];
         const index = the_recipe.findIndex(ingredient => ingredient.operation === operation);
@@ -501,15 +520,15 @@ export class Recipe {
     }
 
     /** What the user decided on the updates of a registered operation. */
-    static set_remote_javascript_operation(operation: string, choice: Pick<RegisteredJavascript, 'with_token' | 'fixed' | 'skipped'>) {
-        if (this.is_remote_javascript_operation(operation)) {      // not unregistered in the meantime
-            this._remote_javascript_operations.set(operation, {...this.get_remote_javascript_operation(operation), ...choice});
-            this._update_registered_javascript_store();
+    static set_remote_code_operation(operation: string, choice: Pick<RegisteredCode, 'with_token' | 'fixed' | 'skipped'>) {
+        if (this.is_remote_code_operation(operation)) {      // not unregistered in the meantime
+            this._remote_code_operations.set(operation, {...this.get_remote_code_operation(operation), ...choice});
+            this._update_registered_code_store();
         }
     }
 
-    static remote_javascript_operations() {
-        return [...this._remote_javascript_operations.entries()];
+    static remote_code_operations() {
+        return [...this._remote_code_operations.entries()];
     }
 
     static async new_remote_recipe_operation(name: string, url: string, remappable_predicates: string[], doc: string) {
@@ -577,16 +596,16 @@ export class Recipe {
         return consts.DOMAIN + link;
     }
 
-    static unregister_remote_javascript_operation(operation: string, update_store = true) {
-        if (!this.is_remote_javascript_operation(operation)) {
-            throw new Error("Expecting a remote Javascript operation");
+    static unregister_remote_code_operation(operation: string, update_store = true) {
+        if (!this.is_remote_code_operation(operation)) {
+            throw new Error("Expecting a registered Javascript or Python operation");
         }
-        this._remote_javascript_operations.delete(operation);
+        this._remote_code_operations.delete(operation);
         this._operation_components.delete(this.operation_type_filename(operation));
         this._operation_types.delete(operation);
 
         if (update_store) {
-            this._update_registered_javascript_store();
+            this._update_registered_code_store();
         }
     }
 
@@ -603,16 +622,16 @@ export class Recipe {
         }
     }
 
-    static is_remote_javascript_operation(operation: string) {
-        return this._remote_javascript_operations.has(operation);
+    static is_remote_code_operation(operation: string) {
+        return this._remote_code_operations.has(operation);
     }
 
     static is_remote_recipe_operation(operation: string) {
         return this._remote_recipe_operations.has(operation);
     }
 
-    static get_remote_javascript_operation(operation: string) {
-        return this._remote_javascript_operations.get(operation);
+    static get_remote_code_operation(operation: string) {
+        return this._remote_code_operations.get(operation);
     }
 
     static get_remote_recipe_operation(operation: string) {
@@ -701,6 +720,7 @@ export class Recipe {
         // nothing changes if the link is broken (the lines above throw)
         this.last_serialization = serialized_data;
         const ingredients = this.with_unique_ids(json.recipe);
+        Utils.python_terminate(true);   // it could still have code of the recipe before, that would see the data of this one
         recipe.set(ingredients);
         forget_history();   // it was of another recipe
         const {input_after, output_after} = json as {[key: string]: unknown};
@@ -858,6 +878,7 @@ export class Recipe {
         await Utils.clingo_terminate();
         await Utils.worker_terminate();
         Utils.prolog_terminate();
+        Utils.python_terminate();
     }
 
     /** The recipe (or its input) changed from `index` on: outputs are computed again, also those of the current run. */
@@ -883,6 +904,14 @@ export class Recipe {
         return index === -1 ? this.input_models : this.cached_output[index] ?? [];
     }
 
+    private static last_ids = new Set<string>();     // the ingredients of the last run
+
+    /** The models that reached the ingredient `id` in the last run; none if it is not in this recipe (e.g., in a nested one). */
+    static models_before(id: string): Model[] {
+        const index = this.recipe.findIndex(ingredient => ingredient.id === id);
+        return index === -1 ? [] : this.models_after(index - 1);
+    }
+
     static async process(input: string, encode_input: boolean): Promise<Model[]> {
         this.aborted = false;
         this.stale_from = Infinity;
@@ -891,6 +920,9 @@ export class Recipe {
         Utils.reset_config();
         Utils.prolog_terminate();       // a worker of another recipe could look at the data of this one
         const ids = new Set(this.recipe.map(ingredient => ingredient.id));
+        // the same for Python, that is slow to start: only if it is another recipe
+        Utils.python_terminate(![...this.last_ids].some(id => ids.has(id)));
+        this.last_ids = ids;
         for (const id of [...this.pending_views.keys()].filter(id => !ids.has(id))) {
             this.pending_views.delete(id);  // removed ingredients
         }
@@ -1146,9 +1178,17 @@ export class Recipe {
         recipe.set(this.recipe.filter((value, the_index) => index !== the_index));
     }
 
-    /** Undoes the last change of the ingredients, or does it again: see history.svelte.ts. */
-    static undo(again = false) {
-        const changed = go_back(index => this.invalidate_cached_output(index), again);
+    /** Undoes the last changes of the recipe, or does them again: see history.svelte.ts. */
+    static undo(again = false, how_many = 1) {
+        let changed: string | undefined, done = 0;
+        const left = () => (again ? recipe_history.redo : recipe_history.undo).length;
+        do {
+            changed = go_back(index => this.invalidate_cached_output(index), again);
+            done++;
+        } while (done < how_many && left() > 0);
+        if (done > 1) {
+            recipe_history.notice = `${again ? 'Done again' : 'Undone'}: ${done} changes`;
+        }
         if (changed === 'input') {
             void show_part('input');
         } else if (changed !== undefined) {

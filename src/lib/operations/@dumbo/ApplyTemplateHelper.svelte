@@ -8,7 +8,7 @@
 </script>
 
 <script>
-    import {Base64} from "js-base64";
+    import {core_templates} from "$lib/core/templates";
     import {Recipe} from "$lib/recipe";
     import {Utils} from "$lib/utils";
     import {
@@ -33,7 +33,9 @@
     let templates = $state.raw([]);
     const doc = '';
     let predicate_mapping = $state([]);
-    let localCustomTemplates = $state(new Map());
+    let custom_templates = $state.raw([]);
+    const find_template = (name) => templates.find(template => template.name === name) ?? custom_templates.find(template => template.name === name);
+    const chosen = $derived(find_template(options.template_name));
 
     function change_predicate_mapping(index, value) {
         predicate_mapping[index][1] = value;
@@ -45,45 +47,35 @@
         Recipe.edit_operation(id, index, options);
     }
 
-    async function add_predicates_of_template(template) {
-        let predicates = [];
-
-        if (Dumbo.is_core_template(template)) {
-            predicates = Dumbo.core_template_predicates(template);
-        } else if (localCustomTemplates.has(template)) {
-            predicates = localCustomTemplates.get(template).predicates;
-        } else {
-            Recipe.set_errors_at_index(index,"Predicate mapping not found");
+    function predicates_of(name) {
+        const template = find_template(name);
+        if (!template) {
+            Recipe.set_errors_at_index(index, "Predicate mapping not found");
         }
-        const newMappings = predicates
+        return template?.predicates ?? [];
+    }
+
+    function add_predicates_of_template(template) {
+        const new_mappings = predicates_of(template)
                 .filter(p => !predicate_mapping.some(([existing]) => existing === p))
                 .map(p => [p, '']);
 
-        predicate_mapping = [...predicate_mapping, ...newMappings];
+        predicate_mapping = [...predicate_mapping, ...new_mappings];
         edit();
     }
 
-    async function remove_predicates_not_in_template(template) {
-        let predicates = [];
-
-        if (Dumbo.is_core_template(template)) {
-            predicates = Dumbo.core_template_predicates(template);
-        } else if (localCustomTemplates.has(template)) {
-            predicates = localCustomTemplates.get(template).predicates;
-        } else {
-            Recipe.set_errors_at_index(index,"Predicate mapping not found");
-        }
+    function remove_predicates_not_in_template(template) {
+        const predicates = predicates_of(template);
         predicate_mapping = predicate_mapping.filter(([pred]) => predicates.includes(pred));
-        predicate_mapping = [...predicate_mapping];
         edit();
     }
 
     onMount(async () => {
         if (id !== undefined) {
             try {
-                templates = await Dumbo.fetch_core_templates(Recipe.operation_context(index, id));
+                templates = await core_templates();
             } catch (error) {
-                Utils.snackbar(`Cannot fetch core templates from the server: ${error.message}`, {color: 'error'});
+                Utils.snackbar(`Cannot load the templates of dumbo-asp: ${error.message}`, {color: 'error'});
             }
         }
 
@@ -92,29 +84,12 @@
         }
 
         Recipe.show_in_view(id, async (input, options) => {
-            let program = "";
-            for (const part of input) {
-                part.forEach(atom => {
-                    if (atom.predicate === options.custom_template_input_predicate) {
-                        program += Base64.decode(atom.terms[0].str);
-                    }
-                });
-            }
             try {
-                localCustomTemplates = new Map();
-                if (program !== "") {
-                    const response = await Dumbo.fetch(Recipe.operation_context(index, id), 'template/parse-custom-template/', { program });
-
-                    for (const [name, template] of Object.entries(response)) {
-                        const predicates = template.predicates.map(pred => `\`${pred}\``).join(', ');
-                        template.documentation = `__Predicates:__ ${predicates}\n\n` + template.documentation.replaceAll('\n', '\n\n').replaceAll('\\n', '\n');
-                        localCustomTemplates.set(name, template);
-                    }
-                    localCustomTemplates = new Map(localCustomTemplates);
-                }
+                custom_templates = [];
+                custom_templates = await Dumbo.custom_templates(Recipe.operation_context(index, id).clingo, input, options.custom_template_input_predicate);
             }
             catch (error) {
-                Recipe.set_errors_at_index(index,error);
+                Recipe.set_errors_at_index(index, error);
             }
         });
     });
@@ -152,18 +127,11 @@
         />
     </InputGroup>
     <InputGroup class="overflow-auto pt-1" style="max-height: 10em">
-        {#each templates.filter(template => template.match(new RegExp(options.filter, 'i'))) as template, item_index (item_index)}
-             <InputGroup class="ps-2">
-                 <Input type="radio" bind:group={options.template_name} value={template} label={template} onchange={() => add_predicates_of_template(options.template_name)} />
-             </InputGroup>
+        {#each [...templates.filter(({name}) => name.match(new RegExp(options.filter, 'i'))), ...custom_templates] as {name} (name)}
+            <InputGroup class="ps-2">
+                <Input type="radio" bind:group={options.template_name} value={name} label={name} onchange={() => add_predicates_of_template(options.template_name)} />
+            </InputGroup>
         {/each}
-        {#if localCustomTemplates.size > 0}
-            {#each Array.from(localCustomTemplates.keys()) as key (key)}
-                <InputGroup class="ps-2">
-                    <Input type="radio" bind:group={options.template_name} value={key} label={key} onchange={() => add_predicates_of_template(options.template_name)} />
-                </InputGroup>
-            {/each}
-        {/if}
     </InputGroup>
     <InputGroup>
         <Input type="text" aria-label="Section" value="Predicate mapping" disabled={true} />
@@ -192,10 +160,8 @@
             {#if options.template_name}
                 <div style="margin: 0.5em">
                     <h2>{options.template_name}</h2>
-                    {#if Dumbo.is_core_template(options.template_name)}
-                        {@html Utils.render_markdown(Dumbo.core_template_documentation(options.template_name))}
-                    {:else if localCustomTemplates.has(options.template_name)}
-                        {@html Utils.render_markdown(localCustomTemplates.get(options.template_name).documentation)}
+                    {#if chosen}
+                        {@html Utils.render_markdown(Dumbo.template_documentation(chosen))}
                     {:else}
                         <em>No documentation available for this template.</em>
                     {/if}

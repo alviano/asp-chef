@@ -1,0 +1,17 @@
+{
+    "name": "Python: the days until some deadlines",
+    "input": "deadline(abstract, \"2027-01-20\"). deadline(paper, \"2027-01-27\"). deadline(camera_ready, \"2027-04-05\").",
+    "recipe": [
+        {
+            "operation": "@preview/Python",
+            "options": {
+                "code": "if options == \"DESCRIBE\":\n    return {\n        \"name\": \"Days until the deadlines\",\n        \"doc\": \"Adds `days(NAME, N)` for each `deadline(NAME, \\\"YYYY-MM-DD\\\")`.\",\n        \"options\": [\"From|date|the first day|2027-01-01\"],\n    }\n\nfrom datetime import date\n\nstart = date.fromisoformat(options[\"From\"])\n\ndef days(model):\n    for atom in model:\n        if atom.predicate == \"deadline\":\n            name, day = atom.terms\n            yield {\"str\": f\"days({name.str},{(date.fromisoformat(day.string) - start).days})\"}\n\nreturn [[*model, *days(model)] for model in input]     # the input is kept\n",
+                "options": {
+                    "From": "2027-01-01"
+                },
+                "height": 420
+            }
+        }
+    ],
+    "output": "deadline(abstract,\"2027-01-20\").\ndeadline(paper,\"2027-01-27\").\ndeadline(camera_ready,\"2027-04-05\").\ndays(abstract,19).\ndays(paper,26).\ndays(camera_ready,94)."
+}

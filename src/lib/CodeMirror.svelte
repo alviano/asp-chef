@@ -1,15 +1,21 @@
 <script>
     import CodeMirror from "svelte-codemirror-editor";
+    import {asp_completion} from "$lib/asp_completion";
     import {asp as asp_language, code_colors} from "$lib/asp_language";
     import {consts} from "$lib/consts";
     import {error_marks, errors_in, mark_errors} from "$lib/error_marks.svelte";
+    import {currentCompletions} from "@codemirror/autocomplete";
+    import {is_written} from "$lib/ingredient_errors.svelte";
+    import {ingredient_around} from "$lib/selection.svelte";
     import {tick} from "svelte";
 
     // no default value: binding a missing option (as in old links) would be an error
-    let {value = $bindable(), onready = undefined, label = undefined, asp = false, extensions = undefined, ...props} = $props();
+    let {value = $bindable(), onready = undefined, label = undefined, asp = false, completion = undefined, extensions = undefined, ...props} = $props();
 
-    // asp: with the colors of ASP programs and models
-    const all_extensions = $derived([error_marks, asp ? asp_language : code_colors, ...extensions ?? []]);
+    // asp: with the colors of ASP programs and models, and suggestions; completion: a function that gives what is known of the
+    // program (CompletionData)
+    const suggestions = asp_completion(() => completion?.() ?? {});
+    const all_extensions = $derived([error_marks, ...asp ? [asp_language, suggestions] : [code_colors], ...extensions ?? []]);
 
     // name for screen readers
     const name = $derived(label ?? props.placeholder?.split('\n')[0] ?? 'Editor');
@@ -59,6 +65,56 @@
         }
     }
 
+    // Esc leaves the editor (dumbo-svelte), but not if it closes the suggestions. To know it before they are closed: the editor
+    // takes Esc also while it looks for suggestions, with nothing to close on the page.
+    let closing_suggestions = false;
+
+    function see_escape(event) {
+        closing_suggestions = event.key === 'Escape' && !!view && currentCompletions(view.state).length > 0;
+    }
+
+    function keep_escape(event) {
+        if (closing_suggestions) {
+            event.stopPropagation();
+        }
+    }
+
+    export function has_focus() {
+        return textarea ? document.activeElement === textarea : view?.hasFocus ?? false;
+    }
+
+    // the numbers of the lines are of the editor: they do not take the focus from it
+    function press(event) {
+        if (event.target.closest('.cm-gutters')) {
+            event.preventDefault();
+            focus();
+        }
+    }
+
+    let visited = false;     // before, there is no cursor for the user
+
+    function handle_focus(event) {
+        visited = true;
+        is_written(ingredient_around(event.currentTarget));
+    }
+
+    /** Adds a line at the cursor, or at the end if the user has not been here, and goes to the next line. */
+    export function insert_line(line) {
+        const text = textarea ? textarea.value : view.state.doc.toString();
+        const at = !visited ? text.length : textarea ? textarea.selectionEnd : view.state.selection.main.to;
+        const new_line = at === 0 || text[at - 1] === '\n' ? '' : '\n';
+        const insert = `${new_line}${line}${text[at] === '\n' ? '' : '\n'}`;
+        const cursor = at + new_line.length + line.length + 1;
+        if (textarea) {
+            textarea.setRangeText(insert, at, at);
+            textarea.setSelectionRange(cursor, cursor);
+            textarea.dispatchEvent(new Event('input', {bubbles: true}));
+        } else {
+            view.dispatch({changes: {from: at, insert}, selection: {anchor: cursor}, scrollIntoView: true, userEvent: 'input'});
+        }
+        focus();
+    }
+
     // consts.TESTING can flip at runtime (see +OperationsList.svelte), so focus whatever is actually mounted
     export function focus() {
         (textarea ?? view)?.focus();
@@ -67,9 +123,9 @@
 
 {#if consts.TESTING}
     <!-- in tests, a plain textarea: like the editor, it reports changes (to save them in the recipe) -->
-    <textarea class="w-100 vh-100" aria-label={name} bind:this={textarea} bind:value oninput={() => props.onchange?.(value)}></textarea>
+    <textarea class="w-100 vh-100" aria-label={name} bind:this={textarea} bind:value onfocus={() => visited = true} oninput={() => props.onchange?.(value)}></textarea>
 {:else}
-    <div class={['editor', {'editor-readonly': props.readonly}]} role="presentation" onfocusout={give_last_change}>
+    <div class={['editor', {'editor-readonly': props.readonly}]} role="presentation" onmousedown={press} onfocusin={handle_focus} onfocusout={give_last_change} onkeydowncapture={see_escape} onkeydown={keep_escape}>
         <CodeMirror bind:value={() => shown_value, (text) => value = text} onready={handle_ready} extensions={all_extensions} {...props} />
     </div>
 {/if}

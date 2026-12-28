@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {HOW_TO_CHANGE, HOW_TO_SUGGEST, SeenRecipe, can_suggest, changed_lines, check_request, content_of, place_of, quote_texts, read_suggestions, split_suggestions, templates_problem} from './suggested_ingredients';
+import {HOW_TO_CHANGE, HOW_TO_SUGGEST, SeenRecipe, can_suggest, changed_lines, check_request, content_of, place_of, quote_texts, read_suggestions, split_suggestions} from './suggested_ingredients';
 
 const ALL: Record<string, Record<string, unknown>> = {
     'Search Models': {rules: '', number: 1, raises: true, decode_predicate: '__base64__'},
@@ -170,11 +170,10 @@ describe('changes to the ingredients that are there', () => {
         expect(check_request(await read('- change: 2\n  options: {number: 0}\n- change: 9'), ['DOCS'])).toMatch(/no ingredient #9[^]*raises must be false[^]*DOCS/);
     });
 
-    it('do not apply templates where nobody expands them', async () => {
+    it('can apply templates, and solve a program that is expanded', async () => {
         const problems = async (yaml: string) => (await read(yaml)).ingredients.map(({problem}) => problem);
         const rules = 'options: {rules: "__apply_template__(\\"@dumbo/transitive closure\\", (relation, link))."}';
-        expect((await problems(`- change: 2\n  ${rules}`))[0]).toContain('Search Models does not expand templates');
-        expect(await problems(`- operation: Search Models\n  ${rules}\n- operation: "@dumbo/Expand Templates"`)).toEqual([undefined, undefined]);
+        expect(await problems(`- change: 2\n  ${rules}`)).toEqual([undefined]);
         const doubts = async (yaml: string) => (await read(yaml)).ingredients.map(({doubt}) => doubt?.slice(0, 19));
         const expand = (after: number) => `- operation: "@dumbo/Expand Templates"\n  after: ${after}`;
         const solve = 'options: {decode_predicate: __program__, rules: ""}';
@@ -184,11 +183,6 @@ describe('changes to the ingredients that are there', () => {
         expect(await doubts(`- change: 2\n  ${solve}\n${expand(0)}`)).toEqual([undefined, undefined]);
         expect(await doubts(`${expand(3)}\n- operation: Search Models\n  ${solve}`)).toEqual([undefined, undefined]);
         expect(await doubts(expand(0))).toEqual(['No ingredient below']);
-        expect(templates_problem({operation: 'Search Models', options: {rules: '% __apply_template__("x").\na.'}}, [])).toBeUndefined();
-        const encode = {operation: 'Encode', options: {content: '__apply_template__("x").'}};
-        expect(templates_problem(encode, ['Search Models'])).toContain('No ingredient expands the templates in Encode');
-        expect(templates_problem(encode, ['@dumbo/Expand Templates'])).toBeUndefined();
-        expect(templates_problem({operation: 'Encode', options: {content: 'a.'}}, [])).toBeUndefined();
     });
 
     it('replace an ingredient, with another operation', async () => {

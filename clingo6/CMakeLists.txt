@@ -2,7 +2,7 @@
 file(GLOB lua_sources "${LUA_DIR}/src/*.c")
 list(FILTER lua_sources EXCLUDE REGEX "/(lua|luac)\\.c$")
 set_source_files_properties(${lua_sources} PROPERTIES LANGUAGE CXX COMPILE_OPTIONS "-xc++;-w")
-add_executable(clingo-web main.cc lua_script.cc ${lua_sources})
+add_executable(clingo-web main.cc lua_script.cc templates.cc ${lua_sources})
 potassco_target_properties(TARGETS clingo-web FOLDER exe SUBDIR web)
 set_target_properties(clingo-web PROPERTIES OUTPUT_NAME ${WEB_OUTPUT_NAME})
 target_include_directories(clingo-web PRIVATE "${LUA_DIR}/src" "${CMAKE_CURRENT_SOURCE_DIR}")

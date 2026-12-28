@@ -1,7 +1,8 @@
 import {Option, type OperationContext, type Options} from "$lib/core/operation";
 import {decode_content, error_of, type Model, parse_atom} from "$lib/core/atoms";
 import {ClingoFailure} from "$lib/core/clingo_errors";
-import {PrologError, PrologStopped, term_of_atom} from "./prolog";
+import {TaskStopped} from "$lib/core/task_runner";
+import {PrologError, term_of_atom} from "./prolog";
 
 export const operation = "@preview/SWI Prolog";
 export const default_extra_options = {
@@ -43,7 +44,7 @@ export async function apply(input: Model[], options: Options<typeof default_extr
             });
             res.push([...part, ...answers.map(terms => parse_atom(terms.length === 0 ? options.output_predicate : `${options.output_predicate}(${terms.join(',')})`))]);
         } catch (error) {
-            if (error instanceof PrologStopped) {
+            if (error instanceof TaskStopped) {
                 break;      // the recipe was changed, and it runs again: not for the other models
             }
             context.error(error instanceof PrologError ? prolog_failure(error, texts) : error, res);

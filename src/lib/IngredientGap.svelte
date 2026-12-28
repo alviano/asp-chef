@@ -1,7 +1,9 @@
 <script lang="ts">
     // Between two ingredients (after that at `index`; -1: above the first one): the number of models and, under the pointer, a few small buttons.
     import {INTERCEPTOR} from "$lib/insertion";
+    import {shown_errors} from "$lib/ingredient_errors.svelte";
     import ModelCount from "$lib/ModelCount.svelte";
+    import QuietError from "$lib/QuietError.svelte";
     import ShortcutHints from "$lib/ShortcutHints.svelte";
     import ModelsPeek from "$lib/ModelsPeek.svelte";
     import {Recipe} from "$lib/recipe";
@@ -15,6 +17,7 @@
 
     let {index, hints = false}: {index: number, hints?: boolean} = $props();     // with the keys useful now
     let open = $state(false);
+    const shown = $derived(shown_errors[$recipe[index]?.id]);
     const place = $derived(index === -1 ? 'at the start' : `after #${index + 1}`);
 
     // If the recipe stops after the ingredient at `index`, that line is below: what is added here is above it.
@@ -52,9 +55,12 @@
 
 <div class="ingredient-gap" data-testid={index === -1 ? 'IngredientGap-start' : 'IngredientGap'}>
     {#if index !== -1}
-        <ModelCount {index} bind:open />
+        <div class="gap-center">
+            {#if shown?.quiet}<QuietError {shown} />{/if}
+            <ModelCount {index} bind:open />
+        </div>
     {/if}
-    {#if hints}
+    {#if hints && !shown?.quiet}
         <ShortcutHints place="left" />
         <ShortcutHints place="right" />
     {/if}
@@ -98,13 +104,20 @@
     /* the number is at the center, the buttons on its right */
     .ingredient-gap {
         display: grid;
-        grid-template-columns: 1fr auto 1fr;
+        grid-template-columns: 1fr minmax(0, auto) 1fr;
         align-items: center;
         min-height: 1.625rem;
     }
 
-    .ingredient-gap > :global(.model-counts) {
+    .gap-center {
+        display: flex;
+        justify-content: center;
         grid-column: 2;
+        min-width: 0;
+    }
+
+    .gap-center > :global(.model-counts) {
+        flex: none;
     }
 
     .gap-buttons {
@@ -144,11 +157,11 @@
     /* room for the fingers */
     @media (max-width: 48rem), (pointer: coarse) {
         .ingredient-gap {
-            grid-template-columns: auto 1fr;
+            grid-template-columns: minmax(0, auto) 1fr;
             padding: 0.125rem 0.75rem;
         }
 
-        .ingredient-gap > :global(.model-counts) {
+        .gap-center {
             grid-column: 1;
         }
 

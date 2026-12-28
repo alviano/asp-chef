@@ -10,9 +10,28 @@ It needs Emscripten (7.0.5 was used), cmake and re2c, and takes a few minutes. T
 clingo 6 has no Lua: `lua_script.cc` adds it through `clingo_script_register`, with the part of the `clingo` module of
 clingo 5 used by `@name(...)`. The function `main(prg)` is not supported.
 
+## Templates
+
+`templates.cc` expands the templates of dumbo-asp (`__apply_template__("name", (its predicate, yours), ...)`), on the syntax
+tree given by clingo, without changes to clingo. A program without `__template__` and `__apply_template__` does not pass from
+there.
+
+- The rules are those of `dumbo_asp/primitives/templates.py`, also its checks on names and arities. `expand` writes them, and `describe`
+  gives the name, the documentation, the predicates and the rules of the templates defined by a program.
+- `__apply_template__`, `__template__` and `__end__` in a choice, a disjunction or a pool are errors. For dumbo-asp they are atoms, but
+  here the next ingredient would read them as facts, and apply the template.
+- `templates.py` (it needs dumbo-asp) writes `src/lib/clingo6/templates.json`, the core templates, and
+  `templates.expected.json.gz`, what dumbo-asp gives for their examples and tests: run it when dumbo-asp changes. The page
+  downloads the first one only for programs that name a core template.
+- `src/lib/clingo.templates.test.ts` compares the two expansions, and the answer sets and costs. A case of `EXPANSIONS` in `templates.py` is checked on both.
+- Local predicates (`__x`) become `__x_h<digest of the program>_<number>`: ingredients do not mix theirs.
+- An error in a core template is reported at the line that applies it; in a template of the program, at its own line.
+- Not supported: templates that need the solver of a theory (`__theory__`), and `__clingo_option__`, that is ignored.
+- A remote clingo receives the program already expanded.
+
 ## Tests
 
-`src/lib/clingo.module.test.ts` and `src/lib/clingo.decimals.test.ts` run in CI, on the engines in the repository. After a
+`src/lib/clingo.module.test.ts`, `src/lib/clingo.decimals.test.ts` and `src/lib/clingo.templates.test.ts` run in CI, on the engines in the repository. After a
 change of the patches or of `CLINGO_COMMIT`, run also `test.sh`: it builds clingo for this computer, with and without the
 patches and with sanitizers, and runs the tests of clingo and clasp and many random programs (`fuzz.py`).
 

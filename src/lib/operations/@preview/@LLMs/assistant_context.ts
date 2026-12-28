@@ -4,8 +4,7 @@ import {get} from "svelte/store";
 import {error_of, type Model} from "$lib/core/atoms";
 import {ClingoFailure, explained, warnings_of} from "$lib/core/clingo_errors";
 import {with_lua_library} from "$lib/core/helpers";
-import type {ServerAccess} from "$lib/core/operation";
-import {Dumbo} from "$lib/operations/@dumbo/dumbo";
+import {core_templates, has_templates} from "$lib/core/templates";
 import {first_sentence} from "$lib/palette";
 import {graph_problem} from "$lib/operations/Graph.logic";
 import {Recipe} from "$lib/recipe";
@@ -13,7 +12,7 @@ import {settings, ui} from "$lib/state.svelte";
 import {recipe} from "$lib/stores";
 import {Utils} from "$lib/utils";
 import {AIAssistantUtils} from "./ai_assistant";
-import {SeenRecipe, check_request, read_suggestions, split_suggestions, templates_problem, type Suggestions} from "./suggested_ingredients";
+import {SeenRecipe, check_request, read_suggestions, split_suggestions, type Suggestions} from "./suggested_ingredients";
 import {known_operation, predicates_of, relevant_operations, shorten, shorten_texts, similar_operations, type ToolCall} from "./local_assistant_prompt";
 import {outcome_text, refusal, rules_text, template_text, templates_text} from "./trial";
 
@@ -79,18 +78,11 @@ function graph_errors({operation, options}: {operation: string, options: any}, i
     return problem ? [`Ingredient #${index + 1} (Graph) shows nothing: the model that it receives ${problem}`] : [];
 }
 
-/** The recipe goes on, without the rules of the templates. */
-function template_errors(ingredient: {operation: string, options: any}, index: number, ingredients: readonly {operation: string, options: any}[]): string[] {
-    const after = ingredients.slice(index + 1).filter(({options}) => options.apply).map(({operation}) => operation);
-    const problem = ingredient.options.apply ? templates_problem(ingredient, after) : undefined;
-    return problem ? [`Ingredient #${index + 1}: ${problem}.`] : [];
-}
-
 /** What went wrong in the last run, from the ingredient at `first`. */
 export function errors_of(ingredients: readonly {operation: string, options: any}[], first = 0): string[] {
     return ingredients.flatMap((ingredient, index) => index < first ? [] : ui.errors_at_index[index]
         ? [`Ingredient #${index + 1} (${ingredient.operation}): ${ui.errors_at_index[index]}`]
-        : [...graph_errors(ingredient, index), ...template_errors(ingredient, index, ingredients)]);
+        : graph_errors(ingredient, index));
 }
 
 /** The recipe as seen by the assistant at `index`; `arrived`: the models that its logic received, if known. */
@@ -130,13 +122,6 @@ export function requests_text(calls: ToolCall[]): string {
     return `Asked for ${calls.map(text).join(', and ')}`;
 }
 
-const server = (): ServerAccess => ({fetch: (url, init) => fetch(url, init), config: {server_url: settings.server_url}});
-
-async function expand(program: string): Promise<string> {
-    return (await Dumbo.fetch(server(), 'template/expand-program/', {program})).program;
-}
-
-const APPLIES_TEMPLATES = /__apply_template__|__template__/;
 const SECONDS = 5;
 
 /** A program that nobody has read: alone, for a few seconds. */
@@ -145,7 +130,7 @@ async function run(program: string): Promise<string> {
     if (refused) {
         return refused;
     }
-    const expanded = APPLIES_TEMPLATES.test(program) ? await expand(program) : program;
+    const expanded = has_templates(program) ? await Utils.expand_templates(program) : program;
     const complete = with_lua_library(expanded);
     // lines are those of the program, without the library
     const clear = (failure: ClingoFailure) => complete === expanded ? failure : explained(failure, () => [{name: '', text: expanded}]);
@@ -157,16 +142,11 @@ async function run(program: string): Promise<string> {
         outcome_text(result, warnings_of(result.Warnings ?? [], complete).map(warning => clear(warning).message))}`;
 }
 
-const NO_SERVER = 'no server';
 /** Then the model is told to answer. */
 const MAX_TRIES = 4;
 
 /** `asked`: the requests of this question, that are not answered twice. */
 async function answer_trial(call: Exclude<ToolCall, {type: 'doc'} | {type: 'input'} | {type: 'operations_list'}>, asked: Set<string>): Promise<string> {
-    const needs_server = call.type !== 'run' || APPLIES_TEMPLATES.test(call.program);
-    if (needs_server && asked.has(NO_SERVER)) {
-        return 'The templates are still not available: do not request them again, and do not use `__apply_template__`. Answer now, and tell the user so.';
-    }
     const key = JSON.stringify(call);
     if (asked.has(key)) {
         return 'The answer to this request is above, and it does not change: do not repeat it, go on with the answer for the user.';
@@ -178,20 +158,14 @@ async function answer_trial(call: Exclude<ToolCall, {type: 'doc'} | {type: 'inpu
             return `Result of the program:\n${await run(call.program)}${tries >= MAX_TRIES ? '\nYou have tried enough programs: answer the user now.' : ''}`;
         }
         if (call.type === 'expand') {
-            return refusal(call.program) ?? `The expanded program:\n${rules_text(shorten(await expand(call.program), 12000))}`;
+            return refusal(call.program) ?? `The expanded program:\n${rules_text(shorten(await Utils.expand_templates(call.program), 12000))}`;
         }
-        const templates = await Dumbo.core_templates(server());
+        const templates = await core_templates();
         return 'names' in call ? call.names.slice(0, 5).map(name => template_text(name, templates)).join('\n\n')
             : 'search' in call ? templates_text(call.search, templates) : '';
     } catch (error) {
         const message = error instanceof Error ? error.message : `${error}`;
-        const unreachable = /^Cannot reach the server/.test(message);
-        if (unreachable) {
-            asked.add(NO_SERVER);
-        }
-        return unreachable
-            ? `The templates are not available: ${settings.server_url} does not reply. Tell the user to start the server of asp-chef-cli, or, if it is running, to check that the browser and the server allow this page (${location.origin}) to reach it, and to ask again. Do not present rules of yours as a template.`
-            : /TIMEOUT/.test(message) ? `The program did not end in ${SECONDS} seconds: try it with a smaller example.` : `It failed: ${shorten(message, 2000)}`;
+        return /TIMEOUT/.test(message) ? `The program did not end in ${SECONDS} seconds: try it with a smaller example.` : `It failed: ${shorten(message, 2000)}`;
     }
 }
 
