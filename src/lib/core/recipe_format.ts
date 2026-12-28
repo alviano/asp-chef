@@ -181,11 +181,11 @@ export interface ShortLinkEnvironment extends GitHubEnvironment {
 
 /**
  * The link stored for a short link (`/s/<path>`), as `<domain>/#<recipe>!` or `<domain>/open#<input>;<recipe>!`;
- * other links are returned unchanged.
+ * other links are returned unchanged. The path can be of a version of the app (`/v2/s/<path>`).
  */
 export async function expand_short_link(recipe_url: string, env: ShortLinkEnvironment, domain = consts.DOMAIN): Promise<string> {
     const the_recipe_url = new URL(recipe_url);
-    const parts = split_with_limit(the_recipe_url.pathname, "/", 3);
+    const parts = split_with_limit(the_recipe_url.pathname.replace(/^\/v\d+(?=\/s\/)/, ''), "/", 3);     // also in /v2
     if (parts.length !== 3 || parts[1] !== "s") {
         return recipe_url;
     }
