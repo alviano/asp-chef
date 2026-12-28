@@ -23,6 +23,11 @@
 
     const urls = $state([]);
 
+    // addresses of pages that would have the rights of this one, as to read the saved keys: they come from the code of a recipe
+    function of_this_page(url) {
+        return ['blob:', 'filesystem:', 'javascript:'].includes(URL.parse(url, location.href)?.protocol);
+    }
+
     function edit() {
         Recipe.edit_operation(id, index, options);
     }
@@ -33,7 +38,10 @@
             the_input.forEach(part => {
                 part.forEach(atom => {
                     if (atom.predicate === options.predicate) {
-                        urls.push(Base64.decode(atom.terms[0].string));
+                        const url = Base64.decode(atom.terms[0].string);
+                        if (!of_this_page(url)) {
+                            urls.push(url);
+                        }
                     }
                 });
             });
