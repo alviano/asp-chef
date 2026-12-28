@@ -1,0 +1,19 @@
+{
+    "name": "Keybinding: press W for a greeting",
+    "input": "",
+    "recipe": [
+        {
+            "operation": "Keybinding",
+            "options": {
+                "key": "W"
+            }
+        },
+        {
+            "operation": "Search Models",
+            "options": {
+                "rules": "% click an empty place of the page, then press W\npressed :- __key__(_, _, _).\nmessage(\"Press W\") :- not pressed.\nmessage(\"Good morning\") :- __key__(_, _, time(H,_,_)), H < 12.\nmessage(\"Good afternoon\") :- __key__(_, _, time(H,_,_)), 12 <= H, H < 18.\nmessage(\"Good evening\") :- __key__(_, _, time(H,_,_)), H >= 18.\n\n#show message/1."
+            }
+        }
+    ],
+    "output": "message(\"Press W\")."
+}

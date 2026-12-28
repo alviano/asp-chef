@@ -1,27 +1,25 @@
-The **Restore** operation restores some input stored in memory.
+The **Restore** operation gives back the models kept by a **Store** ingredient above it.
 
-The ID of the associated **Store** ingredient must be specified (it is assigned automatically to the **Store** ingredient, and can be copied from its UI). Note that the **Store** ingredient is expected to precede the **Restore** ingredient (and not be hidden inside a **Recipe** ingredient); such a condition is not checked, but deviating from it will result in unexpected behavior (the content stored in the previous iteration is restored, an error is raised at the first iteration, the explosion of a **Recipe** ingredient will not work properly, and so on).
+Choose the ingredient in **Stored models**: a new **Restore** starts with the last one above it. The input is dropped by default; with **Add to the input**, each input model is joined with each stored model.
 
-The input of the ingredient can be dropped (the default) or echoed. In the latter case the cartesian product of the input and the restored content is produced in output (each output model is the union of an input model and a restored model).
+The **Store** must be above, and not skipped: otherwise the recipe stops with the error `The models are not stored`.
+
+[Open an example](/example/Restore)
 
 §§§§
 
-This operation retrieves models previously saved by a **Store** ingredient, enabling non-linear data flows and sophisticated model combinations.
+#### Example
 
-#### Input Handling
+If the stored model is `cost(rent,700). cost(food,300).` and the input is `total(1000).`, the output is
+- `cost(rent,700). cost(food,300).` by default;
+- `total(1000). cost(rent,700). cost(food,300).` with **Add to the input**.
 
-You can control how the restored models interact with the current models in the pipeline:
+#### How many models
 
-*   **Echo (Off)**: The current models are discarded and replaced entirely by the restored models.
-*   **Echo (On)**: The operation computes the **Cartesian Product** of the current input models and the restored models. If you have 2 models in the current input and restore 3 models from memory, you will end up with 6 models in the output.
+With **Add to the input**, the models are the product of the two: 2 models in input and 3 stored ones give 6. In particular, no models in input (or none stored) give no models. To join everything in one model, add an **Input Union**.
 
-#### Usage Scenario: Multi-Stage Analysis
+Atoms that are both in the input and in the stored model are given twice. It makes no difference for the ingredients that run clingo, but it does for those that count or draw the atoms: put a **Search Models** without rules after this ingredient, to remove the repetitions.
 
-1.  **Store**: Save a set of "baseline" facts (and copy the ID of the ingredient).
-2.  **Logic Program A**: Process data to find one type of result.
-3.  **Restore**: Paste the ID in the **Store** field and retrieve the "baseline" facts with **Echo** enabled to combine the new results with the original facts for further analysis.
+#### Quick buttons
 
-#### Connection by ID
-
-To use **Restore**, you must provide the unique **ID** of a preceding **Store** ingredient in the **Store** field. You can quickly copy this ID to your clipboard using the button provided in the **Store** ingredient's interface.
-
+Between two ingredients, the bookmark adds a **Store**, and the arrow adds a **Restore** of the last **Store** above, with **Add to the input** active.

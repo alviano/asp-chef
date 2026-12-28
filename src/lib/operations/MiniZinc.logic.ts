@@ -1,7 +1,9 @@
+import {ClingoFailure} from "$lib/core/clingo_errors";
+import {computed2term} from "$lib/core/decimals";
+import {quote} from "$lib/core/json_terms";
 import {Option, type OperationContext, type Options} from "$lib/core/operation";
 // the Model of minizinc is a MiniZinc model: models of atoms are AtomModel here
-import {type Model as AtomModel, parse_atom, error_of} from "$lib/core/atoms";
-import {Base64} from "js-base64";
+import {decode_content, type Model as AtomModel, parse_atom, error_of} from "$lib/core/atoms";
 // a fixed version: a new release must not change (or break) the recipes, nor run in the app, before it is tested here
 const MINIZINC_URL = 'https://cdn.jsdelivr.net/npm/minizinc@4.6.1/dist/minizinc.mjs';
 
@@ -17,24 +19,69 @@ export const default_extra_options = {
     echo: Option(false, "Include the input data in the output", "boolean"),
 };
 
-function process_output_value(value) {
-    if (typeof value === "number" && !Number.isInteger(value)) {
-        return `float("${value}")`;
-    }
-    return value;
+/** An error of MiniZinc, with where it is in the model (columns start from 1, and the last one is included). */
+function minizinc_failure(error, program: string) {
+    // an error in the library, or without a position, is where the model called it
+    const {firstLine: line, firstColumn: column, lastLine, lastColumn} = [error.location, ...(error.stack ?? []).map(({location}) => location).reverse()]
+        .find(location => /^_mzn_\d+\.mzn$/.test(location?.filename ?? '')) ?? {};
+    const message = error.message.trim();
+    return line === undefined ? new Error(message) :
+        new ClingoFailure(`<string>:${line}:${column}-${lastLine > line ? `${lastLine}:` : ''}${lastColumn + 1}: error: ${message}`, program, 'the MiniZinc model');
 }
 
-function process_output(output_predicate, variable, value) {
+// Whether the program may have floats (float, 1.5, 1e3), or an objective: only then MiniZinc is asked about them
+const FLOATS = /\bfloat\b|\d\.\d|\d[eE][-+]?\d/;
+const OBJECTIVE = /\b(minimize|maximize)\b/;
+
+/**
+ * The names of the float variables (their values are decimals also if they are integers: 3.0 is 3 in the solution), and
+ * whether the solutions have a cost.
+ */
+async function describe_model(minizinc_model, program: string, timeout: number): Promise<{floats: Set<string>, optimize: boolean}> {
+    if (!FLOATS.test(program) && !OBJECTIVE.test(program)) {
+        return {floats: new Set(), optimize: false};
+    }
+    let timer;
+    try {
+        const {output, method} = await Promise.race([
+            minizinc_model.interface({options: {solver: 'gecode'}}),
+            new Promise<never>((_resolve, reject) => { timer = setTimeout(reject, timeout * 1000); }),
+        ]);
+        return {floats: new Set(Object.keys(output).filter(name => output[name].type === "float")), optimize: method !== 'sat'};
+    } catch {
+        return {floats: new Set(), optimize: false};   // the error is reported by solve()
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
+/** An element of an enum, as MiniZinc writes it: R, or C(R) and to_enum(C,1) for those made from others. */
+function enum_text(value): string {
+    if (typeof value !== 'object') {
+        return String(value);
+    }
+    return value.c !== undefined ? `${value.c}(${enum_text(value.e)})` :
+        value.i !== undefined ? `to_enum(${value.e},${value.i})` : String(value.e);
+}
+
+function process_output(output_predicate, variable, value, is_float) {
+    const process_output_value = value => typeof value === "number" ? computed2term(value, is_float) :
+        Array.isArray(value) ? value.map(process_output_value) :     // an interval of a set
+            typeof value === "object" ? quote(enum_text(value)) : value;
+    if (value === null) {       // an optional variable without value
+        return [parse_atom(`${output_predicate}("${variable}", value)`)];
+    }
     if (Array.isArray(value)) {
         if (value.length > 0 && Array.isArray(value[0])) {
             return [parse_atom(`${output_predicate}("${variable}", array2d)`)].concat(value.flatMap(
-                (element, outer_index) => element.map(
-                    (element, inner_index) => parse_atom(`${output_predicate}("${variable}", ${outer_index+1}, ${inner_index+1}, ${process_output_value(element)})`)
+                (element, outer_index) => element.flatMap(
+                    (element, inner_index) => element === null ? [] :
+                        parse_atom(`${output_predicate}("${variable}", ${outer_index+1}, ${inner_index+1}, ${process_output_value(element)})`)
                 )
             ));
         }
-        return [parse_atom(`${output_predicate}("${variable}", array)`)].concat(value.map(
-            (element, index) => parse_atom(`${output_predicate}("${variable}", ${index+1}, ${process_output_value(element)})`)
+        return [parse_atom(`${output_predicate}("${variable}", array)`)].concat(value.flatMap(
+            (element, index) => element === null ? [] : parse_atom(`${output_predicate}("${variable}", ${index+1}, ${process_output_value(element)})`)
         ));
     } else if (Object.hasOwn(value, "set")) {
         return [parse_atom(`${output_predicate}("${variable}", set)`)].concat(value.set.map(
@@ -57,8 +104,9 @@ const INPUT_FORMAT = 'declare each variable with __input__("name", value), __inp
     '__input__("name", index, 10); __input__("name", row, column, 10); __input__("name", element) or ' +
     '__input__("name", from, to)';
 
+// decimals are numbers; float("1.5") is of version 1, real("1.5") is given by @expr
 function process_input_value(term) {
-    return term.functor === "float" ? Number.parseFloat(term.terms[0].string) : term.number;
+    return ["float", "real"].includes(term.functor) ? Number.parseFloat(term.terms[0].string) : term.number;
 }
 
 // In the browser, MiniZinc comes from a CDN (in Node, from its package, of the same version: src/lib/node/minizinc.ts): loaded when the operation first runs, not when the app starts. Its workers are started
@@ -95,7 +143,7 @@ export async function apply(input: AtomModel[], options: Options<typeof default_
                     if (options.echo) {
                         ignored_atoms.push(atom);
                     }
-                    return Base64.decode(atom.terms[0].string);
+                    return decode_content(atom);
                 }
                 if (options.input_predicate && atom.predicate === options.input_predicate) {
                     input_atoms.push(atom);
@@ -154,20 +202,25 @@ export async function apply(input: AtomModel[], options: Options<typeof default_
             }
 
             const timeout = context.config.clingo_timeout;
+            const {floats, optimize} = await describe_model(minizinc_model, program, timeout);
             const solve = minizinc_model.solve({
                 options: {
                     solver: 'gecode',
                     'time-limit': timeout * 1000,  // milliseconds (not enforced in the browser: see below)
-                    'num-solutions': options.number,
+                    // with an objective, the solutions are better and better: all of them are asked, to have the best ones
+                    'num-solutions': optimize ? 0 : options.number,
                     'intermediate': false,
                     'no-optimize': true,
                 }
             });
+            let failure_of_model;
+            const solutions = [];
+            solve.on('error', error => { failure_of_model ??= error; });
             solve.on('solution', solution => {
-                res.push(ignored_atoms.concat(
-                    Object.entries(solution.output.json)
-                        .flatMap(([key, value]) => process_output(options.output_predicate, key, value))
-                ));
+                solutions.push(solution.output.json);
+                if (optimize && options.number > 0 && solutions.length > options.number) {
+                    solutions.shift();
+                }
             });
             // the solver runs in a worker of MiniZinc, terminated after the timeout (as for clingo)
             let timed_out = false;
@@ -176,14 +229,23 @@ export async function apply(input: AtomModel[], options: Options<typeof default_
                 solve.cancel();
             }, timeout * 1000);
             try {
-                await solve;
+                const {status} = await solve;
+                // MiniZinc can stop at its own limit, before the timer: no answer, or not all that was asked (or not the best one)
+                const complete = !optimize && options.number > 0 && solutions.length >= options.number;
+                timed_out ||= !failure_of_model && (status === 'UNKNOWN' || (status === 'SATISFIED' && !complete));
+                if (timed_out) {
+                    throw new Error('stopped');
+                }
             } catch (error) {
-                throw timed_out ? new Error(`TIMEOUT ${timeout} seconds (it can be increased with a Set Timeout ingredient)`) : error;
+                throw timed_out ? new Error(`TIMEOUT ${timeout} seconds (it can be increased with a Set Timeout ingredient)`) :
+                    failure_of_model?.message ? minizinc_failure(failure_of_model, program) : error;
             } finally {
                 clearTimeout(timer);
             }
+            res.push(...solutions.map(solution => ignored_atoms.concat(Object.entries(solution)
+                .flatMap(([key, value]) => process_output(options.output_predicate, key, value, floats.has(key))))));
         } catch (error) {
-            context.error(error.message || error, res);
+            context.error(error instanceof ClingoFailure ? error : error.message || error, res);
         }
     }
     return res;

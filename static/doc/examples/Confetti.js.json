@@ -1,0 +1,27 @@
+{
+    "name": "Confetti.js: a party for the solution",
+    "input": "size(5).",
+    "recipe": [
+        {
+            "operation": "Search Models",
+            "options": {
+                "rules": "% a permutation of 1..N where numbers side by side are not consecutive\n{at(P,V) : V = 1..N} = 1 :- P = 1..N, size(N).\n:- at(P,V), at(P',V), P < P'.\n:- at(P,V), at(P+1,V'), |V-V'| = 1.",
+                "number": 1,
+                "raises": true,
+                "height": 110
+            }
+        },
+        {
+            "operation": "Encode",
+            "options": {
+                "predicate": "__confetti__",
+                "content": "{\n  particleCount: {{= N*40 : size(N) }},\n  spread: 90,\n  origin: { y: 0.6 },\n}",
+                "height": 130
+            }
+        },
+        {
+            "operation": "Confetti.js"
+        }
+    ],
+    "output": null
+}

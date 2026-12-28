@@ -11,7 +11,7 @@ function link_of(input: string, recipe: unknown[] = []) {
     return compress({ version: 1, input: [input], recipe }) + '%21';
 }
 
-const CLINGO_WASM = /\/clingo[^/]*\.wasm/;    // its name has a hash in the build
+const CLINGO_WASM = /\/clingo[^/]*\.wasm(?!.*\burl\b)/;    // its name has a hash in the build; ?url: the development server gives the address of a file
 
 async function expect_output(page, output: string | RegExp, timeout = 15000) {
     await with_d_test_elements(page.getByTestId("OutputPanel-textarea"), async location => {
@@ -108,8 +108,8 @@ test.describe("Failures", () => {
     }
 
     for (const [operation, content, message] of [
-        ['Markdown', 'Hello {{ #show X : say(X) }}', /syntax error/],      // no final dot
-        ['Chart.js', 'type: {{ #show X : say(X) }}', /syntax error/],
+        ['Markdown', 'Hello {{ #show X : say(X) }}', /error: expected one of/],      // no final dot
+        ['Chart.js', 'type: {{ #show X : say(X) }}', /error: expected one of/],
     ] as const) {
         test(`an error in the content of ${operation} is shown on the ingredient, until it is fixed`, async ({ page }) => {
             const recipe = await TestRecipe.create(page);
@@ -124,7 +124,7 @@ test.describe("Failures", () => {
             await expect(ingredient).toContainText(message);
             await page.waitForTimeout(1500);        // the recipe may run again: the error is still there
             await expect(ingredient).toContainText(message);
-            await expect(page.getByTestId('OutputPanel').getByText('Errors')).toBeVisible();
+            await expect(page.getByTestId('OutputPanel').getByText('1 error')).toBeVisible();
             if (operation === 'Markdown') {
                 await page.getByTestId('Encode-content').getByRole('textbox').fill('Hello {{ #show X : say(X). }}');
                 await expect(ingredient.getByTestId('Markdown-output')).toHaveText('Hello you', { timeout: 10000 });
@@ -138,7 +138,8 @@ test.describe("Failures", () => {
         await recipe.input('a. § b.');
         await recipe.search_models(':- a.');
         await recipe.search_models('c.');
-        await expect_output(page, 'Error: Expecting 1 models, found 0. § b. c.');
+        await expect_output(page, 'Stopped at #1. Search Models. Error: Expecting 1 models, found 0.');
+        await expect(page.getByTestId('Operation').nth(1)).toContainText('Not run');
         await expect(page.getByTestId('Operation').nth(0).getByRole('heading', { name: 'Errors', exact: true })).toBeVisible();
         await expect(page.getByTestId('Operation').nth(1).getByRole('heading', { name: 'Errors', exact: true })).toHaveCount(0);
     });
@@ -214,7 +215,7 @@ test.describe("Failures", () => {
         const recipe = await TestRecipe.create(page);
         await recipe.input('a.');
         await recipe.search_models('#script (lua)\nfunction f() error("boom") end\n#end.\nb(@f()).');
-        await expect_output(page, /is there an error in the Lua code/);
+        await expect_output(page, /Line 2, column 1:[\s\S]*error calling f: boom/);
         await page.getByTestId('SearchModels-rules').getByRole('textbox').fill('c.');
         await expect_output(page, 'a. c.');
     });
@@ -236,7 +237,7 @@ test.describe("Failures", () => {
             }
         });
         await TestRecipe.create(page);
-        const buttons = page.getByTestId('OperationsPanel-list').getByRole('button');
+        const buttons = page.getByTestId('OperationsPanel-list').locator('.operation-button');
         const search = page.getByTestId('OperationsDetail-search');
         await search.fill('^search m');     // a regular expression
         await expect(buttons).toHaveText([/Search Models/]);
@@ -249,9 +250,9 @@ test.describe("Failures", () => {
 
     test("in the filter of operations, digits add operations and Alt+digit types them", async ({ page }) => {
         await TestRecipe.create(page);
-        const buttons = page.getByTestId('OperationsPanel-list').getByRole('button');
+        const buttons = page.getByTestId('OperationsPanel-list').locator('.operation-button');
         const search = page.getByTestId('OperationsDetail-search');
-        const ingredients = page.locator('#recipe_panel_column').getByText('Search Models');
+        const ingredients = page.locator('#recipe_ingredients').getByText('Search Models');
 
         await search.fill('ab');
         await search.press('ArrowLeft');

@@ -1,3 +1,5 @@
+import {INTERCEPTOR} from "$lib/insertion";
+import {decode_after, decode_places, encode_places, type Place, type View, decode_page_colors, type PageColors} from "$lib/view";
 import {get} from "svelte/store";
 import {type Component, tick} from "svelte";
 import {Utils} from "$lib/utils";
@@ -8,10 +10,21 @@ import {v4 as uuidv4} from 'uuid';
 import {Base64} from "js-base64";
 
 import {type Model, process_input} from "$lib/core/atoms";
-import {decode_recipe_json, encode_recipe_json, expand_short_link, type Ingredient, input_of, RECIPE_FORMAT_VERSION} from "$lib/core/recipe_format";
+import {ClingoCalls} from "$lib/core/clingo";
+import {ClingoFailure, type ErrorPlace, explained, sources_of} from "$lib/core/clingo_errors";
+import {resolve} from "$app/paths";
+import {link_examples} from "$lib/core/doc_examples";
+import {decode_recipe_json, encode_recipe_json, expand_short_link, type Ingredient, input_of, RECIPE_FORMAT_VERSION, save_short_link} from "$lib/core/recipe_format";
 import {LLMs} from "$lib/operations/@LLMs/llms";
 import {type DefaultExtraOptions, get_defaults, Option, type OperationContext, type OperationLogic} from "$lib/core/operation";
-import {RecipeError, run_ingredients, run_recipe} from "$lib/core/pipeline";
+import {show_part} from "$lib/phone.svelte";
+import {selection, show_changed} from "$lib/selection.svelte";
+import {remember_operation} from "$lib/recent_operations";
+import {end_step, forget_history, go_back, name_step, recipe_history} from "$lib/history.svelte";
+import {link_of} from "$lib/ingredient_clipboard";
+import {all_skipped, duplicated, exploded, grouped, is_ingredient, moved, pasted, removed, renames, restores_outside, skipped, ungrouped} from "$lib/selected";
+import {RESTORE, restore_problem, store_above} from "$lib/stored";
+import {RecipeError, run_ingredients, run_recipe, stopped_output} from "$lib/core/pipeline";
 
 // moved to $lib/core (no UI), re-exported for existing code
 export type {Atom, Model} from "$lib/core/atoms";
@@ -26,8 +39,21 @@ interface OperationComponent {
     default_extra_options?: DefaultExtraOptions;
 }
 
-/** A JavaScript operation of the user, in the local storage of the browser (shared by all the versions of ASP Chef). */
-export interface RegisteredJavascript {
+export type CodeLanguage = 'Javascript' | 'Python';
+
+/** The operations that run the code of registered ones, and the start of the names of these. */
+const REGISTERED_CODE = {
+    Javascript: {operation: 'Javascript', prefix: '&js-'},
+    Python: {operation: '@preview/Python', prefix: '&py-'},
+};
+
+/**
+ * An operation of the user, with its code, in the local storage of the browser. It is shared by all the versions of ASP Chef:
+ * each language has its own setting, as version 1 would run everything in `registered-javascript` as JavaScript.
+ */
+export interface RegisteredCode {
+    /** Not in the operations saved by other versions: it is given by the setting. */
+    language: CodeLanguage;
     prefix: string;
     name: string;
     url: string;
@@ -67,15 +93,17 @@ export class Recipe {
     // documentation of the operations, fetched on first use (e.g., when a popover shows it): about 140 files
     private static _operation_doc = new Map<string, string | Promise<string>>();
     private static uncachable_operations_types = new Set();
-    private static _remote_javascript_operations = new Map<string, RegisteredJavascript>();
+    private static _remote_code_operations = new Map<string, RegisteredCode>();
     private static _remote_recipe_operations = new Map<string, RegisteredRecipe>();
     private static last_serialization = null;
     private static cached_output = [];
+    private static input_models: Model[] = [];      // what the first ingredient received
     // the smallest index invalidated since the current run started (e.g., an ingredient was edited): from there on, the
     // run computes outputs of the old recipe, which must not be cached
     private static stale_from = Infinity;
     private static aborted = false;
-    private static stores = new Map();
+    // the models of each Store, and the ingredient of the recipe that stored them
+    private static stores = new Map<string, {models: Model[], owner: string}>();
     // UI of ingredients that receive data from the logic of their operation (OperationContext.show), by id
     private static views = new Map<string, (...data: unknown[]) => unknown>();
     // data sent to ingredients whose UI was not mounted yet (components are loaded lazily): given to their view later
@@ -167,10 +195,13 @@ export class Recipe {
                 eager_components.push(key);
             }
         }
-        this._remote_javascript_operations = new Map(Object.entries(settings.registered_javascript as Record<string, RegisteredJavascript>));
+        const registered = (operations: Record<string, unknown>, language: CodeLanguage) =>
+            Object.entries(operations as Record<string, RegisteredCode>).map(([key, value]): [string, RegisteredCode] => [key, {...value, language}]);
+        this._remote_code_operations = new Map([
+            ...registered(settings.registered_javascript, 'Javascript'), ...registered(settings.registered_python, 'Python')]);
         this._remote_recipe_operations = new Map(Object.entries(settings.registered_recipes as Record<string, RegisteredRecipe>));
         const total = logic_modules.length + eager_components.length +
-            this._remote_javascript_operations.size + this._remote_recipe_operations.size;
+            this._remote_code_operations.size + this._remote_recipe_operations.size;
         let processed = 0;
         feedback(processed, total, '', true, null);
         await Promise.all([
@@ -192,8 +223,8 @@ export class Recipe {
         ]);
 
         // the saved code is used: updates are proposed to the user (see registered.svelte.ts)
-        for (const [key, value] of [...this._remote_javascript_operations.entries()]) {
-            this._add_remote_javascript_operation(value);
+        for (const [key, value] of [...this._remote_code_operations.entries()]) {
+            this._add_remote_code_operation(value);
             processed++;
             feedback(processed, total, key, false, null);
         }
@@ -259,9 +290,12 @@ export class Recipe {
                     console.error(`#${index + 1}. view of the ingredient failed:`, error);
                 }
             },
-            error: (error, result = null) => this.set_errors_at_index(index, error as string, result),
+            error: (error, result = null) => {
+                this.reported.set(index, [...this.reported.get(index) ?? [], error]);
+                this.set_errors_at_index(index, error as string, result);
+            },
             notify: (message, options) => Utils.snackbar(message, {color: 'warning', ...options}),
-            clingo: Utils,
+            clingo: new ClingoCalls((...args) => Utils.clingo_run(...args), warnings => this.add_warnings(index, warnings)),
             config: {
                 get clingo_timeout() { return Utils.clingo_timeout; },
                 set clingo_timeout(value) { Utils.clingo_timeout = value; },
@@ -279,22 +313,37 @@ export class Recipe {
             expand_mustache_queries: (part, message, multistage = false) =>
                 Utils.expand_mustache_queries(part, message, index, multistage),
             store: {
-                set: (key, models) => this.store(key, models),
-                get: (key) => this.restore(key),
+                set: (key, models) => this.store(key, models, index),
+                get: (key) => this.restore(key, index),
             },
             invalidate_cached_output: () => this.clear_cached_output(index),
             rerun_every: (seconds) => this.rerun_every(id, seconds),
             run_javascript: (code, input, options) => Utils.worker_run(code, input, options, Utils.clingo_timeout),
-            run_prolog: (program, query) => Utils.run_prolog(program, query),
+            run_prolog: task => Utils.run_prolog(task),
+            run_python: (code, input, options) => Utils.run_python(code, input, options),
             api_key: (server) => LLMs.access_api_key(server, Utils.ask),
             expand_short_link: (url) => Utils.remember(`link ${url}`, () => this.expand_if_short_link(url)),
             saved_recipe: (name, url) => this.saved_recipe(name, url),
             // the ingredients of a nested recipe report their errors at this index (no cache)
             run_ingredients: (ingredients, input, progress) => run_ingredients(ingredients, input, {
                 apply: (_index, ingredient, models) => this.apply_operation_type(index, ingredient, models),
-                hooks: {computed: (_index, _ingredient, output) => progress?.(output)},
+                take_errors: () => this.take_errors(index),
+                hooks: {
+                    threw: (_index, _ingredient, error) => this.set_errors_at_index(index, error as string),
+                    computed: (_index, _ingredient, output) => progress?.(output),
+                },
             }, () => index),
         };
+    }
+
+    // the errors of the logic of operations: not those of what is shown, which do not stop the recipe
+    private static readonly reported = new Map<number, unknown[]>();
+    private static failure: RecipeError | undefined;    // of the last run
+
+    private static take_errors(index: number): unknown[] {
+        const errors = this.reported.get(index) ?? [];
+        this.reported.delete(index);
+        return errors;
     }
 
     private static readonly timers = new Map<string, { interval: ReturnType<typeof setInterval>, seconds: number }>();
@@ -370,7 +419,12 @@ export class Recipe {
         if (default_extra_options) {
             res += `\n\n### Default Extra Options\n\n\`\`\`json\n${JSON.stringify(this._operation_default_extra_options.get(this.operation_type_filename(operation)), null, 2)}\n\`\`\``;
         }
-        return markdown ? res : await Utils.render_markdown_async(res);
+        return markdown ? res : await Utils.render_markdown_async(link_examples(res, resolve('/').replace(/\/$/, '')));
+    }
+
+    /** The names of the options of an operation, without those of all the ingredients. */
+    static operation_options(operation: string): string[] {
+        return Object.keys(this._operation_default_extra_options.get(this.operation_type_filename(operation)) ?? {});
     }
 
     static operation_type_filename(operation: string) : string {
@@ -381,24 +435,24 @@ export class Recipe {
         this.uncachable_operations_types.add(operation);
     }
 
-    static make_remote_javascript_operation_name(prefix: string, name: string) : string {
-        return `&js-${prefix}/${name}`;
+    static make_remote_code_operation_name(language: CodeLanguage, prefix: string, name: string) : string {
+        return `${REGISTERED_CODE[language].prefix}${prefix}/${name}`;
     }
 
     static make_remote_recipe_operation_name(name: string) : string {
         return `&r/${name}`;
     }
 
-    private static _add_remote_javascript_operation(remote: RegisteredJavascript) {
-        const {prefix, name, doc} = remote;
-        const operation = this.make_remote_javascript_operation_name(prefix, name);
-        this._remote_javascript_operations.set(operation, {...remote});
+    private static _add_remote_code_operation(remote: RegisteredCode) {
+        const {language, prefix, name, doc} = remote;
+        const operation = this.make_remote_code_operation_name(language, prefix, name);
+        this._remote_code_operations.set(operation, {...remote});
         this._operation_components.set(this.operation_type_filename(operation), operation);
-        this._operation_types.set(operation, this._operation_types.get("Javascript"));
+        this._operation_types.set(operation, this._operation_types.get(REGISTERED_CODE[language].operation));
         this._operation_doc.set(operation, doc);
         this._operation_default_extra_options.set(this.operation_type_filename(operation), Object.fromEntries((remote.options ?? []).map(option => {
-            const [label, type, name, value] = Utils.split_with_limit(option, '|', 4);
-            return [name, Option(value, label, type)];
+            const [name, type, placeholder, value] = Utils.split_with_limit(option, '|', 4);
+            return [name, Option(value, placeholder, type)];
         })));
 
         return operation;
@@ -420,38 +474,40 @@ export class Recipe {
         return operation;
     }
 
-    private static _update_registered_javascript_store() {
-        settings.registered_javascript = Object.fromEntries(this._remote_javascript_operations.entries());
+    private static _update_registered_code_store() {
+        const saved = (wanted: CodeLanguage) => Object.fromEntries(this.remote_code_operations().filter(([, {language}]) => language === wanted));
+        settings.registered_javascript = saved('Javascript');
+        settings.registered_python = saved('Python');
     }
 
     private static _update_registered_recipes_store() {
         settings.registered_recipes = Object.fromEntries(this._remote_recipe_operations.entries());
     }
 
-    static async new_remote_javascript_operation(prefix: string, url: string) {
+    static async new_remote_code_operation(language: CodeLanguage, prefix: string, url: string) {
         const {code, with_token, error} = await Utils.fetch_registered_code(url, 'ask');
         if (code === undefined) {
             throw error;
         }
-        const {name, doc, options} = await Utils.describe_code(code);
-        const operation = this._add_remote_javascript_operation({prefix, name, url, code, doc, options, with_token});
-        this._update_registered_javascript_store();
+        const {name, doc, options} = await Utils.describe_code(language, code);
+        const operation = this._add_remote_code_operation({language, prefix, name, url, code, doc, options, with_token});
+        this._update_registered_code_store();
         return operation;
     }
 
     /** Replace the code of a registered operation, also in the open recipe. Its name may change: the result is the new one. */
-    static async update_remote_javascript_operation(operation: string, code: string) {
-        const {prefix, url, with_token} = this.get_remote_javascript_operation(operation);
-        const {name, doc, options} = await Utils.describe_code(code);
-        const updated = this.make_remote_javascript_operation_name(prefix, name);
+    static async update_remote_code_operation(operation: string, code: string) {
+        const {language, prefix, url, with_token} = this.get_remote_code_operation(operation);
+        const {name, doc, options} = await Utils.describe_code(language, code);
+        const updated = this.make_remote_code_operation_name(language, prefix, name);
         if (updated !== operation) {
-            if (this.is_remote_javascript_operation(updated)) {
+            if (this.is_remote_code_operation(updated)) {
                 throw new Error(`its new name is ${updated}, that is the name of another operation`);
             }
-            this.unregister_remote_javascript_operation(operation, false);
+            this.unregister_remote_code_operation(operation, false);
         }
-        this._add_remote_javascript_operation({prefix, name, url, code, doc, options, with_token});
-        this._update_registered_javascript_store();
+        this._add_remote_code_operation({language, prefix, name, url, code, doc, options, with_token});
+        this._update_registered_code_store();
 
         const the_recipe = this.recipe as Ingredient[];
         const index = the_recipe.findIndex(ingredient => ingredient.operation === operation);
@@ -461,19 +517,20 @@ export class Recipe {
             recipe.set(the_recipe.map(ingredient => ingredient.operation !== operation ? ingredient :
                 {...ingredient, id: uuidv4(), operation: updated, options: {...ingredient.options, code}}));
         }
+        forget_history();   // the ingredients there, also removed ones, have the old name and code
         return updated;
     }
 
     /** What the user decided on the updates of a registered operation. */
-    static set_remote_javascript_operation(operation: string, choice: Pick<RegisteredJavascript, 'with_token' | 'fixed' | 'skipped'>) {
-        if (this.is_remote_javascript_operation(operation)) {      // not unregistered in the meantime
-            this._remote_javascript_operations.set(operation, {...this.get_remote_javascript_operation(operation), ...choice});
-            this._update_registered_javascript_store();
+    static set_remote_code_operation(operation: string, choice: Pick<RegisteredCode, 'with_token' | 'fixed' | 'skipped'>) {
+        if (this.is_remote_code_operation(operation)) {      // not unregistered in the meantime
+            this._remote_code_operations.set(operation, {...this.get_remote_code_operation(operation), ...choice});
+            this._update_registered_code_store();
         }
     }
 
-    static remote_javascript_operations() {
-        return [...this._remote_javascript_operations.entries()];
+    static remote_code_operations() {
+        return [...this._remote_code_operations.entries()];
     }
 
     static async new_remote_recipe_operation(name: string, url: string, remappable_predicates: string[], doc: string) {
@@ -541,16 +598,16 @@ export class Recipe {
         return consts.DOMAIN + link;
     }
 
-    static unregister_remote_javascript_operation(operation: string, update_store = true) {
-        if (!this.is_remote_javascript_operation(operation)) {
-            throw new Error("Expecting a remote Javascript operation");
+    static unregister_remote_code_operation(operation: string, update_store = true) {
+        if (!this.is_remote_code_operation(operation)) {
+            throw new Error("Expecting a registered Javascript or Python operation");
         }
-        this._remote_javascript_operations.delete(operation);
-        this._operation_components.delete(operation);
+        this._remote_code_operations.delete(operation);
+        this._operation_components.delete(this.operation_type_filename(operation));
         this._operation_types.delete(operation);
 
         if (update_store) {
-            this._update_registered_javascript_store();
+            this._update_registered_code_store();
         }
     }
 
@@ -559,7 +616,7 @@ export class Recipe {
             throw new Error("Expecting a remote Recipe operation");
         }
         this._remote_recipe_operations.delete(operation);
-        this._operation_components.delete(operation);
+        this._operation_components.delete(this.operation_type_filename(operation));
         this._operation_types.delete(operation);
 
         if (update_store) {
@@ -567,16 +624,16 @@ export class Recipe {
         }
     }
 
-    static is_remote_javascript_operation(operation: string) {
-        return this._remote_javascript_operations.has(operation);
+    static is_remote_code_operation(operation: string) {
+        return this._remote_code_operations.has(operation);
     }
 
     static is_remote_recipe_operation(operation: string) {
         return this._remote_recipe_operations.has(operation);
     }
 
-    static get_remote_javascript_operation(operation: string) {
-        return this._remote_javascript_operations.get(operation);
+    static get_remote_code_operation(operation: string) {
+        return this._remote_code_operations.get(operation);
     }
 
     static get_remote_recipe_operation(operation: string) {
@@ -593,32 +650,64 @@ export class Recipe {
         };
     }
 
-    static serialize(input: string, {
+    /** The recipe as in the part of a link after `#`. */
+    private static encode(input: string, {
+        name = '',
         encode_input = false,
         decode_output = false,
         show_help = true,
         show_operations = true,
-        show_io_panel = true,
+        input_place = 'side' as Place,
+        output_place = 'side' as Place,
+        input_after = undefined as string | undefined,
+        output_after = undefined as string | undefined,
         show_ingredient_details = true,
         readonly_ingredients = false,
         show_ingredient_headers = true,
         pause_baking = false,
+        page_colors = 'light' as PageColors,
     } = {}) {
+        // after which ingredient, from 1 (0: none)
+        const number_of = (id: string | undefined) => this.recipe.findIndex(ingredient => ingredient.id === id) + 1;
         const json = {
+            ...(name && {name}),
             input: encode_input ? input : input.split(consts.SYMBOLS.MODELS_SEPARATOR),
             encode_input,
             decode_output,
             show_help,
             show_operations,
-            show_io_panel,
+            ...encode_places(input_place, output_place),
+            ...(number_of(input_after) && {input_after: number_of(input_after)}),
+            ...(number_of(output_after) && {output_after: number_of(output_after)}),
             show_ingredient_details,
             readonly_ingredients,
             show_ingredient_headers,
             pause_baking,
+            ...(page_colors !== 'light' && {page_colors}),
             recipe: this.recipe,
         };
-        this.last_serialization = encode_recipe_json(json).slice(0, -1) + '%21';
+        return encode_recipe_json(json).slice(0, -1) + '%21';
+    }
+
+    static serialize(...args: Parameters<typeof this.encode>) {
+        this.last_serialization = this.encode(...args);
         return this.last_serialization;
+    }
+
+    /** A link to the recipe shown in another way: the current link (and what the user sees) does not change. */
+    static link_with_view(view: Partial<View>) {
+        const res = new URL(location.toString());
+        res.hash = this.encode(ui.recipe_input, {
+            name: ui.recipe_name,
+            encode_input: ui.encode_input,
+            decode_output: ui.decode_output,
+            pause_baking: ui.pause_baking,
+            input_after: ui.input_after,
+            output_after: ui.output_after,
+            page_colors: ui.page_colors,
+            ...view,
+        });
+        return res.toString();
     }
 
     static deserialize(serialized_data: string) {
@@ -632,18 +721,27 @@ export class Recipe {
         const json = decode_recipe_json(serialized_data);  // also migrates old recipes
         // nothing changes if the link is broken (the lines above throw)
         this.last_serialization = serialized_data;
-        recipe.set(this.with_unique_ids(json.recipe));
+        const ingredients = this.with_unique_ids(json.recipe);
+        Utils.python_terminate(true);   // it could still have code of the recipe before, that would see the data of this one
+        recipe.set(ingredients);
+        forget_history();   // it was of another recipe
+        const {input_after, output_after} = json as {[key: string]: unknown};
+        const id_after = (value: unknown) => ingredients[(decode_after(value, ingredients.length) ?? 0) - 1]?.id;
         return {
+            name: typeof json.name === 'string' ? json.name.slice(0, 100) : '',
             input: input_of(json),
             encode_input: Boolean(json.encode_input),
             decode_output: Boolean(json.decode_output),
             show_help: json.show_help !== false,
             show_operations: json.show_operations !== false,
-            show_io_panel: json.show_io_panel !== false,
+            ...decode_places(json),
+            input_after: id_after(input_after),
+            output_after: id_after(output_after),
             show_ingredient_details: json.show_ingredient_details !== false,
             readonly_ingredients: Boolean(json.readonly_ingredients),
             show_ingredient_headers: json.show_ingredient_headers !== false,
             pause_baking: Boolean(json.pause_baking),
+            page_colors: decode_page_colors((json as {[key: string]: unknown}).page_colors),
         };
     }
 
@@ -671,54 +769,38 @@ export class Recipe {
         const username = settings.github_username || consts.SHORT_LINKS_DEFAULT_USERNAME;
         const repository = settings.github_repository || consts.SHORT_LINKS_DEFAULT_REPOSITORY;
         const path = settings.github_path || uuidv4();
-        const url = `${consts.GITHUB_API_DOMAIN}/repos/${username}/${repository}/contents/${path}.url`;
-        const headers = {
-            "Authorization": `Bearer ${settings.github_api_token}`,
-        };
-
-        let response = await fetch(url, {
-            headers,
-            cache: "no-store",
+        const {file, version, kept} = await save_short_link(recipe_url, path, `${username}/${repository}`, {
+            fetch: (url, init) => fetch(url, init),
+            github_api_token: settings.github_api_token,
         });
-        const body = {
-                    message: 'short link',
-                    committer: {
-                        name: 'ASP Chef',
-                        email: 'asp-chef@example.com'
-                    },
-                    content: Base64.encode(recipe_url),
-                    sha: response.status === 200 ? (await response.json()).sha : undefined,
-                };
-        response = await fetch(url, {
-            method: "PUT",
-            headers,
-            body: JSON.stringify(body),
-        });
-        if (response.status !== 200 && response.status !== 201) {
-            throw new Error("Failed to write on GitHub")
+        if (kept) {
+            Utils.snackbar(`The link had a recipe of an older version: it is kept in ${kept}`);
+        } else if (version) {
+            Utils.snackbar(`The link has a recipe of a newer version, which does not change: yours is in ${file}`);
         }
         Utils.forget_downloads();   // a Recipe ingredient may use the link
 
         const hash = username === consts.SHORT_LINKS_DEFAULT_USERNAME && repository === consts.SHORT_LINKS_DEFAULT_REPOSITORY ? "" : `#${username}/${repository}`;
-        return `${consts.DOMAIN}/s/${path}${hash}`;
+        return `${consts.DOMAIN}${version ? `/v${version}` : ''}/s/${path}${hash}`;
     }
 
         static ingredients_to_json_string(start: number, how_many = 0) {
         return JSON.stringify(this.recipe.slice(start, how_many === 0 ? undefined : start + how_many));
     }
 
-        static async ingredients_to_yaml(start: number, how_many = 0) {
+        static async ingredients_to_yaml(start: number, how_many = 0, change: (options: any) => any = options => options) {
         const { dump } = await import('js-yaml');  // loaded on use
                 const map_fun = (ingredient: Ingredient) => {
                         const options = structuredClone(ingredient.options);
                         delete options['stop'];
+                        delete options['on_error'];
                         delete options['apply'];
                         delete options['show'];
                         delete options['readonly'];
                         delete options['hide_header'];
                         return {
                                 operation: ingredient.operation,
-                                options,
+                                options: change(options),
                         };
                 };
         return dump(this.recipe.slice(start, how_many === 0 ? undefined : start + how_many).map(map_fun), {
@@ -756,28 +838,49 @@ export class Recipe {
         return this.recipe[index].id;
     }
 
+    /** Where the errors of the ingredient are, if they are in the text of ingredients or in the input. */
+    static places_of_error(error: unknown): ErrorPlace[] {
+        return error instanceof ClingoFailure ? error.places : [];
+    }
+
+    /** The warnings of clingo on the ingredient at `index`, until it runs again: each one once, also if there are many models. */
+    static add_warnings(index: number, warnings: ClingoFailure[]) {
+        const shown = ui.warnings_at_index[index] ?? [];
+        const messages = new Set(shown.map(warning => warning.message));
+        const added = warnings.map(warning => explained(warning, () => sources_of(this.recipe, index, ui.recipe_input)))
+            .filter(({message}) => !messages.has(message) && messages.add(message));
+        if (added.length > 0) {
+            ui.warnings_at_index[index] = [...shown, ...added];
+        }
+    }
+
     static set_errors_at_index(index: number, errors: string, result: object[] = null) {
-        ui.errors_at_index[index] = errors;
+        ui.errors_at_index[index] = explained(errors, () => sources_of(this.recipe, index, ui.recipe_input));
         if (result !== null) {
             result.push([{str: String(errors)}]);   // text, as every atom (it can be an Error)
         }
     }
 
-    static store(id: string, value: Model[]) {
-        this.stores.set(id, value);
+    static store(id: string, models: Model[], index: number) {
+        this.stores.set(id, {models, owner: this.recipe[index]?.id ?? id});
     }
 
-    static restore(id: string) {
-        if (this.stores.has(id)) {
-            return this.stores.get(id);
+    /** The models of a Store, for the ingredient at `index`: never those left by a previous run. */
+    static restore(id: string, index: number): Model[] {
+        const stored = this.stores.get(id);
+        const problem = restore_problem(this.recipe, index, id, stored?.owner);
+        if (problem !== undefined || stored === undefined) {
+            throw new Error(problem ?? "The models are not stored yet.");
         }
-        throw new Error('Unknown store ' + id)
+        return stored.models;
     }
 
     static async abort() {
         this.aborted = true;
         await Utils.clingo_terminate();
         await Utils.worker_terminate();
+        Utils.prolog_terminate();
+        Utils.python_terminate();
     }
 
     /** The recipe (or its input) changed from `index` on: outputs are computed again, also those of the current run. */
@@ -787,17 +890,41 @@ export class Recipe {
     }
 
     private static clear_cached_output(index: number) {
+        if (this.failure !== undefined && index <= this.failure.index) {
+            this.failure = undefined;
+        }
         while (index < this.cached_output.length) {
             this.set_errors_at_index(index, undefined);
+            ui.warnings_at_index[index] = undefined;
+            ui.outputs[index] = undefined;
             this.cached_output[index++] = undefined;
         }
+    }
+
+    /** The output of the ingredient at `index` (-1 for the input) in the last run: it changes with `ui.outputs[index]`. */
+    static models_after(index: number): Model[] {
+        return index === -1 ? this.input_models : this.cached_output[index] ?? [];
+    }
+
+    private static last_ids = new Set<string>();     // the ingredients of the last run
+
+    /** The models that reached the ingredient `id` in the last run; none if it is not in this recipe (e.g., in a nested one). */
+    static models_before(id: string): Model[] {
+        const index = this.recipe.findIndex(ingredient => ingredient.id === id);
+        return index === -1 ? [] : this.models_after(index - 1);
     }
 
     static async process(input: string, encode_input: boolean): Promise<Model[]> {
         this.aborted = false;
         this.stale_from = Infinity;
+        ui.input_error = undefined;
+        ui.stopped_at = undefined;
         Utils.reset_config();
+        Utils.prolog_terminate();       // a worker of another recipe could look at the data of this one
         const ids = new Set(this.recipe.map(ingredient => ingredient.id));
+        // the same for Python, that is slow to start: only if it is another recipe
+        Utils.python_terminate(![...this.last_ids].some(id => ids.has(id)));
+        this.last_ids = ids;
         for (const id of [...this.pending_views.keys()].filter(id => !ids.has(id))) {
             this.pending_views.delete(id);  // removed ingredients
         }
@@ -809,18 +936,36 @@ export class Recipe {
         try {
             return await run_recipe(this.recipe, input, encode_input, {
                 clingo: Utils,
-                apply: (index, ingredient, models) => this.apply_operation_type(index, ingredient, models),
+                apply: (index, ingredient, models) => {
+                    if (index === 0) {
+                        this.input_models = models;
+                    }
+                    return this.apply_operation_type(index, ingredient, models);
+                },
+                take_errors: (index) => this.take_errors(index),
                 hooks: {
                     aborted: () => this.aborted,
                     starting: (index) => { ui.processing_index = index; },
                     cached_output: (index, ingredient) => this.uncachable_operations_types.has(ingredient.operation) ?
                         undefined : this.cached_output[index],
+                    cached_failure: (index) => this.failure?.index === index &&
+                        !this.uncachable_operations_types.has(this.recipe[index].operation) ? this.failure : undefined,
+                    threw: (index, _ingredient, error) => this.set_errors_at_index(index, error as string),
+                    failed: (error) => {
+                        this.durations.set(this.recipe[error.index].id, performance.now() - start);
+                        this.clear_cached_output(error.index + 1);      // of ingredients that are not run now
+                        if (error.index < this.stale_from) {
+                            this.failure = error;
+                        }
+                    },
                     computing: (index, ingredient) => {
                         start = performance.now();
                         this.durations.set(ingredient.id, Infinity);
                         this.set_errors_at_index(index, undefined);
+                        ui.warnings_at_index[index] = undefined;
                         if (ingredient.options.apply) {
                             this.cached_output[index + 1] = undefined;
+                            ui.outputs[index + 1] = undefined;
                         }
                     },
                     computed: (index, ingredient, output) => {
@@ -830,16 +975,20 @@ export class Recipe {
                         this.durations.set(ingredient.id, performance.now() - start);
                         if (index < this.stale_from) {
                             this.cached_output[index] = output;
+                            ui.outputs[index] = {models: output.length};
                         }
                     },
                 },
             });
         } catch (error) {
-            const where = error instanceof RecipeError ? error.where : 'Input';
-            return [[
-                { str: `Unrecoverable Error in ${where}` },
-                { str: error instanceof RecipeError ? error.cause : error },
-            ]];
+            const failure = error instanceof RecipeError ? error : new RecipeError('Input', error);
+            const shown = explained(failure.cause, () => sources_of(this.recipe, failure.index ?? -1, input));
+            if (failure.index === undefined) {
+                ui.input_error = shown;
+            } else {
+                ui.stopped_at = failure.index;
+            }
+            return stopped_output(failure, shown);
         } finally {
             ui.processing_index = this.recipe.length;
         }
@@ -873,6 +1022,7 @@ export class Recipe {
     }
 
     static async add_operation(operation: string, options: Ingredient['options'], index: number = undefined) {
+        remember_operation(operation);
         if (this.is_remote_recipe_operation(operation)) {
             const {name, url, doc, remappable_predicates} = Recipe.get_remote_recipe_operation(operation);
             options = {
@@ -890,10 +1040,12 @@ export class Recipe {
             options: JSON.parse(JSON.stringify(options)),
         };
         const the_recipe = this.recipe as Ingredient[];
-        const INTERCEPTOR_OPERATOR = "Interceptor";
-        const interceptor_index = the_recipe.findIndex(ingredient => ingredient.operation === INTERCEPTOR_OPERATOR);
+        const interceptor_index = the_recipe.findIndex(ingredient => ingredient.operation === INTERCEPTOR);
         if (index === undefined) {
-            index = operation !== INTERCEPTOR_OPERATOR ? interceptor_index : -1;
+            index = operation !== INTERCEPTOR ? interceptor_index : -1;
+        }
+        if (operation === RESTORE && !ingredient.options.store) {
+            ingredient.options.store = the_recipe[store_above(the_recipe, index === -1 ? the_recipe.length : index)]?.id ?? '';
         }
         if (index === -1) {
             index = this.number_of_ingredients;
@@ -902,14 +1054,20 @@ export class Recipe {
             this.invalidate_cached_output(index);
             the_recipe.splice(index, 0, ingredient);
         }
-        if (operation === INTERCEPTOR_OPERATOR) {
+        if (operation === INTERCEPTOR) {
             if (interceptor_index !== -1) {
                 this.invalidate_cached_output(interceptor_index);
+                // the previous interceptor is removed: if the recipe stops there, it still does
+                const previous = the_recipe.findIndex((ingredient, _index) => ingredient.operation === INTERCEPTOR && _index !== index);
+                if (the_recipe[previous].options.stop && previous > 0) {
+                    the_recipe[previous - 1].options = {...the_recipe[previous - 1].options, stop: true};
+                }
             }
-            recipe.set(the_recipe.filter((ingredient, _index) => ingredient.operation !== INTERCEPTOR_OPERATOR || _index === index));
+            recipe.set(the_recipe.filter((ingredient, _index) => ingredient.operation !== INTERCEPTOR || _index === index));
         } else {
             recipe.set(the_recipe);
         }
+        selection.last = ingredient.id;
         return ingredient.id;
     }
 
@@ -930,6 +1088,17 @@ export class Recipe {
         }
         recipe.set(the_recipe);
         return true;
+    }
+
+    /** Another operation in the place of an ingredient, with the options that every ingredient has (e.g., skipped). */
+    static replace_operation(index: number, operation: string, options: Ingredient['options']) {
+        this.invalidate_cached_output(index);
+        const the_recipe = this.recipe as Ingredient[];
+        const {stop, apply, show, readonly, hide_header, on_error} = the_recipe[index].options;
+        remember_operation(operation);
+        the_recipe[index].operation = operation;
+        the_recipe[index].options = snapshot({...options, stop, apply, show, readonly, hide_header, ...(on_error === undefined ? {} : {on_error})});
+        recipe.set(the_recipe);
     }
 
     static fix_operation(id: string, index: number, operation: string) {
@@ -956,6 +1125,13 @@ export class Recipe {
         const tmp = the_recipe[index_1];
         the_recipe[index_1] = the_recipe[index_2];
         the_recipe[index_2] = tmp;
+        recipe.set(the_recipe);
+    }
+
+    static move_operation(from: number, to: number) {
+        this.invalidate_cached_output(Math.min(from, to));
+        const the_recipe = this.recipe;
+        the_recipe.splice(to, 0, ...the_recipe.splice(from, 1));
         recipe.set(the_recipe);
     }
 
@@ -1004,9 +1180,148 @@ export class Recipe {
         recipe.set(this.recipe.filter((value, the_index) => index !== the_index));
     }
 
+    /** Undoes the last changes of the recipe, or does them again: see history.svelte.ts. */
+    static undo(again = false, how_many = 1) {
+        let changed: string | undefined, done = 0;
+        const left = () => (again ? recipe_history.redo : recipe_history.undo).length;
+        do {
+            changed = go_back(index => this.invalidate_cached_output(index), again);
+            done++;
+        } while (done < how_many && left() > 0);
+        if (done > 1) {
+            recipe_history.notice = `${again ? 'Done again' : 'Undone'}: ${done} changes`;
+        }
+        if (changed === 'input') {
+            void show_part('input');
+        } else if (changed !== undefined) {
+            void show_changed(changed);
+        }
+    }
+
     static remove_operations(index: number, how_many = 0) {
         this.invalidate_cached_output(index);
         recipe.set(this.recipe.filter((value, ingredient_index) => ingredient_index < index  || (how_many !== 0 && ingredient_index >= index + how_many)));
+    }
+
+    // for many consecutive ingredients, from `first` to `last` (see selected.ts): each change has its undo
+
+    private static change_many(first: number, last: number, what: string, change: (the_recipe: Ingredient[]) => Ingredient[], from = first) {
+        const how_many = (this.recipe as Ingredient[]).slice(first, last + 1).filter(is_ingredient).length;
+        end_step();
+        this.invalidate_cached_output(from);
+        recipe.set(change(this.recipe));
+        if (how_many > 1) {
+            name_step(`${what} ${how_many} ingredients`);
+        }
+    }
+
+    static move_many(first: number, last: number, to: number) {
+        this.change_many(first, last, 'moved', the_recipe => moved(the_recipe, first, last, to), Math.min(first, to));
+    }
+
+    static remove_many(first: number, last: number, what = 'removed') {
+        this.change_many(first, last, what, the_recipe => removed(the_recipe, first, last));
+    }
+
+    /** They are used again if all of them are skipped. */
+    static skip_many(first: number, last: number) {
+        const what = all_skipped(this.recipe, first, last) ? 'stopped skipping' : 'skipped';
+        this.change_many(first, last, what, the_recipe => skipped(the_recipe, first, last));
+    }
+
+    static duplicate_many(first: number, last: number) {
+        this.change_many(first, last, 'duplicated', the_recipe => duplicated(the_recipe, first, last, uuidv4));
+    }
+
+    /** Others are added at `index`: how many. */
+    static paste(index: number, ingredients: Ingredient[]): number {
+        const length = this.recipe.length;
+        end_step();
+        this.invalidate_cached_output(index);
+        recipe.set(pasted(this.recipe, index, ingredients, uuidv4));
+        const added = this.recipe.length - length;
+        if (added > 1) {
+            name_step(`pasted ${added} ingredients`);
+        }
+        return added;
+    }
+
+    /** The ingredients in an ingredient Recipe, and its index. With an error, if there are none. */
+    private static async inside_of(id: string): Promise<{index: number, inside: Ingredient[]}> {
+        const find = () => (this.recipe as Ingredient[]).findIndex(ingredient => ingredient.id === id);
+        const {name, url} = (this.recipe[find()] as Ingredient).options as {name: string, url: string};
+        const link = url && (await this.saved_recipe(name, url) ?? await this.expand_if_short_link(url));
+        const inside = link ? this.extract_recipe_from_serialization(link.split('#')[1] ?? '').filter(is_ingredient) : [];
+        if (inside.length === 0) {
+            throw new Error('It has no ingredients.');
+        }
+        const index = find();
+        if (index === -1 || (this.recipe[index] as Ingredient).options.url !== url) {
+            throw new Error('It has changed in the meantime.');
+        }
+        return {index, inside};
+    }
+
+    private static open_group(what: string, {index, inside}: {index: number, inside: Ingredient[]}, change: typeof ungrouped) {
+        end_step();
+        this.invalidate_cached_output(index);
+        recipe.set(change(this.recipe, index, inside, uuidv4));
+        name_step(`${what} ${inside.length} ingredient${inside.length === 1 ? '' : 's'}`);
+    }
+
+    /** The ingredients of an ingredient Recipe take its place: how many. With an error, if they would not do the same. */
+    static async ungroup(id: string): Promise<number> {
+        if (renames((this.recipe as Ingredient[]).find(ingredient => ingredient.id === id))) {
+            throw new Error('It renames predicates of its input: remove its predicate mapping first.');
+        }
+        const group = await this.inside_of(id), how_many = group.inside.length;
+        const [input_here, output_here] = [ui.input_after === id, ui.output_after === id];
+        this.open_group('ungrouped', group, ungrouped);
+        const last = this.recipe[group.index + how_many - 1].id;     // the panels that were after it
+        if (input_here) {
+            ui.input_after = last;
+        }
+        if (output_here) {
+            ui.output_after = last;
+        }
+        return how_many;
+    }
+
+    /** The ingredients of an ingredient Recipe are added below it, and it is skipped: how many. */
+    static async explode(id: string): Promise<number> {
+        const group = await this.inside_of(id);
+        this.open_group('exploded', group, exploded);
+        if (renames(this.recipe[group.index])) {
+            Utils.snackbar("The ingredients do not have the predicate mapping of the Recipe: their results can be others", {color: 'warning'});
+        }
+        return group.inside.length;
+    }
+
+    /** An ingredient Recipe with this link. */
+    static nested_recipe(url: string, id: string = uuidv4()): Ingredient {
+        return {id, operation: 'Recipe', options: {...this.common_default_options(), name: '', url, locked: false, predicate_mapping: []}};
+    }
+
+    /** An ingredient Recipe takes their place. */
+    static group_many(first: number, last: number) {
+        const before = this.recipe as Ingredient[], id = uuidv4();
+        const inside = new Set(before.slice(first, last + 1).filter(is_ingredient).map(ingredient => ingredient.id));
+        const [input_inside, output_inside] = [inside.has(ui.input_after), inside.has(ui.output_after)];
+        const restores = restores_outside(before, first, last);
+        const group = this.nested_recipe('', id);
+        this.change_many(first, last, 'grouped', the_recipe => grouped(the_recipe, first, last, group, link_of));
+        // the panels that were after one of them
+        if (input_inside) {
+            ui.input_after = id;
+        }
+        if (output_inside) {
+            ui.output_after = id;
+        }
+        if (restores.length > 0) {
+            const fewer = before.length - this.recipe.length;
+            const names = restores.map(index => `#${index + 1 - (index > last ? fewer : 0)}`).join(', ');
+            Utils.snackbar(`The models of a Store in the group are used outside, by Restore in ${names}: keep the group above.`, {color: 'warning'});
+        }
     }
 
     static duplicate_operation(index: number) {
@@ -1021,6 +1336,28 @@ export class Recipe {
     static toggle_stop_at_operation(index: number) {
         this.invalidate_cached_output(index);
         this._toggle_common_option(index, 'stop');
+    }
+
+    /** The recipe stops after `to` instead of after `from` (ids), if it stops there: e.g., `to` was added above that line. */
+    static move_stop(from: string, to: string) {
+        const the_recipe = this.recipe as Ingredient[];
+        const [index, other] = [from, to].map(id => the_recipe.findIndex(ingredient => ingredient.id === id));
+        if (index === -1 || other === -1 || !the_recipe[index].options.stop) {
+            return;
+        }
+        this.invalidate_cached_output(Math.min(index, other));
+        the_recipe[index].options = {...the_recipe[index].options, stop: false};
+        the_recipe[other].options = {...the_recipe[other].options, stop: true};
+        recipe.set(the_recipe);
+    }
+
+    /** Whether an error of the ingredient stops the recipe. The option is there only if it does not: links are shorter. */
+    static toggle_continue_on_error(index: number) {
+        this.invalidate_cached_output(index);
+        const the_recipe = this.recipe as Ingredient[];
+        const {on_error, ...options} = the_recipe[index].options;
+        the_recipe[index].options = on_error === 'continue' ? options : {...options, on_error: 'continue'};
+        recipe.set(the_recipe);
     }
 
     static toggle_apply_operation(index: number) {
@@ -1057,3 +1394,5 @@ export class Recipe {
 if (import.meta.hot) {
     import.meta.hot.accept();
 }
+
+Utils.clingo_warn = (index, warnings) => Recipe.add_warnings(index, warnings);

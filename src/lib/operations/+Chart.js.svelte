@@ -34,6 +34,6 @@
     });
 </script>
 
-<div>
+<div class="paper" data-theme="chef">
     <canvas bind:this={chart}></canvas>
 </div>

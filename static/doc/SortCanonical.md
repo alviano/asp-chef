@@ -1,21 +1,26 @@
-The **Sort Canonical** operation sorts elements of each model according to their string representation.
+The **Sort Canonical** operation sorts the atoms of each model by their text.
+
+The order of atoms has no meaning in ASP, but some operations compare models as lists: put this ingredient before **Unique**, **Unique Consecutive** and **Sort Models Canonically**, so that models with the same atoms are equal.
+
+The order is that of texts, not of numbers: `p(10)` comes before `p(2)`. To sort by number, use **Sort by Predicate or Argument**.
 
 §§§§
 
-This operation is essential for normalizing models. In ASP, a model is logically a set of atoms where order doesn't matter. However, in ASP-chef, models are often handled as lists.
+#### Example
 
-#### Why Use Sort Canonical?
+The model
+```asp
+p(10). p(2). b. a. -c.
+```
+becomes
+```asp
+-c.
+a.
+b.
+p(10).
+p(2).
+```
 
-Many operations that compare models (like **Unique**, **Unique Consecutive**, or **Input Intersection**) are sensitive to the internal order of atoms. If you have two models:
-- Model A: `{ p(1). p(2). }`
-- Model B: `{ p(2). p(1). }`
+The order of the models does not change: to sort the models, use **Sort Models Canonically**.
 
-They represent the same logic state, but without **Sort Canonical**, ASP-chef might treat them as different.
-
-#### Usage Scenario
-
-Always place a **Sort Canonical** operation before:
-1.  **Unique**: To ensure duplicate sets of facts are correctly identified and removed.
-2.  **Unique Consecutive**: To detect when the underlying logic state hasn't changed between steps.
-3.  **Table**: To provide a consistent view where atoms always appear in the same relative order.
-
+An ingredient that runs clingo (as **Search Models**) can change the order again: sort as the last step before the ingredient that needs it.

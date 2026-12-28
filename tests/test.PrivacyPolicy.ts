@@ -34,6 +34,37 @@ test.describe('Privacy policy', () => {
         expect(await saved(page)).toEqual({ local: null, session: null, cookie: '', caches: [], databases: [] });
     });
 
+    test("an added operation can be undone before the notice is accepted", async ({ page }) => {
+        await page.goto('/');
+        const notice = page.getByTestId('PrivacyNotice'), items = page.locator('.ingredient-item');
+        await expect(notice).toBeVisible({ timeout: 15000 });
+        const undo = page.getByTestId('TopBar-undo');
+        await expect(undo).toHaveAttribute('title', 'Nothing to undo');
+        await page.locator('#OperationsDetail-search').click();
+        await page.keyboard.type('union');
+        await expect(page.locator('.operations-list [data-operation]').first()).toHaveText(/^Union/);
+        await page.keyboard.press('Enter');
+        await expect(items).toHaveCount(1);
+        await page.keyboard.press('Escape');
+        await page.keyboard.press('ControlOrMeta+z');
+        await expect(items).toHaveCount(0);
+        await expect(page.getByTestId('UndoNotice')).toContainText('Undone: added #1. Union');
+        await expect(undo).toHaveAttribute('aria-disabled', 'true');
+        await page.getByTestId('TopBar-redo').click();
+        await expect(items).toHaveCount(1);
+        await expect(notice).toBeVisible();
+    });
+
+    test("the pages to read have the logo, that goes to the app", async ({ page }) => {
+        for (const [path, title] of [['/docs', 'Documentation'], ['/privacy-policy', 'Privacy policy']]) {
+            await page.goto(path);
+            await expect(page).toHaveTitle(`${title} - ASP Chef`);
+            await expect(page.locator('main')).toHaveCSS('max-width', '832px');
+            await page.getByRole('banner').getByRole('link', { name: 'ASP Chef' }).click();
+            await expect(page.getByTestId('TopBar')).toBeVisible({ timeout: 15000 });
+        }
+    });
+
     test("the page is formatted", async ({ page }) => {     // it is written in Markdown
         await page.goto('/privacy-policy');
         await expect(page.getByRole('heading', { name: 'Privacy Policy', exact: true })).toBeVisible({ timeout: 15000 });

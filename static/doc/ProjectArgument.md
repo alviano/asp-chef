@@ -1,23 +1,35 @@
-The **Project Argument** operation drops arguments of the specified index.
+The **Project Argument** operation removes the argument at the given position from every atom.
+
+With **Index** 1 (the default), `visit(monday,ann)` becomes `visit(ann)`. Atoms with fewer arguments are not changed. Atoms that become equal are merged.
+
+It applies to all the predicates of the model: to change only some of them, write a rule in **Show** or **Search Models**.
+
+[Open an example](/example/ProjectArgument)
 
 §§§§
 
-This operation allows you to simplify your models by removing specific arguments from all atoms.
+#### Example
 
-#### How it works
+With the input
+```asp
+visit(monday,ann). visit(tuesday,ann). visit(friday,bob). closed(sunday). holiday.
+```
+and **Index** 1, the output is
+```asp
+visit(ann).
+visit(bob).
+closed.
+holiday.
+```
+Note that `closed(sunday)`, whose only argument is removed, becomes `closed`.
 
-The operation iterates through every atom in each model. For atoms that have at least as many arguments as the specified **Index**, it removes the term at that position.
-- If the index is `1`, the first argument is removed.
-- If the index is `2`, the second argument is removed, and so on.
+#### When to use it
 
-#### Use Case: Fact Simplification
+- Before **Unique** or **Input Intersection**, to compare models without identifiers or times.
+- Before a table, to hide a column.
 
-Suppose you have results that include a unique identifier or a timestamp that you no longer need for visualization:
-- Input: `person(1, john). person(2, alice).`
-- Operation: **Project Argument** with Index `1`.
-- Output: `person(john). person(alice).`
+To remove more arguments, use more ingredients: after the first one, the next arguments move to the left.
 
-#### Data Preparation
+#### Limits
 
-Projection is often used before operations like **Unique** or **Intersection**. By removing "noise" arguments (like unique IDs), you can find overlapping data based only on the remaining meaningful terms.
-
+Negated atoms keep their minus: `-p(1,2)` becomes `-p(2)`. Tuples given by `#show (X,Y) : ...` are not supported.

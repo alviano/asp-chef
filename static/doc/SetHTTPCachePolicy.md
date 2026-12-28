@@ -1,34 +1,32 @@
-The **Set HTTP Cache Policy** operation sets the cache policy of any subsequent fetch request.
+The **Set HTTP Cache Policy** operation sets how the ingredients below it use the cache of the browser when they download something.
 
-Possible values:
-- `default`: Use cache if fresh, otherwise ask for changes
-- `no-store`: Don't use or update cache
-- `reload`: Don't use cache, but update it
-- `no-cache`: Ask for changes
-- `force-cache`: Use cache if available
-- `only-if-cached`: Use cache if available, otherwise error
+- `default`: use the copy in the cache if it is fresh, otherwise ask for changes
+- `no-store`: always download, and keep no copy
+- `reload`: always download, and update the copy
+- `no-cache`: ask for changes before using the copy
+- `force-cache`: use the copy, even if it is old; download if there is none
+- `only-if-cached`: refused by browsers for other sites, so it gives an error
 
-Files on GitHub are also remembered for 5 minutes, unless the policy is `no-store`, `reload` or `no-cache`.
+Choose `no-cache` to have the last version of a file. Files on GitHub are also remembered for 5 minutes, unless the policy is `no-store`, `reload` or `no-cache`.
+
+The input is forwarded as it is.
 
 §§§§
 
-This operation globally configures how ASP-chef interacts with the browser's HTTP cache when fetching remote resources.
+#### Which ingredients
 
-#### Targeted Operations
+It applies to the ingredients below that use the web: **GitHub**, **List GitHub**, **npm**, **List npm**, **HackMD**... It does not apply to the downloads made by the code of a **Javascript** ingredient: there, use the option `cache` of `fetch`.
 
-This policy affects any ingredient that performs network requests, including:
-- **GitHub**: Fetching remote `.asp`, `.json`, or `.md` files.
-- **npm**: Fetching package contents via jsDelivr.
-- **HackMD**: Pulling collaborative notes.
-- **@config/Register Javascript**: Loading custom operation source code from a URL.
+The policy lasts until another **Set HTTP Cache Policy**, or the end of the recipe. Each run starts with `default`.
 
-#### Use Cases
+#### Which policy
 
-*   **Development**: Use `reload` or `no-cache` while you are actively editing a file on GitHub or HackMD to ensure you always see the latest changes.
-*   **Offline/Performance**: Use `force-cache` to speed up recipe execution by avoiding network hits for static assets that rarely change.
-*   **Strict Consistency**: Use `no-store` if the remote data is highly dynamic and sensitive, ensuring no outdated versions are ever kept in the browser.
+- You are changing a file on GitHub or HackMD, and want to see each change: `no-cache`.
+- The files never change, and the recipe must be fast: `force-cache`.
+- The data must not stay on the disk of the computer: `no-store`.
 
-#### Persistence
+GitHub accepts a limited number of requests per hour: with `no-cache`, `reload` and `no-store`, each run of a **GitHub** ingredient is a request.
 
-The policy is set at the moment the ingredient is processed and remains active for all subsequent fetch calls in the current recipe execution.
+#### It is not the cache of the recipe
 
+ASP Chef also keeps the output of the ingredients: if nothing changes above **GitHub**, it does not run again, whatever the policy is. Add **Invalidate Cache**, **Timer** or **Keybinding** above it to run it again.

@@ -23,6 +23,7 @@
     }
 
     onMount(async () => {
+        filter = decodeURIComponent(location.hash.slice(1));     // the link in the help of an ingredient
         await load(filter);
     });
     $effect.pre(() => {
@@ -31,13 +32,15 @@
     });
 </script>
 
-<Input type="search"
-       id="doc-search"
-       bind:value={filter}
-       placeholder="Filter operations..."
-       autocomplete="off"
-       autofocus
-/>
+<div class="search d-print-none">
+    <Input type="search"
+           id="doc-search"
+           bind:value={filter}
+           placeholder="Filter operations..."
+           autocomplete="off"
+           autofocus
+    />
+</div>
 
 <div bind:this={output_div}>
     {#if operations === null}
@@ -52,3 +55,14 @@
         {/each}
     {/if}
 </div>
+
+<style>
+    /* it stays while the page scrolls */
+    .search {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        padding: 0.5rem 0;
+        background-color: var(--color-base-100);
+    }
+</style>

@@ -1,0 +1,27 @@
+{
+    "name": "Fabric.js: six queens on a board",
+    "input": "size(6).",
+    "recipe": [
+        {
+            "operation": "Search Models",
+            "options": {
+                "rules": "{queen(X,Y) : Y = 1..N} = 1 :- X = 1..N, size(N).\n:- queen(X,Y), queen(X',Y), X < X'.\n:- queen(X,Y), queen(X',Y'), X < X', |X-X'| = |Y-Y'|.",
+                "number": 1,
+                "raises": true,
+                "height": 160
+            }
+        },
+        {
+            "operation": "Encode",
+            "options": {
+                "predicate": "__json__",
+                "content": "{{+ separator(\", \") }}\n{\n  objects: [\n    {{= {{f\"{\n      type: rect, left: ${X*50}, top: ${Y*50}, width: 50, height: 50, fill: beige, selectable: false\n    }\"}} : size(N), X = 1..N, Y = 1..N, (X+Y) \\ 2 = 0 }},\n    {{= {{f\"{\n      type: rect, left: ${X*50}, top: ${Y*50}, width: 50, height: 50, fill: tan, selectable: false\n    }\"}} : size(N), X = 1..N, Y = 1..N, (X+Y) \\ 2 = 1 }},\n    {{= {{f\"{\n      type: text, text: '♛', left: ${X*50}, top: ${Y*50}, fontSize: 36\n    }\"}} : queen(X,Y) }}\n  ],\n  dimensions: {{= {{f\"{ width: ${N*50+50}, height: ${N*50+50} }\"}} : size(N) }},\n  height: 370,\n}",
+                "height": 400
+            }
+        },
+        {
+            "operation": "Fabric.js"
+        }
+    ],
+    "output": "size(6).\nqueen(1,3).\nqueen(2,6).\nqueen(3,2).\nqueen(4,5).\nqueen(5,1).\nqueen(6,4)."
+}

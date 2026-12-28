@@ -23,7 +23,7 @@
     import { Utils } from '$lib/utils.js';
     import { set_derived_facts } from '$lib/operations/@DTDL/Instances.svelte';
     import { AzureDT } from '$lib/operations/@DTDL/azure_dt';
-    import { ignores_decimals, is_scalar, read_config, rules_program, twins_to_facts } from '$lib/operations/@DTDL/instances';
+    import { is_scalar, read_config, rules_program, twins_to_facts } from '$lib/operations/@DTDL/instances';
 
     let {
         id,
@@ -80,8 +80,8 @@
                     }
 
                     for (const { ownerId, propName, propId } of has_property) {
+                        result[ownerId] ??= new Set();      // also for a model without writable properties
                         if (writable_ids.has(propId)) {
-                            if (!result[ownerId]) result[ownerId] = new Set();
                             result[ownerId].add(propName);
                         }
                     }
@@ -599,7 +599,7 @@
                         onclick={() => {
                             exportCSVAll();
                             exportMenuOpen = false;
-                        }}>Download CSV (tutti)</button
+                        }}>Download CSV (all)</button
                     >
                     <button
                         class="dropdown-item"
@@ -607,7 +607,7 @@
                         onclick={() => {
                             exportCSVFiltered();
                             exportMenuOpen = false;
-                        }}>Download CSV (filtrati)</button
+                        }}>Download CSV (filtered)</button
                     >
                     <button
                         class="dropdown-item"
@@ -615,7 +615,7 @@
                         onclick={() => {
                             exportJSONAll();
                             exportMenuOpen = false;
-                        }}>Download JSON (tutti)</button
+                        }}>Download JSON (all)</button
                     >
                     <button
                         class="dropdown-item"
@@ -623,7 +623,7 @@
                         onclick={() => {
                             exportJSONFiltered();
                             exportMenuOpen = false;
-                        }}>Download JSON (filtrati)</button
+                        }}>Download JSON (filtered)</button
                     >
                 </div>
             {/if}
@@ -1075,13 +1075,6 @@
                 {/if}
             </div>
 
-            {#if ignores_decimals(get_asp_facts(), rulesText)}
-                <Alert color="warning" class="mt-2 mb-0" style="font-size:0.82em;">
-                    Some values are decimals, as <code>real("21.5")</code>: compare them with
-                    <code>{'@expr(V, " > 25") = true'}</code>, because <code>{'V > 25'}</code> is true for all of them.
-                </Alert>
-            {/if}
-
             {#if rulesError}
                 <Alert color="danger" class="mt-2 py-2" style="font-size:0.82em;"
                     >{rulesError}</Alert
@@ -1128,10 +1121,10 @@
     </ModalBody>
     <ModalFooter>
         <Button color="secondary" onclick={() => (confirmModalOpen = false)} disabled={isLoading}
-            >Annulla</Button
+            >Cancel</Button
         >
         <Button color="primary" onclick={confirmPush} disabled={isLoading}>
-            {#if isLoading}<Spinner size="sm" /> Invio...{:else}Conferma push{/if}
+            {#if isLoading}<Spinner size="sm" /> Sending...{:else}Confirm push{/if}
         </Button>
     </ModalFooter>
 </Modal>

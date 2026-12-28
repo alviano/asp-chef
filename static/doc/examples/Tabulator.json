@@ -1,0 +1,27 @@
+{
+    "name": "Tabulator: a football league",
+    "input": "match(\"Lions\",\"Bears\",3,1). match(\"Bears\",\"Wolves\",0,0). match(\"Wolves\",\"Lions\",2,2). match(\"Eagles\",\"Lions\",0,1). match(\"Bears\",\"Eagles\",2,0). match(\"Wolves\",\"Eagles\",1,3).",
+    "recipe": [
+        {
+            "operation": "Search Models",
+            "options": {
+                "rules": "played(A,B,F,S) :- match(A,B,F,S).\nplayed(B,A,S,F) :- match(A,B,F,S).\npoints(A,B,3) :- played(A,B,F,S), F > S.\npoints(A,B,1) :- played(A,B,F,F).\nrow(T, G, P, D) :- played(T,_,_,_),\n    G = #count{B : played(T,B,_,_)},\n    P = #sum{N,B : points(T,B,N)},\n    D = #sum{F-S,B : played(T,B,F,S)}.\n#show row/4.",
+                "number": 1,
+                "raises": true,
+                "height": 230
+            }
+        },
+        {
+            "operation": "Encode",
+            "options": {
+                "predicate": "__tab__",
+                "content": "{{+ separator(\", \") }}\n{\n  data: [\n    {{= {{f\"{ team: '${T}', games: ${G}, points: ${P}, difference: ${D} }\"}} : row(T,G,P,D) }}\n  ],\n  layout: \"fitColumns\",\n  initialSort: [{ column: \"difference\", dir: \"desc\" }, { column: \"points\", dir: \"desc\" }],\n  columns: [\n    { title: \"Team\", field: \"team\", headerFilter: \"input\" },\n    { title: \"Games\", field: \"games\", hozAlign: \"right\" },\n    { title: \"Points\", field: \"points\", hozAlign: \"right\", formatter: \"progress\", formatterParams: { min: 0, max: 9, legend: true } },\n    { title: \"Goal difference\", field: \"difference\", hozAlign: \"right\" },\n  ],\n  download: [\n    { label: \"Download CSV\", format: \"csv\", filename: \"league.csv\", color: \"success\" },\n    { label: \"Download Excel\", format: \"xlsx\", filename: \"league.xlsx\" },\n  ],\n}",
+                "height": 520
+            }
+        },
+        {
+            "operation": "Tabulator"
+        }
+    ],
+    "output": "row(\"Lions\",3,7,3).\nrow(\"Bears\",3,4,0).\nrow(\"Wolves\",3,2,-2).\nrow(\"Eagles\",3,3,-1)."
+}

@@ -4,6 +4,7 @@
 import { consts } from '$lib/consts';
 import { Base64 } from 'js-base64';
 import { parse_atom } from '$lib/core/atoms';
+import { relaxed_json_failure } from '$lib/core/json_errors';
 
 export function split_with_limit(str: string, sep: string, limit: number) {
     const array = str.split(sep);
@@ -21,7 +22,12 @@ let relaxed_json: Promise<(str: string) => string> | null = null;
 /** Parse a relaxed JSON string (unquoted keys, single quotes, comments, trailing commas...). */
 export async function parse_relaxed_json(str: string): Promise<any> {
     relaxed_json ??= import('really-relaxed-json').then(module => (module.default ?? module).toJson);
-    return JSON.parse((await relaxed_json)(str));
+    const to_json = await relaxed_json;
+    try {
+        return JSON.parse(to_json(str));
+    } catch (error) {
+        throw relaxed_json_failure(error, str);
+    }
 }
 
 export function public_url_hack_md(url) {
@@ -36,7 +42,8 @@ export function public_url_github(url, use_jsDelivr = false) {
         6
     );
     if (!use_jsDelivr) {
-        return `${consts.GITHUB_API_DOMAIN}/repos/${user}/${repo}/contents/${file || ''}`;
+        return `${consts.GITHUB_API_DOMAIN}/repos/${user}/${repo}/contents/${file || ''}` +
+            (version && version !== 'HEAD' ? `?ref=${encodeURIComponent(decodeURIComponent(version))}` : '');
     } else if (blob === undefined) {
         return `${consts.CDN_JSDELIVER_DOMAIN}/gh/${user}/${repo}/`;
     } else {
@@ -48,12 +55,47 @@ export function public_url_github_from_jsDelivr(url) {
     const the_url = new URL(url);
     const [_, __, user, repo_version, file] = split_with_limit(the_url.pathname, '/', 5);
     const [repo, version] = repo_version.split('@');
-    return `${consts.GITHUB_DOMAIN}/${user}/${repo}/blob/${version}/${file}`;
+    return `${consts.GITHUB_DOMAIN}/${user}/${repo}/blob/${version ?? 'HEAD'}/${file}`;
 }
 
 export function lua_lib() {
     return [lua_lib_string(), lua_lib_expression()].join('\n\n');
 }
+
+/**
+ * The program with the library of the functions that it calls: @string_...(...), @expr(...) and the like are always
+ * there. The library goes first: a function of the program with the same name takes its place.
+ */
+export function with_lua_library(program: string): string {
+    // in a script they are called without @
+    const call = /#\s*script\b/.test(program) ? '\\b' : '@';
+    return [
+        ...new RegExp(`${call}string_\\w+\\s*\\(`).test(program) ? [lua_lib_string()] : [],
+        ...new RegExp(`${call}exprf?(?:_string)?\\s*\\(`).test(program) ? [lua_lib_expression()] : [],
+        // a program can have them already, e.g. from the ingredients that added them
+    ].filter(library => !program.includes(library)).concat(program).join('\n\n');
+}
+
+// used by both the libraries, that can be used alone
+const LUA_FORMAT = `
+-- numbers for %s and for concatenations are written as clingo does, with all their digits: Lua would write 14 of them
+local function __text(arg)
+  return arg.type == clingo.SymbolType.Number and tostring(arg) or (__unpack(arg))
+end
+
+local function __format(format, ...)
+  local args, i = {...}, 0
+  for conversion in string.gmatch(format, "%%[-+ #0-9.]*([%a%%])") do
+    if conversion ~= "%" then
+      i = i + 1
+      if args[i] ~= nil then
+        args[i] = conversion == "s" and __text(args[i]) or (__unpack(args[i]))
+      end
+    end
+  end
+  return string.format(format, table.unpack(args))
+end
+`.trim();
 
 export function lua_lib_string(prefix = 'string_') {
         return `
@@ -75,15 +117,16 @@ local function __unpack(...)
   return table.unpack(args)
 end
 
+${LUA_FORMAT}
 
 function ${prefix}join(sep, ...)
-  local args = {__unpack(...)}
+  local args = {...}
   local res = ""
   for i = 1, select("#", ...) do
     if i == 1 then
-      res = res .. args[i]
+      res = res .. __text(args[i])
     else
-      res = res .. sep.string .. args[i]
+      res = res .. sep.string .. __text(args[i])
     end
   end
   return res
@@ -94,7 +137,7 @@ function ${prefix}concat(...)
 end
 
 function ${prefix}byte(s, i)
-  return string.byte(s.string, i.number)
+  return string.byte(s.string, i and i.number)
 end
 
 function ${prefix}char(...)
@@ -102,15 +145,24 @@ function ${prefix}char(...)
 end
 
 function ${prefix}find(s, p, i)
-  return string.find(s.string, p.string, i.number)
+  return string.find(s.string, p.string, i and i.number)
 end
 
 function ${prefix}format(fs, ...)
-  return string.format(fs.string, __unpack(...))
+  return __format(fs.string, ...)
 end
 
 function ${prefix}gmatch(s, p)
-  return string.gmatch(s.string, p.string)
+  -- a list of terms, one for each match (a tuple, if the pattern has more captures)
+  local res = {}
+  for a, b, c, d, e in string.gmatch(s.string, p.string) do
+    local captures = {}
+    for i, capture in ipairs({a, b, c, d, e}) do
+      captures[i] = type(capture) == "number" and clingo.Number(capture) or clingo.String(capture)
+    end
+    res[#res + 1] = #captures == 1 and captures[1] or clingo.Function("", captures)
+  end
+  return res
 end
 
 function ${prefix}gsub(s, p, r)
@@ -126,7 +178,7 @@ function ${prefix}lower(s)
 end
 
 function ${prefix}match(s, p, i)
-  return string.match(s.string, p.string, i.number)
+  return string.match(s.string, p.string, i and i.number)
 end
 
 function ${prefix}rep(s, n)
@@ -138,7 +190,7 @@ function ${prefix}reverse(s)
 end
 
 function ${prefix}sub(s, i, j)
-  return string.sub(s.string, i.number, j.number)
+  return string.sub(s.string, i.number, j and j.number)
 end
 
 function ${prefix}upper(s)
@@ -182,7 +234,61 @@ local function __unpack(...)
   return table.unpack(args)
 end
 
-local function __expr(expression)
+${LUA_FORMAT}
+
+-- the kinds of numbers among the arguments: decimals (1.5), and those of version 1 (real("1.5"))
+local function __kinds(...)
+  local has_decimal, has_real = false, false
+  for i = 1, select("#", ...) do
+    local arg = select(i, ...)
+    if arg.type == clingo.SymbolType.Number then
+      has_decimal = has_decimal or string.find(tostring(arg), ".", 1, true) ~= nil
+    elseif arg.type == clingo.SymbolType.Function and arg.name == "real" and #arg.arguments == 1 then
+      has_real = true
+    end
+  end
+  return has_decimal, has_real
+end
+
+-- a number of Lua as a term: with real("1.5") among the arguments the result is as in version 1, otherwise it is a decimal
+-- (not in a remote clingo 5: it has no decimals)
+local function __number(res, has_decimal, has_real)
+  local infinite = res ~= res or res == math.huge or res == -math.huge
+  if has_real or infinite or string.sub(clingo.__version__, 1, 2) == "5." then
+    local integer = not infinite and math.tointeger(res)
+    if integer then
+      return integer
+    end
+    return clingo.Function("real", {tostring(res)})
+  end
+  if math.type(res) == "integer" then
+    return res
+  end
+  local text
+  if res % 1 == 0 then
+    text = string.format("%.0f", res)
+    if text == "-0" then
+      text = "0"
+    end
+    if has_decimal then
+      text = text .. ".0"
+    end
+  else
+    -- 15 digits are those that a number of Lua always keeps: 0.1+0.2 is 0.3
+    local sign, first, others, exponent = string.match(string.format("%.14e", res), "^(-?)(%d)%.(%d+)e([-+]%d+)$")
+    local digits, point = first .. others, tonumber(exponent) + 1
+    if point <= 0 then
+      digits, point = string.rep("0", 1 - point) .. digits, 1
+    end
+    digits = digits .. string.rep("0", point - #digits)
+    -- at most 30 digits after the point, as in clingo
+    local after = string.gsub(string.sub(digits, point + 1, point + 30), "0+$", "")
+    text = sign .. string.sub(digits, 1, point) .. "." .. (after == "" and "0" or after)
+  end
+  return clingo.parse_term(text)
+end
+
+local function __expr(expression, ...)
   local sandbox_env = {
     tonumber = tonumber,
     tostring = tostring,
@@ -199,10 +305,7 @@ local function __expr(expression)
 
   local res = func()
   if type(res) == "number" then
-    if res % 1 == 0 then
-      return res
-    end
-    return clingo.Function("real", {tostring(res)})
+    return __number(res, __kinds(...))
   elseif type(res) == "boolean" then
     return clingo.Function(tostring(res))
   end
@@ -211,24 +314,31 @@ end
 
 
 function ${prefix}(...)
-  return __expr(${prefix}_string(...))
+  return __expr(${prefix}_string(...), ...)
 end
 
 function ${prefix}_string(...)
-  local args = {__unpack(...)}
   local expression = ""
   for i = 1, select("#", ...) do
-    expression = expression .. args[i]
+    local arg = select(i, ...)
+    local text = tostring((__unpack(arg)))      -- an error for integers with more than 64 bits: Lua would round them
+    if arg.type == clingo.SymbolType.Number then
+      text = tostring(arg)      -- decimals with all their digits
+    end
+    if arg.type ~= clingo.SymbolType.String and string.sub(text, 1, 1) == "-" and string.sub(expression, -1) == "-" then
+      text = " " .. text    -- otherwise 2--1 is 2 and a comment
+    end
+    expression = expression .. text
   end
   return expression
 end
 
 function ${prefix}f(format, ...)
-  return __expr(${prefix}f_string(format, ...))
+  return __expr(${prefix}f_string(format, ...), ...)
 end
 
 function ${prefix}f_string(format, ...)
-  return string.format(format.string, __unpack(...))
+  return __format(format.string, ...)
 end
 
 #end.
@@ -295,15 +405,17 @@ export async function fetch_github_api(env: GitHubEnvironment, url: string, init
  * (raw) or hours (jsDelivr) behind, so they are not the first choice; the headers, with the token, are not sent to them.
  */
 export async function fetch_github(env: GitHubEnvironment, url: string, init: RequestInit = {}): Promise<Response> {
-    const { origin, pathname } = new URL(url);
+    const { origin, pathname, searchParams } = new URL(url);
     const [, user, repo, file] = pathname.match(/^\/repos\/([^/]+)\/([^/]+)\/contents\/(.+)$/) ?? [];
     if (origin !== consts.GITHUB_API_DOMAIN || !file) {
         return fetch_github_api(env, url, init);
     }
+    const ref = searchParams.get('ref');
+    const version = ref === null ? null : encodeURIComponent(ref);
     return fetch_github_api(env, url, init, async () => {
         for (const address of [
-            `${consts.GITHUB_RAW_DOMAIN}/${user}/${repo}/HEAD/${file}`,
-            `${consts.CDN_JSDELIVER_DOMAIN}/gh/${user}/${repo}/${file}`,
+            `${consts.GITHUB_RAW_DOMAIN}/${user}/${repo}/${version ?? 'HEAD'}/${file}`,
+            `${consts.CDN_JSDELIVER_DOMAIN}/gh/${user}/${repo}${version === null ? '' : `@${version}`}/${file}`,
         ]) {
             try {
                 const copy = await env.fetch(address);

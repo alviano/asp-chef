@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { Base64 } from 'js-base64';
-import { fetch_github_api, fetch_github_content } from '$lib/core/helpers';
+import { fetch_github_api, fetch_github_content, public_url_github, public_url_github_from_jsDelivr } from '$lib/core/helpers';
 import { models, options_of, strings, test_context } from '$lib/core/testing';
 import * as github from '$lib/operations/GitHub.logic';
 import * as list_github from '$lib/operations/ListGitHub.logic';
 
 const FILE = 'https://github.com/user/repo/blob/main/dir/a.lp';
-const API_FILE = 'https://api.github.com/repos/user/repo/contents/dir/a.lp';
+const API_FILE = 'https://api.github.com/repos/user/repo/contents/dir/a.lp?ref=main';
 
 /** A fetch giving the responses in order (the last one is repeated), and the requests it received. */
 function server(...responses: (() => Response)[]) {
@@ -64,6 +64,16 @@ describe('content from GitHub', () => {
         const { fetch, requests } = server(json({ message: 'try again' }, 500), json({ content: 'c\nC4=\n' }));
         expect((await fetch_github_content({ fetch }, FILE, 'p')).str).toBe('p("cC4=")');
         expect(requests).toHaveLength(2);
+    });
+
+    it('reads the version in the address, if there is one', () => {
+        const api = 'https://api.github.com/repos/user/repo/contents';
+        expect(public_url_github('https://github.com/user/repo/blob/v1.0+x/a.lp')).toBe(`${api}/a.lp?ref=v1.0%2Bx`);
+        expect(public_url_github('https://github.com/user/repo/tree/dev/dir')).toBe(`${api}/dir?ref=dev`);
+        expect(public_url_github('https://github.com/user/repo/blob/HEAD/a.lp')).toBe(`${api}/a.lp`);
+        expect(public_url_github('https://github.com/user/repo')).toBe(`${api}/`);
+        // jsDelivr without a version
+        expect(public_url_github(public_url_github_from_jsDelivr('https://cdn.jsdelivr.net/gh/user/repo/a.lp'))).toBe(`${api}/a.lp`);
     });
 
     it('reports the messages of the API', async () => {

@@ -1,29 +1,41 @@
-The **Meta Supported Models** operation extends models in input with some encoded meta programming encoding.
+The **Meta Supported Models** operation adds to each model the rules that compute the supported models of a reified program.
 
-The meta encoding can be used to compute supported models of a reified program (see the **Reify Program** operation).
+In a supported model each true atom has a rule whose body is true, as in a stable model, but atoms can support each other in a circle. Every stable model is supported, but not the opposite.
 
-The definitions are base64 encoded and wrapped by predicate `__base64__`.
+Use it between **Reify Program**, which turns the program into facts, and **Search Models**, which finds the models: there, set **Models to find** to `0` and turn off **Error if the number differs** to have all of them.
 
-The name of the unary predicate `__base64__` can be specified in the recipe.
-
-Encoding from https://teaching.potassco.org/meta/
+[Open an example](/example/MetaSupportedModels)
 
 §§§§
 
-This operation provides the rules for computing **Supported Models**—a semantics where atoms must be justified by at least one rule, but without the strict "no-circular-justification" requirement of stable models.
+#### Stable and supported models
 
-#### Stable vs Supported Models
+For the program
+```asp
+{ invited }.
+ann :- invited.
+ann :- bob.
+bob :- ann.
+```
+- the stable models are `{}` and `{invited, ann, bob}`;
+- the supported models are these two, and `{ann, bob}`: Ann goes because of Bob, and Bob because of Ann.
 
-- **Stable Models**: Require a well-founded derivation. Circular logic like `a :- b. b :- a.` results in neither being true.
-- **Supported Models**: Only require that if an atom is true, at least one of its rules' bodies is true. In the circular case `a :- b. b :- a.`, both `{}` and `{a, b}` are supported models.
+If no atom depends on itself through positive literals, stable and supported models are the same. Use it to find out if the circles in a program matter: if the two outputs differ, they do.
 
-#### How to use
+#### Notes
 
-1.  **Reify Program**: Convert your ASP code into reified facts.
-2.  **Meta Supported Models**: Injects the meta-rules defining supported model semantics.
-3.  **Search Models**: Solve the reified program under this alternative semantics.
+- The order matters: if this ingredient is above **Reify Program**, its rules are reified with the program.
+- Grounding simplifies the program before it is reified: atoms that no rule can derive are not there. For example, nothing is left of `a :- a.`
+- Weak constraints, `#minimize` and `#maximize` are ignored.
 
-#### Why Use Supported Models?
+#### Options
 
-Supported models are useful in certain theoretical contexts or when modeling problems where "self-supporting" cycles are acceptable or meaningful for the domain being analyzed.
+- **Encode predicate** (default `__base64__`): the predicate of the encoded rules. If you change it, change also the **Decode predicate** of **Search Models**.
 
+#### Other operations
+
+- **Meta Stable Models**: without the circles.
+- **Meta Classical Models**: atoms can be true without any rule.
+- **Meta Here and There Models**.
+
+The rules are from [potassco.org](https://teaching.potassco.org/meta/).

@@ -42,7 +42,7 @@ describe('json', () => {
 
     it('gives valid facts', async () => {
         const facts = await json(['Upper', 'lower', 'two words', 'f(1)', 5, 1.5, 'a "b" \\'], '$', ', p');
-        expect(facts.split('\n')).toEqual(['p("Upper").', 'p(lower).', 'p("two words").', 'p(f(1)).', 'p(5).', 'p("1.5").', 'p("a \\"b\\" \\\\").']);
+        expect(facts.split('\n')).toEqual(['p("Upper").', 'p(lower).', 'p("two words").', 'p(f(1)).', 'p(5).', 'p(1.5).', 'p("a \\"b\\" \\\\").']);
         expect((await clingo.search_models(facts, 1, true))[0]).toHaveLength(7);
     });
 });
@@ -65,8 +65,8 @@ describe('where queries end', () => {
     });
 
     it.each([
-        ['a {{ b', /line 1, column 3\): this query is not closed/],
-        ['a\n {{= X : p(X) }', /line 2, column 2\): this query is not closed/],
+        ['a {{ b', /<string>:1:3-5: error: this query is not closed/],
+        ['a\n {{= X : p(X) }', /<string>:2:2-4: error: this query is not closed/],
         ['{{= {{f"${X"}} : p(X) }}', /a variable must be/],
     ])('tells what is wrong in %s', async (text, message) => {
         await expect(expand(text, ['p(1)'])).rejects.toThrow(message);

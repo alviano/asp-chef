@@ -1,14 +1,13 @@
 // @vitest-environment node
 // The facts of DTDL documents and twins are read by the real clingo: they must be valid ASP
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { Base64 } from 'js-base64';
 import { node_clingo_run, type NodeClingoRun } from '$lib/node/runner';
 import { models, options_of, strings, test_context } from '$lib/core/testing';
 import { DTDL } from './dtdl';
 import { constraint_program, describe_constraints, quality_program, quality_score, VIOLATED } from './generated';
 import debug_program from './res/debug.lp?raw';
-import { ignores_decimals, read_config, rules_program, twins_to_facts } from './instances';
+import { read_config, rules_program, twins_to_facts } from './instances';
 import * as config from './Config.logic';
 import * as generate from './Generate.logic';
 import * as instances from './Instances.logic';
@@ -17,10 +16,8 @@ import * as query from './Query.logic';
 
 let clingo_run: NodeClingoRun;
 beforeAll(async () => {
-    vi.stubGlobal('fetch', async () => new Response(readFileSync('static/schema/dtdl.v4.schema.min.json', 'utf8')));
     clingo_run = await node_clingo_run();
 }, 60000);
-afterAll(() => { vi.unstubAllGlobals(); });
 
 const A = '"dtmi:ex:A;1"', S = '"dtmi:ex:S;1"';
 const the_interface = (values: object) => ({ '@context': 'dtmi:dtdl:context;4', '@id': 'dtmi:ex:A;1', '@type': 'Interface', ...values });
@@ -37,6 +34,14 @@ async function atoms(program: string): Promise<string[]> {
 const facts = async (document: object, prefix = '') => atoms(await DTDL.parser(JSON.stringify(document), prefix));
 
 describe('DTDL parser', () => {
+    it('the description of a field is not of its object, and a unit can be an object', async () => {
+        const schema = { ...object, description: 'all', fields: [{ name: 'x', schema: 'double', description: 'the x' }] };
+        const res = await facts(content(property({ schema })));
+        expect(res).toContain(`description((${A},speed),"all")`);
+        expect(res).toContain(`description(((${A},speed),"x"),"the x")`);
+        expect(res.filter(atom => atom.startsWith('description'))).toHaveLength(2);
+    });
+
     it('maps interfaces and properties', async () => {
         const id = `(${A},"speed")`;
         expect((await facts({
@@ -156,27 +161,21 @@ describe('the facts of twins', () => {
         ]);
     });
 
-    it('can have decimals and large numbers, compared by @expr and @exprf', async () => {
+    it('can have decimals and large numbers, compared also by @expr and @exprf', async () => {
         const temperatures = { cold: 21.5, freezing: -3.5, tiny: 1e-7, integer: 21, hot: 26.5, hot_integer: 30, huge: 3e9 };
         const facts = twins_to_facts(Object.entries(temperatures).map(([id, temp]) => ({ $dtId: id, temp })), [], '');
-        expect(facts).toContain('property_value("cold", "temp", real("21.5")).');
+        expect(facts).toContain('property_value("cold", "temp", 21.5).');
+        expect(facts).toContain('property_value("tiny", "temp", 0.0000001).');
         expect(facts).toContain('property_value("integer", "temp", 21).');
-        expect(facts).toContain('property_value("huge", "temp", real("3000000000")).');
-        for (const condition of ['@expr(V, " > 25") = true', '@exprf("%f > 25", V) = true']) {
+        expect(facts).toContain('property_value("huge", "temp", 3000000000).');
+        for (const condition of ['V > 25', '@expr(V, " > 25") = true', '@exprf("%f > 25", V) = true']) {
             const rules = `alert(T) :- property_value(T, "temp", V), ${condition}. #show alert/1.`;
             expect((await atoms(rules_program(facts, rules))).sort()).toEqual(['alert("hot")', 'alert("hot_integer")', 'alert("huge")']);
-            expect(ignores_decimals(facts, rules)).toBe(false);
         }
     });
 
-    it('with decimals need @expr in the rules', () => {
-        const facts = (temp: unknown) => twins_to_facts([{ $dtId: 'a', temp }], [], 'dtdl_');
-        const rules = 'alert(T) :- dtdl_property_value(T, "temp", V), V > 25.';
-        expect(ignores_decimals(facts(21.5), rules)).toBe(true);
-        expect(ignores_decimals(facts(21), rules)).toBe(false);
-        expect(ignores_decimals(facts('real("21.5")'), rules)).toBe(false);
-        expect(ignores_decimals(facts(21.5), '')).toBe(false);
-        expect(rules_program(facts(21), rules)).not.toContain('#script');
+    it('have the functions of Lua only for rules with @', () => {
+        expect(rules_program('a(1).', 'b(X) :- a(X), X > 25.')).not.toContain('#script');
     });
 });
 

@@ -1,14 +1,10 @@
-The **ApexCharts** operation shows input models in charts powered by the ApexCharts framework.
+**Deprecated**: use **Chart.js**, **Billboard.js** or **Vega**. Recipes that have this operation still work.
 
-Charts are obtained from instances of `__chart__/1` (which can be echoed in the output).
+The **@deprecated/Apex Charts** operation shows charts made with [ApexCharts](https://apexcharts.com/javascript-chart-demos/).
 
-The term of each `__chart__/1` instance is a Base64-encoded string, possibly including mustache queries.
-It will be interpreted as a (relaxed) JSON object, and used to configure the ApexCharts object.
+Each atom `__chart__("...")` is a chart: a configuration in (relaxed) JSON, Base64-encoded, which can have Mustache queries on the atoms of the model. Use **Encode** to write it.
 
-The input is echoed in output.
-It's possible to show/hide the index of the model above each chart.
-
-Check https://apexcharts.com/javascript-chart-demos/ for possible values and for taking inspiration!
+The input is forwarded, without the atoms of the charts unless **Echo** is on. **Model Index** shows the number of the model above its charts.
 
 §§§§
 
@@ -17,7 +13,7 @@ For example, let's consider an *area chart* (with spline interpolation):
 https://apexcharts.com/javascript-chart-demos/area-charts/spline/
 
 We have to adapt the `options` object.
-Let me report it below:
+Here it is:
 ```javascript
 {
   series: [
@@ -51,7 +47,7 @@ Let me report it below:
 }
 ```
 
-If we provide the above content in an **Encode** ingredient with predicate `__chart__`, and after that we add an **ApexCharts** ingredient, we obtain an *area chart*.
+If we provide the above content in an **Encode** ingredient with predicate `__chart__`, and after that we add an **@deprecated/Apex Charts** ingredient, we obtain an *area chart*.
 However, it can be more interesting to take data from the input model.
 Let's say we have the following input:
 ```asp
@@ -64,7 +60,7 @@ my_data("2018-09-19T05:30:00.000Z",109,52).
 my_data("2018-09-19T06:30:00.000Z",100,41).
 ```
 
-Modify the **Encode** ingredient as follows: 
+Modify the **Encode** ingredient as follows:
 ```javascript
 {{+ separator(", ") }}
 
@@ -100,4 +96,4 @@ Modify the **Encode** ingredient as follows:
 }
 ```
 
-Note that we are using **mustache queries** to take data from the input model.
+We are using Mustache queries to take data from the input model.

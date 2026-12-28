@@ -19,6 +19,7 @@ it('the options written by a model are checked', () => {
     expect(check({old: 1}, {old: 2})).toBeUndefined();
     expect(check({toString: 1})).toContain('no option "toString"');
     expect(check({apply: 'no', height: 'tall', pattern: {a: 1}})).toMatch(/"apply".*boolean; .*"height".*number; .*"pattern".*string/);
+    expect(check({list: 'a'})).toContain('"list" of Filter must be a list');
     expect(check('x')).toContain('must be an object');
     expect(check([1])).toContain('must be an object');
 });

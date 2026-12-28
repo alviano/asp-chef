@@ -8,8 +8,8 @@
 
 <script>
     import {Recipe} from "$lib/recipe";
-    import {Button, Input, InputGroup, InputGroupText} from "$lib/ui";
     import Operation from "$lib/Operation.svelte";
+    import Options from "$lib/Options.svelte";
 
     let {
         id,
@@ -22,33 +22,15 @@
     function edit() {
         Recipe.edit_operation(id, index, options);
     }
+
+    const fields = [
+        {key: 'input_predicate', label: 'Predicate of the cells', help: "Used as cell(row, column, value)", placeholder: 'input predicate', testid: 'GenerateCSV-input-predicate'},
+        {key: 'separator', label: 'Separator', help: "Between the values: TAB, COMMA, SPACE or a character", placeholder: 'TAB|SPACE|char', testid: 'GenerateCSV-separator'},
+        {key: 'encode_predicate', label: 'Predicate for the CSV', help: "Wraps the encoded CSV text", placeholder: 'encode predicate', testid: 'GenerateCSV-encode-predicate'},
+        {key: 'echo_input', label: 'Keep the input', help: "Leaves the input in the output"},
+    ];
 </script>
 
 <Operation {id} {operation} {options} {index} {default_extra_options} {add_to_recipe} {keybinding}>
-    <InputGroup>
-        <InputGroupText>Input predicate</InputGroupText>
-        <Input type="text"
-               bind:value={options.input_predicate}
-               placeholder="input predicate"
-               oninput={edit}
-               data-testid="GenerateCSV-input-predicate"
-        />
-        <Button outline={!options.echo_input} onclick={() => { options.echo_input = !options.echo_input; edit(); }}>Echo</Button>
-    </InputGroup>
-    <InputGroup>
-        <InputGroupText>Encode predicate</InputGroupText>
-        <Input type="text"
-               bind:value={options.encode_predicate}
-               placeholder="encode predicate"
-               oninput={edit}
-               data-testid="GenerateCSV-encode-predicate"
-        />
-        <InputGroupText>Separator</InputGroupText>
-        <Input type="text"
-               bind:value={options.separator}
-               placeholder="TAB|SPACE|char"
-               oninput={edit}
-               data-testid="GenerateCSV-separator"
-        />
-    </InputGroup>
+    <Options {id} bind:options defaults={default_extra_options} {fields} onedit={edit} />
 </Operation>

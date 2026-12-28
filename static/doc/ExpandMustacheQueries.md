@@ -1,149 +1,193 @@
-The **Expand Mustache Queries** operation applies all *mustache queries* occurring in a Base64-encoded string.
+The **Expand Mustache Queries** operation replaces the queries `{{ ... }}` in an encoded text with their results on the atoms of the model.
 
-Mustache queries (or directives) have the form 
-`{{ program with #show directives }}`
-(or `{{= (terms) : conjunctive_query }}` as a shortcut for `{{ #show (terms) : conjunctive_query. }}`).
+The text is in atoms `__base64__("...")`, usually from **Encode**. In it, `{{= (X,Y) : age(X,Y) }}` is replaced by a line for each answer, as `Ann, 31`. The result is encoded again in the same predicate.
 
-The model in which the mustache query occurs is queried accordingly, and the result replaces the mustache query in the Base64-encoded string.
+Markdown, charts, tables and forms expand their queries by themselves: use this ingredient for the others, or to see the result. The details have the whole syntax of the queries.
 
-In each mustache query, the output can be ordered via the variadic predicate `sort`, specifying the indices of the terms to use (positive for ascending, negative for descending).
-
-The separator of the obtained substitutions can be specified with `separator("\n")`. Similarly, `term_separator/1`, `prefix/1` and `suffix/1` can be used to customize the print of each obtained substitution.
-
-To account for duplicates, as ASP has a set-semantics, the predicate `show` can be used:
-`show(f(terms), ...)` will be expanded to `f(terms)` (properly interpreted), and the extra terms in `...` are discarded. 
-
-Tree-like data structures can be processed using the `tree` predicate:
-- `tree(ID, root(NODE), children_on("{CHILDREN}"), separator(", "))` to produce in output the tree identified by `ID`, rooted at `NODE`, with children placed on the first occurrence of `{CHILDREN}` and separated by `, `; `children_on` and `separator` are optional. 
-- `tree(ID, node(NODE, "STRING REPRESENTATION"))` to format the `NODE`.
-- `tree(ID, link(PARENT, CHILD))` to specify links.
-
-To ease the application of several queries with the same separators (or other atoms/terms), it is possible to add elements to a persistent array using 
-`{{+ (terms) : conjunctive_query }}` or
-`{{* program with #show directives }}`.
-The same array can be reset to the empty array using 
-`{{-}}` (no query within such curly brackets is permitted).
-
-The expansion can be reiterated by enabling the **Multi-Stage** option: queries can give other queries, expanded by the next stage (at most 100 stages).
-A query given by another query has the persistent array of the place where it was written; begin the inner text with `{{-}}` to have an empty one.
-Only the queries written in the text are expanded: `{{` and `}}` in the data (the atoms of the model, also if decoded by `base64` and `json`) are just text.
-Mind that another ingredient reading the result does not know where its parts come from.
-
-A query cannot be directly inside another query: put the inner one in `{{f"..."}}`, and enable **Multi-Stage** (see the detailed docs).
-
-Other predicates are thought to be coupled with **Markdown** ingredients.
-They are described next.
-
-Tables can be specified by the variadic predicates `th` and `tr`. 
-Alignment of columns (by default left) can be specified in `th` by terms `left("column header")`, `center("col")`, `right("col")`. 
-Alternatively, `matrix/3` can be used to produce a table by specifying values for each cell. 
-Row 0 can be used to provide header cells. 
-Columns are indexed by 1.
-
-Ordered and unordered lists can be specified by the variadic predicates `ol` and `ul`.
-
-Predicates `png/1`, `gif/1` and `jpeg/1` can be used to show a Base64-encoded image.
-
-Predicate `base64/1` decodes Base64-encoded content.
-
-Predicate `qrcode/1` (and links `[...](qrcode)`) are shown as QR-codes.
-
-Predicate `json/2+` can be used to extract data from a JSON using jsonpath-plus queries. The predicate accepts the encoded base64 JSON and a jsonpath-plus query: `json(BASE64, "QUERY")` gives every match of the query (each element, if it is an array), and `json(BASE64, "QUERY", p)` gives facts `p(VALUE).` instead.
-
-Mustache queries have access to the **Lua Chef Library**.
-Check details in the following operations:
-- **Lua Expression @-terms**
-- **Lua String @-terms**
-
-Finally, it is possible to use `{{"MULTILINE STRING!"}}` and `{{f"MULTILINE ${FORMAT} STRING!"}}`, described in the detailed docs.
+[Open an example](/example/ExpandMustacheQueries)
 
 §§§§
 
-Regarding *multiline* strings, let's start from the example in the **Tabulator** docs:
-```javascript
+#### Options
+
+- **Predicate** (default `__base64__`): its atoms contain the text to expand.
+- **Expand queries again** (off by default): expands also the queries that come from other queries (see "Queries that give queries" below).
+
+The examples below use this model:
+```asp
+person("Ann",31). person("Bob",25). p(1..3). price(tea,1.5). price(cake,3.0).
+```
+
+#### Forms of the queries
+
+| In the text | What it gives |
+|---|---|
+| `{{= TERM : BODY }}` | `TERM` for each answer of `BODY`; it is short for `{{ #show TERM : BODY. }}` |
+| `{{= TERM }}` | `TERM`, without conditions |
+| `{{ PROGRAM }}` | what is given by the `#show` directives of a program, which can have also rules |
+| `{{+ TERM : BODY }}` | nothing here: its result is added to all the queries below (e.g., `{{+ separator(", ") }}`) |
+| `{{* PROGRAM }}` | the same, with `#show` directives |
+| `{{-}}` | nothing: it cancels all that was added by `{{+ }}` and `{{* }}` |
+| `{{"TEXT"}}` | a string on one or more lines, with quotes in it |
+| `{{f"TEXT"}}` | the same, where `${TERM}` is replaced by a value |
+
+In a query, the atoms of the model are facts, and only what `#show` mentions is printed. Terms of the model that are not atoms, as numbers, are in `__const__(X)`. Rules of a query are not seen by the other queries. Aggregates go in the body: `{{= N : N = #count{X : p(X)} }}`, which gives `3`.
+
+A program must have an answer set, and only the first one is used.
+
+#### What can be printed
+
+| Term | Printed as |
+|---|---|
+| `X`, if it is a number or a string | its value, without quotes |
+| `(X,Y)` | the values, with `, ` between them |
+| `(X,)` | the value of `X`, whatever it is |
+| `show(TERM, ...)` | as `TERM`, which is one of the others in this table; what follows is not printed (see below) |
+| `ul(X,...)`, `ol(X,...)` | an item of a list, or of a numbered list |
+| `th(X,...)`, `tr(X,...)` | the header and a row of a table |
+| `matrix(ROW,COLUMN,X)` | a cell of a table |
+| `tree(ID,...)` | a tree |
+| `png(X)`, `gif(X)`, `jpeg(X)` | an image, from its Base64 encoding |
+| `qrcode(X)` | a QR code |
+| `base64(X)` | the text encoded in `X` |
+| `json(X,"QUERY")` | the values found in the JSON encoded in `X` |
+
+**A constant or a function alone is not printed**: with `{{= X : price(X,_) }}`, `tea` gives the message `Unknown predicate: tea - Should you try (TERM,)?`. Write `{{= (X,) : price(X,_) }}`.
+
+Lists, tables, images and QR codes are written in Markdown, so they are drawn only by a **Markdown** ingredient.
+
+#### Order and separators
+
+These terms are not printed, and change how the others are:
+
+| Term | Meaning | Default |
+|---|---|---|
+| `sort(I,...)` | sort by the argument `I`, then by the next ones; `-I` for the descending order | the order of clingo, which can change |
+| `separator("TEXT")` | between the answers | a newline |
+| `term_separator("TEXT")` | between the terms of an answer | `, ` |
+| `prefix("TEXT")`, `suffix("TEXT")` | before and after each answer | nothing |
+
+For example
+```asp
+{{ #show (X,Y) : person(X,Y).
+   #show sort(2).
+   #show separator("; ").
+   #show term_separator(": "). }}
+```
+gives `Bob: 25; Ann: 31`. In these strings, `\n` is a newline. To use the same settings in many queries, write them once, before the queries:
+```asp
 {{+ separator(", ") }}
+{{= X : p(X) }}
+```
 
-{
-  height:205,
-  data:[
-    {{= @string_format("{id: %d, name: '%s', age: %d, col: '%s', dob: '%s'}", Id, Name, Age, Color, DoB) : data(Id, Name, Age, Color, DoB) }}
-  ],
-  layout:"fitColumns",
-  columns:[ 
-    {title: "Name", field: "name", width: 150},
-    {title: "Age", field: "age", hozAlign: "left", formatter: "progress"},
-    {title: "Favourite Color", field: "col"},
-    {title: "Date Of Birth", field: "dob", sorter: "date", hozAlign: "center"},
-  ],
-}
-```
-It uses a format string to provide JSON objects:
-```javascript
-    {{= @string_format("{id: %d, name: '%s', age: %d, col: '%s', dob: '%s'}", Id, Name, Age, Color, DoB) : data(Id, Name, Age, Color, DoB) }}
-```
-Let's improve the above line with a *multiline* string:
-```javascript
-    {{= @string_format({{"{
-      id: %d, 
-      name: '%s', 
-      age: %d, 
-      col: '%s', 
-      dob: '%s'
-    }"}}, Id, Name, Age, Color, DoB) : data(Id, Name, Age, Color, DoB) }}
-```
-Even better, we can use a *formatted multiline* string:
-```javascript
-    {{= {{f"{
-      id: ${Id:%5d}, 
-      name: '${Name}', 
-      age: ${Age}, 
-      col: '${Color}', 
-      dob: '${DoB}'
-    }"}} : data(Id, Name, Age, Color, DoB) }}
-```
-Note that above we used `${Id:%5d}` to showcase the possibility of using string formatters (supported by Lua).
-If not specified, the f-multiline mustache uses `%s` as default.
+#### Repeated values, and sorting by what is not printed
 
-Regarding the **Multi-Stage** option, let us consider the following input
+Answers are a set, so two equal ones are printed once. With `show`, the terms after the first one make them different, and `sort` can use them:
 ```asp
-entity("Relation").
-attribute("Relation", "A").
-attribute("Relation", "B").
+{{ #show show((X,), Y) : person(X,Y). #show sort(-2). }}
 ```
-We can obtain the string `Relation(A, B)` by expanding (recursively) the following encoded content:
+gives the names from the oldest person, without ages: `Ann`, then `Bob`.
+
+#### Strings with values
+
+`{{f"..."}}` is the easiest way to write a text with values:
 ```asp
-{{= {{f"${R}({{ 
+{{= {{f"${X} costs ${Y:%.2f}"}} : price(X,Y) }}
+```
+gives
+```text
+tea costs 1.50
+cake costs 3.00
+```
+- `${TERM}` can be an expression, as `${X*2}`, or an @-term.
+- After `:` there is a format of Lua: `%s` (the default), `%d` (integers only: `1.5` is an error), `%.2f`, `%03d`, `%-10s`...
+- Newlines and quotes need no escape, so it is good for the JSON of a chart: `{{f"{name: "${X}", y: ${Y}}"}}`.
+- Out of a query, `{{f"..."}}` gives its text, and `{{"..."}}` its text as a string, with quotes and escapes.
+
+In all the queries you can use the ready-made functions of **Lua @-terms**, as `@string_upper(X)`, `@string_join(SEPARATOR, X, Y)` and `@expr(X, "/", 4)`.
+
+#### Lists and tables
+
+```asp
+{{ #show th("Name", right("Age")).
+   #show tr(X,Y) : person(X,Y).
+   #show sort(1). }}
+```
+gives
+```markdown
+|Name|Age|
+|:-|-:|
+|Ann|31|
+|Bob|25|
+```
+- Columns are aligned to the left, or as told by `left("...")`, `center("...")` and `right("...")` in `th`.
+- The header is always before the rows. A table in Markdown needs one, and newlines as separator.
+
+With `matrix`, cells can be given in any order: row 0 is the header, and columns start from 1.
+```asp
+{{ #show matrix(0,X,X) : p(X). #show matrix(X,Y,X*Y) : p(X), p(Y). }}
+```
+gives
+```markdown
+|1|2|3|
+|-|-|-|
+|1|2|3|
+|2|4|6|
+|3|6|9|
+```
+
+#### Trees
+
+- `tree(ID, node(NODE, "TEXT"))` is the text of a node, where `{CHILDREN}` is the place of its children.
+- `tree(ID, link(PARENT, CHILD))` is a link.
+- `tree(ID, root(NODE))` prints the tree from that node. It can be followed by `children_on("PLACE")`, to use something else in place of `{CHILDREN}`, and `separator("TEXT")`, between the children (default `, `).
+
+```asp
+{{ #show tree(t, node(1, "sum({CHILDREN})")).
+   #show tree(t, node(2, "x")).
+   #show tree(t, node(3, "y")).
+   #show tree(t, link(1, (2;3))).
+   #show tree(t, root(1)). }}
+```
+gives `sum(x, y)`. Every node needs its text, and cycles are not allowed.
+
+#### Encoded data
+
+- `{{= base64(X) : text(X) }}` prints a text that is encoded in the model.
+- `{{= json(X, "$.users[*].name") : data(X) }}` prints each value found by a query of **JSON Path Plus**; the elements of an array are given one by one.
+- `{{= json(X, "$.users[*].name", user) : data(X) }}` gives facts, as `user("Ann").` A text that is also a term of ASP is not quoted: `bob` gives `user(bob).`
+
+#### Queries that give queries
+
+A query cannot be directly inside another query: put the inner one in `{{f"..."}}`, and activate **Expand queries again**. For example, with
+```asp
+entity("Relation"). attribute("Relation","A"). attribute("Relation","B").
+```
+the text
+```asp
+{{= {{f"${R}({{
     #show A : attribute("${R}",A).
     #show separator(", ").
   }})"}} : entity(R) }}
 ```
-In fact, the content is first expanded to
+is first expanded to
 ```asp
-Relation({{ 
+Relation({{
     #show A : attribute("Relation",A).
     #show separator(", ").
   }})
 ```
-and finally (in the second stage) to `Relation(A, B)`.
-Note that the inner mustache query is part of the _formatted multiline_ string, so it is expanded only in the second stage.
+and then to `Relation(A, B)`.
 
-In a _formatted multiline_ string, `${...}` is replaced also in the inner queries, but not in an inner `{{f"..."}}`: its variables are those of the inner query.
-For example, given `p(1..2)`, the content
-```asp
-{{= {{f"${X}: {{= {{f"<${Y:%02d}>"}} : p(Y), Y != ${X} }}"}} : p(X) }}
-```
-is first expanded to
-```asp
-1: {{= {{f"<${Y:%02d}>"}} : p(Y), Y != 1 }}
-2: {{= {{f"<${Y:%02d}>"}} : p(Y), Y != 2 }}
-```
-and finally to
-```
-1: <02>
-2: <01>
-```
+- `${...}` is replaced also in the inner query, but not in an inner `{{f"..."}}`, whose variables are those of the inner query.
+- The settings of `{{+ }}` and `{{* }}` hold also for the inner queries. Begin the inner text with `{{-}}` to have none.
+- Only queries written in the text are expanded: `{{` and `}}` in the data are just text.
+- The expansion stops with an error after 100 stages.
 
-A query is closed by the first `}}` that is not in a string, in a comment or in a set, so that `{{= X : X = #count{Y : p(Y)}}}` is fine.
-In a string of `{{= ... }}`, `{{` and `}}` are text: `{{= "{{ name }}" }}` gives `{{ name }}`.
+#### Common mistakes
 
-Out of queries, `{{"..."}}` gives the string with its quotes (and the escapes that are needed), and `{{f"..."}}` its value.
+- `this query is not closed`: a `}}` is missing. A `}}` in a string, a comment or a set does not close the query, so `{{= X : X = #count{Y : p(Y)}}}` is fine.
+- `expected one of ',' ';' '.'`: in `{{ ... }}`, `{{* ... }}` directives end with `.`; in `{{= ... }}` and `{{+ ... }}` they do not, and have no `#show`.
+- `Unknown predicate`: only the terms in the tables above are printed. Write `(TERM,)`.
+- Nothing is printed: no atom satisfies the body. Check the output of the ingredient above.
+- `{{= "{{ name }}" }}` prints `{{ name }}`, if you need braces in the result.

@@ -1,21 +1,36 @@
-The **Sort by Decreasing Size** operation sorts the models in input by decreasing size.
+The **Sort by Decreasing Size** operation sorts the models by their number of atoms: those with more atoms come first.
 
-Models with more atoms will come first.
+All the atoms count: use **Select Predicates** or **Show** before this ingredient to count only those that matter. Models with the same size keep their order.
+
+With a **Select Model** after it, it is a way to find a solution with the most elements.
+
+[Open an example](/example/SortbyDecreasingSize)
 
 §§§§
 
-This operation is particularly useful when you are looking for "richer" or more complex models in a large set of solutions.
+#### Example
 
-#### How it works
+```asp
+a.
+§
+a. b. c.
+§
+b. c.
+```
+becomes
+```asp
+a.
+b.
+c.
+§
+b.
+c.
+§
+a.
+```
 
-The operation counts the number of atoms in each model of the current input stream and reorders the models so that the one with the highest count is presented first.
+#### All the models are needed
 
-#### Use Cases
+The first model is the largest of those in input: in **Search Models**, set the number of models to 0, or a better one can be missing. They can be too many: **Optimize**, with `#maximize{1,X : chosen(X)}.`, finds the best ones without computing the others.
 
-*   **Maximizing Information**: If you are solving a configuration problem and want to see the solutions that include the most features or elements first.
-*   **Debugging**: Identifying models that might be over-generating atoms.
-
-#### Tip: Combining with Select Model
-
-If you only care about the largest model found, you can follow this operation with a **Select Model** ingredient set to index 1.
-
+For the opposite order, use **Sort by Increasing Size**.

@@ -20,6 +20,12 @@ describe('npm', () => {
         expect(strings(output)).toEqual([['a', '__base64__("cC4=")'], ['b', '__base64__("cC4=")']]);
     });
 
+    it('a missing file is an error, and not the content', async () => {
+        const context = test_context({fetch: async () => new Response("Couldn't find the requested file", {status: 404})});
+        await apply(models(['a']), {predicate: '__base64__', url}, context);
+        expect(String(context.errors[0])).toContain('HTTP status 404');
+    });
+
     it('refuses URLs not on jsDelivr and forwards the input', async () => {
         const input = models(['a']);
         const context = test_context();

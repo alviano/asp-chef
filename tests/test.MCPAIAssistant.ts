@@ -131,7 +131,7 @@ test.describe('@LLMs/MCP AI Assistant', () => {
     test('tells the server the error of the recipe after a command', async ({ page }) => {
         const server = await live_server();
         await open(page, { server: server.url, live: true });
-        expect(await server.result({ action: 'add_operation', operation: 'Search Models', options: { rules: 'b :- .c' } })).toMatch(/Ingredient at index 3 \(Search Models\): .*syntax error/s);
+        expect(await server.result({ action: 'add_operation', operation: 'Search Models', options: { rules: 'b :- .c' } })).toMatch(/Ingredient at index 3 \(Search Models\): .*Line 1, column 8/s);
         server.close();
     });
 

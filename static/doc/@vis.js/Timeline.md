@@ -1,67 +1,73 @@
-The **@vis.js/Timeline** operation shows input models as fully customizable, interactive timelines with items and ranges using the Vis.js framework.
+The **@vis.js/Timeline** operation draws events and periods on a line of time, for example a timetable or a plan, from the atoms of each model, with the vis.js library.
 
-Timelines are obtained from instances of `__vis__/1` (which can be echoed in the output).
+The configuration is the object given to vis.js, with `items`, `groups` and `options`,, Base64-encoded in an atom of **Predicate** (default `__vis__`): write it with **Encode**, with that predicate. It can be relaxed JSON (keys without quotes, comments), and take the data from the model with mustache queries.
 
-The term of each `__vis__/1` instance is a Base64-encoded string, possibly including mustache queries.
-It will be interpreted as a (relaxed) JSON object, and used to configure the Vis.js object.
+Each item has `content` and `start`, and `end` if it is a period. Drag to move in time, and use the wheel to zoom.
 
-The input is echoed in output, except for the `__vis__` atoms (they are echoed too if **Echo** is enabled).
-Mustache queries can be expanded repeatedly (**Multi-Stage** option, off by default).
-It's possible to show/hide the index of the model above each chart.
+The configuration is removed from the output, unless **Echo** is on; the other atoms are forwarded.
 
-Check https://visjs.org/ for possible values and for taking inspiration!
+[Open an example](/example/@vis.js/Timeline)
 
 §§§§
 
-An easy way to go is to start with an example from the Vis.js website.
-For example, let's consider a *basic timeline*:
-https://visjs.github.io/vis-timeline/examples/timeline/basicUsage.html
+#### Example
 
-We have to adapt the `items` and `options` objects, and include them in a single object.
-Let me report it below:
-```javascript
-{
-  items: [
-    {id: 1, content: 'item 1', start: '2014-04-20'},
-    {id: 2, content: 'item 2', start: '2014-04-14'},
-    {id: 3, content: 'item 3', start: '2014-04-18'},
-    {id: 4, content: 'item 4', start: '2014-04-16', end: '2014-04-19'},
-    {id: 5, content: 'item 5', start: '2014-04-25'},
-    {id: 6, content: 'item 6', start: '2014-04-27', type: 'point'}
-  ],
-  options: {},
-}
-```
-
-If we provide the above content in an **Encode** ingredient with predicate `__vis__`, and after that we add an **@vis.js/Timeline** ingredient, we obtain a *timeline* visualization.
-However, it can be more interesting to take data from the input model.
-Let's say we have the following input:
+The input has the rooms and the talks of a workshop (id, title, room, start, end):
 ```asp
-item(1). start(1, "2014-04-20"). 
-item(2). start(2, "2014-04-14"). 
-item(3). start(3, "2014-04-18"). 
-item(4). start(4, "2014-04-16"). end(4, "2014-04-19"). 
-item(5). start(5, "2014-04-25"). 
-item(6). start(6, "2014-04-27"). type(6, "point").
+room(1,"Main hall"). room(2,"Lab").
+talk(1,"Welcome",1,"09:00","09:30").
+talk(2,"Rules in practice",1,"09:30","10:30").
+talk(3,"Tutorial: charts",2,"09:45","11:15").
+talk(4,"Planning trains",1,"11:00","12:00").
+talk(5,"Demo session",2,"11:30","12:30").
 ```
-
-Modify the **Encode** ingredient as follows: 
+This content in **Encode**, with predicate `__vis__`, gives a row for each room:
 ```javascript
 {{+ separator(", ") }}
-
 {
-  items: [
-    {{
-      #show @string_format("{id: %d, content: 'item %d', start: '%s', end: %s, type: %s }", I, I, S, E, T) : item(I), start(I,S), end(I,E), type(I,T).
-      
-      end(I,null) :- item(I), #count{E : end(I,E), E != null} = 0.
-      type(I,null) :- item(I), #count{T : type(I,T), T != null} = 0.
-    }}
+  groups: [
+    {{= {{f"{ id: ${R}, content: '${NAME}' }"}} : room(R,NAME) }}
   ],
-  options: {},
+  items: [
+    {{= {{f"{
+      id: ${ID}, group: ${R}, content: '${TITLE}',
+      start: '2026-09-14T${START}', end: '2026-09-14T${END}'
+    }"}} : talk(ID,TITLE,R,START,END) }}
+  ],
+  options: {
+    start: "2026-09-14T08:30",
+    end: "2026-09-14T13:00",
+  },
 }
+```
+Each query writes an object for each atom, with a comma between them. The queries are described in **Expand Mustache Queries**.
 
+Dates are `"2026-09-14"` or, with the time, `"2026-09-14T09:30"`. If a plan has numbers in place of times, compute the text in the query: `'2026-09-14T${H:%02d}:00'` gives `09:00` for `H` equal to 9.
+
+#### Items with and without an end
+
+A property may be `null`. With atoms such as `event(1,"Exam","2026-06-10")` and, only for some of them, `end(1,"2026-06-12")`, the query is
+```javascript
+{{
+  #show separator(", ").
+  #show {{f"{ id: ${I}, content: '${T}', start: '${S}', end: ${E} }"}} : event(I,T,S), the_end(I,E).
+  the_end(I,{{f"'${E}'"}}) :- end(I,E).
+  the_end(I,null) :- event(I,_,_), not end(I,_).
+}}
 ```
 
-Note that we are using **mustache queries** to take data from the input model.
-In particular, note that we are computing default values (`null`) for optional properties, and we are taking advantage of relaxed JSON (`end` and `type` values are not quoted).
+#### Settings
+
+- `groups`: the rows. Without them, all the items are together, and no `group` is needed.
+- `type` of an item: `"box"`, `"point"`, `"range"` or `"background"`.
+- `start` and `end` in `options`: the dates in view at first. Without them, all the items are in view.
+- `stack: false` in `options`: items can be one over the other.
+
+All of them are in https://visjs.github.io/vis-timeline/docs/timeline/.
+
+#### Options
+
+- **Predicate** (default `__vis__`): its atoms contain the configuration.
+- **Multi-Stage** (default off): expands also the queries that come from other queries.
+- **Echo** (default off): leaves the configuration in the output.
+- **Model Index** (default off): writes the number of the model above its timelines.

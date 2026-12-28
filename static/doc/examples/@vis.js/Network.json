@@ -1,0 +1,21 @@
+{
+    "name": "@vis.js/Network: courses and prerequisites",
+    "input": "course(\"Calculus\",1). course(\"Programming\",1). course(\"Logic\",1). course(\"Algorithms\",2). course(\"Statistics\",2). course(\"Databases\",2). course(\"Artificial intelligence\",3). course(\"Machine learning\",3).\nbefore(\"Programming\",\"Algorithms\"). before(\"Programming\",\"Databases\"). before(\"Calculus\",\"Statistics\"). before(\"Logic\",\"Databases\"). before(\"Logic\",\"Artificial intelligence\"). before(\"Algorithms\",\"Artificial intelligence\"). before(\"Statistics\",\"Machine learning\"). before(\"Algorithms\",\"Machine learning\").",
+    "recipe": [
+        {
+            "operation": "Encode",
+            "options": {
+                "predicate": "__vis__",
+                "content": "{{+ separator(\", \") }}\n{\n  data: {\n    nodes: [\n      {{= {{f\"{ id: '${C}', label: '${C}', level: ${YEAR}, group: ${YEAR} }\"}} : course(C,YEAR) }}\n    ],\n    edges: [\n      {{= {{f\"{ from: '${A}', to: '${B}' }\"}} : before(A,B) }}\n    ],\n  },\n  options: {\n    nodes: { shape: \"box\", margin: 10, font: { size: 18 } },\n    edges: { arrows: \"to\" },\n    layout: { hierarchical: { direction: \"LR\", levelSeparation: 260 } },\n    physics: false,\n  },\n}",
+                "height": 430
+            }
+        },
+        {
+            "operation": "@vis.js/Network",
+            "options": {
+                "height": 400
+            }
+        }
+    ],
+    "output": "course(\"Calculus\",1).\ncourse(\"Programming\",1).\ncourse(\"Logic\",1).\ncourse(\"Algorithms\",2).\ncourse(\"Statistics\",2).\ncourse(\"Databases\",2).\ncourse(\"Artificial intelligence\",3).\ncourse(\"Machine learning\",3).\nbefore(\"Programming\",\"Algorithms\").\nbefore(\"Programming\",\"Databases\").\nbefore(\"Calculus\",\"Statistics\").\nbefore(\"Logic\",\"Databases\").\nbefore(\"Logic\",\"Artificial intelligence\").\nbefore(\"Algorithms\",\"Artificial intelligence\").\nbefore(\"Statistics\",\"Machine learning\").\nbefore(\"Algorithms\",\"Machine learning\")."
+}

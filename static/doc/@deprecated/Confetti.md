@@ -1,22 +1,14 @@
-**Warning!**
-Deprecated operation.
-Use the **Confetti.js** operation. 
+**Deprecated**: use **Confetti.js**. Recipes that have this operation still work.
 
-----
+The **@deprecated/Confetti** operation shows an animation with confetti, once for the configuration written in the ingredient (if it is not empty), and once for each atom `__confetti__("...")` in input, whose text is a Base64-encoded configuration.
 
-The **@deprecated/Confetti** operation shows a particles animation.
-
-The `confetti()` function is called once with the configuration object (in JSON) given in the ingredient, if any, and once for each instance of the specified predicate (if any), whose argument is a Base64-encoded configuration object.
-
-Go to https://confetti.js.org/more.html to find inspiration!
-
-**Attention!** This operation is also an example of how to use dynamic imports to avoid a strong binding for operations that are not expected to be used frequently.
+A configuration is a JSON object: see [the examples of confetti](https://catdad.github.io/canvas-confetti/). The input is forwarded, without the atoms of **Configuration** (`__confetti__`) unless **Echo** is on.
 
 §§§§
 
-Any example in the confetti.js.org website can be adapted for ASP Chef by removing the call to the `confetti()` function, and encoding the object passed as argument in JSON.
+To use an example of the site, remove the call to the function `confetti()`, and write its argument in JSON: names between double quotes.
 
-For example
+For example,
 ```javascript
 confetti({
   particleCount: 100,
@@ -25,7 +17,7 @@ confetti({
 })
 ```
 becomes
-```javascript
+```json
 {
   "particleCount": 100,
   "spread": 70,

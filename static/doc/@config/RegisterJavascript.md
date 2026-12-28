@@ -1,51 +1,53 @@
-The **@config/Register Javascript** operation adds operations to the local storage of the browser.
+The **@config/Register Javascript** operation saves JavaScript code in your browser as new operations, for all your recipes.
 
-New operations can be fetched from a remote URL, from multiple remote URLs stored in a given predicate, or from Base64-encoded terms. The code must adhere to the **Javascript** operation (providing name and doc).
+The code comes from an `https` address (**URL(s)**), or from predicates in input: `__url__` for addresses, `__local__` for the code itself, both Base64-encoded (use **Encode**). It is written as for **Javascript**, and must also give its name. The operation is called `&js-PREFIX/NAME`.
 
-HackMD and GitHub URLs are rewritten to their public counterparts. The input is forwarded to the next ingredient.
+**Important!** Nothing is registered until you click **Register**. The new operations are in the list of operations when you reload the page or write in its filter.
 
-**Important!** Button REGISTER must be clicked. The new operations are available in the **Operations** panel after a refresh or after modifying the filter, also for other recipes.
+**Attention!** The code reads your models: register only code that you trust.
 
-Note that this operation is intended as a way to configure and customize ASP Chef. **It is strongly suggested to register new operations only on recently loaded pages, so that the list of registered operations is aligned to the local storage of the browser.**
+The input is forwarded as it is.
 
 §§§§
 
-This operation allows you to extend ASP-chef with custom logic written in JavaScript.
+#### The code
 
-#### How to Register
+It has the format of the code of **Javascript**, and must answer to `"DESCRIBE"` with its name. Documentation (Markdown) and options are optional, but suggested:
+```javascript
+if (options === "DESCRIBE") {
+    return {
+        name: "Multiply",
+        doc: "The **Multiply** operation multiplies the argument of `val/1`.",
+        options: ["Factor|number|a number|10"]
+    };
+}
+const factor = Number(options.Factor);
+return input.map(model => model.map(atom => atom.predicate !== "val" ? atom :
+    { str: `val(${atom.terms[0].number * factor})` }));
+```
+With the prefix `user`, this is the operation `&js-user/Multiply`. Without a name, there is an error and nothing is registered.
 
-You can register code in three ways:
-1.  **Direct URL**: Provide a URL to a `.js` file (e.g., from GitHub).
-2.  **Dynamic URLs**: Provide a predicate name (via the `url` option) that contains Base64-encoded URLs.
-3.  **Local Code**: Provide a predicate name (default: `__local__`) containing the Base64-encoded JavaScript source code itself.
+#### Options
+
+- the prefix, after **&js-** (default `user`): it groups your operations. It cannot be empty.
+- **URL(s)** (default `__url__`): an address, or a predicate. Each atom of the predicate has one or more addresses, one per line.
+- **Local** (default `__local__`): a predicate whose atoms have the code.
+
+Addresses of files on GitHub and notes on HackMD can be the ones of the page: ASP Chef finds the text.
+
+#### Recipes that use the operation
+
+The code is not in the links of your recipes: who opens them must register the same operation, otherwise the recipe stops there with `Unknown operation`. To share a recipe with everyone, use **Javascript**.
 
 #### Updates
 
-The code is saved in your browser, and it changes only if you accept: the code of an operation reads your models.
-When ASP Chef starts, it looks for updates of the files on the web. If there is one, a notice asks what to do:
+The saved code changes only if you accept. When ASP Chef starts, it looks for updates of the files on the web. If there is one, a notice asks what to do:
 - **Update**: the new code is saved and used, also in the open recipe.
 - **Skip this one**: you are asked again only if the file changes again.
 - **Keep this version**: no more checks. Register the operation again to have the last version, and the checks.
 
 If you allowed your GitHub token to read a private file when you registered it, the token is used also for these checks, and only for that file.
 
-#### The JavaScript Format
+If you use ASP Chef in several tabs, reload the page before you register: an old page has an old list of the registered operations.
 
-The registered script must follow the same format as the **Javascript** operation. It should be a standalone function that handles an `input` (array of models) and `options`.
-
-Crucially, to support proper UI documentation in the sidebar, your code should handle the `"DESCRIBE"` option:
-```javascript
-if (options === "DESCRIBE") {
-    return {
-        name: "MyCustomOp",
-        doc: "Documentation for my operation",
-        options: ["option1|number|10|1"]
-    };
-}
-// normal execution...
-```
-
-#### Prefixing
-
-Use the `prefix` option to group your custom operations in the sidebar (e.g., using `prefix: "my-tools"` will make the operation appear as `&js-my-tools/OperationName`).
-
+To remove operations, use **@config/Unregister Javascript**.

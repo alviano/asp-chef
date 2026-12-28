@@ -1,0 +1,24 @@
+{
+    "name": "Only the models with a given atom",
+    "input": "",
+    "recipe": [
+        {
+            "operation": "Reify Program",
+            "options": {
+                "rules": "{ sun }.\n{ holiday }.\nbeach :- sun, holiday.\nmuseum :- holiday, not sun.\nwork :- not holiday."
+            }
+        },
+        {
+            "operation": "Meta Stable Models"
+        },
+        {
+            "operation": "Search Models",
+            "options": {
+                "rules": "% museum must be true: a question on the program, that does not change it\n:- output(museum,B), not conjunction(B).",
+                "number": 0,
+                "raises": false
+            }
+        }
+    ],
+    "output": "holiday.\nmuseum."
+}

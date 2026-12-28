@@ -1,36 +1,41 @@
-The **@dumbo/Apply Template Helper** operation provides an assistant to apply core templates (@dumbo/*).
+The **@dumbo/Apply Template Helper** operation writes for you the line that applies a template, a ready-made piece of ASP program.
 
-The predicates of the selected template can be renamed using the UI of the ingredient, and the fact to apply the template is Base64-encoded in the specified output predicate (`__program__` by default).
+Choose a template from the list, and give your names to its predicates under **Predicate mapping**: a predicate without a new name keeps its own. The line is added to each model, Base64-encoded in `__program__` (**Output Predicate**).
 
-The output of this operation can be later used by **@dumbo/Expand Templates** or other ingredients.
-Alternatively, the output can be copied in the clipboard and pasted in an **Encode** ingredient (to be subsequently expanded using **@dumbo/Expand Templates**).
+Below, **Search Models** with `__program__` as **Decode predicate** runs it, with your rules. To see the rules of the template, put **@dumbo/Expand Templates** in between.
 
 §§§§
 
-This operation simplifies the process of using complex, reusable ASP templates from the `@dumbo` collection.
+#### Example
 
-#### How it works
+To make a graph symmetric, choose `@dumbo/symmetric closure`, with `relation/2` renamed to `edge` and `closure/2` to `link`. The ingredient shows the line, and has a button to copy it:
+```asp
+__apply_template__("@dumbo/symmetric closure",
+    (closure(2), link),
+    (relation(2), edge)
+).
+```
 
-Applying a template usually requires writing a specific "trigger" fact that identifies the template and maps its internal predicates to your model's predicates. This helper provides a GUI to do this without manual coding.
+With **Search Models** below, and `__program__` as its **Decode predicate**, the input
+```asp
+edge(a,b). edge(b,c).
+```
+gives
+```asp
+edge(a,b).
+edge(b,c).
+link(a,b).
+link(b,c).
+link(b,a).
+link(c,b).
+```
 
-1.  **Select a Template**: Choose from the available `@dumbo` templates (e.g., graph algorithms, data transformations).
-2.  **Rename Predicates**: The UI lists the "internal" predicates used by the template. You can map them to the predicates already used in your recipe.
-3.  **Generate Activation**: The ingredient produces a Base64-encoded fact (default predicate: `__program__`), added to every input model that represents this configuration.
+You can also paste the line in **Search Models**, together with your rules, and remove the helper.
 
-Nothing is added if no template is selected or the output predicate is empty.
+#### Options
 
-#### Custom Templates
+- **Templates Library** (default empty): a predicate whose atoms have your own templates, Base64-encoded. They are listed after those of `@dumbo`. **Search Models** needs them, too: use `__program__` also for them, or give their predicate to **@dumbo/Expand Templates**, which also explains how to write them.
+- **Output Predicate** (default `__program__`): if it is empty, or if no template is chosen, nothing is added.
+- **Remove predicates not in the template**: cleans the mapping after you choose another template. The predicates of the previous one stay there until you click it.
 
-The **Templates Library** field (empty by default) names a predicate whose atoms contain Base64-encoded programs defining custom templates.
-The templates defined there are listed together with the core templates, so that they can be selected and their predicates renamed.
-Use the same predicate in the **Templates Library** field of **@dumbo/Expand Templates**.
-
-#### Integration Workflow
-
-*   **@dumbo/Expand Templates**: Place this ingredient after the helper. It will see the generated activation fact and inject the actual ASP rules of the template into the model.
-*   **Manual Copy**: You can copy the generated string and paste it into an **Encode** ingredient if you want to store the template activation statically in your recipe.
-
-#### Use Case: Reusable Logic
-
-Suppose you want to apply a "Symmetry" template to your `edge/2` predicate. Instead of writing the rules manually, use the **Apply Template Helper**, select the symmetry template, map `edge` to the template's input, and let the **Expand Templates** ingredient do the rest.
-
+To read what the templates do, use **@dumbo/Template Documentation**.

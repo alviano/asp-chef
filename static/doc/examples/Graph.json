@@ -1,0 +1,22 @@
+{
+    "name": "Graph: two teams without rivals",
+    "input": "person(\"Ada\"). person(\"Bruno\"). person(\"Carla\"). person(\"Dario\"). person(\"Elena\"). person(\"Fabio\").\nrivals(\"Ada\",\"Bruno\"). rivals(\"Bruno\",\"Carla\"). rivals(\"Carla\",\"Dario\"). rivals(\"Dario\",\"Elena\"). rivals(\"Elena\",\"Fabio\"). rivals(\"Ada\",\"Fabio\").",
+    "recipe": [
+        {
+            "operation": "Search Models",
+            "options": {
+                "rules": "% each person is in one team, and rivals are not together\n{team(X,(1;2))} = 1 :- person(X).\n:- rivals(X,Y), team(X,T), team(Y,T).\nteam(\"Ada\",1).\n\n% what to draw\ncolor(1,lightskyblue). color(2,orange).\n__graph__(defaults, node_radius(30), node_font(\"14px sans-serif\"), undirected).\n__graph__(node(X), label(X), color(C)) :- team(X,T), color(T,C).\n__graph__(link(X,Y)) :- rivals(X,Y).\n\n#show team/2.\n#show __graph__/1.\n#show __graph__/3.\n#show __graph__/4.",
+                "number": 1,
+                "raises": true,
+                "height": 320
+            }
+        },
+        {
+            "operation": "Graph",
+            "options": {
+                "height": 420
+            }
+        }
+    ],
+    "output": "team(\"Ada\",1).\nteam(\"Bruno\",2).\nteam(\"Carla\",1).\nteam(\"Dario\",2).\nteam(\"Elena\",1).\nteam(\"Fabio\",2)."
+}

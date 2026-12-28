@@ -1,6 +1,5 @@
 import {Option, type OperationContext, type Options} from "$lib/core/operation";
-import {type Model, parse_atoms, error_of} from "$lib/core/atoms";
-import {Base64} from "js-base64";
+import {decode_content, type Model, parse_atoms, error_of} from "$lib/core/atoms";
 
 export const operation = "Intersection";
 export const default_extra_options = {
@@ -22,10 +21,10 @@ export async function apply(input: Model[], options: Options<typeof default_extr
         try {
             const program = part.map(atom => {
                 if (atom.predicate === options.decode_predicate) {
-                    return Base64.decode(atom.terms[0].string) + (options.echo_encoded_content ? '\n' + mapper(atom) : '');
+                    return decode_content(atom) + (options.echo_encoded_content ? '\n' + mapper(atom) : '');
                 }
                 return mapper(atom);
-            }).join('\n') + options.rules;
+            }).join('\n') + '\n' + options.rules;
             const consequences = await context.clingo.cautious_consequences(program);
             res.push(parse_atoms(consequences));
         } catch (error) {

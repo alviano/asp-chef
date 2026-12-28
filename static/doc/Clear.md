@@ -1,25 +1,20 @@
-The **Clear** operation ignores its input and returns an array with an empty model.
+The **Clear** operation drops all the models, and gives one empty model.
 
-Use this operation to drop any previous computation and restart with an empty input.
-You may want to use this operation after a **Store** ingredient to start a new pipeline.
+Use it to start something new in the same recipe. What comes before is lost for the ingredients below, unless it is in a **Store**: put one before this ingredient, and a **Restore** where the models are needed again.
 
 §§§§
 
-This operation acts as a reset button for the data flow within your recipe.
+#### Example
 
-#### How it works
+A recipe with two independent parts:
+1. **Search Models** solves the first problem, and a chart shows it;
+2. **Store** keeps its models;
+3. **Clear**;
+4. **Search Models** solves the second problem, with its own facts;
+5. **Restore**, with **Add to the input**, puts together the results of both.
 
-When the execution reaches a **Clear** ingredient, it completely discards all models currently in the pipeline. In their place, it creates a single, empty model `[[]]`. Subsequent ingredients will receive this empty model as their starting point.
+#### One empty model
 
-#### Use Case: Branching Recipes
+The output is one empty model, not zero models: the next ingredients run once, with no facts. It is the same also if there were no models in input, so a recipe can go on after a search without solutions.
 
-The most common use case for **Clear** is in combination with **Store** and **Restore**:
-1.  **Logic A**: Generate some results and then **Store** them (ID: `branch_1`).
-2.  **Clear**: Reset the pipeline to start fresh.
-3.  **Logic B**: Perform a completely different set of operations.
-4.  **Restore**: Bring back `branch_1` models to merge with or compare against the current state.
-
-#### Why not just start a new recipe?
-
-Using **Clear** allows you to maintain multiple independent logic chains within a single, shareable ASP-chef recipe. This is helpful for building complex dashboards that visualize different facets of a problem side-by-side.
-
+To remove only the models without atoms, use **Remove Empty Models**.

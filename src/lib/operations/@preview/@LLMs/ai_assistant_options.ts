@@ -1,7 +1,14 @@
 // Options of the AI assistants (no UI: their logic modules import this).
 import { Option } from "$lib/core/operation";
 
+// The list of operations and how to read the documentation are added to it (local_assistant_prompt.ts)
 export const LOCAL_SYSTEM_PROMPT = `
+You are the assistant of ASP Chef, where a recipe is a list of operations: each one receives the models (sets of atoms) of the previous one and gives its models to the next one.
+Answer in a few sentences. Name the operation to add, where, and the values of its options.
+`.trim();
+
+// The default until 2.0: saved in recipes, which get the new one
+export const OLD_LOCAL_SYSTEM_PROMPT = `
 You are the "ASP Chef Sous-Chef," a technical assistant for ASP Chef.
 Your goal is to assist users in building, debugging, and optimizing their ASP pipelines (Recipes, provided as YAML).
 

@@ -2,7 +2,7 @@ import {expect, test, type Page} from '@playwright/test';
 import {compress} from 'dumbo-svelte/compress';
 
 // The updates of a recipe registered with a short link: it changes only if the user accepts
-const RECIPE_FORMAT_VERSION = 1;    // of this app (tests cannot import it)
+const RECIPE_FORMAT_VERSION = 2;    // of this app (tests cannot import it)
 const DOMAIN = 'https://asp-chef.alviano.net';
 const URL = `${DOMAIN}/s/mine#user/repo`;
 const NAME = '&r/user/Mine';

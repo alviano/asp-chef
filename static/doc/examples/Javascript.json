@@ -1,0 +1,17 @@
+{
+    "name": "Javascript: the day of the week of some dates",
+    "input": "date(new_year, \"2027-01-01\"). date(valentine, \"2027-02-14\"). date(halloween, \"2027-10-31\").",
+    "recipe": [
+        {
+            "operation": "Javascript",
+            "options": {
+                "code": "if (options === \"DESCRIBE\") {\n    return {\n        name: \"Day of the week\",\n        doc: \"Adds weekday(NAME, DAY) for each date(NAME, \\\"YYYY-MM-DD\\\").\",\n        options: [\"Language|text|a language, as en or it|en\"]\n    };\n}\n\nconst format = new Intl.DateTimeFormat(options.Language, {weekday: \"long\", timeZone: \"UTC\"});\n\nreturn input.map(model => {\n    const days = model\n        .filter(atom => atom.predicate === \"date\" && atom.terms.length === 2)\n        .map(({terms: [name, date]}) => ({\n            str: `weekday(${name.str}, \"${format.format(new Date(date.string))}\")`\n        }));\n    return [...model, ...days];     // the input is kept\n});",
+                "options": {
+                    "Language": "en"
+                },
+                "height": 420
+            }
+        }
+    ],
+    "output": "date(new_year,\"2027-01-01\").\ndate(valentine,\"2027-02-14\").\ndate(halloween,\"2027-10-31\").\nweekday(new_year,\"Friday\").\nweekday(valentine,\"Sunday\").\nweekday(halloween,\"Sunday\")."
+}

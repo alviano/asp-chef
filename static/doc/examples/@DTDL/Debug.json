@@ -1,0 +1,20 @@
+{
+    "name": "@DTDL/Debug: mistakes in the digital twin of a greenhouse",
+    "input": "",
+    "recipe": [
+        {
+            "operation": "Encode",
+            "options": {
+                "content": "[\n  {\n    \"@context\": \"dtmi:dtdl:context;4\",\n    \"@id\": \"dtmi:greenhouse:Greenhouse;1\",\n    \"@type\": \"Interface\",\n    \"displayName\": \"Greenhouse\",\n    \"contents\": [\n      { \"@type\": \"Property\", \"name\": \"area\", \"schema\": \"double\" },\n      { \"@type\": \"Relationship\", \"name\": \"hasFan\", \"target\": \"dtmi:greenhouse:Fan;1\" },\n      { \"@type\": \"Relationship\", \"name\": \"hasPump\", \"target\": \"dtmi:greenhouse:Pump;1\" }\n    ]\n  },\n  {\n    \"@context\": \"dtmi:dtdl:context;4\",\n    \"@id\": \"dtmi:greenhouse:Fan;1\",\n    \"@type\": \"Interface\",\n    \"displayName\": \"Fan\",\n    \"contents\": [\n      { \"@type\": \"Property\", \"name\": \"speed\", \"schema\": \"integer\", \"writable\": true },\n      { \"@type\": \"Telemetry\", \"name\": \"speed\", \"schema\": \"integer\" },\n      { \"@type\": \"Command\", \"name\": \"stop\" }\n    ]\n  },\n  {\n    \"@context\": \"dtmi:dtdl:context;4\",\n    \"@id\": \"dtmi:greenhouse:SmartFan;1\",\n    \"@type\": \"Interface\",\n    \"displayName\": \"Smart fan\",\n    \"extends\": \"dtmi:greenhouse:Fan;1\",\n    \"contents\": [\n      { \"@type\": \"Property\", \"name\": \"mode\", \"schema\": \"string\", \"writable\": true }\n    ]\n  }\n]",
+                "height": 300
+            }
+        },
+        {
+            "operation": "@DTDL/Parse"
+        },
+        {
+            "operation": "@DTDL/Debug"
+        }
+    ],
+    "output": "EMPTY MODEL"
+}

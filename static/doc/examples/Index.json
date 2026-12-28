@@ -1,0 +1,19 @@
+{
+    "name": "Bib numbers for the runners",
+    "input": "runner(eve). runner(ann). runner(bob).",
+    "recipe": [
+        {
+            "operation": "Sort Canonical"
+        },
+        {
+            "operation": "Index"
+        },
+        {
+            "operation": "Search Models",
+            "options": {
+                "rules": "bib(Runner,N) :- __index__(N, runner(Runner)).\n\n#show bib/2."
+            }
+        }
+    ],
+    "output": "bib(ann,1).\nbib(bob,2).\nbib(eve,3)."
+}

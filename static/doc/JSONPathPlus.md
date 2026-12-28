@@ -1,57 +1,64 @@
-The **JSON Path Plus** operation applies JSON Path Plus queries to Base64 encoded JSON documents (use an Encode operation).
+The **JSON Path Plus** operation extracts data from a JSON, and gives a fact for each match of a query.
 
-Each object in the answer is mapped to a fact. Strings are quoted. Arrays are expanded to arguments. Objects are mapped to functions (keys are expected to be valid terms). An example is reported below.
+The JSON is in atoms `__base64__("...")`, e.g., from **Encode** or **GitHub**. For example, on `{"nodes": [1,2], "links": [[1,2],[2,1]]}` the query `$.links[*]` with **Output predicate** `link` gives `link(1,2). link(2,1).`
 
-```
-{
-    "nodes": [1, 2, 3],
-    "links": [
-        [1, 2],
-        [2, 3],
-        [3, 1]
-    ]
-}
-```
+Texts are quoted, arrays give more arguments, and objects give functions, as `name("Anna")`. The JSON is dropped, unless **Echo** is active.
 
-Two JSON Path Plus queries, `$.nodes.*` and `$.links.*` can produce
-```
-node(1). node(2). node(3).
-link(1,2).
-link(2,3).
-link(3,1).
-```
+[Open an example](/example/JSONPathPlus)
 
 §§§§
 
-This operation is a powerful tool for extracting data from JSON documents and transforming it into ASP facts.
+#### How values become terms
 
-#### JSON to ASP Mapping
+| JSON | ASP |
+|---|---|
+| `7`, `-2` | the same number |
+| `1.5` | a decimal: `1.5` |
+| `"Anna"` | a string: `"Anna"` |
+| `true`, `false` | the constants `true` and `false` |
+| `[1,2]` | more arguments: `1,2` (also for arrays in arrays) |
+| `{"id": 1, "name": "Anna"}` | a function for each key: `id(1),name("Anna")` |
 
-The operation parses JSON objects and maps them to facts based on the specified **Query** and **Output predicate**.
-- **Values**: Primitive types are converted to ASP terms: integers to integers, other numbers and strings to double-quoted strings, booleans to the constants `true` and `false` (and `null` to the constant `null`).
-- **Arrays**: Are expanded as positional arguments of a predicate.
-- **Objects**: Are mapped to functional terms, where keys are the functors.
+For example, from
+```json
+{
+  "users": [
+    { "id": 1, "info": { "name": "Alice", "age": 30 } },
+    { "id": 2, "info": { "name": "Bob", "age": 25 } }
+  ]
+}
+```
+the query `$.users[*]` with **Output predicate** `user` gives
+```asp
+user(id(1),info(name("Alice"),age(30))).
+user(id(2),info(name("Bob"),age(25))).
+```
+and a rule can take what it needs: `age(N,A) :- user(_, info(name(N),age(A))).`
 
-#### Query Syntax
+#### Queries
 
-**JSONPath Plus** extends the standard JSONPath syntax with advanced features:
-- `$.` – Root of the JSON object.
-- `..` – Deep scan for a property.
-- `[*]` or `.*` – Elements of an array or properties of an object.
-- `?(@.price < 10)` – Filtering elements based on a condition.
+| Query | Matches |
+|---|---|
+| `$` | the whole document |
+| `$.users` | the property `users` (an array is **one** match: one fact with many arguments) |
+| `$.users[*]` | each element of the array |
+| `$.users[0]` | the first element |
+| `$..name` | every property `name`, at any depth |
+| `$.books[?(@.price < 10)].title` | the titles of the elements that satisfy a condition |
 
-#### Dynamic Fact Generation
+The syntax is the one of [JSONPath Plus](https://github.com/JSONPath-Plus/JSONPath). A query without matches gives no facts, and no error.
 
-The ingredient has one **Query** and one **Output predicate** (default `__json__`). For each match found by the query, a new fact is added to the model; to extract data with different queries, use several **JSON Path Plus** ingredients (enabling the echo of the encoded content in all but the last one).
+#### Options
 
-#### Multi-Model Processing
+- **Decode** (default `__base64__`): the predicate with the JSON. If it has many documents, the query is applied to each one.
+- **Echo** (off by default) keeps the encoded JSON. **Activate it if another ingredient must read the same JSON**, as for a second query.
+- **Output predicate** (default `__json__`): the predicate of the facts.
 
-If the input contains multiple Base64-encoded JSON documents (in different atoms), the operation applies the query to each document separately; the resulting facts are added to the model containing the document.
+#### What stops the recipe with an error
 
-#### Use Case: API Integration
+- A JSON that is not valid: names and texts need double quotes, and comments are not allowed.
+- Keys that are not names of ASP functions, as `"Name"` or `"first name"`, in the objects of the result: ask for the values, as in `$.users[*]["first name"]`.
 
-When you fetch a JSON response from an external API (using **GitHub** or **npm**):
-1.  **JSON Path Plus**: Extract only the relevant fields (e.g., all user IDs).
-2.  **Search Models**: Use those IDs in your logic program.
-3.  **Table**: Visualize the resulting facts cleanly.
+#### Other operations
 
+In a Mustache query, `json(TEXT, "QUERY")` prints the values, without facts: see **Expand Mustache Queries**.

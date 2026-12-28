@@ -11,14 +11,16 @@
 </script>
 
 <script>
+    import {resolve} from "$app/paths";
     import {Button, Icon, Input, InputGroup, InputGroupText} from "$lib/ui";
     import Operation from "$lib/Operation.svelte";
     import {onMount} from "svelte";
     import Popover from "$lib/Popover.svelte";
-    import Javascript from "$lib/operations/Javascript.svelte";
+    import RegisteredCode from "$lib/RegisteredCode.svelte";
     import LazyOperation from "$lib/LazyOperation.svelte";
     import Nop from "$lib/operations/Nop.svelte";
     import RecipeOperation from "$lib/operations/Recipe.svelte";
+    import {explode, ungroup} from "$lib/ungroup";
 
     let {
         id,
@@ -75,22 +77,9 @@
         Recipe.edit_operation(id, index, options);
     }
 
-    async function explode() {
-        const stores = new Map();
-        for (const [ingredient_index, ingredient] of ingredients.entries()) {
-            const id = await Recipe.add_operation(ingredient.operation, ingredient.options, index + ingredient_index + 1);
-            if (ingredient.operation === 'Store') {
-                stores.set(ingredient.id, Recipe.id_of_ingredient(index + ingredient_index + 1));
-            } else if (ingredient.operation === 'Restore') {
-                const the_options = JSON.parse(JSON.stringify(ingredient.options));
-                the_options.store = stores.get(ingredient.options.store);
-                Recipe.edit_operation(id, index + ingredient_index + 1, the_options);
-            }
-        }
-    }
-
     function implode(number) {
-        options.url = `${consts.DOMAIN}/#${Recipe.serialize_ingredients(index + 1, number)}`;
+        options.url = `${consts.DOMAIN}${resolve('/')}#${Recipe.serialize_ingredients(index + 1, number)}`;
+        options.apply = true;   // it was skipped, if it was exploded
         edit();
         Recipe.remove_operations(index + 1, number);
     }
@@ -253,7 +242,8 @@
             </InputGroupText>
         </InputGroup>
         <InputGroup>
-            <Button onclick={explode}>Explode</Button>
+            <Button onclick={() => explode(index)} title="Add its ingredients below it, and skip it">Explode</Button>
+            <Button onclick={() => ungroup(index)} title="Its ingredients take its place">Ungroup</Button>
             <InputGroupText>
                 <Popover title="Ingredients in the Recipe">
                     {#snippet value()}
@@ -281,8 +271,8 @@
         <div >
             {#key ingredients}
                 {#each ingredients as item, item_index (item_index)}
-                    {#if Recipe.is_remote_javascript_operation(item.operation)}
-                        <Javascript remote_name={item.operation} id={item.id} options={leave_only_side_output(item.options)} {index} add_to_recipe={undefined} keybinding={undefined} />
+                    {#if Recipe.is_remote_code_operation(item.operation)}
+                        <RegisteredCode remote_name={item.operation} id={item.id} options={leave_only_side_output(item.options)} {index} add_to_recipe={undefined} keybinding={undefined} />
                     {:else if Recipe.is_remote_recipe_operation(item.operation)}
                         <RecipeOperation remote_name={item.operation} id={item.id} options={leave_only_side_output(item.options)} {index} add_to_recipe={undefined} keybinding={undefined} />
                     {:else if Recipe.has_operation_type(item.operation)}
@@ -291,7 +281,7 @@
                     <LazyOperation operation={`@deprecated/${item.operation}`} id={item.id} options={leave_only_side_output(item.options)} {index} add_to_recipe={undefined} keybinding={undefined} />
                     {:else}
                         <Nop id={item.id} options={item.options} index={index} add_to_recipe={undefined} keybinding={undefined} />
-                        <div class="alert-warning" style="color: white" data-fix-ingredient-index={index}>
+                        <div class="alert-warning p-3" data-fix-ingredient-index={index}>
                             <h5 class="alert-heading">Oops!</h5>
                             Unknown operation replaced by Nop: {item.operation}.
                             Explode the recipe, fix it, and implode it back.

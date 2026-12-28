@@ -106,6 +106,10 @@ each based on the previous one (the branch names below are gone; the commits are
   placeholder of `CodeMirror`; otherwise give an `aria-label`.
 - An ingredient that fails gives a model with its message, not parsed: ingredients that run clingo pass it along
   (`error_of` in `core/atoms.ts`), so the output shows the first error. New operations that run clingo should too.
+- Since version 2, an error stops the recipe there (`run_ingredients` in `core/pipeline.ts`): what operations put in the
+  output with `context.error(error, result)` never gets to the next ingredient. With the common option
+  `on_error: 'continue'` ("Go on if it fails"; not there otherwise), or a deprecated Remove Errors below, the recipe goes
+  on without the models that failed. `ui.stopped_at` is where it stopped.
 - Errors in what a component shows (`+Markdown.svelte`, charts...) are reported on the ingredient with `view_errors`.
 - Files on GitHub (short links, ingredient `GitHub`): `fetch_github` in `core/helpers.ts` asks the API first (fresh, but 60
   requests per hour without a token), then raw.githubusercontent.com and jsDelivr if it answers 403 or 429.
@@ -318,6 +322,21 @@ median of 5. Earlier measures used `vite preview`, which serves other HTML (see 
 - clingo is loaded by a message of its own (`init`), outside the timeout; failures of loading, of the worker and of the
   remote server are reported as such. JavaScript operations no longer wait for a polling interval (100 ms each).
 - The service worker (6 MB, web-llm) is registered only by @LLMs/Local AI Assistant (`serviceWorker.register: false`).
+- Local AI Assistant: `local_engine.ts` (the model, in the service worker: the browser stops it when idle, and messages
+  on the channel do not wake it: `wake_worker`), `local_model_errors.ts` (errors of the worker are text, not Error),
+  `local_assistant_prompt.ts` (what the model is told, within its context; no imports, so it can be measured outside the
+  app). A model lost with the GPU needs a new engine in the worker (`KITCHEN_NEW_ENGINE`): web-llm cannot unload it. `tests/test.LocalAIAssistant.ts` has a
+  service worker made for the test, which speaks the protocol of web-llm.
+- Remote AI Assistant: `remote_llm.ts` (requests, streams and errors of the servers), `assistant_context.ts` (the recipe, for
+  both assistants). The input and the models go to the server only if the user turns it on, or accepts at each request;
+  what looks like a key is sent only after a question (`secrets_of`).
+- `asp-chef mcp` (`src/lib/node/mcp.ts`, tools; `mcp_bridge.ts`, connection with the page, no imports so that browser tests use it):
+  the page tells which commands it executed (`results`), and waits for the recipe as long as the server says (`wait_ms`).
+  Version 1 of the app sends no `results`: there any message is taken as the result. Recipes run in another process
+  (`run_apart` in `cli.ts`): no network, no keys, one minute. The MCP library is bundled in the npm package.
+- MCP AI Assistant: another server (pit0500/asp-chef-mcp-server) waits 3 seconds for the first `/sync` after a command, and gives its
+  `errors` to the model as the result: while commands are executed nothing else is sent. The context starts after the
+  ingredients that were before it at the connection (`context_start`).
 - `frame-ancestors` is a header in `netlify.toml`: in the `<meta>` written by the static adapter, browsers ignore it.
   Missing files under `/_app/` are a 404. `scripts/serve-build.mjs` does the same: keep them aligned.
 - Tests: `tests/test.Failures.ts`, `tests/test.Javascript.ts`.
@@ -340,26 +359,31 @@ median of 5. Earlier measures used `vite preview`, which serves other HTML (see 
 
 ### Live site, every day (`.github/workflows/live.yml`)
 
-- `scripts/check-live.mjs [origin]` opens the published site in Chromium: a small recipe, `/s`, `/s/tutorials` and every
-  short link in them (tutorials must show their text, their `/page` and `/solution` must run without errors, and their
-  videos must be reachable), and `npx asp-chef@latest`. The tests run on the code of the repository, so they cannot see a
-  problem of the published site (as `/s` broken with every test passing).
+- `scripts/check-live.mjs [origin]` opens the published site in Chromium: a small recipe, `/s` and every short link in it
+  (tutorials must show their text, and their videos must be reachable), and `npx asp-chef@latest`. The tests run on the
+  code of the repository, so they cannot see a problem of the published site (as `/s` broken with every test passing).
 - What fails is tried again after 3 minutes (`RETRY_SECONDS`); if it still fails, the job fails and GitHub notifies.
   Pictures of the failures are in the artifact `live-site`. It is not a required check of `master`.
 - GitHub disables scheduled workflows after 60 days without activity in the repository: enable it again from Actions.
 - `scripts/install-browser.sh`: an attempt stopped by `timeout` left `apt-get` (root) running with the lock of dpkg, so the
   next attempts failed at once; now it is stopped before trying again.
 
-## clingo 5.8.1 (`feature/clingo-wasm-0.6`)
+## clingo 6 (`release-2.0`)
 
-- clingo-wasm 0.6.0 (it was 0.1.1, clingo 5.6.2). `src/lib/clingo.module.ts` no longer contains a copy of the Emscripten
-  module: it only runs the one of the package, imported by path (the package does not export it).
-- What the wrapper takes care of: `--output=...` needs `--outf=3`; a wrong option gives an exit status and no JSON; an
-  error in Lua code crashes the instance, which is loaded again. `ClingoCalls` skips the witnesses that are only bounds.
-  To update clingo-wasm, change its version and run `src/lib/clingo.module.test.ts` and the full suite.
-- `clingo.wasm` is an asset of the worker, with a hash in its name (`static/dist/clingo.wasm`, a link, is gone): it always
-  matches the code that loads it, also in pages opened before a deploy, and browsers keep it.
-- The search can find another model first, when a recipe asks for one of many.
+- Version 2 runs clingo 6, built here with Lua by `clingo6/build.sh` (see `clingo6/README.md`): `src/lib/clingo6/` has the
+  result, in the repository, as Netlify and CI do not build it. `/v1` keeps clingo-wasm 0.6.0 (clingo 5.8.1).
+- Two versions: `clingo` (up to 4 GB of memory) and `clingo64` (up to 16 GB, a bit slower, not in all browsers), chosen with
+  `settings.clingo_64` or `--more-memory`.
+- The app speaks the language of clingo 5, as a remote server may have it: `src/lib/clingo.module.ts` changes programs,
+  options and reified programs for clingo 6 (`src/lib/core/clingo6.ts`).
+- `--convert=...` needs `--outf=3`; a wrong option gives an exit status and no JSON. `ClingoCalls` skips the witnesses that
+  are only bounds.
+- `clingo.wasm` is an asset of the worker, with a hash in its name: it always matches the code that loads it, also in pages
+  opened before a deploy, and browsers keep it.
+- Decimals (`1.5`) and weights of 64 bits are ours: `clingo6/decimals.patch`, described in `clingo6/README.md`. It has to be
+  adapted when clingo is updated.
+- To update clingo: change the commit in `clingo6/build.sh`, run it, then the unit tests and the full suite, and compare the
+  short links. Another version can find another model first, when a recipe asks for one of many.
 
 ## Known gaps
 
@@ -398,21 +422,27 @@ median of 5. Earlier measures used `vite preview`, which serves other HTML (see 
 
 ## Versions of the app in the site
 
-The site has more versions of the app, so that 2.0 can change the interface without touching published recipes:
+The site has two versions of the app, so that 2.0 changes the interface without touching published recipes:
 
 | Address | From | Recipes |
 |---|---|---|
-| `/` | `master` | 1.x until 2.0 is released, then 2.x |
+| `/` | `master` | from version 2 |
 | `/v1/` | branch `v1` | version 0 and 1 (links without a version are version 0) |
-| `/v2/` | branch `v2` | from version 2; the preview of 2.0, later a redirect to `/` |
 
-- `scripts/build-site.mjs` (`npm run build:site`, run by Netlify) builds this folder, then clones and builds the two
-  branches with `BASE_PATH=/v1` or `/v2` and `VITE_ALL_VERSIONS=true`. It takes their latest commit: **the preview on the
-  live site changes at the next deploy of `master`**, or with "Trigger deploy" in Netlify.
-- In `v1` and `v2`, `src/lib/core/versions.ts` says which app opens a link. Without `VITE_ALL_VERSIONS` (development,
+`/v2/` was the preview of 2.0, from the branch `v2`: it redirects to `/` (`netlify.toml`), and its links keep working.
+
+- `scripts/build-site.mjs` (`npm run build:site`, run by Netlify) builds this folder with `VITE_ALL_VERSIONS=true`, then
+  clones the branch `v1` and builds it, also with `BASE_PATH=/v1`. It takes its latest commit: **a fix in `v1` is on the
+  live site at the next deploy of `master`**, or with "Trigger deploy" in Netlify.
+- `src/lib/core/versions.ts` (here and in `v1`) says which app opens a link. Without `VITE_ALL_VERSIONS` (development,
   tests) an app opens old recipes by migrating them.
-- `v1` is frozen at 1.28.4: only fixes. Its button "Open in the new version" (in `master`: "Try version 2", with an offer
-  in the empty recipe, once) opens a copy, saved with version 2.
+- Short links (`expand_short_link`): `<path>.url` is for the current version. If its recipe is too new for the app that
+  reads it (`/v1`), the app asks for `v1/<path>.url`, so an updated link can keep the recipe it had: recipes of version 1
+  that load it still work. The second file is asked only then, as GitHub limits the requests. It is in a folder
+  because recipes list the files of a folder (the steps of a tutorial). `/v1/s/<path>` opens it, too.
+  Saving a short link from the app over one of an older version keeps the old one there, and one of an older
+  version is saved there if the link is newer (`save_short_link`); a path cannot begin with `v1/`, `v2/`, ...
+- `v1` is frozen: only fixes. Its button "Open in the new version" opens a copy, saved with version 2.
 - Settings and API keys are shared by the versions (same origin): do not rename or change the format of the keys in
   `localStorage`.
 - Pages already open look every hour, and when the user is back to them, for a new version, and offer to reload
@@ -420,14 +450,6 @@ The site has more versions of the app, so that 2.0 can change the interface with
   `sveltekit.options.js`), so a rebuild of the site is announced only by the versions that changed. `/v1` has no notice.
 - Try the site: `VERSIONS_FROM=$PWD npm run build:site && node scripts/serve-build.mjs`, then
   `node scripts/check-live.mjs http://localhost:5199`.
-
-Version 2 in the preview (branch `v2`) also has, since 2026-12-24:
-
-- Dark colors (`src/lib/theme.svelte.ts`): the editor follows the system or the user, a page its author (`page_colors` in
-  the link). What libraries and authors draw with their own colors is on a light sheet (`class="paper" data-theme="chef"`).
-- Phones (`src/lib/phone.svelte.ts`, `PhoneBar.svelte`): up to 48rem the editor shows one part at a time. The parts out of
-  sight are `visibility: hidden`, not removed: they keep their size, and charts are drawn as usual.
-- `cursor: move`, not `grab`, on what can be dragged: some pointer themes have no `grab`, and show the normal arrow.
 
 ## Working agreements with the owner
 

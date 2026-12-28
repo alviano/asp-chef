@@ -42,18 +42,18 @@ test.describe('@DTDL/Instances', () => {
         expect(requests).toEqual(['login', 'Bearer TOKEN']);
     });
 
-    test('compares decimals in rules with @expr, and warns about rules without it', async ({ page }) => {
+    test('compares decimals in rules, also with @expr', async ({ page }) => {
         await open(page, AZURE);
         await page.getByText('Rules', { exact: true }).click();
         const rules = page.getByPlaceholder('Write ASP rules here');
-        const warning = page.getByText('Some values are decimals');
-        await rules.fill('alert(T) :- dtdl_property_value(T, "temp", V), V > 25.');
-        await expect(warning).toBeVisible();
-        await rules.fill('warm(T) :- dtdl_property_value(T, "temp", V), @expr(V, " > 21") = true. hot(T) :- dtdl_property_value(T, "temp", V), @expr(V, " > 25") = true.');
-        await expect(warning).toBeHidden();
+        const alerts = (condition: (limit: number) => string) => [['warm', 21], ['hot', 25]].map(([name, limit]) =>
+            `${name}(T) :- dtdl_property_value(T, "temp", V), ${condition(limit as number)}.`).join(' ');
+        await rules.fill(`${alerts(limit => `V > ${limit}`)} ${alerts(limit => `@expr(V, " > ${limit}") = true`).replaceAll('(T) :-', '_expr(T) :-')}`);
         await page.getByRole('button', { name: 'Run Rules' }).click();
-        await expect(page.getByText('1 derived fact', { exact: false })).toBeVisible({ timeout: 15000 });
-        await expect(page.getByText('warm("my-twin")').first()).toBeAttached();
+        await expect(page.getByText('2 derived facts')).toBeVisible({ timeout: 15000 });
+        for (const alert of ['warm', 'warm_expr']) {
+            await expect(page.getByText(`${alert}("my-twin")`).first()).toBeAttached();
+        }
 
         // the derived facts are a model of the output, and the rules are in the recipe
         await expect(page.getByTestId('OutputPanel-textarea')).toContainText('warm("my-twin").', { timeout: 15000 });
@@ -89,7 +89,7 @@ test.describe('@DTDL/Instances', () => {
         await expect(field('name')).toHaveValue('mine');
 
         await page.getByRole('button', { name: 'Push to Azure' }).click();
-        await page.getByRole('button', { name: 'Conferma push' }).click();
+        await page.getByRole('button', { name: 'Confirm push' }).click();
         await expect(page.getByText('Push completed successfully')).toBeVisible();
         expect(patches).toEqual([[{ op: 'replace', path: '/name', value: 'mine' }]]);
 
@@ -106,8 +106,8 @@ test.describe('@DTDL/Instances', () => {
             const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name }).click()]);
             return readFileSync(await download.path(), 'utf8');
         };
-        expect(await exported('CSV (tutti)')).toBe('"$dtId","$model","temp","name"\n"my-twin","dtmi:ex:A;1",21.5,"the ""best"""');
-        expect(JSON.parse(await exported('JSON (tutti)'))).toEqual([{ $dtId: 'my-twin', $model: 'dtmi:ex:A;1', temp: 21.5, name: 'the "best"' }]);
+        expect(await exported('CSV (all)')).toBe('"$dtId","$model","temp","name"\n"my-twin","dtmi:ex:A;1",21.5,"the ""best"""');
+        expect(JSON.parse(await exported('JSON (all)'))).toEqual([{ $dtId: 'my-twin', $model: 'dtmi:ex:A;1', temp: 21.5, name: 'the "best"' }]);
     });
 
     test('does not send the token of Azure to the site of a recipe', async ({ page }) => {

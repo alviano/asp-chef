@@ -1,5 +1,5 @@
 import {Option, type OperationContext, type Options} from "$lib/core/operation";
-import {type Model} from "$lib/core/atoms";
+import {type Atom, type Model} from "$lib/core/atoms";
 
 export const operation = "Graph";
 export const default_extra_options = {
@@ -86,6 +86,19 @@ function process_link(context, nodes, links, atom) {
     }
 }
 
+/** The nodes of the links that no atom describes, with their name: a link to nothing cannot be drawn, and stops the whole graph. */
+function add_missing_nodes(nodes, model, predicate) {
+    for (const {predicate: name, terms} of model) {
+        if (name === predicate && terms[0].functor === 'link' && terms[0].terms.length === 2) {
+            for (const {str, string} of terms[0].terms) {
+                if (!nodes.has(str)) {
+                    nodes.set(str, {id: str, label: string ?? str});
+                }
+            }
+        }
+    }
+}
+
 function process_defaults(context, defaults, term) {
     const property = term.functor;
     const terms = term.terms;
@@ -110,7 +123,7 @@ function process_defaults(context, defaults, term) {
     } else if (property === 'link_color' && terms.length === 1) {
         defaults.link_color = terms[0].string || terms[0].str;
     } else if (property === 'link_text_color' && terms.length === 1) {
-        defaults.link_text_color = terms[0].string;
+        defaults.link_text_color = terms[0].string || terms[0].str;
     } else if (property === 'link_opacity' && terms.length === 1) {
         defaults.link_opacity = terms[0].number / 100;
     } else if (property === 'undirected' && terms.length === 0) {
@@ -120,6 +133,17 @@ function process_defaults(context, defaults, term) {
     } else {
         context.notify(`Unknown default property: ${property}/${terms.length}`);
     }
+}
+
+/** Why nothing of the model is shown, if so. */
+export function graph_problem(model: Model, predicate: string): string | undefined {
+    const atoms = model.filter(atom => atom.predicate === predicate);
+    if (atoms.length === 0) {
+        return `has no atoms ${predicate}: there is nothing to show.`;
+    }
+    const is_shown = ({terms}: Atom) => ['node/1', 'link/2'].includes(`${terms?.[0]?.functor}/${terms?.[0]?.terms?.length}`);
+    return atoms.some(is_shown) ? undefined :
+        `has no atoms ${predicate}(node(X)) or ${predicate}(link(X,Y)): there is nothing to show. Write them with Search Models before this ingredient, from the atoms to show.`;
 }
 
 export function model2graph(context, model, options) {
@@ -141,6 +165,7 @@ export function model2graph(context, model, options) {
             }
         }
     });
+    add_missing_nodes(nodes, model, options.predicate);
     return {
         nodes: Array.from(nodes.values()),
         links: Array.from(links.values()),

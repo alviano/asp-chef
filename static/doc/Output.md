@@ -1,23 +1,13 @@
-The **Output** operation shows the output of the previous operation.
+The **Output** operation shows the models at one point of the recipe, as text.
 
-The input is echoed in output.
+The input is forwarded unchanged. If there are more than three models, the first three are open, and the others open with a click. **Copy** takes all of them.
+
+To look at the models only once you don't need this ingredient: click the number of models below any ingredient.
 
 §§§§
 
-The **Output** ingredient provides a formatted text view of the atoms in each model of the current input.
+Use it to keep an intermediate result in view, for example after each **Search Models** of a long recipe. The result of the whole recipe is in the **Output** panel.
 
-#### How it works
+Its height (default 200 pixels) changes by dragging the line below the models.
 
-It simply iterates through each model and prints its atoms. Each model is usually displayed within its own container or separated visually to help distinguish between multiple solutions.
-
-#### Use Case: Debugging and Inspection
-
-While specialized visualization ingredients (like **Graph**, **Table**, or **Markdown**) are often preferred for final results, the **Output** ingredient is indispensable for:
-- **Baseline inspection**: Seeing the raw results of a logic program.
-- **Traceability**: Adding multiple **Output** ingredients at different stages of a complex recipe to see how facts are transformed.
-- **Verification**: Ensuring that predicates created by intermediate operations (like **Wrap** or **Encode**) look as expected.
-
-#### Relationship with other Visualization operations
-
-It is common to keep an **Output** ingredient at the very bottom of a recipe or immediately following a **Search Models** step to have a constant textual overview of the data being processed.
-
+To see encoded content as text, use **Output Encoded Content**. To see atoms in columns, use **Table**; as a drawing, **Graph**.

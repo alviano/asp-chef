@@ -1,75 +1,81 @@
-The **Markdown** operation shows the Markdown content in each model in input, Base64-encoded in atoms of the predicate `__base64__` (it can be specified in the recipe). LaTeX math expressions are supported; e.g., `\\(x = 4\\)` or `\\[x = 4\\]`.
+The **Markdown** operation shows a text with titles, tables, lists, links, images and formulas, filled with the data of each model.
 
-Models can be queried with the mustache syntax 
-`{{ program with #show directives }}`
-(or `{{= (terms) : conjunctive_query }}` as a shortcut for `{{ #show (terms) : conjunctive_query. }}`).
+The text is Base64-encoded in an atom of **Predicate** (default `__base64__`): write it with **Encode**. Its mustache queries are replaced by their answer on the model: for example, `{{= X : person(X) }}` gives the name of each person, one per line.
 
-Output can be ordered via the variadic predicate `sort`, specifying the indices of the terms to use (positive for ascending, negative for descending).
+The text is removed from the output, unless **Keep encoded content** is on; the other atoms are forwarded.
 
-The separator of the obtained substitutions can be specified with `separator("\n")`. Similarly, `term_separator/1`, `prefix/1` and `suffix/1` can be used to customize the print of each obtained substitution.
+Queries can also give tables, lists, images and QR codes: see the details.
 
-In the output of mustache queries, tables can be specified by the variadic predicates `th` and `tr`. Alignment of columns (by default left) can be specified in `th` by terms `left("column header")`, `center("col")`, `right("col")`. Alternatively, `matrix/3` can be used to produce a table by specifying values for each cell. Row 0 can be used to provide header cells. Columns are indexed by 1.
-
-Ordered and unordered lists can be specified by the variadic predicates `ol` and `ul`.
-
-Predicates `png/1`, `gif/1` and `jpeg/1` can be used to show a Base64-encoded image.
-
-Predicate `base64/1` decodes Base64-encoded content.
-
-Predicate `qrcode/1` (and links `[...](qrcode)`) are shown as QR-codes.
-
-Predicate `json/2` extracts content from Base64-encoded JSON via a JSONPath expression, and `json/3` maps it to facts of the given predicate. Predicate `tree/2` builds a tree from `node/2` and `link/2` terms (see below).
-
-The input is echoed in output, except for the atoms with the Markdown content (they are echoed too if **Echo** is enabled).
+[Open an example](/example/Markdown)
 
 §§§§
 
-This operation is the primary way to create human-readable reports and rich interactive dashboards directly from your ASP models.
+#### Example
 
-#### Mustache Templates
-
-You can embed logic queries inside your Markdown using simple double-brace syntax.
-
-**Example: Enumerating facts**
-If your model contains `person("Alice")` and `person("Bob")`:
-```markdown
-### List of Users
-{{= X : person(X) }}
+The input has what was bought, with quantity and price:
+```asp
+bought("Bread",2,1.8). bought("Olives",1,3.5). bought("Cheese",3,4.2). discount("Cheese").
 ```
-*Result:*
-### List of Users
-Alice
-Bob
-
-#### Building Tables
-
-Use the `th` and `tr` predicates in the output of a mustache query to build complex tables (atoms of the model are not rendered as tables by themselves).
-
-**Example: Employee Table**
-If your model contains `person("Alice", 30)` and `person("Bob", 25)`:
+**Search Models** computes the costs, and **Encode** has this text:
 ```markdown
-{{ #show th(left("Name"), center("Age")). #show tr(N, A) : person(N, A). }}
+### Receipt
+
+{{
+  #show th(left("Product"), right("Quantity"), right("Price"), right("Cost")).
+  #show tr(P,Q,C,{{f"**${T:%.2f}**"}}) : bought(P,Q,C), cost(P,T).
+  #show sort(1).
+}}
+
+Total: **{{= {{f"${T:%.2f} €"}} : total(T) }}**
+
+You may have a discount next time on:
+{{ #show ul(P) : discount(P). }}
+
+The total is \\(\sum_p q_p \cdot c_p\\). Show this code at the till:
+
+{{= qrcode({{f"total ${T:%.2f}"}}) : total(T) }}
 ```
-The **Markdown** ingredient will render the output of the query as a formatted table.
+The result has a table with a row for each product (the last column in bold), the total `19.70 €`, a list, a formula and a QR code.
 
-#### Trees and JSON
+#### Queries, in brief
 
-- **Trees**: `tree(ID, node(N, "text"))` defines the text of node `N` of tree `ID`, and `tree(ID, link(P, C))` makes `C` a child of `P`. An atom `tree(ID, root(N))` prints the tree rooted at `N`: the children of each node replace `{CHILDREN}` in its text, separated by `", "`. The placeholder and the separator can be changed by adding terms `children_on("...")` and `separator("...")` to the `root` atom, e.g., `tree(t, root(1), children_on("$"), separator("; "))`.
-- **JSON**: `json(BASE64, "JSONPATH")` prints the result of the JSONPath expression (each element, if it is an array) on the Base64-encoded JSON; `json(BASE64, "JSONPATH", p)` prints facts `p(VALUE).` instead.
+- `{{= TERMS : CONDITIONS }}` writes the terms for each answer. `{{ PROGRAM }}` is a program with one or more `#show`.
+- In `#show`, `sort(1)` sorts by the first term (`sort(-1)` in descending order), and `separator(", ")` changes what is between the answers (default: a new line).
+- `{{f"${X}: ${Y:%.2f}"}}` is a text with values, that can be formatted.
 
-#### Dynamic Images and QR Codes
+These terms give something special:
 
-- **Images**: If you have a Base64-encoded image in your model (e.g., from an external fetch), wrap it in `png(BASE64)`, `gif(BASE64)`, or `jpeg(BASE64)` to display it.
-- **QR Codes**: Any text wrapped in `qrcode("text")` will be rendered as a QR code. Markdown links can also use this feature: `[My Secret](qrcode)`.
+| In `#show` | Result |
+| --- | --- |
+| `th("Name", right("Age"))` | the header of a table; `left`, `center` and `right` align the column |
+| `tr(N,A)` | a row of the table |
+| `matrix(ROW,COLUMN,VALUE)` | a cell of a table: columns start from 1, row 0 is the header |
+| `ul(X)`, `ol(X)` | an item of a list, with a dot or a number |
+| `png(B)`, `jpeg(B)`, `gif(B)` | an image, Base64-encoded |
+| `qrcode(T)` | a QR code |
+| `base64(B)` | the decoded text |
+| `json(B,"PATH")` | the values at a JSONPath in a Base64-encoded JSON |
+| `tree(ID,...)` | a text built from a tree |
+
+The whole reference is in **Expand Mustache Queries**. The atoms of the model are not shown alone: `tr(1,2)` in the input does nothing, if no query shows it.
+
+#### Formulas, links and code
+
+- Formulas are in LaTeX, with **two** backslashes before the brackets: `\\(x^2\\)` in a line, `\\[x^2\\]` on its own.
+- `[text](qrcode)` shows the text as a QR code.
+- Blocks of code have a button to copy them.
+- HTML tags are not interpreted: they are shown as text.
 
 #### Options
 
-- **Predicate** (default `__base64__`): the predicate with the Base64-encoded Markdown content.
-- **Multi-Stage** (default off): expand mustache queries repeatedly, as long as the content contains mustache queries (so, queries can produce other queries).
-- **Echo** (default off): keep the atoms with the Markdown content in the output.
-- **Model Index** (default off): show the index of each model above its content.
+- **Predicate** (default `__base64__`): its atoms contain the text. If a model has more than one, the texts are one below the other.
+- **Expand queries again** (default off): expands also the queries that come from other queries.
+- **Keep encoded content** (default off): leaves the text in the output.
+- **Model numbers** (default off): writes the number of the model above its text.
 
-#### Math and Formatting
+#### Common mistakes
 
-Standard Markdown formatting (bold, italics, links) works normally. For mathematical formulas, use LaTeX syntax enclosed in backslashes and parentheses/brackets.
+- `Unknown predicate: ... - Should you try (TERM,)?`: a term such as `f(X)` is taken for one of the special ones. Write `(f(X),)` to print it.
+- Equal values are written once, as answers are a set: write `show(V,I)` to have `V` for each `I`.
 
+For tables that can be sorted and filtered, use **Tabulator**; for forms, **SurveyJS**.

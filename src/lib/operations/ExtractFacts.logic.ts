@@ -1,6 +1,5 @@
 import {Option, type OperationContext, type Options} from "$lib/core/operation";
-import {type Model, parse_atom} from "$lib/core/atoms";
-import { Base64 } from "js-base64";
+import {decode_content, type Model, parse_atom} from "$lib/core/atoms";
 
 export const operation = "Extract Facts";
 export const default_extra_options = {
@@ -33,7 +32,7 @@ export async function apply(input: Model[], options: Options<typeof default_extr
                         res_part.push(atom);
                     }
 
-                    const text = Base64.decode(atom.terms[0].string);
+                    const text = decode_content(atom);
                     const matches = text.match(regex);
                     if (matches) {
                         matches.forEach(m => {

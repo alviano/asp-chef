@@ -1,31 +1,37 @@
-The **Meta Classical Models** operation extends models in input with some encoded meta programming encoding.
+The **Meta Classical Models** operation adds to each model the rules that compute the classical models of a reified program.
 
-The meta encoding can be used to compute classical models of a reified program (see the **Reify Program** operation).
+In a classical model each rule is only an implication: if the body is true, the head is true. An atom can be true without a reason, so every stable model is a classical model, but not the opposite.
 
-The definitions are base64 encoded and wrapped by predicate `__base64__`.
+Use it between **Reify Program**, which turns the program into facts, and **Search Models**, which finds the models: there, set **Models to find** to `0` and turn off **Error if the number differs** to have all of them.
 
-The name of the unary predicate `__base64__` can be specified in the recipe.
-
-Encoding from https://teaching.potassco.org/meta/
+[Open an example](/example/MetaClassicalModels)
 
 §§§§
 
-This operation provides the rules for computing **Classical Models** (also known as SAT models) of an ASP program.
+#### Stable and classical models
 
-#### Stable vs Classical Models
+| Program | Stable models | Classical models |
+|---|---|---|
+| `a :- not b. b :- not a.` | `{a}`, `{b}` | `{a}`, `{b}`, `{a,b}` |
+| `a :- not a.` | none | `{a}` |
+| `{ c }. a :- c. a :- a.` | `{}`, `{a,c}` | `{}`, `{a}`, `{a,c}` |
 
-Standard ASP solving finds stable models, which handle negation-as-failure and circularity in a specific way (minimality of truth). Classical models, on the other hand, treat rules as standard logical implications.
+Use it to compare the two semantics, or to find out why a program has no stable models: if it has no classical models either, the constraints are in contradiction; otherwise, some atoms have no rule that supports them, or support each other in a circle.
 
-For example, the program `a :- not b. b :- not a.` has two stable models, `{a}` and `{b}`, while its classical models are `{a}`, `{b}`, and `{a, b}`.
-However, for `a :- a.`, the stable model is `{}` (empty), while classical logic allows both `{}` and `{a}`.
+#### Notes
 
-#### How to use
+- The order matters: if this ingredient is above **Reify Program**, its rules are reified with the program.
+- Grounding simplifies the program before it is reified: atoms that no rule can derive are not there. For example, nothing is left of `a :- a.`
+- Weak constraints, `#minimize` and `#maximize` are ignored.
+- Atoms that the program does not show can differ, too: then the same model is in the output more than once. **Unique** leaves one of them.
 
-1.  **Reify Program**: Convert your ASP code into facts.
-2.  **Meta Classical Models**: Inject the meta-rules defining classical semantics.
-3.  **Search Models**: Solve the reified program under classical logic rules.
+#### Options
 
-#### Use Case: SAT Solving
+- **Encode predicate** (default `__base64__`): the predicate of the encoded rules. If you change it, change also the **Decode predicate** of **Search Models**.
 
-Use this operation when you want to treat your ASP program as a standard Boolean Satisfiability (SAT) problem, or when you are exploring the relationship between different logical semantics.
+#### Other operations
 
+- **Meta Supported Models**: each true atom needs a rule with a true body. They are between the stable and the classical models.
+- **Meta Stable Models** and **Meta Here and There Models**.
+
+The rules are from [potassco.org](https://teaching.potassco.org/meta/).

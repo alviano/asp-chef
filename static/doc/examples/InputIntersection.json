@@ -1,0 +1,10 @@
+{
+    "name": "When is everybody free?",
+    "input": "free(monday,9). free(monday,15). free(friday,11).\n§\nfree(monday,15). free(tuesday,10). free(friday,11).\n§\nfree(monday,9). free(friday,11).",
+    "recipe": [
+        {
+            "operation": "Input Intersection"
+        }
+    ],
+    "output": "free(friday,11)."
+}

@@ -1,7 +1,7 @@
 import {Option, type OperationContext, type Options} from "$lib/core/operation";
-import {type Model, parse_atoms, error_of} from "$lib/core/atoms";
-import {Base64} from "js-base64";
-import {JSONPath} from "jsonpath-plus";
+import {decode_content, type Model, parse_atoms, error_of} from "$lib/core/atoms";
+import {parse_json} from "$lib/core/json_errors";
+import {json_path_facts} from "$lib/core/json_terms";
 
 export const operation = "JSON Path";
 export const default_extra_options = {
@@ -12,18 +12,6 @@ export const default_extra_options = {
 };
 
 export async function apply(input: Model[], options: Options<typeof default_extra_options>, context: OperationContext): Promise<Model[]> {
-    const object_mapper = object => {
-        if (typeof object === 'string') {
-            return `"${object.replaceAll('"', '\\"')}"`;
-        } else if (typeof object === 'number') {
-            return Number.isInteger(object) ? object : `"${object}"`;
-        } else if (Array.isArray(object)) {
-            return object.map(object_mapper).join(',')
-        } else if (typeof object === 'object') {
-            return Object.keys(object).map(key => `${key}(${object_mapper(object[key])})`).join(',');
-        }
-        return object
-    };
     const mapper = atom => atom.str + '.';
     const res = [];
     for (const part of input) {
@@ -35,9 +23,8 @@ export async function apply(input: Model[], options: Options<typeof default_extr
         try {
             const program = part.map(atom => {
                 if (atom.predicate === options.decode_predicate) {
-                    const data = JSON.parse(Base64.decode(atom.terms[0].string));
-                    const answer = JSONPath({path: options.query, json: data}) as unknown[];
-                    return answer.map(object_mapper).map(term => `${options.output_predicate}(${term}).`).join('\n') +
+                    const data = parse_json(decode_content(atom));
+                    return json_path_facts(options.query, data, options.output_predicate) +
                         (options.echo_encoded_content ? '\n' + mapper(atom) : '');
                 }
                 return mapper(atom);

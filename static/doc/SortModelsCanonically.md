@@ -1,22 +1,36 @@
-The **Sort Models Canonically** operation sorts the array of models in input according to their string representation.
+The **Sort Models Canonically** operation sorts the models by their text.
 
-A list of predicates can be ignored.
+The atoms inside each model are not sorted: put a **Sort Canonical** before this ingredient to have an order that depends only on what the models contain.
+
+**Excluded predicates** (none by default) are ignored in the comparison, but are kept in the output. The order is that of texts: a model with `p(10)` comes before one with `p(2)`.
 
 §§§§
 
-This operation reorders the sequence of models itself, rather than the atoms within them. This is useful for providing a deterministic order to a set of solver solutions.
+#### Example
 
-#### How it works
+```asp
+colour(red). size(2).
+§
+colour(blue). size(3).
+§
+colour(blue). size(10).
+```
+becomes
+```asp
+colour(blue).
+size(10).
+§
+colour(blue).
+size(3).
+§
+colour(red).
+size(2).
+```
+With `colour` in **Excluded predicates**, the order is `size(10)`, `size(2)`, `size(3)`.
 
-The operation converts each model into a string representation (by concatenating its atoms, in their current order) and then sorts the list of models alphabetically based on these strings.
-Atoms are not sorted within each model: to obtain a canonical representation, use **Sort Canonical** before this operation.
+#### When to use it
 
-#### Ignoring Predicates
+- To have the solutions always in the same order: the one in which clingo finds them can change with the program and its options.
+- To put equal models one after the other.
 
-You can select **Excluded predicates** in the ingredient UI. These predicates will be skipped when calculating the model's representation for sorting. This allows you to sort models based only on "important" domain facts while ignoring metadata, timestamps, or internal wrap predicates.
-
-#### Use Cases
-
-*   **Stable UI**: Ensure that when you refresh a recipe, the list of models in a **Table** or **Graph** view appears in the same consistent order.
-*   **Comparison**: Preparing a list of models for a **Unique** operation across different solver runs.
-
+To sort by the number of atoms, use **Sort by Increasing Size** or **Sort by Decreasing Size**. Models that are equal in the comparison keep their order.

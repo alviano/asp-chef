@@ -3,6 +3,7 @@
     // SvelteKit looks for it every hour and when the user is back to the page (`version` in sveltekit.options.js), but not
     // in development.
     import {updated} from "$app/state";
+    import {is_phone} from "$lib/phone.svelte";
     import {Button} from "$lib/ui";
 
     let {reload}: {reload: () => void} = $props();
@@ -22,7 +23,7 @@
 <!-- always there, as screen readers announce what is added to it -->
 <div role="status">
     {#if updated.current && !hidden}
-        <div class="updated-notice d-print-none" data-testid="UpdatedNotice">
+        <div class={['updated-notice d-print-none', is_phone() && 'above-phone-bar']} data-testid="UpdatedNotice">
             <div>
                 <strong>A new version of ASP Chef is available.</strong><br />
                 Reload to use it: your recipe and input are kept.
@@ -52,5 +53,9 @@
         color: var(--color-base-content);
         background-color: var(--color-base-100);
         box-shadow: 0 0.25rem 1rem rgb(0 0 0 / 25%);
+    }
+
+    .above-phone-bar {
+        bottom: 4.5rem;
     }
 </style>

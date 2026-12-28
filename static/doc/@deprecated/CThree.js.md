@@ -1,20 +1,10 @@
-**Warning!**
-Deprecated operation (it falls back to a possibly-old version of **Billboard.js**).
-Use the new **Billboard.js** operation.
+**Deprecated**: use **Billboard.js**, which reads the same configurations. Recipes that have this operation still work, and their charts are made with Billboard.js.
 
-----
+The **@deprecated/CThree.js** operation shows charts written for [C3.js](https://c3js.org/examples.html).
 
-The **@deprecated/C Three.js** operation shows input models in charts powered by the C3.js framework.
+Each atom `__chart__("...")` is a chart: a configuration in (relaxed) JSON, Base64-encoded, which can have Mustache queries on the atoms of the model. Use **Encode** to write it.
 
-Charts are obtained from instances of `__chart__/1` (which can be echoed in the output).
-
-The term of each `__chart__/1` instance is a Base64-encoded string, possibly including mustache queries.
-It will be interpreted as a (relaxed) JSON object, and used to configure the C3.js object.
-
-The input is echoed in output.
-It's possible to show/hide the index of the model above each chart.
-
-Check https://c3js.org/examples.html for possible values and for taking inspiration!
+The input is forwarded, without the atoms of the charts unless **Echo** is on. **Model Index** shows the number of the model above its charts.
 
 §§§§
 
@@ -23,7 +13,7 @@ For example, let's consider a *combination chart*:
 https://c3js.org/samples/chart_combination.html
 
 We have to adapt the object passed to the `c3.generate` function.
-Let me report it below:
+Here it is:
 ```javascript
 {
     data: {
@@ -48,7 +38,7 @@ Let me report it below:
 }
 ```
 
-If we provide the above content in an **Encode** ingredient with predicate `__chart__`, and after that we add a **C Three.js** ingredient, we obtain a *combination chart*.
+If we provide the above content in an **Encode** ingredient with predicate `__chart__`, and after that we add a **@deprecated/CThree.js** ingredient, we obtain a *combination chart*.
 However, it can be more interesting to take data from the input model.
 Let's say we have the following input:
 ```asp
@@ -91,7 +81,7 @@ data(6,4,60).
 data(6,5,120).
 ```
 
-Modify the **Encode** ingredient as follows: 
+Modify the **Encode** ingredient as follows:
 ```javascript
 {{+ separator(", ") }}
 {{+ sort(2) }}
@@ -119,5 +109,5 @@ Modify the **Encode** ingredient as follows:
 }
 ```
 
-Note that we are using **mustache queries** to take data from the input model.
-In particular, note that we are using the `show` function to ensure that duplicated `Value`s are included in the expansion, and to sort them by `Index`.
+We are using Mustache queries to take data from the input model.
+The `show` function ensures that duplicated `Value`s are included in the expansion, and `sort(2)` sorts them by `Index`.

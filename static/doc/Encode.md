@@ -1,34 +1,38 @@
-The **Encode** operation extends models in input with some encoded content (usually rules or configuration).
+The **Encode** operation adds to each model a text, encoded in Base64 in the atom `__base64__("...")`.
 
-The content is Base64 encoded and wrapped by the specified predicate (defaulting to `__base64__`).
+The text can be anything that is not a set of facts: rules for **Search Models**, the configuration of a chart, a CSV, a template with Mustache queries. The ingredient that uses it decodes it.
 
-The name of the unary predicate can be specified in the recipe.
+**Predicate** must be the one that the other ingredient reads: `__base64__` is the default for **Search Models**, while charts have their own (e.g., `__chart__`).
+
+[Open an example](/example/Encode)
 
 §§§§
 
-This operation is a fundamental building block in ASP-chef. It allows you to inject rules, data, or configuration into each model in the pipeline.
+#### Example
 
-#### Examples
-
-##### 1. Configuration for Visualization
-Many visualization operations (like **Billboard.js**, **Chart.js**, **TreeSpider**) use Base64-encoded JSON to configure their settings. You can use **Encode** with the expected predicate (e.g., `__chart__` or `__tree__`) and provide the JSON configuration:
-```json
-{
-  "tree_data": [ ... ],
-  "tree_type": "cellar"
-}
-```
-
-##### 2. Logic Programs for Search
-Operations like **Search Models** require a Base64-encoded ASP program. Use **Encode** with the predicate `__base64__` (the default decode predicate of **Search Models**; any predicate works, if the same is used in both ingredients) and write your rules:
+With the text
 ```asp
-reachable(X, Y) :- edge(X, Y).
-reachable(X, Z) :- edge(X, Y), reachable(Y, Z).
+can_vote(P) :- age(P,A), A >= 18.
 ```
+the model `age(bob,18).` becomes
+```asp
+age(bob,18).
+__base64__("Y2FuX3ZvdGUoUCkgOi0gYWdlKFAsQSksIEEgPj0gMTgu").
+```
+and a **Search Models** below, with no other rules, gives `age(bob,18). can_vote(bob).`
 
-#### Editor Support
-The ingredient provides a code editor where you can paste your content. You can also specify a language (JavaScript, JSON, Python) for syntax highlighting within the editor.
+#### Options
 
-#### Dynamic Generation
-If you need to generate the content dynamically based on the current facts, consider using an operation that supports **Mustache templates** inside the encoded content, as many of the visualization operations do.
+- **Predicate** (default `__base64__`) wraps the encoded text.
+- **Language** (default plain text) is only for the colours and the suggestions of the editor: ASP, JavaScript, JSON or Python.
 
+#### Text that depends on the data
+
+The text is not changed by this ingredient, but it can contain Mustache queries, as `{{= X : name(X) }}`. Markdown, charts, tables and forms expand them on the atoms of the model when they use the text. For the other ingredients, put an **Expand Mustache Queries** in between.
+
+#### Common mistakes
+
+- **Search Models** decodes `__base64__` as a program: if the text is not for it, change **Predicate**, otherwise a syntax error is reported.
+- The text is added to every model: with 10 models in input, a chart is drawn 10 times. Select one with **Select Model**, or join them with **Merge**.
+
+To encode the atoms of the models, instead of a text, use **Encode Input**.

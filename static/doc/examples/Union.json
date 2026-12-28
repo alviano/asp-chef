@@ -1,0 +1,13 @@
+{
+    "name": "Who can still win the league",
+    "input": "points(lions,40). points(bears,38). points(wolves,35). points(foxes,33).\nmatch(1,lions,wolves). match(2,bears,foxes).",
+    "recipe": [
+        {
+            "operation": "Union",
+            "options": {
+                "rules": "% each match ends in one of three ways\n1 { ends(M,home); ends(M,draw); ends(M,away) } 1 :- match(M,_,_).\n\ngets(H,3) :- match(M,H,_), ends(M,home).\ngets(A,3) :- match(M,_,A), ends(M,away).\ngets(T,1) :- match(M,T,_), ends(M,draw).\ngets(T,1) :- match(M,_,T), ends(M,draw).\n\ntotal(T,P+Q) :- points(T,P), Q = #sum{N : gets(T,N)}.\nwinner(T) :- total(T,P), P = #max{Q : total(_,Q)}.\n\n#show winner/1."
+            }
+        }
+    ],
+    "output": "winner(lions).\nwinner(bears)."
+}

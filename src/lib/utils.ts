@@ -1,9 +1,16 @@
+import type {PrologRunner, PrologTask} from "$lib/operations/@preview/prolog";
+import type {PythonRunner} from "$lib/operations/@preview/python";
+import type {CodeLanguage} from "$lib/recipe";
 import { consts } from '$lib/consts';
 import { Base64 } from 'js-base64';
 import { BROWSER_CACHE_POLICY_VALUES, fetch_github_api, fetch_github_content, lua_lib, lua_lib_expression, lua_lib_string, parse_relaxed_json, public_url_github, public_url_github_from_jsDelivr, public_url_hack_md, split_with_limit } from '$lib/core/helpers';
 import type { GitHubEnvironment } from '$lib/core/helpers';
 import { expand_short_link } from '$lib/core/recipe_format';
 import { ClingoCalls } from '$lib/core/clingo';
+import { CodeError } from '$lib/core/code_error';
+import { javascript_problem } from '$lib/core/code_operation';
+import { TaskStopped, timeout_message } from '$lib/core/task_runner';
+import type { ClingoFailure } from '$lib/core/clingo_errors';
 import { RecentDownloads } from '$lib/core/recent';
 import { secrets_warning } from '$lib/core/secrets';
 import { expand_mustache_queries } from '$lib/core/mustache';
@@ -15,6 +22,9 @@ import { uncompress } from 'dumbo-svelte/compress';
 import { dom_purify, render_inline_markdown, render_markdown, render_markdown_async } from '$lib/markdown.svelte';
 import AsyncLock from 'async-lock';
 import ClingoWorker from '$lib/clingo.worker?worker';
+import Clingo64Worker from '$lib/clingo64.worker?worker';
+import { supports_64_bits } from '$lib/core/clingo6';
+import { EXPAND_TEMPLATES, has_templates, only_on_templates, to_clingo_5 } from '$lib/core/templates';
 import JavascriptWorker from '$lib/javascript.worker?worker';
 import {settings, ui} from "$lib/state.svelte";
 import { v4 as uuidv4 } from 'uuid';
@@ -28,7 +38,8 @@ const originalConsole = {
 };
 
 export class Utils {
-    static snackbar = snackbar;
+    /** A notification. An error is shown as text: as it is, the page would loop, trying to show it as a component. */
+    static snackbar = (message: unknown, options?: Parameters<typeof snackbar>[1]) => snackbar(String(message), options);
     static confirm = show_confirm;
     static alert = show_alert;
     static delay = delay;
@@ -37,9 +48,11 @@ export class Utils {
 
     private static _clingo_timeout = 5;
     private static _clingo_reject = null;
-    private static _clingo_lock = new AsyncLock();
+    // the operations on each model wait here all together: by default more than 1000 are an error
+    private static _clingo_lock = new AsyncLock({ maxPending: Infinity });
     private static _clingo_options = new Map();
     private static _clingo_worker: Worker | null = null;
+    private static _clingo_worker_64 = false;
     private static _clingo_ready: Promise<void> | null = null;
     private static _browser_cache_policy: RequestCache = 'default';
     private static _worker: Worker | null = null;
@@ -91,86 +104,138 @@ export class Utils {
         });
     }
 
-    /** Stop the JavaScript code that is running, if any: its `worker_run` fails. */
+    /** Stop the JavaScript code that is running, if any, also to say its options. */
     static worker_terminate() {
+        this._describing.forEach(stop => stop());
+        this.stop_worker_run();
+    }
+
+    private static stop_worker_run() {
         this._worker?.terminate();
         this._worker = null;
         this._worker_reject?.(new Error('Terminated'));
         this._worker_reject = null;
     }
 
-    /**
-     * Run JavaScript code in a web worker (one at a time: code still running is stopped), for at most `timeout` seconds.
-     * The default is for code that describes itself ('DESCRIBE'), which may first import libraries from a CDN.
-     */
-    static async worker_run(code: string, input, options, timeout = 30) {
-        this.worker_terminate();
-        const worker = new JavascriptWorker();
-        this._worker = worker;
+    /** What JavaScript code returns, in a web worker, in at most `timeout` seconds. */
+    private static javascript_result(worker: Worker, task: { code: string, input: Model[], options: unknown }, timeout: number,
+        message: string, on_start?: (reject: (error: Error) => void) => void): Promise<unknown> {
         let timeout_ref: ReturnType<typeof setTimeout>;
-        let res;
-        try {
-            res = await new Promise<any>((resolve, reject) => {
-                this._worker_reject = reject;
-                worker.onmessage = ({ data }) => data.err ? reject(new Error(data.err)) : resolve(data.res);
-                worker.onerror = (event) => reject(new Error(event.message || 'the web worker failed'));
-                worker.postMessage({ code, input, options });
-                timeout_ref = setTimeout(() => reject(new Error(
-                    `TIMEOUT ${timeout} seconds` + (options !== 'DESCRIBE' ? ' (it can be increased with a Set Timeout ingredient)' : '')
-                )), timeout * 1000);
-            });
-        } finally {
+        return new Promise<unknown>((resolve, reject) => {
+            on_start?.(reject);
+            worker.onmessage = ({ data }) => data.err !== undefined ? reject(new CodeError(javascript_problem(data, task.code))) : resolve(data.res);
+            worker.onerror = (event) => reject(new Error(event.message || 'the web worker failed'));
+            worker.postMessage(task);
+            timeout_ref = setTimeout(() => reject(new Error(message)), timeout * 1000);
+        }).finally(() => {
             clearTimeout(timeout_ref);
             worker.terminate();
+        });
+    }
+
+    /** What JavaScript code returns for the input (one at a time: code still running is stopped), in at most `timeout` seconds. */
+    static async worker_run(code: string, input: Model[], options: unknown, timeout: number): Promise<unknown> {
+        this.stop_worker_run();
+        const worker = this._worker = new JavascriptWorker();
+        try {
+            return await this.javascript_result(worker, { code, input, options }, timeout, timeout_message(timeout),
+                reject => { this._worker_reject = reject; });
+        } finally {
             if (this._worker === worker) {
                 this._worker = null;
                 this._worker_reject = null;
             }
         }
-        if (res === undefined) {
-            throw new Error('The code returned nothing (is a return statement missing?)');
-        }
-        return options !== 'DESCRIBE'
-            ? res.map((part) => part.map((atom) => Utils.parse_atom(atom.str)))
-            : res;
     }
 
     /**
-     * What the code of an operation says of itself. In its own worker: the one of `worker_run` is stopped by the recipe,
-     * and stops it.
+     * What JavaScript code says of itself, that may first import libraries from a CDN. In its own worker: the one of
+     * `worker_run` is stopped by the recipe, and stops it.
      */
-    static async describe_code(code: string, timeout = 30): Promise<{ name: string, doc: string, options: string[] }> {
-        const worker = new JavascriptWorker();
-        let timeout_ref: ReturnType<typeof setTimeout>;
+    static describe_javascript(code: string, timeout: number): Promise<any> {
+        return this.javascript_result(new JavascriptWorker(), { code, input: [], options: 'DESCRIBE' }, timeout, `TIMEOUT ${timeout} seconds`);
+    }
+
+    private static readonly _describing = new Set<() => void>();
+
+    /** As `describe_javascript`, for an ingredient: the recipe waits for it, and stops it (`worker_terminate`) if it is changed. */
+    static async describe_ingredient(code: string): Promise<any> {
+        let stop: () => void;
         try {
-            const res = await new Promise<any>((resolve, reject) => {
-                worker.onmessage = ({ data }) => data.err ? reject(new Error(data.err)) : resolve(data.res);
-                worker.onerror = (event) => reject(new Error(event.message || 'the web worker failed'));
-                worker.postMessage({ code, input: [], options: 'DESCRIBE' });
-                timeout_ref = setTimeout(() => reject(new Error(`TIMEOUT ${timeout} seconds`)), timeout * 1000);
-            });
-            if (!res?.name) {
-                throw new Error('The code does not give its name (see the documentation of @config/Register Javascript)');
-            }
-            return res;
+            return await this.javascript_result(new JavascriptWorker(), { code, input: [], options: 'DESCRIBE' }, this.clingo_timeout,
+                timeout_message(this.clingo_timeout), reject => { this._describing.add(stop = () => reject(new TaskStopped())); });
         } finally {
-            clearTimeout(timeout_ref);
-            worker.terminate();
+            this._describing.delete(stop!);
         }
     }
 
-    /** The answers of SWI Prolog, computed in a web worker (see prolog.ts). */
-    static async run_prolog(program: string, query: string): Promise<(string | number)[][]> {
-        const { default: PrologWorker } = await import('$lib/operations/@preview/prolog.worker?worker');
-        const worker = new PrologWorker();
+    /** What the code of an operation to register says of itself: it must have a name. */
+    static async describe_code(language: CodeLanguage, code: string, timeout = 30): Promise<{ name: string, doc: string, options: string[] }> {
+        const res = await (language === 'Python' ? this.describe_python(code, timeout) : this.describe_javascript(code, timeout)).catch(error => {
+            const line = error instanceof CodeError ? error.problem.line : undefined;
+            throw line === undefined ? error : new Error(`${error.message} (line ${line} of the code)`, { cause: error });
+        }) as any;
+        if (!res?.name || typeof res.name !== 'string') {
+            throw new Error(`The code does not give its name (see the documentation of @config/Register ${language})`);
+        }
+        return { ...res, doc: res.doc ?? '', options: res.options ?? [] };
+    }
+
+    private static _prolog?: PrologRunner;
+
+    /** The answers of SWI Prolog, computed in a web worker (see prolog.ts), in at most `timeout` seconds. */
+    static async run_prolog(task: PrologTask, timeout = this.clingo_timeout): Promise<string[][]> {
+        const [{ default: PrologWorker }, { PrologRunner }] = await Promise.all([
+            import('$lib/operations/@preview/prolog.worker?worker'), import('$lib/operations/@preview/prolog')]);
+        this._prolog ??= new PrologRunner((on_message, on_error) => {
+            const worker = new PrologWorker();
+            worker.onmessage = ({ data }) => on_message(data);
+            worker.onerror = event => on_error(new Error(event.message || 'the web worker failed'));
+            return { send: task => worker.postMessage(task), stop: () => worker.terminate() };
+        });
+        return this._prolog.run(task, timeout);
+    }
+
+    static prolog_terminate() {
+        this._prolog?.stop();
+    }
+
+    private static _python?: PythonRunner;
+
+    private static async new_python(): Promise<PythonRunner> {
+        const { python_worker, PythonRunner } = await import('$lib/operations/@preview/python');
+        return new PythonRunner((on_message, on_error) => {
+            // Pyodide needs a module: with ?worker, it is one only in the development server
+            const worker = new Worker(new URL('./operations/@preview/python.worker.ts', import.meta.url), { type: 'module' });
+            worker.onmessage = ({ data }) => on_message(data);
+            worker.onerror = event => on_error(new Error(event.message || 'the web worker failed'));
+            return python_worker(message => worker.postMessage(message), () => worker.terminate());
+        });
+    }
+
+    /** What Python code returns, in a web worker (see python.ts), in at most `timeout` seconds. */
+    static async run_python(code: string, input: Model[], options: unknown, timeout = this.clingo_timeout): Promise<unknown> {
+        const python = await this.new_python();
+        this._python ??= python;        // the worker starts with the first task
+        return this._python.run({ code, input, options }, timeout);
+    }
+
+    /** What Python code says of itself, apart from the recipe: they do not stop each other, and share nothing. */
+    private static async describe_python(code: string, timeout: number): Promise<unknown> {
+        const python = await this.new_python();
         try {
-            return await new Promise((resolve, reject) => {
-                worker.onmessage = ({ data }) => data.error === undefined ? resolve(data.answers) : reject(new Error(data.error));
-                worker.onerror = (event) => reject(new Error(event.message || 'the web worker failed'));
-                worker.postMessage({ program, query });
-            });
+            return await python.run({ code, input: [], options: 'DESCRIBE' }, timeout);
         } finally {
-            worker.terminate();
+            python.stop();
+        }
+    }
+
+    /** Stop the Python code that is running, if any; Python itself, slow to start, is kept if not `also_idle`. */
+    static python_terminate(also_idle = false) {
+        if (also_idle) {
+            this._python?.stop();
+        } else {
+            this._python?.stop_tasks();
         }
     }
 
@@ -197,6 +262,7 @@ export class Utils {
     }
 
     static async clingo_terminate(message = 'Error: terminated.') {
+        clearTimeout(this._clingo_timer);   // the run that is stopped never ends: its timeout would stop another run
         this._clingo_discard_worker();
         const reject = this._clingo_reject;
         this._clingo_reject = null;
@@ -218,8 +284,13 @@ export class Utils {
 
     /** The worker of clingo, with clingo loaded (by the first run, or by the first one after a termination). */
     private static async _clingo_loaded_worker(): Promise<Worker> {
+        const use_64_bits = settings.clingo_64 && supports_64_bits();
+        if (this._clingo_worker !== null && this._clingo_worker_64 !== use_64_bits) {
+            this._clingo_discard_worker();      // the setting changed
+        }
         if (this._clingo_worker === null) {
-            const worker = new ClingoWorker();
+            const worker = use_64_bits ? new Clingo64Worker() : new ClingoWorker();
+            this._clingo_worker_64 = use_64_bits;
             this._clingo_worker = worker;
             this._clingo_ready = new Promise<void>((resolve, reject) => {
                 worker.onmessage = ({ data }) => data.type === 'ready' ? resolve() : reject(data.error);
@@ -282,7 +353,7 @@ export class Utils {
                 ...options,
                 ...Array.from(this._clingo_options, ([key, value]) => `${key}${value}`)
             ];
-            const run = settings.clingo_remote_on ?
+            const run = settings.clingo_remote_on && !only_on_templates(options) ?
                 this._clingo_run_on_server(program, number, the_options, the_timeout) :
                 this._clingo_run_in_worker(program, number, the_options, the_timeout);
             run.then(resolve, reject);
@@ -291,13 +362,23 @@ export class Utils {
         }));
     }
 
+    private static _clingo_timer: ReturnType<typeof setTimeout> | undefined;
+
     private static _start_clingo_timeout(seconds: number) {
-        return setTimeout(() => this.clingo_terminate(
+        this._clingo_timer = setTimeout(() => this.clingo_terminate(
             `Error: TIMEOUT ${seconds} seconds (it can be increased with a Set Timeout ingredient)`
         ), seconds * 1000);
+        return this._clingo_timer;
     }
 
     private static async _clingo_run_on_server(program: string, number: number, options: string[], timeout: number) {
+        if (has_templates(program)) {       // they are expanded here: a server may have any clingo
+            const expanded = await this._clingo_run_in_worker(program, 0, [EXPAND_TEMPLATES], timeout);
+            if (expanded.Result === 'ERROR') {
+                return expanded;
+            }
+            program = to_clingo_5(expanded.atoms.join('\n'));
+        }
         const timeout_ref = this._start_clingo_timeout(timeout);
         try {
             const data = await this.__remote_clingo_run(program, number, options, timeout);
@@ -306,7 +387,7 @@ export class Utils {
         } catch (error) {
             throw new Error(`The remote clingo server ${settings.server_url} failed (${error}). ` +
                 'Is it running, and did you allow this site to access it? It needs clingo and bubblewrap (bwrap) installed. ' +
-                'Remote clingo can be disabled in the header of the recipe.', { cause: error });
+                'Remote clingo can be disabled in the options of ASP Chef.', { cause: error });
         } finally {
             clearTimeout(timeout_ref);
         }
@@ -314,18 +395,35 @@ export class Utils {
 
     private static async _clingo_run_in_worker(program: string, number: number, options: string[], timeout: number) {
         const worker = await this._clingo_loaded_worker();
-        // the timeout starts when clingo is loaded
-        const timeout_ref = this._start_clingo_timeout(timeout);
+        // the timeout starts when clingo is loaded, and again after what only this program needs (templates, clingo-dl)
+        let timeout_ref = this._start_clingo_timeout(timeout);
         try {
-            return await new Promise((resolve, reject) => {
-                worker.onmessage = ({ data }) => data.type === 'result' ? resolve(data.result) :
-                    reject(new Error(`clingo failed (${data.error})`));
+            const result: any = await new Promise((resolve, reject) => {
+                worker.onmessage = ({ data }) => {
+                    if (data.type === 'loading') {
+                        clearTimeout(timeout_ref);
+                    } else if (data.type === 'loaded') {
+                        clearTimeout(timeout_ref);
+                        timeout_ref = this._start_clingo_timeout(timeout);
+                    } else if (data.type === 'result') {
+                        resolve(data.result);
+                    } else {
+                        reject(new Error(`clingo failed (${data.error})`));
+                    }
+                };
                 worker.onerror = (event) => {
                     this._clingo_discard_worker();
                     reject(new Error(`clingo failed (${event.message || 'the web worker failed'})`));
                 };
                 worker.postMessage({ type: 'run', args: [program, number, options] });
             });
+            if (result.Result === 'ERROR' && /bad_alloc|out of memory/i.test(result.Error)) {
+                // clingo keeps the memory it has: a new one is loaded
+                this._clingo_discard_worker();
+                result.Error = 'clingo is out of memory' + (this._clingo_worker_64 || !supports_64_bits() ? '' :
+                    ': more than 4 GB can be allowed in the options of ASP Chef (More memory for clingo)');
+            }
+            return result;
         } finally {
             clearTimeout(timeout_ref);
         }
@@ -352,6 +450,14 @@ export class Utils {
 
     static async brave_consequences(program: string) {
         return this._clingo_calls.brave_consequences(program);
+    }
+
+    static async expand_templates(program: string) {
+        return this._clingo_calls.expand_templates(program);
+    }
+
+    static async describe_templates(program: string) {
+        return this._clingo_calls.describe_templates(program);
     }
 
     static async reify_program(program: string) {
@@ -560,9 +666,13 @@ export class Utils {
         return keysA.every((key) => this.compare_jsons(a[key], b[key]));
     }
 
+    /** Shows the warnings of clingo on the ingredient at `index` (set by Recipe, which knows the ingredients). */
+    static clingo_warn: (index: number, warnings: ClingoFailure[]) => void = () => { /* no recipe */ };
+
     // the Mustache engine lives in $lib/core/mustache (no UI)
     static async expand_mustache_queries(part, message, index, multistage = false) {
-        return expand_mustache_queries(Utils, (message) => Utils.snackbar(message, {color: 'warning'}), part, message, index, multistage);
+        const clingo = new ClingoCalls((...args) => Utils.clingo_run(...args), warnings => Utils.clingo_warn(index, warnings));
+        return expand_mustache_queries(clingo, (message) => Utils.snackbar(message, {color: 'warning'}), part, message, index, multistage);
     }
 
     static uuid() {

@@ -193,7 +193,7 @@ export class TestRecipe {
     }
 
     async remove_errors(filter = '') {
-        return this.ingredient('Remove Errors', { filter });
+        return this.ingredient('@deprecated/Remove Errors', { filter });
     }
 
     async meta_models(semantics: 'Stable' | 'Supported' | 'Classical' | 'Here and There') {
@@ -362,7 +362,7 @@ export class TestRecipe {
     async lua_string_at_terms({
         predicate = '__base64__',
     } = {}) {
-        return this.ingredient('Lua String @-terms', { encode_predicate: predicate });
+        return this.ingredient('@deprecated/Lua String @-terms', { encode_predicate: predicate });
     }
 
     async regex_substitution({

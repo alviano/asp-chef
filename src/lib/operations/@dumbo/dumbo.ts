@@ -1,12 +1,11 @@
 // no UI: used by the logic of operations (also in Node); the server comes from the context
 import {Base64} from "js-base64";
-import {parse_atom} from "$lib/core/atoms";
-import type {ServerAccess} from "$lib/core/operation";
+import {decode_content, type Model, parse_atom} from "$lib/core/atoms";
+import type {OperationContext, ServerAccess} from "$lib/core/operation";
+import type {TemplateDescription} from "$lib/core/templates";
 import {ask_server} from "$lib/core/ask_server";
 
 export class Dumbo {
-    private static __core_templates = null;
-
     public static get PREDICATE() {
         return "__dumbo__";
     }
@@ -26,46 +25,16 @@ export class Dumbo {
         return await ask_server(server, `${server.config.server_url}/dumbo/${url}`, data);
     }
 
-    public static async fetch_core_templates(server: ServerAccess) {
-        if (this.__core_templates === null) {
-            const templates = new Map();
-            const names = await Dumbo.fetch(server, 'template/core-template/', {});
-            for (const name of names) {
-                const template = await Dumbo.fetch(server, "template/core-template/", {name: name});
-                const predicates = template.predicates.map(pred => `\`${pred}\``).join(', ');
-                template.documentation = `__Predicates:__ ${predicates}\n\n` + template.documentation.replaceAll('\n', '\n\n').replaceAll('\\n', '\n');
-                templates.set(name, template);
-            }
-            this.__core_templates = templates;
-        }
-        return [...this.__core_templates.keys()];
+    /** The text to show for a template: its predicates, and its documentation. */
+    public static template_documentation({documentation, predicates}: TemplateDescription) {
+        return `__Predicates:__ ${predicates.map(predicate => `\`${predicate}\``).join(', ')}\n\n` +
+            documentation.replaceAll('\n', '\n\n').replaceAll('\\n', '\n');
     }
 
-    public static core_template_documentation(template: string) {
-        try {
-            return this.__core_templates.get(template).documentation;
-        } catch {
-            return "";
-        }
+    /** The templates defined in the encoded content of the atoms of a predicate; the same content can be in many models. */
+    public static async custom_templates(clingo: OperationContext['clingo'], input: Model[], predicate: string): Promise<TemplateDescription[]> {
+        const programs = new Set(!predicate ? [] : input.flatMap(part =>
+            part.filter(atom => atom.predicate === predicate).map(atom => decode_content(atom))));
+        return programs.size > 0 ? await clingo.describe_templates([...programs].join('\n')) : [];
     }
-
-    public static core_template_predicates(template: string) {
-        try {
-            return this.__core_templates.get(template).predicates;
-        } catch {
-            return [];
-        }
-    }
-
-    public static core_template_program(template: string) {
-        try {
-            return this.__core_templates.get(template).program;
-        } catch {
-            return [];
-        }
-    }
-
-        public static is_core_template(template: string) {
-                return this.__core_templates && this.__core_templates.has(template);
-        }
 }

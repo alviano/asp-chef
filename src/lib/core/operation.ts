@@ -6,6 +6,8 @@
  * that it can run in unit tests and, later, outside the browser.
  */
 import type { Model } from '$lib/core/atoms';
+import type { TemplateDescription } from '$lib/core/templates';
+import type { PrologTask } from '$lib/operations/@preview/prolog';
 import type { Ingredient } from '$lib/core/recipe_format';
 
 export interface DefaultExtraOption<T = unknown> {
@@ -68,6 +70,8 @@ export interface Clingo {
     cautious_consequences(program: string): Promise<string[]>;
     brave_consequences(program: string): Promise<string[]>;
     reify_program(program: string): Promise<string[]>;
+    expand_templates(program: string): Promise<string>;
+    describe_templates(program: string): Promise<TemplateDescription[]>;
 }
 
 /** Settings that operations of the recipe can change for the following operations (reset at every run). */
@@ -122,18 +126,20 @@ export interface OperationContext {
     };
     /** Don't reuse the cached output of this ingredient and of the following ones in the next run. */
     invalidate_cached_output(): void;
-    /** Run JavaScript code (of a Javascript operation) on the input, isolated from the page (a web worker). */
-    run_javascript(code: string, input: Model[], options: any): Promise<Model[]>;
+    /** What JavaScript code (of a Javascript operation) returns for the input, isolated from the page (a web worker). */
+    run_javascript(code: string, input: Model[], options: unknown): Promise<unknown>;
+    /** The same for Python code. The first run waits for Python, and its time does not count. */
+    run_python(code: string, input: Model[], options: unknown): Promise<unknown>;
     /**
      * Run the recipe again from this ingredient every `seconds` (null: no longer), as Timer does. Missing where a
      * recipe runs once (the command line).
      */
     rerun_every?(seconds: number | null): void;
     /**
-     * The answers of SWI Prolog to a query, as the terms of an atom. Its programs can run JavaScript: isolated from the page
-     * (a web worker), as for `run_javascript`.
+     * The answers of SWI Prolog to a query, as the terms of an atom; a program that takes longer than the timeout of clingo is
+     * stopped. Its programs can run JavaScript: isolated from the page (a web worker), as for `run_javascript`.
      */
-    run_prolog(program: string, query: string): Promise<(string | number)[][]>;
+    run_prolog(task: PrologTask): Promise<string[][]>;
     /** The module `minizinc`, ready to run; if missing, it is loaded from its CDN. */
     load_minizinc?(): Promise<any>;
     /** The API key for a server (e.g., of an LLM); in the browser, the user is asked before a stored key is used. */

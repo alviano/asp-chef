@@ -1,23 +1,42 @@
-The **Filter** operation filters the atoms in input using a regular expression.
+The **Filter** operation keeps the atoms that match a regular expression, and drops all the others.
 
-Each atom of each model in input is matched against the given pattern. Atoms not matching the pattern are discarded.
+The pattern is searched in the whole text of each atom, with its arguments and without the final `.`; upper and lower case are the same. For example, `^p` keeps the atoms that begin with `p` (or `P`), and `red` those with `red` anywhere, as `colour(red)` and `is_hundred(1)`.
+
+An empty pattern keeps everything. Models are kept also if they become empty.
+
+[Open an example](/example/Filter)
 
 §§§§
 
-This operation is useful for isolating a subset of interest from a larger set of atoms, especially before visualization or before passing data to an external tool.
+#### Patterns
 
-#### Pattern Examples
+The syntax is the one of the regular expressions of JavaScript.
 
-The filtering is **case-insensitive**.
+| Pattern | Atoms that are kept |
+|---|---|
+| `^edge\(` | those of the predicate `edge` (and not of `edges`) |
+| `\b(red\|blue)\b` | those with the word `red` or `blue` |
+| `^(?!__)` | those that do not begin with two underscores (it removes `__base64__("...")` and similar atoms) |
+| `^[^(]*$` | those without arguments |
+| `,3\)$` | those whose last argument is `3` |
 
-*   `^p` – matches all atoms starting with the letter 'p'.
-*   `color` – matches any atom that contains the word "color" (e.g., `has_color(red)`, `color_schemes(...)`).
-*   `_v\d+$` – matches atoms ending with an internal variable name like `_v1`, `_v20`.
-*   `^(?!__)` – matches all atoms that *do not* start with two underscores (useful to remove internal scaffolding like `__base64__`).
+Write arguments as the app prints them, without spaces after the commas: `edge(1,2)`, not `edge(1, 2)`.
 
-#### Behavior
+#### Example
 
-*   If the pattern is empty, no filter is applied and all atoms are kept.
-*   The filter is applied to the full representation of the atom (predicate name and its terms).
-*   Models are kept even if they become empty after filtering (unless followed by a **Remove Empty Models** operation).
+With the input
+```asp
+book("The Hobbit","J.R.R. Tolkien"). book("Dune","Frank Herbert"). author("J.R.R. Tolkien").
+```
+the pattern `^book.*tolkien` gives
+```asp
+book("The Hobbit","J.R.R. Tolkien").
+```
 
+A pattern that is not valid, as `(`, stops the recipe with the error `Invalid regular expression`.
+
+#### Other operations
+
+- **Select Predicates** needs no pattern: predicates are chosen in a list.
+- **Show** compares values (`Y >= 18`), which a regular expression cannot do.
+- **Regex Substitution** changes an encoded text, not the atoms.

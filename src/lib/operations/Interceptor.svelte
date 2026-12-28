@@ -19,7 +19,7 @@
 </script>
 
 <Operation {id} {operation} {options} {index} {default_extra_options} {add_to_recipe} {keybinding}>
-    <div class="alert-warning p-3" style="color: white">
+    <div class="alert-warning p-3">
         <h5 class="alert-heading">Attention!</h5>
         New ingredients intercepted here.
     </div>

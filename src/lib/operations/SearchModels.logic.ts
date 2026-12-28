@@ -1,6 +1,5 @@
 import {Option, type OperationContext, type Options} from "$lib/core/operation";
-import {type Atom, type Model, parse_atoms, error_of} from "$lib/core/atoms";
-import {Base64} from "js-base64";
+import {decode_content, type Atom, type Model, parse_atoms, error_of} from "$lib/core/atoms";
 
 export const operation = "Search Models";
 export const default_extra_options = {
@@ -27,7 +26,7 @@ export async function apply(input: Model[], options: Options<typeof default_extr
         try {
             const program = part.map(atom => {
                 if (atom.predicate === options.decode_predicate) {
-                    return Base64.decode(atom.terms[0].string) + (options.echo_encoded_content ? '\n' + atom.str + '.' : '');
+                    return decode_content(atom) + (options.echo_encoded_content ? '\n' + atom.str + '.' : '');
                 }
                 return mapper(atom);
             }).join('\n') + '\n' + options.rules;

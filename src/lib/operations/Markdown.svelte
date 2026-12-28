@@ -7,8 +7,8 @@
 </script>
 
 <script>
-    import {Button, Input, InputGroup, InputGroupText} from "$lib/ui";
     import Operation from "$lib/Operation.svelte";
+    import Options from "$lib/Options.svelte";
     import {Recipe} from "$lib/recipe";
     import {onMount} from "svelte";
     import Markdown from "./+Markdown.svelte";
@@ -34,16 +34,17 @@
             });
         }
     });
+
+    const fields = [
+        {key: 'predicate', label: 'Predicate', help: "Its atoms contain the text to show", placeholder: 'predicate', testid: 'Markdown-predicate'},
+        {key: 'multistage', label: 'Expand queries again', help: "Also the {{ }} queries that come from other queries"},
+        {key: 'echo', label: 'Keep encoded content', help: "Leaves the text in the output"},
+        {key: 'show_model_index', label: 'Model numbers', help: "A title above the text of each model"},
+    ];
 </script>
 
 <Operation {id} {operation} {options} {index} {default_extra_options} {add_to_recipe} {keybinding}>
-    <InputGroup>
-        <InputGroupText>Predicate</InputGroupText>
-        <Input type="text" placeholder="predicate" bind:value={options.predicate} oninput={edit} data-testid="Markdown-predicate" />
-        <Button outline={!options.multistage} onclick={() => { options.multistage = !options.multistage; edit(); }}>Multi-Stage</Button>
-        <Button outline={!options.echo} onclick={() => { options.echo = !options.echo; edit(); }}>Echo</Button>
-        <Button outline={!options.show_model_index} onclick={() => { options.show_model_index = !options.show_model_index; edit(); }}>Model Index</Button>
-    </InputGroup>
+    <Options {id} bind:options defaults={default_extra_options} {fields} onedit={edit} />
     {#snippet output()}
         <div  data-testid="Markdown-output">
             {#each models as model, model_index (model_index)}

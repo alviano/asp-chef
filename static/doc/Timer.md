@@ -1,35 +1,43 @@
-The **Timer** operation invalidates the cache after an interval (of 1 second or more).
+The **Timer** operation runs the recipe again from this ingredient at regular intervals (every 5 seconds by default), and adds the current time to each model.
 
-It can be used to implement _regular polling_ to external servers (e.g., if followed by **HackMD**).
+The time is a fact `__timer__(HOURS, MINUTES, SECONDS)`; if **Output predicate** is empty, no fact is added. The three sliders set seconds, minutes and hours of the interval (1 second or more).
 
-If an output predicate is specified, the current time is added as a fact of the form `__timer__(HOURS, MINUTES, SECONDS).`
+It can be used to load data again and again, for example with **HackMD** below.
 
-**Attention!** Skipping a timer ingredient does not clear the installed interval. If you want to temporarily disable a timer, click the ACTIVE button **before** skipping the ingredient.
+**Attention!** A skipped **Timer** still runs the recipe: click **Active** to stop it, *before* you skip the ingredient.
 
-Default value: `5 seconds`
+[Open an example](/example/Timer)
 
 §§§§
 
-This operation allows you to perform time-based updates within your recipe automatically.
-
 #### How it works
 
-The recipe engine normally only re-evaluates a step when its input or its own configuration changes. The **Timer** ingredient adds an internal tick that forces the engine to treat the ingredient as "dirty" every few seconds/minutes, causing all subsequent ingredients in the recipe to be re-evaluated.
+An ingredient is usually computed again only if something changes in it or above it. At each interval, **Timer** and all the ingredients below it are computed again. The ingredients above are not: put **Timer** just above what must be updated.
+If the recipe takes longer than the interval, some of the runs are left out.
 
-#### Use Case: Real-time Data Polling
+#### The fact
 
-Suppose you have a shared document on HackMD or a data file on GitHub that is updated by another user or a separate process. To create a live dashboard in ASP-chef:
-1.  **Timer**: Set to `10 seconds`.
-2.  **GitHub**: Provide the URL to the data file.
-3.  **Graph** or **Chart.js**: Visualize the results.
-
-The visualization will update every 10 seconds with the latest data from the remote source.
-
-#### The `__timer__` Fact
-
-By specifying an **Output Predicate** (default: `__timer__`), you can make your logic program time-aware:
 ```asp
-is_afternoon :- __timer__(H, _, _), H >= 12, H < 18.
+__timer__(14, 30, 5).
 ```
-This is useful for creating context-aware recipes that react to the time of day.
+It is the local time of your computer, with hours from 0 to 23. A program below can use it:
+```asp
+afternoon :- __timer__(H, _, _), 12 <= H, H < 18.
+```
 
+#### Example: data that change on the web
+
+1. **Set HTTP Cache Policy** with `no-cache`;
+2. **Timer**, every 30 seconds;
+3. **GitHub**, with the URL of the file;
+4. **Chart.js**, to show the data.
+
+Without the first ingredient, a file on GitHub is read again only after 5 minutes. Use long intervals: GitHub accepts a limited number of requests per hour.
+
+#### Options
+
+- **Output predicate** (default `__timer__`);
+- **Active** (default on): if off, the recipe is not run again; the time is still added;
+- the interval (default 5 seconds).
+
+To run the recipe again when you press a key, use **Keybinding**. Where a recipe runs once, as from the command line, **Timer** only adds the time.

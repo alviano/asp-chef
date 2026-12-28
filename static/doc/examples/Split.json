@@ -1,0 +1,16 @@
+{
+    "name": "A model for each team",
+    "input": "plays(alice,red). plays(bob,blue). plays(carla,red). plays(dario,blue).",
+    "recipe": [
+        {
+            "operation": "Search Models",
+            "options": {
+                "rules": "__model__(T) :- plays(_,T).\n__model__(T, team(T)) :- plays(_,T).\n__model__(T, player(P)) :- plays(P,T)."
+            }
+        },
+        {
+            "operation": "Split"
+        }
+    ],
+    "output": "team(blue).\nplayer(bob).\nplayer(dario).\n§\nteam(red).\nplayer(alice).\nplayer(carla)."
+}

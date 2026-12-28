@@ -1,21 +1,22 @@
-The **Store** operation stores input in memory.
+The **Store** operation keeps a copy of the models, for a **Restore** ingredient below it.
 
-The ID of the ingredient (assigned automatically, shown in the UI) is associated with the input and can be restored later by the **Restore** operation.
+The models go on unchanged. Later, also after ingredients that change or drop them, a **Restore** gives them back: click **Add a Restore**, or the arrow between two ingredients.
+
+The **Name** is optional, and useful when there are many: **Restore** shows it in its list. **Restored by** has the ingredients that use these models: click one to go there.
+
+[Open an example](/example/Restore)
 
 §§§§
 
-This operation acts as a "named checkpoint" in your recipe, allowing you to save the current state of models and retrieve them later, even after they have been modified by intermediate ingredients.
+#### When to use it
 
-#### How it works
+- To use the original facts after a search or a **Show** that removed them.
+- To give the same models to two parts of a recipe, with a **Clear** between them.
 
-When the recipe execution reaches a **Store** ingredient, it takes the current set of models and saves them in a global memory map using the ingredient's unique **ID**. The ID is assigned automatically to the ingredient and cannot be chosen; it is shown (read-only) in the ingredient's UI.
+A **Store** keeps the models of the current run only: it is not a file, and nothing is saved in the browser. It must be above the **Restore**, and applied.
 
-#### Usage Scenario: Branching and Merging
+The bookmark between two ingredients adds a **Store** there.
 
-1.  **Store**: Save the results of an initial computation (copy the **ID** of the ingredient).
-2.  *Process A*: Perform several operations that transform the data into a specific format.
-3.  **Restore**: Retrieve the stored models, by pasting the copied ID in the **Store** field. Since **Restore** can be configured to echo the current input, you can effectively "join" the current state with the stored state.
+#### Recipes written by hand
 
-#### Interaction with Restore
-
-Place a **Store** ingredient early in your recipe. Later, add a **Restore** ingredient and paste the **ID** from the **Store** ingredient (available in its UI via a copy-to-clipboard button). This creates a non-linear data flow within your recipe.
+A **Restore** finds its **Store** by the identifier of the ingredient, which is assigned by the app; **Copy ID** copies it. The name is only a label: two ingredients can have the same one.

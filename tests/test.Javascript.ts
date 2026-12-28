@@ -25,6 +25,14 @@ test.describe("Javascript", () => {
         await expect(output).toContainText('my error', { timeout: 15000 });
     });
 
+    test("the error is told with its line", async ({ page, browserName }) => {
+        const output = await run(page, 'const x = 1;\n\n  foo(x);');
+        await expect(output).toContainText(/ReferenceError: .*foo/, { timeout: 15000 });
+        if (browserName !== 'webkit') {     // it does not say where
+            await expect(output).toContainText('ine 3, column 3:');
+        }
+    });
+
     test("the code gets the default values of its options, as they are shown", async ({ page }) => {
         const code = 'if (options === "DESCRIBE") return ["Factor|number|n|10", "Flag|bool||true"];\n' +
             'return [[{ str: `got("${options.Factor}","${options.Flag}")` }]];';
@@ -34,14 +42,20 @@ test.describe("Javascript", () => {
         await expect(page.getByTestId('Headless-output')).toHaveText('got("10","true").', { timeout: 15000 });
         await page.goto(`/#${hash}%21`);
         await expect(page.getByPlaceholder('n', { exact: true })).toHaveValue('10', { timeout: 15000 });
-        await expect(page.getByText('got("10","true")').first()).toBeAttached({ timeout: 15000 });
+        await expect(page.getByTestId('OutputPanel')).toContainText('got("10","true")', { timeout: 15000 });
         await page.getByPlaceholder('n', { exact: true }).fill('11');
-        await expect(page.getByText('got("11","true")').first()).toBeAttached({ timeout: 15000 });
+        await expect(page.getByTestId('OutputPanel')).toContainText('got("11","true")', { timeout: 15000 });
     });
 
     test("code without a return statement is reported", async ({ page }) => {
         const output = await run(page, 'input.length;');
         await expect(output).toContainText('The code returned nothing', { timeout: 15000 });
+    });
+
+    test("the code has nothing of the origin of the app", async ({ page }) => {
+        const output = await run(page, 'const found = ["localStorage", "indexedDB", "caches", "BroadcastChannel", "Worker", "SharedWorker"].filter(x => globalThis[x])' +
+            '.concat(URL.createObjectURL ? ["blob"] : [], ["serviceWorker", "storage"].filter(x => navigator[x])); return [[{ str: `has("${found.join(" ")}")` }]];');
+        await expect(output).toHaveText('has("").', { timeout: 15000 });
     });
 
     test("a result that cannot be sent by the web worker is reported", async ({ page }) => {
@@ -62,6 +76,18 @@ test.describe("Javascript", () => {
         ];
         await page.goto(`/#${compress({ version: 1, input: ['a.'], recipe })}%21`);
         await expect(page.getByText('TIMEOUT 1 seconds').first()).toBeVisible({ timeout: 15000 });
+    });
+
+    test("code that does not end when asked for its options is stopped if the recipe changes", async ({ page }) => {
+        const js = (code: string) => `#${compress({ version: 1, input: ['a.'], recipe: [
+            { id: 'timeout', operation: 'Set Timeout', options: { ...COMMON_OPTIONS, seconds: 100 } },
+            { id: 'js', operation: 'Javascript', options: { ...COMMON_OPTIONS, height: 200, code, options: {} } }] })}%21`;
+        await page.goto(`/${js('while (true) {}')}`);
+        await expect(page.getByTestId('Operation')).toHaveCount(2, { timeout: 15000 });
+        await page.waitForTimeout(1500);
+        await page.evaluate(hash => { location.hash = hash; }, js('return [[{ str: "done" }]];'));
+        await page.locator('body').press('r');
+        await expect(page.getByTestId('OutputPanel')).toContainText('done', { timeout: 10000 });
     });
 
     test("Set Timeout changes the time limit, and Remove Errors drops its error", async ({ page }) => {
@@ -85,6 +111,7 @@ test.describe("Javascript", () => {
         });
         await page.addInitScript(() => {
             localStorage.setItem('github-api-token', 'secret');
+            localStorage.setItem('operations-order', 'name');
             localStorage.setItem('registered-javascript', JSON.stringify({ '&js-user/Mine': {
                 prefix: 'user', name: 'Mine', url: 'https://code.example/mine.js', code: 'throw new Error("broken")', doc: 'My doc', options: ['X|text|x|1'],
             } }));
@@ -108,6 +135,7 @@ test.describe("Javascript", () => {
             await page.addInitScript(() => {
                 localStorage.setItem('privacy-policy', 'accepted');
                 localStorage.setItem('github-api-token', 'secret');
+                localStorage.setItem('operations-order', 'name');
                 localStorage.setItem('registered-javascript', JSON.stringify({ '&js-user/Mine': {
                     prefix: 'user', name: 'Mine', url: 'https://api.github.com/repos/user/repo/contents/mine.js',
                     code: 'return input', doc: 'My doc', options: [],

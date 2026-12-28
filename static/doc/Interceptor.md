@@ -1,25 +1,17 @@
-The **Interceptor** operation establishes the position of the new ingredients added to the recipe.
+The **Interceptor** operation marks the place of the recipe where new ingredients go.
 
-The input is forwarded to the next ingredient (like a **Nop** operation).
+Without it, a new ingredient goes to the end of the recipe. With it, each new ingredient goes just above the **Interceptor**, so that several of them stay in the order in which you add them.
 
-There can be at most one **Interceptor** ingredient in the recipe. Adding an **Interceptor** ingredient removes any previous **Interceptor** in the recipe. Moreover, the **Interceptor** ingredient is not intercepted (it is always added at a specified index or otherwise at the end of the recipe).
+It is shown as a dashed orange line between two ingredients. Drag the line to move it, or remove it with its **×** button. A recipe has at most one: adding another removes the first.
+
+The models are forwarded as they are.
 
 §§§§
 
-This operation is primarily used when you want a specific point in your recipe to "receive" new ingredients that you add through the UI (e.g., from the sidebar or by clicking on an operation).
+Use it to add steps in the middle of a recipe whose last ingredients, as charts and tables, must stay at the end.
 
-#### Default Behavior vs Interception
+There are other ways to add the line where you want it:
+- the pin between two ingredients (*New ingredients go here*);
+- the menu **···** of an ingredient, with *Above this one* and *Below this one*.
 
-- **Default Behavior:** Normally, when you add a new ingredient, it is appended to the *end* of the recipe.
-- **Interception:** When an **Interceptor** is present, any new ingredient added (that isn't set to a specific index) will be inserted *automatically* before the **Interceptor**.
-
-#### Use Case: Recipe Layout Control
-
-This is useful for maintaining a fixed "end" to your recipe (like a series of visualization or output ingredients) while allowing you to easily add more processing steps "in the middle" without manually moving them.
-
-#### Summary
-
-- It acts as an "insertion point marker."
-- It behaves like a **Nop** (no operation) on the facts, so it doesn't modify the models.
-- It is a UI and recipe management tool more than a data transformer.
-
+To add a single ingredient somewhere, you don't need it: use the **+** between two ingredients.

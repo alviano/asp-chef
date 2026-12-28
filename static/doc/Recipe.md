@@ -1,39 +1,59 @@
-The **Recipe** operation takes a URL representing another recipe and adds that recipe as an ingredient.
+The **Recipe** operation applies another recipe, given by its URL, as a single ingredient.
 
-This operation is practically equivalent to copying all ingredients of a recipe into another recipe.
+The models in input go into the ingredients of that recipe, and its output is the output of this ingredient. The input saved in the URL is ignored. What the ingredients show (charts, tables, forms) is shown here.
 
-Note that ASP Chef URLs also contain input, as well as flags to encode input and decode output.
-Such content is ignored, as well as anything preceding `#`.
+If the recipe uses other names for the predicates, add a **Predicate mapping**: `edge` from `flight` renames `flight` to `edge` before the recipe starts.
 
-The ingredients of the recipe ingredient can be added to the main recipe (explode button). Similarly, the ingredients following the recipe ingredient can be imploded into it (implode button, with the number of ingredients to implode; 0 for all), actually replacing its URL.
+**Implode** moves the ingredients below into this one; **Explode** copies the ingredients of the recipe below this one, which is then skipped, and **Ungroup** puts them in its place.
+
+[Open an example](/example/Recipe)
 
 §§§§
 
-This operation is the fundamental mechanism for **modularity** and **reuse** in ASP-chef. It allows you to build complex systems by nesting logic and visualizations.
+Use this operation to reuse the same steps in many recipes, or to hide the details of a long recipe.
 
-#### Composition vs. Flat Recipes
+#### The URL
 
-When you add a **Recipe** ingredient, it acts as a black box that processes input models according to its internal steps.
-- **Nested**: Keep the recipe as a single ingredient to maintain a clean top-level view.
-- **Explode**: If you want to see or modify the individual steps of the sub-recipe within your current recipe, click the **Explode** button. This will "unpack" all its ingredients into the main list.
-- **Implode**: You can "implode" the N ingredients right after the **Recipe** ingredient (0 for all the following ingredients) into it, making your workflow more organized. The imploded ingredients are removed from the main list and their recipe becomes the URL of the **Recipe** ingredient.
+Paste a link of ASP Chef, long or short; only the part after `#` of a long link matters.
+- A **long link** contains the recipe: it never changes.
+- A **short link** can lead to a new version of the recipe tomorrow, and your recipe uses it. The recipe is downloaded, and remembered for 5 minutes.
 
-#### Parameterization
+The buttons beside the URL make a short link (everyone can read it, and it needs a GitHub token in the options of ASP Chef) or replace a short link with the long one, copy the link, and open the recipe in a new tab.
+With no URL, the input is forwarded (after the renaming).
 
-You can pass data into a sub-recipe simply by having it precede the **Recipe** ingredient. The sub-recipe will receive the current models as its "Input".
+#### Predicate mapping
 
-#### Predicate Mapping
+Each row is *a predicate used in the recipe* **from** *a predicate in input*. The names have no arity: all the atoms with that name are renamed. There is no mapping for the output: use a **Search Models** below, if needed.
 
-Predicates in input can be renamed before being passed to the sub-recipe: each **Predicate mapping** pairs a predicate used in the recipe with a predicate in input (the latter is replaced with the former). For example, if the sub-recipe works on `edge/2` and your models contain `link/2`, map `edge` from `link`.
+For example, let the recipe be a **Search Models** with
+```asp
+reach(X) :- start(X).
+reach(Y) :- reach(X), edge(X,Y).
+```
+and a **Select Predicates** for `reach`. With `edge` from `flight`, the input
+```asp
+start(rome). flight(rome,paris). flight(paris,tokyo). flight(oslo,rome).
+```
+gives
+```asp
+reach(rome).
+reach(paris).
+reach(tokyo).
+```
+
+#### Implode, Explode and Ungroup
+
+- **Implode** takes the given number of ingredients below (0, the default, for all of them), removes them from your recipe, and makes them the recipe of this ingredient, which is used again if it was skipped. The previous URL is replaced.
+- **Explode** adds a copy of the ingredients of the recipe below this ingredient, to read or change them. This ingredient stays, but it is skipped, so that nothing is applied twice. The ingredients do not have its predicate mapping.
+- **Ungroup** puts the ingredients of the recipe in the place of this one, with the same results. Not if there is a predicate mapping. It is also in the menu of the ingredient.
+
+To change an imploded recipe: **Explode**, change the ingredients, **Implode** them again. Or **Ungroup**, and later select them (`Shift+↑`, `Shift+↓`) and click on **Group into a Recipe**.
 
 #### Name, Register and Lock
 
-- **Name**: a name for the recipe; together with the URL, it can be used to register the recipe as a new operation (**Register** button), to be found in the Operations panel.
-- **Lock recipe** / **Edit recipe**: a locked recipe hides the name, URL, and implode/explode controls, and its predicate mappings cannot be changed (default: unlocked).
+- **Register** saves the recipe in your browser as a new operation, called `&r/NAME`, to be found among the operations. The names on the left of the mapping become the predicates to be mapped. **@config/Register Recipes** does the same for many recipes, and with a documentation.
+- **Lock recipe** hides name, URL, **Implode**, **Explode** and **Ungroup**. Only the predicates in input of the mapping can be changed, until you click **Edit recipe**.
 
-#### Use Cases
+#### Errors
 
-*   **Logic Libraries**: Create a recipe that defines a set of complex ASP rules and reuse it across multiple projects.
-*   **Dashboards**: Build a standard visualization (e.g., a specific Chart.js layout) and pull it into different recipes to visualize different datasets.
-*   **Shared Collaborations**: Link to a recipe hosted on a URL (like a shared link) to ensure you are always using the latest version of a logic module.
-
+An error in the nested recipe is an error of this ingredient. An address without `#` gives `invalid URL, must contain #`.

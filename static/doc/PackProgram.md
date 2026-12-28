@@ -1,34 +1,38 @@
-The **Pack Program** operation packs each input part to a program.
+The **Pack Program** operation puts all the atoms of each model in one program, encoded in a single atom `__base64__`.
 
-Each program is stored in a `__base64__` predicate.
+Atoms become facts of the program. The atoms that are already encoded are decoded, and their content is added as it is. In this way, the facts of the model and the rules of **Encode** or **GitHub** ingredients are one program.
+
+Nothing else is left in the model. A **Search Models** below adds the program to its rules; **Output Encoded Content**, or **Decode** in the output panel, shows its text.
+
+[Open an example](/example/PackProgram)
 
 §§§§
 
-This operation takes all the atoms in each model and combines them into a single Base64-encoded string, which is then wrapped in a predicate (default: `__base64__`).
+#### Input and output
 
-#### How it works
-
-Unlike **Encode Input**, which takes the entire input stream (multiple models) and packs it into one fact, **Pack Program** works on each model individually:
-- For each model in the input, it collects all atoms.
-- Each atom is written as a fact, except for atoms of the **Decode/Encode** predicate (default `__base64__`): their content is Base64-decoded and included as it is (so, already packed programs can be packed again together with other atoms).
-- Everything is concatenated into a single text block (an ASP program), re-encoded, and wrapped in the same predicate: each model is replaced by a single atom `__base64__("...")`.
-
-#### Use Case: Recursive Solving
-
-A common pattern is to have a recipe that generates a set of rules as facts, packs them into a program, and then passes them to a **Search Models** or **Intersection** operation to be solved.
-
-#### Example
-
-If a model contains:
+The model
 ```asp
 edge(1,2).
 __base64__("YSA6LSBiLg==").
 ```
-where `YSA6LSBiLg==` is the Base64 encoding of `a :- b.`, applying **Pack Program** will result in a single fact `__base64__(...)` containing the Base64 encoding of:
+where the encoded text is `a :- b.`, becomes one atom `__base64__("...")`, with the text
 ```asp
 edge(1,2).
 a :- b.
 ```
 
-This allows you to dynamically build programs from atoms and then "activate" them for solving.
+#### When to use it
 
+- To copy, download or send to a **Server** a whole program, with its data.
+- To protect the atoms of a model from the next ingredients, that then see only one atom.
+
+It is not needed before **Search Models**: this already uses the atoms of the model and their encoded content.
+
+#### Options
+
+- **Decode/Encode** (default `__base64__`): the predicate of the atoms to decode, and of the result. Atoms encoded with other predicates are written as facts, not decoded.
+
+#### Notes
+
+- Each model gives one model. An empty model gives an empty program.
+- **Encode Input**, instead, puts the text of all the input, with all its models, in one atom.

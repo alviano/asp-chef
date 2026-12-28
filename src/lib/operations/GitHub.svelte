@@ -10,8 +10,9 @@
 <script>
     import {Recipe} from "$lib/recipe";
     import {Utils} from "$lib/utils";
-    import {Button, Icon, Input, InputGroup, InputGroupText} from "$lib/ui";
+    import {Button, Icon} from "$lib/ui";
     import Operation from "$lib/Operation.svelte";
+    import Options from "$lib/Options.svelte";
     import {ui} from "$lib/state.svelte";
 
     let {
@@ -32,37 +33,25 @@
         await navigator.clipboard.writeText(url);
         Utils.snackbar("URL ready to be pasted!", {color: 'success'});
     }
+
+    const fields = [
+        {key: 'url', label: 'URL', main: true, wide: true, placeholder: `* | ${GITHUB_DOMAIN}...`, testid: 'GitHub-url'},
+        {key: 'predicate', label: 'Predicate', help: "Wraps the content of the file, encoded", placeholder: 'predicate'},
+    ];
 </script>
 
 <Operation {id} {operation} {options} {index} {default_extra_options} {add_to_recipe} {keybinding}>
-    <InputGroup>
-        <InputGroupText>Predicate</InputGroupText>
-        <Input type="text"
-               bind:value={options.predicate}
-               placeholder="predicate"
-               oninput={edit}
-        />
-        <Button href={GITHUB_DOMAIN} target="_blank">
-            Visit GitHub
-        </Button>
-    </InputGroup>
-    <InputGroup>
-        <Input type="text"
-               bind:value={options.url}
-               placeholder="* | {GITHUB_DOMAIN}..."
-               oninput={edit}
-               data-testid="GitHub-url"
-        />
+    <Options {id} bind:options defaults={default_extra_options} {fields} onedit={edit} />
+    <div class="d-flex flex-wrap gap-1 px-4 pb-2">
         <Button size="sm" title="Copy to clipboard" onclick={() => copy_to_clipboard(options.url)}>
             <Icon name="clipboard-plus" />
-        </Button>
-        <Button href={options.url} target="_blank">
-            Open in new tab
         </Button>
         <Button size="sm" title="Reload" onclick={edit}>
             <Icon name="arrow-repeat" />
         </Button>
-    </InputGroup>
+        <Button size="sm" href={options.url} target="_blank">Open in new tab</Button>
+        <Button size="sm" href={GITHUB_DOMAIN} target="_blank">Visit GitHub</Button>
+    </div>
     {#snippet output()}
         <div >
             {#if readonly && options.url}

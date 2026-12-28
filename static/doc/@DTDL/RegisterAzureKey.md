@@ -1,35 +1,36 @@
-The **@DTDL/Register Azure Key** operation stores Azure Active Directory credentials in the browser so that subsequent **@DTDL** operations can authenticate against Azure Digital Twins.
+The **@DTDL/Register Azure Key** operation saves in your browser the credentials that **@DTDL/Instances** needs to read Azure Digital Twins.
 
-The credentials are never sent to the asp-chef server — they are stored locally in the browser and used only to obtain an OAuth2 access token from Microsoft's login endpoint (`login.microsoftonline.com`) and to call your Azure Digital Twins instance directly.
+Write **Tenant ID**, **Client ID** and **Client Secret** of an application registered in Azure, then press one of the buttons:
 
-The following fields are required:
+- **Enable for this session only**: they are in this tab of the browser, until you close it.
+- **Enable and register permanently (Local Storage)**: they are kept, not encrypted, for the next visits. Use it only on your own computer.
 
-- **Tenant ID**: the Directory (tenant) ID of your Azure AD tenant (format: `xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`).
-- **Client ID**: the Application (client) ID of the registered app in Azure AD.
-- **Client Secret**: the client secret value created for the app registration.
-
-Two storage options are available:
-
-- **Enable for this session only**: credentials are written to `sessionStorage` and cleared when the browser tab is closed.
-- **Enable and register permanently (Local Storage)**: credentials are written to both `sessionStorage` and `localStorage` and persist across page reloads. Use only on a trusted personal device.
-
-The access token is obtained via the OAuth2 `client_credentials` flow and cached in memory with a 60-second expiry buffer. No token is stored in `sessionStorage` or `localStorage`.
-
-The input is passed through unchanged; the operation produces no output facts.
+The credentials are never in the recipe or in the models. They are sent only to `login.microsoftonline.com`, which gives a token for your instance.
+The models in input are not changed.
 
 §§§§
 
-Place **@DTDL/Register Azure Key** at the start of the pipeline, before **@DTDL/Config**:
+#### Get the credentials
 
+The icon beside **Client Secret** opens these instructions, with more details:
+
+1. Create an Azure Digital Twins instance, and take note of its host name for **@DTDL/Config**.
+2. Register an application in Azure Active Directory (now Microsoft Entra ID), and copy its **Application (client) ID** and **Directory (tenant) ID**.
+3. Create a client secret, and copy its **Value** at once: it is shown only one time.
+4. On the Azure Digital Twins resource, give the application the role **Azure Digital Twins Data Reader** to read, or **Azure Digital Twins Data Owner** to change the twins too.
+
+#### Where to put it
+
+```text
+@DTDL/Register Azure Key → @DTDL/Config → @DTDL/Instances
 ```
-@DTDL/Register Azure Key → @DTDL/Config → [@DTDL/Parse →] @DTDL/Instances
-```
 
-Click the **ⓘ** icon next to the Client Secret field for step-by-step instructions on how to:
+You need it once for each session, or once for each browser with the second button. You can also use it in a recipe of its own.
 
-1. Create an Azure Digital Twins instance and note its hostname.
-2. Register an application in Azure AD and copy its **Client ID** and **Tenant ID**.
-3. Create a client secret and copy its **Value** immediately (shown only once).
-4. Assign the **Azure Digital Twins Data Owner** (read + write) or **Azure Digital Twins Data Reader** (read only) role to the registered app on the ADT resource.
+#### Notes
 
-Once credentials are registered you do not need to repeat this step on subsequent visits if you chose permanent storage. If authentication fails, re-enter the credentials — the client secret may have expired.
+- There is one set of credentials: new ones replace the old ones. Those of the session are used before those in the local storage, which are used without asking you.
+- The token stays in the memory of the page, and is asked again when it expires.
+- *Azure AD token error*: the credentials are wrong, or the secret has expired. Create a new secret and register it again.
+- *Azure DT query error (403)*: the application has no role on the instance (step 4).
+- To remove the credentials from the local storage, delete the data of this site in the settings of the browser.

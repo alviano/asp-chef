@@ -1,4 +1,5 @@
 import { onDestroy, untrack } from 'svelte';
+import { ClingoFailure } from '$lib/core/clingo_errors';
 import { Recipe } from '$lib/recipe';
 import { ui } from '$lib/state.svelte';
 
@@ -9,12 +10,12 @@ import { ui } from '$lib/state.svelte';
  * does not change). After the component is destroyed (e.g., because the input changed) errors are ignored.
  */
 export function view_errors(index: () => number): (error: unknown) => void {
-    let shown: string | undefined = $state();
+    let shown: unknown = $state.raw();
     let destroyed = false;
     $effect(() => {
         const position = index();
         if (shown !== undefined && ui.errors_at_index[position] === undefined) {
-            const error = shown;
+            const error = shown as string;
             untrack(() => Recipe.set_errors_at_index(position, error));
         }
     });
@@ -26,8 +27,8 @@ export function view_errors(index: () => number): (error: unknown) => void {
     });
     return (error) => {
         if (!destroyed) {
-            shown = String(error);
-            Recipe.set_errors_at_index(index(), shown);
+            shown = error instanceof ClingoFailure ? error : String(error);     // it knows where the error is
+            Recipe.set_errors_at_index(index(), shown as string);
         }
     };
 }

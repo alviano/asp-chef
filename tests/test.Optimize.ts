@@ -50,13 +50,13 @@ __costs__((0,)).
     test("an error if the optimal models are not as many as expected", async () => {
         await recipe.input(`a(1). a(2). a(3).`);
         await recipe.optimize(TWO_OPTIMA, { number: 3 });
-        await recipe.output(`Error: Expecting 3 optimal models, found 2.`);
+        await recipe.output(`Stopped at #1. Optimize. Error: Expecting 3 optimal models, found 2.`);
     });
 
     test("no models: an error, or no output if errors are not raised", async () => {
         await recipe.input(`a.`);
         await recipe.optimize(`:- a. :~ a. [1@1]`);
-        await recipe.output(`Error: Expecting 1 optimal models, found 0.`);
+        await recipe.output(`Stopped at #1. Optimize. Error: Expecting 1 optimal models, found 0.`);
     });
 
     test("no models and no error", async () => {

@@ -1,30 +1,35 @@
-The **Sort by Predicate or Argument** operation sorts each model in input according to the specified criteria.
+The **Sort by Predicate or Argument** operation sorts the atoms of each model by their predicate, or by one of their arguments.
 
-If the specified index is 0, atoms are sorted by predicate. Otherwise, atoms are sorted by the term at the specified index.
+**Sort by argument** is the position of the argument, or 0 (the default) for the name of the predicate. Numbers are sorted as numbers, everything else as text. **Descending** reverses the order.
 
-The order can be ascending (the default) or descending.
+Atoms with the same value keep their order, so two criteria need two ingredients: **the most important one is the last in the recipe**.
 
-Note that a stable sort algorithm is used (also for the descending order). Ordering of ties can be specified by adding another **Sort by Predicate or Argument** operation (first criteria come after in the recipe).
+[Open an example](/example/SortbyPredicateorArgument)
 
 §§§§
 
-This operation allows for fine-grained control over the internal ordering of atoms within each model. This is especially useful before presenting data in a **Table** or **Generate CSV** ingredient.
+#### Example
 
-#### Sorting by Predicate
+To sort players by team, and those of a team from the best:
+```asp
+score(red,ann,12). score(blue,bob,7). score(red,carl,30). score(blue,dana,21).
+```
+1. **Sort by argument** 3 with **Descending** (the points);
+2. **Sort by argument** 1 (the team, more important).
 
-When the **Index** is set to `0`, atoms are grouped and ordered alphabetically by their predicate names (e.g., `apple(...)` before `banana(...)`).
+The output is
+```asp
+score(blue,dana,21).
+score(blue,bob,7).
+score(red,carl,30).
+score(red,ann,12).
+```
 
-#### Sorting by Argument
+#### Details of the order
 
-When the **Index** is greater than `0` (e.g., `1`, `2`, ...), the operation looks at the term at that position within the atom's arguments.
-- If the term is a number, it sorts numerically.
-- If the term is a string or constant, it sorts alphabetically.
+- Atoms without that argument are the last ones, or the first ones if **Descending**.
+- If the argument is a number in some atoms and a text in others, the order is not reliable.
+- A string is compared with its quotes: `"b"` comes before `a`.
+- With 0, `p/1` and `p/2` are the same predicate, and `-p` is sorted as `p`.
 
-#### Multi-level Sorting
-
-Because the sort is **stable**, you can perform multi-level sorts by stacking multiple **Sort by Predicate or Argument** ingredients. The *last* sort ingredient in the recipe provides the primary sorting criterion.
-
-Example: To sort primarily by **Predicate** and secondarily by **Arg #1**:
-1.  Add **Sort** with Index 1 (Secondary).
-2.  Add **Sort** with Index 0 (Primary).
-
+An ingredient that runs clingo (as **Search Models**) can change the order again. In a Mustache query the order is given by `sort` (see **Expand Mustache Queries**), not by this ingredient.

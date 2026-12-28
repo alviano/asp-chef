@@ -1,0 +1,46 @@
+{
+    "name": "SurveyJS: a dinner order",
+    "input": "dish(\"Lasagne\",12). dish(\"Risotto\",14). dish(\"Parmigiana\",11).",
+    "recipe": [
+        {
+            "operation": "Encode",
+            "options": {
+                "predicate": "__survey__",
+                "content": "{{+ separator(\", \") }}\n{\n  elements: [\n    { type: \"text\", name: \"guests\", title: \"How many are you?\", inputType: \"number\", min: 1, isRequired: true },\n    {\n      type: \"radiogroup\", name: \"dish\", title: \"Which dish for everybody?\", isRequired: true,\n      choices: [{{= {{f\"{ value: '${D}', text: '${D} (${P} €)' }\"}} : dish(D,P) }}],\n    },\n  ],\n}",
+                "height": 290
+            }
+        },
+        {
+            "operation": "SurveyJS",
+            "options": {
+                "data": [
+                    [
+                        {
+                            "guests": 4,
+                            "dish": "Risotto"
+                        }
+                    ]
+                ],
+                "surveys": []
+            }
+        },
+        {
+            "operation": "JSON Path Plus",
+            "options": {
+                "decode_predicate": "__output__",
+                "query": "$",
+                "output_predicate": "order"
+            }
+        },
+        {
+            "operation": "Search Models",
+            "options": {
+                "rules": "% the answers are in the order in which they were given\nanswer(X) :- order(X,_).\nanswer(X) :- order(_,X).\nbill(G*P) :- answer(guests(G)), answer(dish(D)), dish(D,P).\n#show bill/1.",
+                "number": 1,
+                "raises": true,
+                "height": 120
+            }
+        }
+    ],
+    "output": "bill(56)."
+}

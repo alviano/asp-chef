@@ -1,0 +1,11 @@
+{
+    "name": "Facts in the answer of an assistant",
+    "input": "Sure! The trips are trip(rome, 3) and trip(\"New York\", 7).\nThe longest one is longest(\"New York\"), I hope this helps.",
+    "encode_input": true,
+    "recipe": [
+        {
+            "operation": "Extract Facts"
+        }
+    ],
+    "output": "trip(rome,3).\ntrip(\"New York\",7).\nlongest(\"New York\")."
+}

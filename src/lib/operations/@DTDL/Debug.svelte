@@ -35,7 +35,7 @@
 
 <Operation {id} {operation} {options} {index} {default_extra_options} {add_to_recipe} {keybinding}>
     {#snippet output()}
-        <div >
+        <div class="paper" data-theme="chef">
             {#key inputData}
                 <DebugView {inputData} bind:options {index} />
             {/key}

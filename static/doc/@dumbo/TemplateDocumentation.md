@@ -1,32 +1,47 @@
-The **@dumbo/Template Documentation** operation provides access to the documentation of all core templates (@dumbo/*).
+The **@dumbo/Template Documentation** operation shows the documentation of the templates of `@dumbo`, ready-made pieces of ASP programs.
 
-It is possible to control the height of the ingredient, and to filter the templates so to find the one of interest.
+Write part of a name in the filter to see only some templates. **Show Rules** shows also their rules.
 
-The (Markdown) documentation can be saved in facts to be later passed to LLMs or other operations.
+If **Output predicate** is not empty, each model receives a fact for each template found, with its documentation (Base64-encoded): for example, to give it to **@LLMs/Chat Completion**.
+
+To use a template, see **@dumbo/Expand Templates**.
 
 §§§§
 
-This operation is a built-in search and browser for the documentation of all `@dumbo` ASP templates.
+#### What is there
 
-#### Why use Template Documentation?
+- graphs: reachable nodes, all simple paths, connected graph, cycle detection, spanning tree, strongly connected components;
+- relations: transitive, symmetric, reflexive and equivalence closure, inverse, composition;
+- sets: equal sets, subsets, supersets;
+- grids and puzzles: generate grid, Latin squares, Sudoku;
+- tools: copy a predicate, collect its arguments, debug messages.
 
-The `@dumbo` collection contains a variety of reusable ASP templates (e.g., matching, flow, shortest paths). Each has its own input and output requirements (predicates). This ingredient allows you to:
-- **Search**: Find the template you need by name or keyword.
-- **Understand**: Read the Markdown-formatted explanation of what the template does and how it expects its predicates to be named.
-- **Inspect**: See the rules that will be injected if you use the template.
+For each one, the text says which predicates it uses, and which of them are in input and in output.
 
-#### Feeding LLMs and Meta-Logic
+#### Options
 
-A powerful feature of this operation is its ability to output the documentation as facts:
-- **Output predicate**: The predicate of the facts added to each model (empty by default: in this case, no fact is added and the input is forwarded unchanged).
-- **Content**: One fact for each template matching the filter (all core templates if the filter is empty), with the full Markdown documentation of the template, Base64-encoded (including the rules of the template if **Show Rules** is on).
+- **Templates Library** (default empty): a predicate whose atoms have your own templates, Base64-encoded. They are shown after the others, without filter, and are not added to the output.
+- **Height** (default 500): the height of the ingredient, in pixels.
+- **Show Rules** (default off): the rules are shown, and are also in the facts.
+- **Output predicate** (default empty): the predicate of the facts.
+- the filter (default empty): a regular expression on the names, which ignores the case.
 
-By passing this documentation to a **@LLMs/Chat Completion** or a specialized meta-reasoning ingredient, you can make your recipe "aware" of the templates it uses. This can be used to generate explanations or automatically configure an **Apply Template Helper**.
+#### Output
 
-#### UI Controls
+With `reachable` as filter and **Show Rules** on, each model receives one fact, with this text:
+````markdown
+## @dumbo/reachable nodes
 
-*   **Height**: Adjust the display area for comfortable reading.
-*   **Filter**: Type part of a template name (a case-insensitive regular expression) to narrow down the list.
-*   **Show Rules**: Show the rules of the templates (off by default).
-*   **Templates Library**: A predicate (empty by default) containing Base64-encoded custom templates, whose documentation is shown together with the core templates.
+__Predicates:__ `link/2`, `reach/1`, `start/1`
 
+Compute the nodes reached from the node(s) in `start/1`.
+
+Reached nodes are stored in `reach/1`.
+
+#### Template Rules
+
+```
+reach(X) :- start(X).
+reach(Y) :- reach(X), link(X,Y).
+```
+````

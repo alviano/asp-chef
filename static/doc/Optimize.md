@@ -1,45 +1,57 @@
-The **Optimize** operation replaces each model in input with a sequence of optimal models.
+The **Optimize** operation replaces each input model with the best stable models of an ASP program that uses it.
 
-Each model in input is used as the input of a program given in the recipe, either as facts (the defaults) or as constraints. An optimization function is expected to be specified by means of weak constraints. Costs are mapped to the predicate `__costs__` (as a tuple).
+The program is made of the rules in the editor, the atoms of the model as facts, and the content of the encoded atoms (`__base64__`). What is best is said by weak constraints, `#minimize` or `#maximize`.
 
-A unary predicate is decoded as part of the program (default `__base64__/1`); the encoded atom is not part of the program, unless **Echo** is enabled.
+Each model has its cost in one more atom: `__costs__((7,))` with one level of priority, `__costs__((1,3))` with two (the highest first).
 
-In addition to the rules of the program, the number of models can be specified (0 for unbounded). An error can be raised if the specified number of models is not produced (if 0, the program is expected to be incoherent).
+By default it finds one best model. For all of them, set **Best models to find** to `0` and turn off **Error if the number differs** (`raises: false`).
+
+[Open an example](/example/Optimize)
 
 §§§§
 
-This operation is used to find "best" models based on cost functions defined via **Weak Constraints**.
+#### Weak constraints
 
-#### Weak Constraints and Optimization
-
-ASP programs use weak constraints to express preferences. A weak constraint has the form:
 ```asp
-:~ target_literal. [weight@level, terms]
+:~ body. [weight@level, terms]
 ```
-A weak constraint is violated (and its weight paid) when its body is true. The solver attempts to minimize the sum of weights of violated weak constraints, prioritizing higher levels first.
+The weight is paid when the body is true, once for each different tuple of terms. The solver makes the total as small as possible, starting from the highest level (without `@level`, it is `0`).
 
-#### Tracking Costs
+A common mistake is to forget the terms: with `:~ does(P,J), time(P,J,T). [T]`, two jobs of 3 minutes are paid once. Write `[T, P]`.
 
-The **Optimize** ingredient automatically calculates the cost associated with each level of optimization and adds it to the resulting model using the `__costs__` predicate (default name, option **Costs**).
-The costs are a single tuple argument, from the highest level to the lowest:
+#### Input and output
+
+The rules
 ```asp
-__costs__((Highest_Level_Weight, ..., Lowest_Level_Weight)).
+1 { a; b } 1.
+:~ a. [1@2]
+:~ b. [2@2]
+:~ a. [3@1]
 ```
-With a single level, the atom is `__costs__((W,))`.
-This is extremely useful for verifying that your optimization is working as intended or for displaying the "value" of a solution in a **Table** or **Markdown** component.
+give
+```asp
+a.
+__costs__((1,3)).
+```
+as level 2 matters more than level 1.
+
+- Weights can be decimals: the cost can be `__costs__((1.5,))`.
+- With `#maximize`, the weights are counted as negative: a cost of `-3` is a value of `3`.
+- Without weak constraints there is no cost: all the models are equally good, and there is no `__costs__` atom.
+
+- `&minimize{ x; 2*y@3 }` and `&maximize{ ... }` are for the integer variables of **Search Models** (see "Sums of integer variables" there), and can be used with weak constraints. If the variables have many values, the weights of the weak constraints must be integers.
+- `&minimize{ end }` is also for a variable of `&diff` (see "Times and differences" there), with decimals too: only one variable, and no weak constraints.
+- For the variables of clingo-lpx (see "Sums of rational numbers" there) they can have many variables, and no weak constraints. The cost is a number, rounded if it is not exact.
+
+To use the cost in the rules of a **Search Models** below: `total(C) :- __costs__((C,)).`
 
 #### Options
 
-- **# of models** (default `1`): the number of optimal models to compute for each input model (`0` for all optimal models).
-- **Raise error** (default on): report an error if the number of optimal models is not the expected one.
-- **Use constraints** (default off): the input atoms are added as constraints of the form `:- not atom.` instead of facts.
-- **Decode** (default `__base64__`) and **Echo** (default off): see above.
+- **Best models to find** (default `1`): how many, for each input model; `0` for all of them.
+- **Error if the number differs** (default on): it is an error if the best models found are not exactly that number. If there are more than those asked, there is no error.
+- **Predicate for the cost** (default `__costs__`): empty for no atom with the cost.
+- **Decode predicate** (default `__base64__`): the content of its atoms is added to the program.
+- **Keep encoded content** (default off): the encoded atoms are also facts of the program.
+- **Input as constraints** (default off): each input atom `p` is the constraint `:- not p.` instead of a fact.
 
-#### Only Optimal Models
-
-The solver runs in `--opt-mode=optN`: models found while improving the cost are discarded, and only optimal models are kept in the output.
-
-#### Using with Optimization Strategy
-
-For complex problems, you can use the **Set Optimization Strategy** ingredient before **Optimize** to choose different solver algorithms (like branch-and-bound or unsatisfiable core analysis) to speed up the process.
-
+Models that are not the best are never in the output. If the time ends before the solver proves that a model is the best, there is an error and no model: increase the limit with **Set Timeout**, or try another algorithm with **Set Optimization Strategy**.

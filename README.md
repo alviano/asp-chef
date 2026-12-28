@@ -1,5 +1,7 @@
 # ASP Chef
 
+<img src="src/lib/images/logo.webp" alt="The logo of ASP Chef: a chef with sunglasses beside a red pepper" width="220" align="right" />
+
 [ASP Chef](https://asp-chef.alviano.net/) is a simple, intuitive web app for analysing answer sets without having to deal with complex tools or programming languages...
 well, excluding ASP!
 
@@ -15,25 +17,44 @@ A modern browser!
 [Firefox](https://www.mozilla.org/en-US/firefox/new/) is a good choice as it has no restriction on the length of URLs.
 Large pipelines may hit the restriction on the URL length of other browsers due to the way ASP Chef encodes recipes in the URL.
 
-No other software is needed as everything is run in the browser thanks to [SvelteKit](https://kit.svelte.dev/), [clingo-wasm](https://github.com/domoritz/clingo-wasm), and many other Javascript libraries.
+No other software is needed as everything is run in the browser thanks to [SvelteKit](https://kit.svelte.dev/), [clingo](https://github.com/potassco/clingo) (compiled to WebAssembly, see [clingo6](clingo6/README.md)), and many other Javascript libraries.
 
 ## Usage
 
-The UI comprises three vertical panels, namely the __Operations panel__, the __Recipe panel__ and the __I/O panel__.
+A __recipe__ is a pipeline of operations, its __ingredients__: each one takes in input an array of models and gives in output an array of models.
+Actually, a model in this context is any valid output of ASP systems, that is, even ground terms can be elements of a model.
 
-__ASP Chef__ recipes constitute a pipeline where each step takes in input an array of models and provides in output an array of models;
-actually, a model in this context is any valid output of ASP systems, that is, even ground terms can be elements of a model.
+The page has three parts: the operations at the left, the recipe in the middle, the input and the output at the right.
+The tour (menu `···` at the top right, _Take the tour_) cooks a first recipe in one minute.
 
-The recipe is composed by selecting ingredients from the __Operations panel__ and setting their options in the __Recipe panel__.
-Popovers are shown for each operation to provide a minimal explanation on how to use it in a recipe. 
+1. Write some facts in the __Input__. A line with the _reserved_ character `§` separates two models.
+2. Add ingredients: click an operation (the pointer on its name shows what it does), use the `+` between two ingredients, or press `Ctrl K` and type a name.
+3. Set the options of each ingredient. The recipe runs again after each change, and the number of models between two ingredients shows them.
+4. The __Output__ has the models of the last ingredient. Many operations draw them: charts, graphs, tables, texts.
+5. __Share__ gives a link to the recipe, or to a page with only what readers need.
 
-The pipeline starts by splitting the input of the recipe (given in the __I/O panel__) on occurrences of the _reserved_ character `§`.
-Each part of the input is parsed and checked to be a valid model.
-Upon termination, the output of the last step of the recipe is shown in the __I/O panel__. 
+These keys work when no field is in use (`Esc` leaves a field):
 
-The recipe and its input are encoded in the URL, which can be used to restore the recipe and its input for future usage.
-As the list of operations grows, and the operations are extended and modified, it is possible that a previously crafted recipe becomes incompatible with the current deployed version of ASP Chef.
-While it is possible that in the future a mechanism to preserve retro-compatibility will be implemented, it must be noted that at the moment the main goal of ASP Chef is to ease the fast prototyping of ASP pipelines rather than their long-term usage. 
+| Key | |
+|---|---|
+| `Ctrl K`, `Ctrl J` | add an ingredient after the one in use, or above it (also in a field) |
+| `F`, then `Tab` | find an operation in the list, then edit the ingredient just added, or the last one in use |
+| `G`, then `J`, `K` or `↑`, `↓` | select an ingredient, then the previous, the next; `Enter` edits it, `Shift+Backspace` removes it, `Ctrl+Shift+↑`, `Ctrl+Shift+↓` move it |
+| `Shift+↑`, `Shift+↓` | select many ingredients (also `Shift` and a click on a title): the same keys move and remove them, and a bar groups them into a Recipe, skips or duplicates them |
+| `X` | skip what is selected, or use it again |
+| `Ctrl C`, `Ctrl X`, `Ctrl V` | copy, cut and paste ingredients, also in another recipe. What is copied is a link to a recipe, and links can be pasted |
+| `F` | find an operation in the list |
+| `I` | write in the input |
+| `P` | pause, or resume |
+| `R` | load the recipe again, with its files |
+| `C` | copy the link |
+| `D`, `B`, `H` | show or hide the details of ingredients, their title bars, the help |
+| `E` | allow editing, or not |
+| `O`, `S` | the options of ASP Chef; open a link without running it |
+| `←`, `→` | show or hide the operations; the input and the output |
+
+The recipe and its input are in the URL: nothing is sent to a server, unless an ingredient does it.
+Links record the version of their format, and those made with previous versions keep working: from version 2.0, older links open with ASP Chef as it was (at `/v1`), which offers a copy of the recipe in the new version.
 
 ## Examples
 
@@ -121,7 +142,7 @@ $ node build-cli/asp-chef.js '<recipe link>' -i input.lp
 The recipe is given as a link copied from the app (also a short link).
 Main options: `-i, --input <file>` (`-` for the standard input; it replaces the input in the link), `-e, --encode-input` (the input is text, Base64-encoded), `-j, --json` (output as JSON), `-s, --server-url <url>` (the server for @dumbo and @opa operations), `-t, --timeout <secs>` (timeout of each run of clingo; default 5, as in the app), `--allow-javascript` (run the code of Javascript operations; it is not confined as in the browser, so allow it only for recipes you trust), `-v, --verbose`.
 The environment variables `GITHUB_API_TOKEN` and `ASP_CHEF_API_KEYS` (JSON: `{"<server URL>": "<key>"}`) provide credentials.
-The exit status is 0 if the recipe ran without errors, 2 if some ingredient reported errors, 1 if the recipe could not run.
+The exit status is 0 if the recipe ran without errors, 2 if some ingredient reported errors (the first error stops the recipe, unless its ingredient has the option `"on_error": "continue"`), 1 if the recipe could not run.
 `build-cli/` is also what is published on npm (its `package.json` is made by `vite.cli.config.ts`): pushing a tag as `v1.25.0`, equal to the version in `package.json`, publishes it and creates a GitHub Release. `npm run check:cli` checks the package as users install it.
 Operations that only show data do nothing in Node, and those that need a user or a page (e.g., Image Capture) have no answer; Documentation is not available. MiniZinc runs in WebAssembly, as in the browser.
 
@@ -142,7 +163,7 @@ Operations are registered automatically: every `*.logic.ts` module in `src/lib/o
 The logic module exports:
 - `operation`, the name of the operation;
 - `default_extra_options`, the options of the operation, each built with `Option(default, description, type)` (from `$lib/core/operation`);
-- `apply(input, options, context)`, which receives an array of models (`Model[]`, see `$lib/core/atoms`) and returns an array of models. The `context` (an `OperationContext`) gives access to clingo (`context.clingo.search_model(...)`), `context.fetch`, `context.error(error, result)` to report errors, `context.show(...)` to send data to the UI of the ingredient (e.g., the input, to show it), and more;
+- `apply(input, options, context)`, which receives an array of models (`Model[]`, see `$lib/core/atoms`) and returns an array of models. The `context` (an `OperationContext`) gives access to clingo (`context.clingo.search_model(...)`), `context.fetch`, `context.error(error, result)` to report errors (they stop the recipe, unless the user chose to go on without the models that failed), `context.show(...)` to send data to the UI of the ingredient (e.g., the input, to show it), and more;
 - optionally, `uncachable = true` if the output must not be cached.
 
 The module script of `Name.svelte` imports the logic (`import * as logic from "./Name.logic"`) and exports `default_extra_options = logic.default_extra_options`.

@@ -1,0 +1,19 @@
+{
+    "name": "The day of the week of a date",
+    "input": "date(2024,2,29). date(2026,1,1). date(2000,12,25).",
+    "recipe": [
+        {
+            "operation": "Lua @-terms",
+            "options": {
+                "content": "local names = {\"Sunday\", \"Monday\", \"Tuesday\", \"Wednesday\", \"Thursday\", \"Friday\", \"Saturday\"}\nlocal shift = {0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4}\n\nfunction weekday(year, month, day)\n  local y, m, d = year.number, month.number, day.number\n  if m < 3 then\n    y = y - 1\n  end\n  return names[(y + y // 4 - y // 100 + y // 400 + shift[m] + d) % 7 + 1]\nend"
+            }
+        },
+        {
+            "operation": "Search Models",
+            "options": {
+                "rules": "on(Y,M,D,@weekday(Y,M,D)) :- date(Y,M,D).\n#show on/4."
+            }
+        }
+    ],
+    "output": "on(2024,2,29,\"Thursday\").\non(2026,1,1,\"Thursday\").\non(2000,12,25,\"Monday\")."
+}

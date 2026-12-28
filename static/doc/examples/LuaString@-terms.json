@@ -1,0 +1,13 @@
+{
+    "name": "E-mail addresses from names",
+    "input": "person(\"Ada\",\"Lovelace\"). person(\"Alan\",\"Turing\"). person(\"Grace\",\"Hopper\").",
+    "recipe": [
+        {
+            "operation": "Search Models",
+            "options": {
+                "rules": "email(N, @string_lower(@string_concat(N, \".\", S, \"@example.org\"))) :- person(N,S).\nlabel(@string_format(\"%s. %s\", @string_sub(N,1,1), @string_upper(S))) :- person(N,S).\n#show email/2.\n#show label/1."
+            }
+        }
+    ],
+    "output": "email(\"Ada\",\"ada.lovelace@example.org\").\nemail(\"Alan\",\"alan.turing@example.org\").\nemail(\"Grace\",\"grace.hopper@example.org\").\nlabel(\"A. LOVELACE\").\nlabel(\"A. TURING\").\nlabel(\"G. HOPPER\")."
+}

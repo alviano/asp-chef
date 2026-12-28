@@ -1,32 +1,35 @@
-The **npm** operation takes a URL pointing to a public file on npm and fetches its content (via jsDelivr).
+The **npm** operation reads a file of a public npm package from jsDelivr, and adds its content to each model.
 
-**Important!** The URL must be in the format `https://cdn.jsdelivr.net/npm/package@version/file`. Use **Set HTTP Cache Policy** to configure the cache policy.
+The content is Base64-encoded in an atom of **Predicate** (default `__base64__`), ready for **Search Models** (as rules), **JSON Path Plus**, **Markdown** and similar operations.
 
-The content is Base64 encoded and wrapped by the specified predicate (defaulting to `__base64__`).
+The URL has the form `https://cdn.jsdelivr.net/npm/package@version/file`: write package, version and file in **Make URL**, and press **Use**. Write the version, or the recipe may change when the package does.
 
-The name of the unary predicate can be specified in the recipe.
+If the file does not exist, the recipe stops with an error.
 
-The encoded content can be consumed by operations such as **Markdown** and **Search Models**.
+[Open an example](/example/npm)
 
 §§§§
 
-This operation allows you to pull external content—such as logic rules, JSON data, or JavaScript code—directly from the npm repository into your ASP-chef recipe.
+#### Example
 
-#### How it works
+The URL `https://cdn.jsdelivr.net/npm/periodic-table@0.0.8/data.json` gives a JSON with the chemical elements. After it, **JSON Path Plus** with query `$[:10].name` and output predicate `element` gives
+```asp
+element("Hydrogen").
+element("Helium").
+element("Lithium").
+```
+and seven more atoms.
 
-The operation performs an HTTP fetch to the jsDelivr CDN, which serves files from the npm registry.
-- The fetched file content is automatically Base64-encoded.
-- It is then wrapped in a standard fact (e.g., `__base64__("...")`) and added to every model in the current input.
+#### Options
 
-#### Use Case: Shared Logic Libraries
+- **Predicate** (default `__base64__`): wraps the content of the file.
+- The URL (default empty): if it is empty, the input does not change. Names with a scope are fine: `https://cdn.jsdelivr.net/npm/@user/rules@1.0.0/rules.lp`.
 
-If you have a set of reusable ASP rules or data schemas published as an npm package, you can use this operation to:
-1.  **Fetch** the rules from npm.
-2.  **Pass** them to a **Search Models** or **Optimize** ingredient.
-3.  **Execute** your logic against these standard definitions without needing to copy-paste them into every recipe.
+The URL cannot be `*`, unlike in **GitHub**: to read several files, add several ingredients.
 
-#### Formatting Requirements
+#### Common mistakes
 
-Ensure you use the direct file URL from jsDelivr. For example, to fetch a file `rules.lp` from version `1.0.0` of a package `@user/my-logic`:
-`https://cdn.jsdelivr.net/npm/@user/my-logic@1.0.0/rules.lp`
+- `invalid URL, must point to https://cdn.jsdelivr.net`: the pages of `www.npmjs.com` are not files.
+- An error in the next ingredient, about a syntax that you did not write: the file was not found, and the content is a text like `Couldn't find the requested release version 99.0.1.` Look at it with **Output Encoded Content**.
 
+Files with a version never change, so the browser keeps them. For the others, **Set HTTP Cache Policy** can ask for a fresh copy. **List npm** lists the files of a package.

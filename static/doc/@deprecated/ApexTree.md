@@ -1,16 +1,8 @@
-__This operation is available only on local installations!__
+**Deprecated**: use **TreeSpider**, or **@vis.js/Network**. Here this operation does nothing: it forwards the input.
 
-The **ApexTree** operation shows input models in trees powered by the ApexTree framework.
+The **@deprecated/ApexTree** operation shows trees made with [ApexTree](https://apexcharts.com/apextree/demos/), but **only in local installations** of ASP Chef where you add that library, because of its licence. The details say how.
 
-Trees are obtained from instances of `__tree__/1` (which can be echoed in the output).
-
-The term of each `__tree__/1` instance is a Base64-encoded string, possibly including mustache queries (very likely using the `tree` atom).
-It will be interpreted as a (relaxed) JSON object, and used to configure the ApexTree object.
-
-The input is echoed in output.
-It's possible to show/hide the index of the model above each chart.
-
-Check https://apexcharts.com/apextree/demos/ for possible values and for taking inspiration!
+Each atom `__tree__("...")` is a tree: a configuration in (relaxed) JSON, Base64-encoded, which can have Mustache queries on the atoms of the model.
 
 §§§§
 
@@ -18,121 +10,124 @@ Check https://apexcharts.com/apextree/demos/ for possible values and for taking 
 
 __How to use this operation in a local installation__
 
-Check that the licence of ApexTree (https://apexcharts.com/pricing/) is compatible with your usage.
+Check that the [licence of ApexTree](https://apexcharts.com/pricing/) is compatible with your usage.
 
 Run `npm add apextree`.
 
+Replace the content of `src/lib/operations/@deprecated/ApexTree.logic.ts` with the following code:
+```javascript
+import {Option, type OperationContext, type Options} from "$lib/core/operation";
+import {type Model} from "$lib/core/atoms";
+
+export const operation = "@deprecated/ApexTree";
+export const default_extra_options = {
+    predicate: Option("__tree__", "Predicate containing the tree configuration (Base64 JSON)", "predicate_name"),
+    multistage: Option(false, "Reiterated expansion of Mustache queries in tree configuration", "boolean"),
+    echo: Option(false, "Include tree configuration in output", "boolean"),
+    show_model_index: Option(false, "Show model index above tree", "boolean"),
+};
+
+export async function apply(input: Model[], options: Options<typeof default_extra_options>, context: OperationContext): Promise<Model[]> {
+    await context.show(input);
+    return options.echo ? input : input.map(part => part.filter(atom => atom.predicate !== options.predicate));
+}
+```
+
 Replace the content of `src/lib/operations/@deprecated/ApexTree.svelte` with the following code:
 ```javascript
-<script context="module">
-    import {Recipe} from "$lib/recipe";
+<script module>
+    // the logic of the operation is in ApexTree.logic.ts
+    import * as logic from "./ApexTree.logic";
 
-    const operation = "ApexTree";
-    const default_extra_options = {
-        predicate: "__tree__",
-        multistage: false,
-        echo: false,
-        show_model_index: false,
-    };
-
-    const listeners = new Map();
-
-    Recipe.register_operation_type(operation, async (input, options, index, id) => {
-        try {
-            listeners.get(id)(input);
-        } catch (error) { /* component not mounted, possibly because of headless mode */ }
-        return options.echo ? input : input.map(part => part.filter(atom => atom.predicate !== options.predicate));
-    });
+    const operation = logic.operation;
+    export const default_extra_options = logic.default_extra_options;
 </script>
 
 <script>
-    import {Button, Input, InputGroup, InputGroupText} from "@sveltestrap/sveltestrap";
+    import {Recipe} from "$lib/recipe";
+    import {Button, Input, InputGroup, InputGroupText} from "$lib/ui";
     import Operation from "$lib/Operation.svelte";
     import {onDestroy, onMount} from "svelte";
     import ApexTree from "./+ApexTree.svelte";
 
-    export let id;
-    export let options;
-    export let index;
-    export let add_to_recipe;
-    export let keybinding;
+    let {
+        id,
+        options = $bindable(),
+        index,
+        add_to_recipe,
+        keybinding
+    } = $props();
 
-    let models = [];
+    let models = $state.raw([]);
 
     function edit() {
         Recipe.edit_operation(id, index, options);
     }
 
     onMount(() => {
-        listeners.set(id, (input) => {
+        Recipe.show_in_view(id, (input) => {
             models = input;
         });
     });
 
     onDestroy(() => {
-        listeners.delete(id);
+        Recipe.hide_view(id);
     });
 </script>
 
 <Operation {id} {operation} {options} {index} {default_extra_options} {add_to_recipe} {keybinding}>
     <InputGroup>
         <InputGroupText>Predicate</InputGroupText>
-        <Input type="text" placeholder="predicate" bind:value={options.predicate} on:input={edit} data-testid="ApexTree-predicate" />
-        <Button outline="{!options.multistage}" on:click={() => { options.multistage = !options.multistage; edit(); }}>Multi-Stage</Button>
-        <Button outline="{!options.echo}" on:click={() => { options.echo = !options.echo; edit(); }}>Echo</Button>
-        <Button outline="{!options.show_model_index}" on:click={() => { options.show_model_index = !options.show_model_index; edit(); }}>Model Index</Button>
+        <Input type="text" placeholder="predicate" bind:value={options.predicate} oninput={edit} data-testid="ApexTree-predicate" />
+        <Button outline={!options.multistage} onclick={() => { options.multistage = !options.multistage; edit(); }}>Multi-Stage</Button>
+        <Button outline={!options.echo} onclick={() => { options.echo = !options.echo; edit(); }}>Echo</Button>
+        <Button outline={!options.show_model_index} onclick={() => { options.show_model_index = !options.show_model_index; edit(); }}>Model Index</Button>
     </InputGroup>
-    <div slot="output">
-        <div class="m-1" style="overflow-y: auto;">
-            {#each models as model, model_index}
-                {#if options.show_model_index}
-                    <h6 class="text-center">Model #{model_index + 1}</h6>
-                {/if}
-                {#key model}
-                    {#each model.filter(atom => atom.predicate === options.predicate) as configuration}
-                        <ApexTree part="{model}" index="{index}" configuration_atom="{configuration}" multistage="{options.multistage}" />
-                    {/each}
-                {/key}
-            {/each}
+    {#snippet output()}
+        <div >
+            <div class="m-1" style="overflow-y: auto;">
+                {#each models as model, model_index (model_index)}
+                    {#if options.show_model_index}
+                        <h6 class="text-center">Model #{model_index + 1}</h6>
+                    {/if}
+                    {#key model}
+                        {#each model.filter(atom => atom.predicate === options.predicate) as configuration, item_index (item_index)}
+                            <ApexTree part={model} index={index} configuration_atom={configuration} multistage={options.multistage} />
+                        {/each}
+                    {/key}
+                {/each}
+            </div>
         </div>
-    </div>
+    {/snippet}
 </Operation>
 ```
 
 Add the file `src/lib/operations/@deprecated/+ApexTree.svelte` with the following content:
 ```javascript
 <script>
-    import {Utils} from "$lib/utils";
-    import {Base64} from "js-base64";
-    import {onMount} from "svelte";
     import ApexTree from "apextree";
+    import {onMount} from "svelte";
+    import {view_errors} from "$lib/view_errors.svelte";
+    import {expand_configuration} from "$lib/view_template";
 
-    export let part;
-    export let index;
-    export let configuration_atom;
-    export let multistage;
+    let {
+        part,
+        index,
+        configuration_atom,
+        multistage
+    } = $props();
 
-    let chart;
+    const report_error = view_errors(() => index);
+
+    let chart = $state.raw();
 
     onMount(async () => {
-        let atom = configuration_atom;
-        if (atom.terms.length !== 1) {
-            Utils.snackbar(`Unexpected predicate ${atom.predicate}/${atom.terms.length} in #${index + 1}. ApexTree`);
-            return;
-        }
-        atom = atom.terms[0];
-        if (atom.string === undefined) {
-            Utils.snackbar(`Unexpected non-string argument in #${index + 1}. ApexTree`);
-            return;
-        }
-
         try {
-            const content = Base64.decode(atom.string);
-            const expanded_content = await Utils.expand_mustache_queries(part, content, index, multistage);
-            const configuration = Utils.parse_relaxed_json(expanded_content);
+            const configuration = await expand_configuration('ApexTree', {part, index, configuration_atom, multistage});
+            if (configuration === undefined) return;
             new ApexTree(chart, configuration.options || {}).render(configuration.data || {});
         } catch (err) {
-            Utils.snackbar(`#${index + 1}. ApexTree: ${err}`);
+            report_error(err);
         }
     });
 </script>
@@ -151,14 +146,12 @@ You are ready to go!
 
 ---
 
-
-
 An easy way to go is to start with an example from the ApexTree website.
 For example, let's consider the *Dynamic view change* example:
 https://apexcharts.com/apextree/demos/dynamic-view-change/
 
 We have to adapt the `data` and `options` objects, and include them in a single object.
-Let me report it below:
+Here it is:
 ```javascript
 {
   data: {
@@ -238,12 +231,12 @@ Let me report it below:
   }
 }
 ```
-Note that the tree is represented by a Javascript object, reflecting the recursive structure of the tree.
-If we provide the above content in an **Encode** ingredient with predicate `__tree__`, and after that we add an **ApexTree** ingredient, we obtain a nice visualization.
+The tree is a JavaScript object, reflecting the recursive structure of the tree.
+If we provide the above content in an **Encode** ingredient with predicate `__tree__`, and after that we add an **@deprecated/ApexTree** ingredient, we obtain the tree.
 
 However, it can be more interesting to take data from the input model.
 The main difficulty is to adapt the relational format of ASP facts to the recursive representation used by **ApexTree**.
-We can take advantage of the `tree` predicate of **mustache queries**.
+We can take advantage of the `tree` predicate of Mustache queries.
 Let's say we have the following input:
 ```asp
                     node(root, "Species").
@@ -260,7 +253,7 @@ Let's say we have the following input:
       tree(16, 19). node(19, "Reptiles").
 ```
 
-Modify the **Encode** ingredient as follows: 
+Modify the **Encode** ingredient as follows:
 ```javascript
 {
   data: {{
@@ -288,4 +281,4 @@ Modify the **Encode** ingredient as follows:
 }
 ```
 
-Note that we are using the `tree` predicate in the **mustache query** to take data from the input model and shape them as a tree.
+Note that we are using the `tree` predicate in the Mustache query to take data from the input model and shape them as a tree.

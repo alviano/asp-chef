@@ -1,0 +1,15 @@
+{
+    "name": "Who does which job",
+    "input": "time(ann,cook,3). time(ann,clean,2). time(ann,shop,4).\ntime(bob,cook,5). time(bob,clean,2). time(bob,shop,1).\ntime(carl,cook,4). time(carl,clean,4). time(carl,shop,3).",
+    "recipe": [
+        {
+            "operation": "Optimize",
+            "options": {
+                "rules": "person(P) :- time(P,_,_).\njob(J) :- time(_,J,_).\n\n% each person does one job, and each job is done by one person\n1 { does(P,J) : job(J) } 1 :- person(P).\n:- job(J), #count{P : does(P,J)} != 1.\n\n% the less time in total, the better\n:~ does(P,J), time(P,J,T). [T, P]\n\n#show does/2.",
+                "number": 0,
+                "raises": false
+            }
+        }
+    ],
+    "output": "does(ann,clean).\ndoes(bob,shop).\ndoes(carl,cook).\n__costs__((7,))."
+}

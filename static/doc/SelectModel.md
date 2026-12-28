@@ -1,21 +1,26 @@
-The **Select Model** operation selects one model among those in input.
+The **Select Model** operation keeps one of the models in input, and drops the others.
+
+Choose the model with the slider: 1 (the default) is the first one. If there are fewer models than the chosen number, the recipe stops with the error `invalid index`.
+
+For the last model, put **Reverse Models** before this ingredient and select the first.
+
+[Open an example](/example/SelectModel)
 
 §§§§
 
-This operation is used to isolate a single model from a sequence of models, allowing you to focus on a specific solution.
+#### When to use it
 
-#### Choosing a Model
+- To look at one solution at a time, e.g., with a chart below: move the slider to browse the solutions.
+- To take the best model after sorting: **Sort by Increasing Size** and model 1 give the smallest one.
 
-Input to this operation is a stream of models (e.g., from **Search Models** or **Optimize**).
-- **Index**: Specify which model to pick (1 for the first, 2 for the second, and so on). An error is reported if the index is greater than the number of models in input.
-- **Last**: If you want the very last model in the stream, you can use a combination of **Reverse Models** followed by **Select Model** with index 1.
+The slider goes from 1 to the number of models in input, so the previous ingredient must give more than one: in **Search Models**, set the number of models to 0 to have them all.
 
-#### Use Cases
+#### Common mistakes
 
-1.  **Comparative Analysis**: If you find 10 stable models but only want to build a report for the 3rd one.
-2.  **Model Navigation**: Use a **Slider** to dynamically change the index of **Select Model**, creating an interactive solution browser.
+- The number is not updated when the input changes: with fewer models, `invalid index 5` means that there is no fifth model now.
+- A **Slider** ingredient does not choose the model: it adds a number to the models, for the rules below.
 
-#### Tip: Stream Reduction
+#### Other operations
 
-By selecting a single model, you reduce the "count" of models in the pipeline to 1. This prevents subsequent ingredients from running multiple times if you only intended to visualize or process one specific result.
-
+- **Optimize** finds the best models without computing all of them.
+- **Merge** puts all the models in one, to compare them with rules.

@@ -1,0 +1,10 @@
+{
+    "name": "One shopping list from three",
+    "input": "buy(milk). buy(bread).\n§\nbuy(bread). buy(eggs).\n§\nbuy(milk). buy(apples).",
+    "recipe": [
+        {
+            "operation": "Input Union"
+        }
+    ],
+    "output": "buy(milk).\nbuy(bread).\nbuy(eggs).\nbuy(apples)."
+}

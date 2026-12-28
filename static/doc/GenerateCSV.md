@@ -1,41 +1,52 @@
-The **Generate CSV** operation maps facts to a CSV content.
+The **Generate CSV** operation writes a CSV from the facts `__cell__(ROW, COLUMN, VALUE)`.
 
-Each fact `__cell__(r,c,v)` provides the value `v` of the cell in row `r` and column `c`; the resulting CSV content is Base64-encoded in predicate `__base64__`.
+Rows and columns are numbers from 1; cells without a fact are empty. The CSV is encoded in Base64 in `__base64__("...")`, added to the model. The facts of the cells are dropped, unless **Keep the input** is active; the other atoms are kept.
 
-The names of the predicates can be specified in the recipe.
+**The separator is TAB by default**: write `COMMA` for commas, or a character such as `;`.
+
+[Open an example](/example/GenerateCSV)
 
 §§§§
 
-This operation is useful when you want to output data in a structured tabular format (CSV) from a set of facts.
-
-#### How it works
-
-The operation takes all facts matching the `input_predicate` (default: `__cell__`).
-Each fact must be of arity 3: `__cell__(row, col, value)`.
-- `row` and `col` must be integers (1-based).
-- `value` is any term.
-
-It then organizes these values into a grid and generates a CSV string.
-
-#### Configuration
-
-*   **Separator:** Choose between `TAB` (the default), `COMMA`, `SPACE`, or a custom character (like `;`).
-*   **Encode Predicate:** The resulting CSV string is Base64-encoded and wrapped in this predicate (default: `__base64__`).
-*   **Echo Input:** If true (default false), the `__cell__` facts are kept in the output model; otherwise, they are removed. The other facts of the model are always kept, and the newly generated Base64 fact is added.
-
 #### Example
 
-Input model:
+With **Separator** `COMMA`, the facts
 ```asp
-__cell__(1, 1, "Name").
-__cell__(1, 2, "Age").
-__cell__(2, 1, "Alice").
-__cell__(2, 2, 30).
+__cell__(1,1,"Name"). __cell__(1,2,"Age").
+__cell__(2,1,"Alice"). __cell__(2,2,30).
+```
+give `__base64__("TmFtZSxBZ2UKQWxpY2UsMzA=").`, which is the encoding of
+```text
+Name,Age
+Alice,30
+```
+To see the text, activate **Decode** in the output of the recipe.
+
+#### From your data to cells
+
+Each row needs a number. A rule can count the elements that come before:
+```asp
+__cell__(1,1,"Name"). __cell__(1,2,"Age").
+row(N,R) :- age(N,_), R = #count{M : age(M,_), M <= N}.
+__cell__(R+1,1,N) :- row(N,R).
+__cell__(R+1,2,A) :- row(N,R), age(N,A).
 ```
 
-With `separator` set to `,` and `encode_predicate` set to `csv_data`, the output will be:
-```asp
-csv_data("TmFtZSxBZ2UKQWxpY2UsMzA=").
-```
-(where `TmFtZSxBZ2UKQWxpY2UsMzA=` is the Base64 encoding of `Name,Age\nAlice,30`).
+#### Options
 
+- **Predicate of the cells** (default `__cell__`).
+- **Separator** (default `TAB`): `TAB`, `COMMA`, `SPACE` or a character; if it is empty, the values are written one after the other.
+- **Predicate for the CSV** (default `__base64__`).
+- **Keep the input** (off by default) keeps the facts of the cells.
+
+#### Values
+
+Strings are written without their quotes, and between quotes if they contain the separator. Numbers have all their digits (`2.0` is written `2.0`), and `real("1.5")` is written `1.5`. Other terms are written as in ASP.
+
+#### Common mistakes
+
+- Two values for the same cell: only the last one is written, without a message.
+- `rows and columns must be integers from 1`: the error has the atom with a wrong row or column.
+- Atoms of the predicate with other than 3 arguments stop the recipe: `expecting 3 arguments`.
+
+**Parse CSV** does the opposite.

@@ -8,8 +8,8 @@
 
 <script>
     import {Recipe} from "$lib/recipe";
-    import {Button, Input, InputGroup, InputGroupText} from "$lib/ui";
     import Operation from "$lib/Operation.svelte";
+    import Options from "$lib/Options.svelte";
 
     let {
         id,
@@ -22,65 +22,21 @@
     function edit() {
         Recipe.edit_operation(id, index, options);
     }
+
+    const fields = [
+        {key: 'config', label: 'Configuration', help: "Its atoms contain the configuration of the server", placeholder: '__config__', testid: '@LLMs/ChatCompletion-config'},
+        {key: 'message', label: 'Messages', help: "Its atoms contain the messages", placeholder: '__message__', testid: '@LLMs/ChatCompletion-messages'},
+        {key: 'echo_message', label: 'Keep messages', help: "Leaves the messages in the output"},
+        {key: 'system', label: 'System role', help: "Its atoms contain the text for the system", placeholder: '__system__', testid: '@LLMs/ChatCompletion-system-role'},
+        {key: 'echo_system', label: 'Keep text for system', help: "Leaves the text for the system in the output"},
+        {key: 'user', label: 'User role', help: "Its atoms contain the text of the user", placeholder: '__user__', testid: '@LLMs/ChatCompletion-user-role'},
+        {key: 'echo_user', label: 'Keep text of user', help: "Leaves the text of the user in the output"},
+        {key: 'assistant', label: 'Assistant role', help: "Its atoms contain the text of the assistant", placeholder: '__assistant__', testid: '@LLMs/ChatCompletion-assistant-role'},
+        {key: 'echo_assistant', label: 'Keep text of assistant', help: "Leaves the text of the assistant in the output"},
+        {key: 'output', label: 'Output', help: "Wraps the answer, encoded", placeholder: '__base64__', testid: '@LLMs/ChatCompletion-output'},
+    ];
 </script>
 
 <Operation {id} {operation} {options} {index} {default_extra_options} {add_to_recipe} {keybinding}>
-    <InputGroup>
-        <InputGroupText style="width: 8em;">Configuration</InputGroupText>
-        <Input type="text"
-               bind:value={options.config}
-               placeholder="__config__"
-               oninput={edit}
-               data-testid="@LLMs/ChatCompletion-config"
-        />
-    </InputGroup>
-    <InputGroup>
-        <InputGroupText style="width: 8em;">Messages</InputGroupText>
-        <Input type="text"
-               bind:value={options.message}
-               placeholder="__message__"
-               oninput={edit}
-               data-testid="@LLMs/ChatCompletion-messages"
-        />
-        <Button outline={!options.echo_message} onclick={() => { options.echo_message = !options.echo_message; edit(); }}>Echo</Button>
-    </InputGroup>
-    <InputGroup>
-        <InputGroupText style="width: 8em;">System role</InputGroupText>
-        <Input type="text"
-               bind:value={options.system}
-               placeholder="__system__"
-               oninput={edit}
-               data-testid="@LLMs/ChatCompletion-system-role"
-        />
-        <Button outline={!options.echo_system} onclick={() => { options.echo_system = !options.echo_system; edit(); }}>Echo</Button>
-    </InputGroup>
-    <InputGroup>
-        <InputGroupText style="width: 8em;">User role</InputGroupText>
-        <Input type="text"
-               bind:value={options.user}
-               placeholder="__user__"
-               oninput={edit}
-               data-testid="@LLMs/ChatCompletion-user-role"
-        />
-        <Button outline={!options.echo_user} onclick={() => { options.echo_user = !options.echo_user; edit(); }}>Echo</Button>
-    </InputGroup>
-    <InputGroup>
-        <InputGroupText style="width: 8em;">Assistant role</InputGroupText>
-        <Input type="text"
-               bind:value={options.assistant}
-               placeholder="__assistant__"
-               oninput={edit}
-               data-testid="@LLMs/ChatCompletion-assistant-role"
-        />
-        <Button outline={!options.echo_assistant} onclick={() => { options.echo_assistant = !options.echo_assistant; edit(); }}>Echo</Button>
-    </InputGroup>
-    <InputGroup>
-        <InputGroupText style="width: 8em;">Output</InputGroupText>
-        <Input type="text"
-               bind:value={options.output}
-               placeholder="__base64__"
-               oninput={edit}
-               data-testid="@LLMs/ChatCompletion-output"
-        />
-    </InputGroup>
+    <Options {id} bind:options defaults={default_extra_options} {fields} onedit={edit} />
 </Operation>

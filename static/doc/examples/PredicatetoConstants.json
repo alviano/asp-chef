@@ -1,0 +1,22 @@
+{
+    "name": "As many tables as needed",
+    "input": "guest(ann). guest(bob). guest(carla). guest(dan). guest(eve).\nseats(2).",
+    "recipe": [
+        {
+            "operation": "Search Models",
+            "options": {
+                "rules": "% the rules below have a constant: its value depends on the guests\n__const__(tables, (N+S-1)/S) :- N = #count{X : guest(X)}, seats(S)."
+            }
+        },
+        {
+            "operation": "Predicate to Constants"
+        },
+        {
+            "operation": "Search Models",
+            "options": {
+                "rules": "1 { sits(X,1..tables) } 1 :- guest(X).\n:- T = 1..tables, seats(S), #count{X : sits(X,T)} > S.\n:- T = 1..tables, not sits(_,T).\n#show sits/2."
+            }
+        }
+    ],
+    "output": "sits(ann,3).\nsits(bob,2).\nsits(carla,2).\nsits(dan,1).\nsits(eve,1)."
+}

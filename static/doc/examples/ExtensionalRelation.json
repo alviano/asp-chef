@@ -1,0 +1,20 @@
+{
+    "name": "The cost of a shopping basket",
+    "input": "basket(apple,3). basket(bread,1). basket(milk,2).",
+    "recipe": [
+        {
+            "operation": "Extensional Relation",
+            "options": {
+                "predicate": "price",
+                "instances": "apple, 0.5\nbread, 2.25\nmilk, 1.1\ncake, 8.0"
+            }
+        },
+        {
+            "operation": "Search Models",
+            "options": {
+                "rules": "total(T) :- T = #sum{P*Q,Item : basket(Item,Q), price(Item,P)}.\n\n#show total/1."
+            }
+        }
+    ],
+    "output": "total(5.95)."
+}

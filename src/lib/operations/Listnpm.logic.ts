@@ -25,6 +25,9 @@ export async function apply(input: Model[], options: Options<typeof default_extr
         const response = await context.fetch(options.url, {
             cache: context.config.cache_policy,
         });
+        if (!response.ok) {
+            throw new Error(`${options.url} cannot be read (HTTP status ${response.status})`);
+        }
         const text = await response.text();
         const files = text.split('\n')
             .map(line => line.trim())

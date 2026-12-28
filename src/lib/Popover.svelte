@@ -17,6 +17,8 @@
     trigger?: 'click' | 'hover' | 'focus';
     isOpen?: boolean | null;
     block?: boolean | null;
+    // the pointer can enter the popover: to follow its links, select its text, and scroll it
+    interactive?: boolean;
     class?: string;
   }
 
@@ -29,6 +31,7 @@
     trigger = 'hover',
     isOpen = null,
     block = null,
+    interactive = false,
     class: className = undefined,
   }: Props = $props();
 
@@ -39,7 +42,7 @@
   let target: HTMLElement | null = $state(null);
   let box: HTMLElement | undefined = $state();
   let position = $state({top: -10000, left: -10000});
-  const open = $derived(ui.show_help && (isOpen ?? active) && target !== null);
+  const open = $derived(ui.show_help && Boolean(title || value) && (isOpen ?? active) && target !== null);     // never empty
 
   const GAP = 8;
   const PAUSE = 250;
@@ -78,8 +81,47 @@
   $effect(() => {
     if (open && box) {
       place();
+      const observer = new ResizeObserver(place);     // the content can be loaded later
+      observer.observe(box);
+      return () => observer.disconnect();
     }
   });
+
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+
+  function keep() {
+    clearTimeout(timeout);
+  }
+
+  // the time to go from the element to the popover
+  function hide_soon() {
+    clearTimeout(timeout);
+    timeout = setTimeout(() => { active = false; }, PAUSE);
+  }
+
+  function on_leave(event: PointerEvent) {
+    if (event.buttons === 0) {
+      hide_soon();
+    }
+  }
+
+  // the selection of the text can end out of the popover
+  function on_release(event: PointerEvent) {
+    if (interactive && active) {
+      // not the target of the event: for Firefox it is where the selection started
+      const under = document.elementFromPoint(event.clientX, event.clientY);
+      if (!box?.contains(under) && !target?.contains(under)) {
+        hide_soon();
+      }
+    }
+  }
+
+  function on_keydown(event: KeyboardEvent) {
+    if (interactive && event.key === 'Escape') {
+      clearTimeout(timeout);
+      active = false;
+    }
+  }
 
   // an icon button has no text for screen readers: its name is the title of the popover
   $effect(() => {
@@ -101,12 +143,25 @@
       return;
     }
     // not at once: the pointer goes over many elements while it moves
-    let timeout: ReturnType<typeof setTimeout> | undefined;
-    const show_soon = () => { timeout = setTimeout(show, PAUSE); };
+    const show_soon = (event: MouseEvent) => {
+      if (event.buttons === 0) {      // not while a text is selected, or something is dragged
+        clearTimeout(timeout);
+        timeout = setTimeout(show, PAUSE);
+      }
+    };
     const show = () => active = true;
-    const hide = () => { clearTimeout(timeout); active = false; };
+    const hide = () => {
+      if (interactive && active) {
+        hide_soon();
+      } else {
+        clearTimeout(timeout);
+        active = false;
+      }
+    };
     const toggle = () => active = !active;
-    const events: [string, () => void][] = trigger === 'hover' ? [['mouseenter', show_soon], ['mouseleave', hide]]
+    // its button was used: the popover would cover what is next to it
+    const dismiss = () => { clearTimeout(timeout); active = false; };
+    const events: [string, (event: MouseEvent) => void][] = trigger === 'hover' ? [['mouseenter', show_soon], ['mouseleave', hide], ...(interactive ? [['click', dismiss] as [string, () => void]] : [])]
         : trigger === 'focus' ? [['focusin', show], ['focusout', hide]]
         : [['click', toggle]];
     for (const [event, handler] of events) {
@@ -129,6 +184,8 @@
   {/if}
 {/snippet}
 
+<svelte:window onpointerup={on_release} onkeydown={on_keydown} />
+
 {#if id}
   {@render children?.()}
 {:else}
@@ -137,7 +194,9 @@
   </span>
 {/if}
 {#if open}
-  <div {@attach portal} bind:this={box} role="tooltip" class={['popover help-popover', className]}
+  <div {@attach portal} bind:this={box} role={interactive ? 'dialog' : 'tooltip'} aria-label={interactive && typeof title === 'string' ? title : undefined}
+       class={['popover help-popover', interactive && 'help-popover-interactive', className]}
+       onpointerenter={interactive ? keep : undefined} onpointerleave={interactive ? on_leave : undefined}
        style="top: {position.top}px; left: {position.left}px;">
     {#if title}
       <div class="help-popover-header">{@render string_or_snippet(title)}</div>
@@ -151,22 +210,30 @@
     position: fixed;
     z-index: 1070;
     max-width: 276px;
-    font-size: 0.875rem;
+    font-size: 0.8125rem;
     line-height: 1.5;
-    background-color: #fff;
-    border: 1px solid rgba(0, 0, 0, 0.2);
-    box-shadow: 0 0.25rem 0.75rem rgba(0, 0, 0, 0.15);
+    background-color: var(--color-base-100);
+    border: 1px solid var(--color-base-300);
+    border-radius: var(--radius-box);
+    box-shadow: 0 0.5rem 1.5rem var(--color-shadow);
     pointer-events: none;
     overflow-wrap: break-word;
   }
+  :global(.help-popover-interactive) {
+    max-height: calc(100vh - 16px);
+    overflow-y: auto;
+    pointer-events: auto;
+    cursor: auto;
+    user-select: text;
+  }
   :global(.help-popover-header) {
-    padding: 0.5rem 1rem;
-    font-family: 'Paytone One', sans-serif;
-    font-size: 1rem;
-    background-color: #f8f5f0;
-    border-bottom: 1px solid #dfd7ca;
+    padding: 0.75rem 1rem 0;
+    font-weight: 600;
   }
   :global(.help-popover-body) {
-    padding: 1rem;
+    padding: 0.5rem 1rem 0.75rem;
+  }
+  :global(.help-popover-body > :last-child, .help-popover-body > div > :last-child) {
+    margin-bottom: 0;
   }
 </style>

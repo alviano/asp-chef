@@ -1,34 +1,35 @@
-The **Index** operation associates each element of each model with the index of the element in the model.
+The **Index** operation numbers the atoms of each model: each atom becomes `__index__(NUMBER, ATOM)`.
 
-Each model in input is encoded by a sequence of facts of the form  
-`__index__(INDEX, ATOM).`  
-where `INDEX` is an identifier for the atom in the model (starting from 1) and `ATOM` is an atom in the model.
+Numbers start from 1 in each model, and follow the order of the atoms in the model. That order has no meaning in an answer set: sort the atoms first, e.g., with **Sort Canonical**, if the numbers matter.
 
-The name of the binary predicate `__index__` can be specified in the recipe.
+The original atoms are not in the output. The name `__index__` can be changed (**Predicate**).
+
+[Open an example](/example/Index)
 
 §§§§
 
-This operation "reifies" the atoms in each model, turning them into terms within new facts. This is particularly useful when you need to reason about the position or count of atoms within a model using ASP rules.
+#### Example
 
-#### Why Use Index?
-
-Standard ASP solver output is just a set of atoms. By using **Index**, you transform:
+The model
 ```asp
-a. b. c.
+runner(ann). runner(bob). runner(eve).
 ```
-into:
+becomes
 ```asp
-__index__(1, a). __index__(2, b). __index__(3, c).
-```
-
-#### Advanced Reasoning
-
-Once indexed, you can apply rules to process these atoms. For example, to find the total count of atoms in an indexed model:
-```asp
-count(N) :- #max{ I : __index__(I, _) } = N.
+__index__(1,runner(ann)).
+__index__(2,runner(bob)).
+__index__(3,runner(eve)).
 ```
 
-#### Model Search Integration
+A **Search Models** after it can use the numbers, and take the atoms back:
+```asp
+bib(Runner,N) :- __index__(N, runner(Runner)).
+next(A,B) :- __index__(N,A), __index__(N+1,B).
+runner(X) :- __index__(_, runner(X)).
+```
 
-The operation does not run the solver: it just wraps each atom in a new fact (parsing the result), so the original atoms are replaced by the `__index__` facts in the output.
+#### Other operations
 
+- **Wrap** does the same without numbers.
+- **Merge** numbers the models, not their atoms.
+- **Sort by Predicate or Argument** chooses the order of the numbers, if placed before.

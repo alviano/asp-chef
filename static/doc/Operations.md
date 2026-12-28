@@ -1,20 +1,11 @@
-The **Operations** operation does nothing... but can be used to add other ingredients above it!
+The **Operations** operation shows the list of all operations inside the recipe: those you choose are added just above it.
+
+It is useful to build a recipe with the panel of the operations closed. The list has its own search field, and the ingredients are added in the order in which you choose them.
+
+The models are forwarded as they are.
 
 §§§§
 
-This operation is a specialized UI helper designed to facilitate the rapid building of recipes.
+Remove the ingredient when the recipe is ready.
 
-#### How it works
-
-When you add an **Operations** ingredient to your recipe, it displays a searchable list of all available operations directly within the recipe panel. Clicking on any operation in this list will insert a new ingredient **above** the **Operations** ingredient.
-
-#### Use Case: Recipe Entry Point
-
-Place an **Operations** ingredient at the end of your recipe or at a specific insertion point. Instead of constantly moving back and forth between the sidebar and your recipe, you can use this "anchor" to quickly append new processing steps or visualizations at that exact location.
-
-#### Features
-
-*   **Integrated Search**: Quickly find the operation you need without leaving the recipe flow.
-*   **Sequential Insertion**: Each new ingredient added via this tool is placed immediately preceding it, keeping your workflow centered.
-*   **Nop-like Behavior**: Like the **Nop** operation, it does not modify the models passing through the recipe.
-
+To add ingredients at a given place from the usual panel, use **Interceptor**. To add a single one, use the **+** between two ingredients.

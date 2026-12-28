@@ -1,0 +1,405 @@
+diff --git a/lib/c-api/src/clingo-lpx.cc b/lib/c-api/src/clingo-lpx.cc
+index 2e403fe..7850043 100644
+--- a/lib/c-api/src/clingo-lpx.cc
++++ b/lib/c-api/src/clingo-lpx.cc
+@@ -93,6 +93,40 @@ auto decide(clingo_assignment_t const *assignment, clingo_literal_t fallback, vo
+     CLINGO_CATCH;
+ }
+ 
++//! Get the rational part of a value.
++auto rational(Rational const &value) -> Rational const & { return value; }
++auto rational(RationalQ const &value) -> Rational const & { return value.c(); }
++
++//! Get the number closest to a value: an integer, or a decimal with at most
++//! 10 digits after the point, as in the divisions of clingo.
++auto approximate(Clingo::Library const &lib, Rational const &value) -> Clingo::Symbol {
++    constexpr auto digits = size_t{10};
++    constexpr auto factor = 100'000'000;
++    std::ostringstream oss;
++    if (value.den() == 1) {
++        if (auto num = value.num().as_int(); num.has_value()) {
++            return Clingo::Number(*num);
++        }
++        oss << value.num();
++        return Clingo::parse_term(lib, oss.str());
++    }
++    auto negative = value < 0;
++    auto scaled = (negative ? -Rational{value} : Rational{value}) * factor * 100;
++    oss << floor(scaled + Rational{1} / 2);
++    auto res = oss.str();
++    if (res.size() <= digits) {
++        res.insert(0, digits + 1 - res.size(), '0');
++    }
++    res.insert(res.size() - digits, 1, '.');
++    while (res.ends_with('0') && !res.ends_with(".0")) {
++        res.pop_back();
++    }
++    if (negative && res.find_first_not_of("0.") != std::string::npos) {
++        res.insert(0, 1, '-');
++    }
++    return Clingo::parse_term(lib, res);
++}
++
+ //! High level interface to use the LPX propagator hiding the value type.
+ class PropagatorFacade {
+   public:
+@@ -117,6 +151,8 @@ class PropagatorFacade {
+     virtual auto next(uint32_t thread_id, size_t &current) -> bool = 0;
+     //! Extend the given model with the assignment stored in the propagator.
+     virtual void extend_model(Clingo::Library const &lib, Clingo::Model m) = 0;
++    //! Extend the given model with the values as strings and numbers.
++    virtual void extend_model(Clingo::Library const &lib, Clingo::Model m, Shown const &shown, bool improve) = 0;
+     //! Add the propagator statistics to clingo's statistics.
+     virtual void on_statistics(Clingo::Stats step, Clingo::Stats accu) = 0;
+ };
+@@ -207,6 +243,52 @@ template <typename Value> class LPXPropagatorFacade : public PropagatorFacade {
+         prop_.on_model(model);
+     }
+ 
++    void extend_model(Clingo::Library const &lib, Clingo::Model model, Shown const &shown, bool improve) override {
++        std::vector<Clingo::Symbol> symbols;
++        auto thread_id = model.thread_id();
++        if (cache_.size() <= thread_id) {
++            cache_.resize(thread_id + 1);
++        }
++        auto &cache = cache_[thread_id];
++        for (size_t i = 0; next(thread_id, i);) {
++            auto var = prop_.get_symbol(static_cast<index_t>(i - 1));
++            if (!shown.contains(var)) {
++                continue;
++            }
++            auto value = prop_.get_value(thread_id, static_cast<index_t>(i - 1));
++            if (cache.size() < i) {
++                cache.resize(i);
++            }
++            auto &entry = cache[i - 1];
++            if (!entry.has_value() || entry->first != value) {
++                ss_.str("");
++                ss_ << value;
++                auto sym = Clingo::Function(
++                    lib, "__value__", {var, Clingo::String(lib, ss_.view()), approximate(lib, rational(value))});
++                entry.emplace(std::move(value), sym);
++            }
++            symbols.emplace_back(entry->second);
++        }
++        if (auto objective = prop_.get_objective(thread_id); objective.has_value()) {
++            if (!model.cost().empty()) {
++                throw std::runtime_error("&minimize and &maximize cannot be used together with #minimize or weak "
++                                         "constraints");
++            }
++            if (improve && !objective->second) {
++                throw std::runtime_error("the objective has no best value, because its variables can grow or decrease "
++                                         "forever: limit them, for example, with &sum{ x } <= 100");
++            }
++            auto cost = -Value{objective->first};
++            ss_.str("");
++            ss_ << cost;
++            symbols.emplace_back(Clingo::Function(
++                lib, "__lpx_cost",
++                {Clingo::String(lib, ss_.view()), approximate(lib, rational(cost)), Clingo::Number(objective->second)}));
++        }
++        model.extend(symbols);
++        prop_.on_model(model);
++    }
++
+     void on_statistics(Clingo::Stats step, Clingo::Stats accu) override { prop_.on_statistics(step, accu); }
+ 
+   private:
+@@ -541,6 +623,9 @@ struct clingolpx_theory {
+     std::deque<std::string> strings;
+     //! State kept between rewriting statements.
+     RewriteState rewrite_state;
++    bool automatic{false}; //!< Enable what a program needs, see clingolpx_automatic().
++    bool improve{false};   //!< Only find models that are better than the previous ones.
++    Shown shown;
+ 
+     static auto info([[maybe_unused]] void *self, clingo_string_t *name, int *major, int *minor, int *patch,
+                      clingo_string_t *hash) -> bool {
+@@ -603,6 +688,17 @@ struct clingolpx_theory {
+     static auto prepare(void *self, clingo_control_t *control) -> bool {
+         CLINGO_TRY {
+             auto *theory = static_cast<clingolpx_theory *>(self);
++            if (theory->automatic) {
++                auto base = Clingo::Control{control, true}.base().theory();
++                theory->shown = Shown{theory->lib, base};
++                if (theory->improve) {
++                    theory->options.global_objective = RationalQ{Rational{0}, Rational{1}};
++                }
++                auto &opts = theory->options;
++                opts.strict = opts.strict ||
++                              (opts.global_objective.has_value() && !opts.global_objective->is_rational()) ||
++                              needs_strict(theory->lib, base, opts.integer_variables);
++            }
+             if (theory->clingolpx == nullptr) {
+                 if (!theory->options.strict) {
+                     theory->clingolpx =
+@@ -657,6 +753,24 @@ struct clingolpx_theory {
+                 }
+             });
+ 
++            if (theory->automatic) {
++                handle_error(clingo_options_add(
++                    options, group.data(), group.size(), "@2,fix-costs", std::strlen("@2,fix-costs"),
++                    "Set an upper bound for the cost instead of an objective",
++                    std::strlen("Set an upper bound for the cost instead of an objective"),
++                    [](char const *value, size_t size, void *data) -> bool {
++                        CLINGO_TRY {
++                            auto cost = Rational{std::string{value, size}, dec_radix};
++                            cost.canonicalize();
++                            static_cast<Options *>(data)->fixed_cost = std::move(cost);
++                        }
++                        CLINGO_CATCH;
++                    },
++                    &theory->options, false, "<n>", 3));
++                flag("@2,probe-objective", "Only check if there is an objective", theory->options.probe_objective);
++                flag("@2,improve", "Only find models that are better than the previous ones", theory->improve);
++            }
++
+             def("out-assign", "__lpx/2");
+             def("out-cost", "Objective:,__lpx_objective/2:%0 [%1]");
+         }
+@@ -766,3 +880,17 @@ extern "C" auto clingolpx_create(clingo_lib_t *lib, clingo_theory_t *theory) ->
+     }
+     CLINGO_CATCH;
+ }
++
++extern "C" void clingolpx_automatic(clingo_theory_t const *theory) {
++    auto *self = static_cast<clingolpx_theory *>(theory->self);
++    self->automatic = true;
++    self->options.rewrite_constraints = true;
++}
++
++extern "C" auto clingolpx_add_values(clingo_theory_t const *theory, clingo_model_t *model) -> bool {
++    CLINGO_TRY {
++        auto *self = static_cast<clingolpx_theory *>(theory->self);
++        self->clingolpx->extend_model(self->lib, Clingo::Model{model}, self->shown, self->improve);
++    }
++    CLINGO_CATCH;
++}
+diff --git a/lib/solver/include/clingo-lpx/parsing.hh b/lib/solver/include/clingo-lpx/parsing.hh
+index 6c81867..876b6cb 100644
+--- a/lib/solver/include/clingo-lpx/parsing.hh
++++ b/lib/solver/include/clingo-lpx/parsing.hh
+@@ -30,6 +30,7 @@ constexpr char const *THEORY = R"(
+     &minimize/0 : sum_term, directive;
+     &maximize/0 : sum_term, directive;
+     &int/0      : sum_term, directive;
++    &show/0     : sum_term, directive;
+     &sum/0      : sum_term, {<=,=,>=,<,>,!=}, sum_term, head;
+     &diff/0     : sum_term, {<=,=,>=,<,>,!=}, sum_term, head;
+     &__sum_b/0  : sum_term, {<=,=,>=,<,>,!=}, sum_term, body;
+@@ -84,4 +85,21 @@ void evaluate_theory(Clingo::Library const &lib, Clingo::TheoryBase const &theor
+                      LitSplitter const &split, LitImplier const &implies, VarMap &var_map, std::vector<Inequality> &iqs,
+                      std::vector<Term> &objective, std::vector<Clingo::Symbol> &integers);
+ 
++//! What the &show directives show: everything if there are none.
++struct Shown {
++    //! Read the &show directives of the given atoms.
++    Shown() = default;
++    Shown(Clingo::Library const &lib, Clingo::TheoryBase const &theory);
++    //! Check if a variable is shown.
++    [[nodiscard]] auto contains(Clingo::Symbol const &var) const -> bool;
++
++    bool all = true;
++    std::vector<Clingo::Symbol> variables;
++    std::vector<std::pair<std::string, size_t>> signatures;
++};
++
++//! Check if there are strict inequalities over variables that are not all integer.
++[[nodiscard]] auto needs_strict(Clingo::Library const &lib, Clingo::TheoryBase const &theory, bool integer_variables)
++    -> bool;
++
+ } // namespace ClingoLPX
+diff --git a/lib/solver/include/clingo-lpx/solving.hh b/lib/solver/include/clingo-lpx/solving.hh
+index dd5f1ca..98aaebc 100644
+--- a/lib/solver/include/clingo-lpx/solving.hh
++++ b/lib/solver/include/clingo-lpx/solving.hh
+@@ -116,6 +116,11 @@ struct Options {
+     bool enumerate_integers = false;
+     //! The sign when deciding literals introduced during solving.
+     BranchPhase branch_phase = BranchPhase::Value;
++    //! Upper bound for the cost, which is the negated objective, instead of
++    //! an objective.
++    std::optional<Rational> fixed_cost = std::nullopt;
++    //! Only check if there is an objective: if so, initialization fails.
++    bool probe_objective = false;
+ };
+ 
+ struct Statistics {
+diff --git a/lib/solver/src/parsing.cc b/lib/solver/src/parsing.cc
+index cefc2c0..a5622e0 100644
+--- a/lib/solver/src/parsing.cc
++++ b/lib/solver/src/parsing.cc
+@@ -39,8 +39,15 @@ void check_syntax(bool condition, char const *message = "Invalid Syntax") {
+     return name.size() >= 2 && name.starts_with('"') && name.ends_with('"');
+ }
+ 
+-[[nodiscard]] auto is_string(Clingo::TheoryTerm const &term) -> bool {
+-    return term.type() == Clingo::TheoryTermType::symbol && is_string(term.name());
++//! Check if a name is a number that clingo does not represent as such in
++//! theory terms: a decimal, or a large integer.
++[[nodiscard]] auto is_number(std::string_view name) -> bool {
++    auto is_digit = [](char c) -> bool { return c >= '0' && c <= '9'; };
++    return !name.empty() && (is_digit(name[0]) || (name[0] == '-' && name.size() > 1 && is_digit(name[1])));
++}
++
++[[nodiscard]] auto is_string_or_number(Clingo::TheoryTerm const &term) -> bool {
++    return term.type() == Clingo::TheoryTermType::symbol && (is_string(term.name()) || is_number(term.name()));
+ }
+ 
+ [[nodiscard]] auto evaluate_cmp(std::string_view rel) -> Relation {
+@@ -97,8 +104,20 @@ struct AS {
+ }
+ 
+ [[nodiscard]] auto as_num(std::string_view name) -> std::optional<Rational> {
+-    assert(is_string(name));
+-    name = name.substr(1, name.size() - 2);
++    if (is_string(name)) {
++        name = name.substr(1, name.size() - 2);
++        // a fraction, as in the values of the variables
++        if (auto pos = name.find('/'); pos != std::string_view::npos) {
++            auto num = as_num(name.substr(0, pos));
++            auto den = as_num(name.substr(pos + 1));
++            if (!num || !den || name.find_first_of("./", pos + 1) != std::string_view::npos ||
++                name.substr(pos + 1).starts_with('-') || name.substr(0, pos).find('.') != std::string_view::npos) {
++                return std::nullopt;
++            }
++            check_syntax(*den != 0, "Invalid Syntax: division by zero");
++            return *num / *den;
++        }
++    }
+     bool negative = name.starts_with('-');
+     if (negative) {
+         name = name.substr(1);
+@@ -141,7 +160,10 @@ auto evaluate(Clingo::Library const &lib, bool num_str, Clingo::TheoryTerm const
+     -> std::variant<Rational, Clingo::Symbol> {
+     if (term.type() == Clingo::TheoryTermType::symbol) {
+         auto name = term.name();
+-        if (num_str && is_string(name)) {
++        if (is_number(name) && !num_str) {
++            return Clingo::parse_term(lib, name); // in the arguments of a variable
++        }
++        if (num_str && (is_string(name) || is_number(name))) {
+             if (auto res = as_num(name); res) {
+                 return *std::move(res);
+             }
+@@ -202,6 +224,7 @@ struct EvaluateVar {
+     auto operator()(Clingo::Symbol a) -> Clingo::Symbol {
+         check_syntax(a.type() != Clingo::SymbolType::infimum && a.type() != Clingo::SymbolType::supremum,
+                      "Invalid Syntax: #inf and #sup are not variables");
++        check_syntax(a.type() != Clingo::SymbolType::number, "Invalid Syntax: variable expected");
+         return a;
+     }
+ };
+@@ -290,7 +313,7 @@ void parse_sum_elem(Clingo::Library const &lib, Clingo::TheoryTerm const &term,
+         for (auto &[co, var] : lhs) {
+             res.emplace_back(Term{std::move(co) / rhs, var});
+         }
+-    } else if (is_string(term)) {
++    } else if (is_string_or_number(term)) {
+         if (auto num = as_num(term.name())) {
+             res.emplace_back(Term{*num, constant_symbol()});
+         } else {
+@@ -548,6 +571,82 @@ void evaluate_theory(Clingo::Library const &lib, Clingo::TheoryBase const &theor
+     parse_theory(lib, theory, mapper, split, implies, var_map, iqs, objective, integers);
+ }
+ 
++Shown::Shown(Clingo::Library const &lib, Clingo::TheoryBase const &theory) {
++    for (auto &&atom : theory) {
++        if (!match(atom.name(), "show", 0)) {
++            continue;
++        }
++        all = false;
++        for (auto &&elem : atom.elements()) {
++            auto tuple = elem.tuple();
++            check_syntax(tuple.size() == 1 && elem.condition().empty(),
++                         "Invalid Syntax: conditions of &show have to be facts");
++            auto const &term = tuple.front();
++            if (match(term, "/", 2) && term.arguments().back().type() == Clingo::TheoryTermType::number) {
++                auto name = evaluate_var(lib, term.arguments().front());
++                check_syntax(name.type() == Clingo::SymbolType::function && name.arguments().empty(),
++                             "Invalid Syntax: expected &show{ name/arity }");
++                signatures.emplace_back(name.name(), term.arguments().back().number());
++            } else {
++                variables.emplace_back(evaluate_var(lib, term));
++            }
++        }
++    }
++}
++
++auto Shown::contains(Clingo::Symbol const &var) const -> bool {
++    return all || std::ranges::find(variables, var) != variables.end() ||
++           (var.type() == Clingo::SymbolType::function &&
++            std::ranges::any_of(signatures, [&var](auto const &x) -> bool {
++                return var.name() == x.first && var.arguments().size() == x.second;
++            }));
++}
++
++auto needs_strict(Clingo::Library const &lib, Clingo::TheoryBase const &theory, bool integer_variables) -> bool {
++    // most programs have no such constraints and do not have to be evaluated twice
++    auto may_need = [](Clingo::TheoryAtom const &atom) -> bool {
++        auto guard = atom.guard();
++        return match(atom.name(), "__sum_b", 0) || match(atom.name(), "__diff_b", 0) ||
++               (guard.has_value() && (guard->first == "<" || guard->first == ">" || guard->first == "!="));
++    };
++    auto found = false;
++    for (auto &&atom : theory) {
++        found = found || may_need(atom);
++    }
++    if (!found) {
++        return false;
++    }
++    VarMap var_map;
++    std::vector<Inequality> iqs;
++    std::vector<Term> objective;
++    std::vector<Clingo::Symbol> integers;
++    evaluate_theory(
++        lib, theory, [](std::optional<Clingo::ProgramLiteral> lit) -> Clingo::ProgramLiteral { return lit.value_or(1); },
++        [](Clingo::ProgramLiteral lit) -> std::pair<Clingo::ProgramLiteral, Clingo::ProgramLiteral> {
++            return {lit, lit};
++        },
++        [](Clingo::ProgramLiteral, Clingo::ProgramLiteral) -> void {}, var_map, iqs, objective, integers);
++    auto is_integer = [&](Clingo::Symbol var) -> bool {
++        if (var.type() == Clingo::SymbolType::number) {
++            // the variable of a conditional term is integer if the term is
++            auto it = std::ranges::find(var_map, var, [](auto const &x) -> auto const & { return x.second; });
++            if (it == var_map.end()) {
++                return false;
++            }
++            if (is_constant(it->first.first)) {
++                return true;
++            }
++            var = it->first.first;
++        }
++        return integer_variables || std::ranges::find(integers, var) != integers.end();
++    };
++    return std::ranges::any_of(iqs, [&](Inequality const &x) -> bool {
++        return (x.rel == Relation::Less || x.rel == Relation::Greater) &&
++               (x.lhs.empty() ||
++                !std::ranges::all_of(x.lhs, [&](Term const &term) -> bool { return is_integer(term.var); }));
++    });
++}
++
+ namespace {
+ 
+ using VarSet = std::set<std::string_view>;
+diff --git a/lib/solver/src/solving.cc b/lib/solver/src/solving.cc
+index f4639d8..2e95f54 100644
+--- a/lib/solver/src/solving.cc
++++ b/lib/solver/src/solving.cc
+@@ -1272,6 +1272,15 @@ template <typename Value> void Propagator<Value>::do_init(Clingo::Assignment ass
+         // the clauses cannot conflict because the literals are fresh
+         [&](Clingo::SolverLiteral a, Clingo::SolverLiteral b) -> void { std::ignore = init.add_clause({-a, b}); },
+         aux_map_, iqs_, objective_, integers_);
++    if (!objective_.empty() && options_.probe_objective) {
++        // NOTE: the text is also in clingcon, and known to the caller
++        // (no conflict, or incremental programs would go on forever)
++        throw std::runtime_error("opt-mode is ignored because of &minimize or &maximize");
++    }
++    if (!objective_.empty() && options_.fixed_cost.has_value()) {
++        iqs_.emplace_back(Inequality{std::exchange(objective_, {}), -Rational{*options_.fixed_cost},
++                                     Relation::GreaterEqual, init.solver_literal(std::nullopt)});
++    }
+     n_vars_ = ass.size();
+ 
+     auto add_var = [this](Clingo::Symbol const &var) -> void {
