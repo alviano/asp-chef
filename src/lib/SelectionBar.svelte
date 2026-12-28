@@ -2,6 +2,7 @@
     // What can be done to many selected ingredients, from `first` to `last` (see SelectionKeys.svelte).
     import {all_skipped, is_ingredient} from "$lib/selected";
     import {hidden_among} from "$lib/selection.svelte";
+    import {COPY, PASTE} from "$lib/shortcut";
     import {recipe} from "$lib/stores";
     import {Button, Icon} from "$lib/ui";
 
@@ -11,10 +12,11 @@
         ongroup: () => void;
         onskip: () => void;
         onduplicate: () => void;
+        oncopy: () => void;
         onremove: () => void;
     }
 
-    let {first, last, ongroup, onskip, onduplicate, onremove}: Props = $props();
+    let {first, last, ongroup, onskip, onduplicate, oncopy, onremove}: Props = $props();
 
     const how_many = $derived($recipe.slice(first, last + 1).filter(is_ingredient).length);     // not the line of new ingredients
     const use_again = $derived(all_skipped($recipe, first, last));
@@ -32,6 +34,7 @@
     <Button size="sm" title="Put them in one ingredient Recipe" onclick={ongroup}><Icon name="box-arrow-in-down" /> Group into a Recipe</Button>
     <Button size="sm" title="X" onclick={onskip}><Icon name={use_again ? 'play' : 'skip-forward'} /> {use_again ? 'Use again' : 'Skip'}</Button>
     <Button size="sm" title="Add copies below them" onclick={onduplicate}><Icon name="copy" /> Duplicate</Button>
+    <Button size="sm" title="{COPY}: {PASTE} adds them, also to another recipe" onclick={oncopy}><Icon name="clipboard-plus" /> Copy</Button>
     <Button size="sm" title="Shift+Backspace" onclick={onremove}><Icon name="trash" /> Remove</Button>
 </div>
 

@@ -1,6 +1,6 @@
 <script lang="ts">
     // All the keyboard shortcuts of the app, in one place.
-    import {MOVE, REDO, SHORTCUT, SHORTCUT_ABOVE, UNDO} from "$lib/shortcut";
+    import {COPY, CUT, MOVE, PASTE, REDO, SHORTCUT, SHORTCUT_ABOVE, UNDO} from "$lib/shortcut";
     import {Modal, ModalBody, ModalHeader} from "$lib/ui";
 
     let {open = $bindable(false)}: {open?: boolean} = $props();
@@ -52,6 +52,8 @@
             ['+3, -3', 'Select 3 below, 3 above'],
             ['Enter', 'Edit the selected one'],
             ['X', 'Skip what is selected, or the last one in use, or use it again'],
+            [`${COPY}, ${CUT}`, 'Copy, cut what is selected'],
+            [PASTE, 'Add what was copied, or the ingredients of a link, below what is selected'],
             ['Shift+Backspace', 'Remove the selected one, or the last one in use'],
             ['Esc', 'Leave the selected one: G selects it again'],
             ['Shift (hold)', 'Show the buttons to remove them, and to clear the input'],

@@ -1,5 +1,5 @@
 import {expect, test} from "vitest";
-import {all_skipped, duplicated, gathered, grouped, moved, removed, renames, restores_outside, skipped, ungrouped} from "$lib/selected";
+import {all_skipped, duplicated, gathered, grouped, moved, pasted, removed, renames, restores_outside, skipped, ungrouped} from "$lib/selected";
 
 const ingredient = (id: string, operation = 'Nop', options = {}) => ({id, operation, options: {apply: true, stop: false, ...options}}) as any;
 const recipe = ['a', 'b', 'c', 'd', 'e'].map(id => ingredient(id));
@@ -40,6 +40,15 @@ test("a copy of Restore uses the copy of its Store", () => {
     expect(copies.map(({options}) => options.store)).toEqual([undefined, '1', 's']);
     expect(restores_outside(stored, 0, 1)).toEqual([2]);
     expect(restores_outside(stored, 1, 3)).toEqual([]);
+});
+
+test("what is pasted keeps its ids, if they are free", () => {
+    let next = 0;
+    const new_id = () => `${++next}`;
+    expect(ids(pasted(with_line, 1, [ingredient('b'), ingredient('line2', 'Interceptor'), ingredient('x'), ingredient('x')], new_id))).toBe('a1x2blinecd');
+    const stored = [ingredient('t', 'Store'), ingredient('r', 'Restore', {store: 't'})];
+    expect(pasted(recipe, 5, stored, new_id)[6].options.store).toBe('t');
+    expect(pasted(stored, 2, stored, new_id)[3].options.store).toBe('3');
 });
 
 test("an ingredient Recipe is ungrouped, and does the same", () => {

@@ -274,6 +274,90 @@ test.describe('Selecting many ingredients', () => {
         await expect(page.locator('#recipe_ingredients > *')).toHaveCount(1);
     });
 
+    test("they are copied, cut and pasted with the keys", async ({ page }) => {
+        await open(page);
+        await page.keyboard.press('2');
+        await page.keyboard.press('Shift+ArrowDown');
+        await page.keyboard.press('ControlOrMeta+c');
+        await expect(page.getByText('2 ingredients copied')).toBeVisible();
+        await page.keyboard.press('5');
+        await page.keyboard.press('ControlOrMeta+v');
+        await expect_order(page, 1, 2, 3, 4, 5, 2, 3, 6);
+        await expect_selected(page, 6, 7);
+        await page.keyboard.press('ControlOrMeta+x');
+        await expect_order(page, 1, 2, 3, 4, 5, 6);
+        await page.keyboard.press('1');
+        await page.keyboard.press('ControlOrMeta+v');
+        await expect_order(page, 1, 2, 3, 2, 3, 4, 5, 6);
+        await expect(page.getByRole('dialog')).toHaveCount(0);      // no question
+        await page.keyboard.press('ControlOrMeta+z');
+        await expect(page.getByTestId('TopBar')).toContainText('pasted 2 ingredients');
+        await expect_order(page, 1, 2, 3, 4, 5, 6);
+    });
+
+    // with the real clipboard: Firefox empties that of the events made by a script
+    async function paste(page, text: string) {
+        await page.evaluate((text) => {
+            const field = document.body.appendChild(document.createElement('textarea'));
+            field.id = 'to-copy';
+            field.value = text;
+            field.select();
+        }, text);
+        await page.keyboard.press('ControlOrMeta+c');
+        await page.evaluate(() => document.getElementById('to-copy').remove());
+        await page.keyboard.press('Escape');
+        await page.keyboard.press('1');
+        await page.keyboard.press('ControlOrMeta+v');
+    }
+
+    test("the ingredients of a link are added only if the user agrees", async ({ page }) => {
+        await open(page, { recipe: six.slice(0, 2) });
+        const link = `https://example.org/v2/#${compress({ version: 2, input: ['secret.'], recipe: [search('7'), { id: 'u', operation: '<b>Any text</b>', options: common }] })}%21`;
+        const question = page.getByRole('dialog');
+        await paste(page, link);
+        await expect(question).toContainText('Add 2 ingredients from a link?');
+        await expect(question).toContainText('Operations: Search Models, unknown. The input of the link is not added.');
+        await question.getByRole('button', { name: 'Cancel' }).click();
+        await expect_order(page, 1, 2);
+        await paste(page, link);
+        await question.getByRole('button', { name: 'OK' }).click();
+        await expect_order(page, 1, 7, 2);
+        await expect(page.locator('#recipe_ingredients > *')).toHaveCount(4);
+        await expect(page.getByTestId('InputPanel-textarea')).not.toContainText('secret');
+    });
+
+    test("other texts are not pasted, and fields have their own clipboard", async ({ page }) => {
+        await open(page, { recipe: six.slice(0, 2) });
+        await paste(page, 'some text');
+        await expect(page.getByText('Nothing to paste here')).toBeVisible();
+        await paste(page, 'https://example.org/#broken!');
+        await expect(page.getByText('Cannot paste the ingredients')).toBeVisible();
+        await page.keyboard.press('1');
+        await page.keyboard.press('ControlOrMeta+c');
+        await expect(page.getByText('Ingredient copied')).toBeVisible();
+        await page.keyboard.press('Enter');
+        await page.keyboard.press('ControlOrMeta+a');
+        await page.keyboard.press('ControlOrMeta+x');
+        await expect(page.locator('#recipe_ingredients .cm-content').first()).not.toContainText('r1.');
+        await page.keyboard.press('ControlOrMeta+v');
+        await expect_order(page, 1, 2);
+    });
+
+    test("ingredients that were cut are still used by the others, after they are pasted", async ({ page }) => {
+        const store = { id: 'st', operation: 'Store', options: { ...common, name: '' } };
+        const restore = { id: 're', operation: 'Restore', options: { ...common, store: 'st', echo: false } };
+        await open(page, { recipe: [store, search('1'), search('2'), restore] });
+        await expect(output(page)).not.toContainText('r1.');
+        await page.keyboard.press('1');
+        await page.keyboard.press('ControlOrMeta+x');
+        await expect(page.locator('#recipe_ingredients > *')).toHaveCount(3);
+        await page.keyboard.press('1');
+        await page.keyboard.press('ControlOrMeta+v');
+        await expect(page.locator('#recipe_ingredients > *')).toHaveCount(4);
+        await expect(output(page)).toContainText('r1.');
+        await expect(output(page)).not.toContainText('r2.');
+    });
+
     test("not if editing is not allowed", async ({ page }) => {
         await open(page);
         await page.keyboard.press('2');

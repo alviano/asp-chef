@@ -22,6 +22,9 @@ export function move_step(event: KeyboardEvent): -1 | 1 | undefined {
     return ctrl && event.shiftKey && !event.altKey ? ({ArrowUp: -1, ArrowDown: 1} as const)[event.key as 'ArrowUp' | 'ArrowDown'] : undefined;
 }
 
+// the clipboard, with ingredients (see SelectionKeys.svelte)
+export const [COPY, CUT, PASTE] = ['C', 'X', 'V'].map(key => mac ? `⌘ ${key}` : `Ctrl ${key}`);
+
 // of the ingredients (see UndoNotice.svelte)
 export const UNDO = mac ? '⌘ Z' : 'Ctrl Z';
 export const REDO = mac ? '⇧ ⌘ Z' : 'Ctrl Shift Z';

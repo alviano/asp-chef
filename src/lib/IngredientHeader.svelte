@@ -8,6 +8,8 @@
     import Popover from "$lib/Popover.svelte";
     import {Recipe} from "$lib/recipe";
     import {shift} from "$lib/shift.svelte";
+    import {PASTE} from "$lib/shortcut";
+    import {copy_ingredients} from "$lib/copy_ingredients";
     import {ungroup} from "$lib/ungroup";
     import ShiftBin from "$lib/ShiftBin.svelte";
 
@@ -49,6 +51,8 @@
                 onclick: () => Recipe.swap_operations(index, index + 1)},
             {label: 'Duplicate', icon: 'copy', testid: 'IngredientHeader-duplicate', onclick: () => Recipe.duplicate_operation(index),
                 help: 'Add a copy of the ingredient below it.'},
+            {label: 'Copy', icon: 'clipboard-plus', testid: 'IngredientHeader-copy', onclick: () => copy_ingredients(index, index),
+                help: `Then ${PASTE} adds it here or in another recipe, below the selected ingredient.`},
             ...($recipe[index]?.operation === 'Recipe' && !options.locked ? [{label: 'Ungroup', icon: 'box-arrow-up', testid: 'IngredientHeader-ungroup',
                 onclick: () => ungroup(index), help: 'Its ingredients take its place.'}] : []),
         ]},

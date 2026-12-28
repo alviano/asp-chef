@@ -22,7 +22,7 @@ import {selection, show_changed} from "$lib/selection.svelte";
 import {remember_operation} from "$lib/recent_operations";
 import {end_step, forget_history, go_back, name_step, recipe_history} from "$lib/history.svelte";
 import {link_of} from "$lib/ingredient_clipboard";
-import {duplicated, grouped, is_ingredient, all_skipped, moved, removed, renames, restores_outside, skipped, ungrouped} from "$lib/selected";
+import {duplicated, grouped, is_ingredient, all_skipped, moved, pasted, removed, renames, restores_outside, skipped, ungrouped} from "$lib/selected";
 import {RESTORE, restore_problem, store_above} from "$lib/stored";
 import {RecipeError, run_ingredients, run_recipe, stopped_output} from "$lib/core/pipeline";
 
@@ -1236,8 +1236,8 @@ export class Recipe {
         this.change_many(first, last, 'moved', the_recipe => moved(the_recipe, first, last, to), Math.min(first, to));
     }
 
-    static remove_many(first: number, last: number) {
-        this.change_many(first, last, 'removed', the_recipe => removed(the_recipe, first, last));
+    static remove_many(first: number, last: number, what = 'removed') {
+        this.change_many(first, last, what, the_recipe => removed(the_recipe, first, last));
     }
 
     /** They are used again if all of them are skipped. */
@@ -1248,6 +1248,19 @@ export class Recipe {
 
     static duplicate_many(first: number, last: number) {
         this.change_many(first, last, 'duplicated', the_recipe => duplicated(the_recipe, first, last, uuidv4));
+    }
+
+    /** Others are added at `index`: how many. */
+    static paste(index: number, ingredients: Ingredient[]): number {
+        const length = this.recipe.length;
+        end_step();
+        this.invalidate_cached_output(index);
+        recipe.set(pasted(this.recipe, index, ingredients, uuidv4));
+        const added = this.recipe.length - length;
+        if (added > 1) {
+            name_step(`pasted ${added} ingredients`);
+        }
+        return added;
     }
 
     /** The ingredients of an ingredient Recipe take its place: how many. With an error, if they would not do the same. */

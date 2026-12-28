@@ -1,13 +1,16 @@
 <script lang="ts">
     // The keys that select an ingredient, when no field is in use: G, J, K, its number, + or - and how many, Enter, Shift+Backspace and
-    // Esc. X skips. If one is selected, also the arrows (else they scroll). With Shift they select
+    // Esc. X skips, and the clipboard is for ingredients too. If one is selected, also the arrows (else they scroll). With Shift they select
     // many, and with Ctrl Shift they move what is selected.
-    import {current_index, edit_clicked, edit_selected, extend, extend_to, ingredient_around, jump_is_complete, jump_target, next_index, outlined_index, outlined_range, select, select_next,
+    import {current_index, edit_clicked, edit_selected, extend, extend_to, ingredient_around, jump_is_complete, jump_target, next_index, outlined_index, outlined_range, place_index, select, select_next,
         select_range, selected_index, selected_range, selection, type_jump} from "$lib/selection.svelte";
     import {end_step} from "$lib/history.svelte";
-    import {INTERCEPTOR} from "$lib/insertion";
+    import {insertion_index, INTERCEPTOR} from "$lib/insertion";
     import {is_phone} from "$lib/phone.svelte";
     import {Recipe} from "$lib/recipe";
+    import {copy_ingredients} from "$lib/copy_ingredients";
+    import {ingredients_in, is_short, link_in, was_copied_here} from "$lib/ingredient_clipboard";
+    import {Utils} from "$lib/utils";
     import {is_ingredient} from "$lib/selected";
     import SelectionBar from "$lib/SelectionBar.svelte";
     import {release_shift} from "$lib/shift.svelte";
@@ -128,6 +131,73 @@
         }
     }
 
+    // the clipboard: not of who selected some text, or is in a field or in a window
+    const for_ingredients = () => nothing_in_use() && !document.querySelector('dialog[open]') && document.getSelection()?.isCollapsed !== false;
+
+    function copy(event: ClipboardEvent) {
+        const range = selected_range();
+        if (range === undefined || !for_ingredients() || (event.type === 'cut' && ui.readonly_ingredients)) {
+            return;
+        }
+        void copy_ingredients(range.first, range.last, event);
+        if (event.type === 'cut') {
+            void select_from(range.first);
+        }
+    }
+
+    // Safari sends the events above only if these say that there is something to do
+    function before_clipboard(event: Event) {
+        if (for_ingredients() && (event.type === 'beforecopy' || !ui.readonly_ingredients) && (event.type === 'beforepaste' || selected_range() !== undefined)) {
+            event.preventDefault();
+        }
+    }
+
+    async function paste(event: ClipboardEvent) {
+        if (!for_ingredients() || ui.readonly_ingredients) {
+            return;
+        }
+        const text = event.clipboardData?.getData('text/plain').trim() ?? '';
+        if (text === '') {
+            return;
+        }
+        event.preventDefault();
+        const url = link_in(text);
+        if (url === undefined) {
+            Utils.snackbar("Nothing to paste here: copy some ingredients, or a link to a recipe");
+            return;
+        }
+        let found: ReturnType<typeof ingredients_in>;
+        try {
+            found = ingredients_in(is_short(url) ? await Recipe.expand_if_short_link(text) : text);
+        } catch (error) {
+            Utils.snackbar("Cannot paste the ingredients of this link", {body: String(error), color: 'error'});
+            return;
+        }
+        const {ingredients, has_input} = found, length = ingredients.length;
+        if (length === 0) {
+            Utils.snackbar("There are no ingredients in this link");
+            return;
+        }
+        if (!await was_copied_here(text) && !await Utils.ask(`Add ${length === 1 ? 'an ingredient' : `${length} ingredients`} from a link? ` +
+            `${length === 1 ? 'It was' : 'They were'} not copied in this browser, and will work on the data of this recipe: go on only if you trust who made the link. ` +
+            `Operations: ${operations_of(ingredients)}.${has_input ? ' The input of the link is not added.' : ''}`)) {
+            return;
+        }
+        if (ui.readonly_ingredients) {      // while the question was there
+            return;
+        }
+        const place = place_index(), index = insertion_index($recipe, place === -1 ? undefined : place + 1);
+        const added = Recipe.paste(index, ingredients);
+        await tick();
+        select_range(index, index + added - 1);
+    }
+
+    /** Their names, if they are known: what is in a link can be any text. */
+    function operations_of(ingredients: {operation: string}[]) {
+        const names = [...new Set(ingredients.map(({operation}) => Recipe.has_operation_type(operation) ? operation : 'unknown'))];
+        return names.slice(0, 8).join(', ') + (names.length > 8 ? ` and ${names.length - 8} more` : '');
+    }
+
     function move_keys(event: KeyboardEvent) {      // the keys of $keydown are without Ctrl
         const step = move_step(event);
         // who has selected some text changes how much of it with these keys
@@ -139,6 +209,11 @@
     }
 
     const uuid = uuidv4();
+    onMount(() => {
+        const listeners = Object.entries({copy, cut: copy, paste, beforecopy: before_clipboard, beforecut: before_clipboard, beforepaste: before_clipboard}) as [string, (event: Event) => void][];
+        listeners.forEach(([type, listener]) => document.addEventListener(type, listener));
+        return () => listeners.forEach(([type, listener]) => document.removeEventListener(type, listener));
+    });
     onMount(() => {
         $keydown.push([uuid, (event) => {
             if ($recipe.length === 0) {
@@ -270,7 +345,7 @@
 
 <div role="status" class="sr-only">{many ? `Selected from ${name(many.first)} to ${name(many.last)}` : selected === -1 ? '' : `${name(selected)} selected`}</div>
 {#if many && !ui.readonly_ingredients && selection.jump === ''}
-    <SelectionBar {...many} ongroup={() => group(many)} onskip={() => Recipe.skip_many(many.first, many.last)} onduplicate={() => duplicate(many)} onremove={remove} />
+    <SelectionBar {...many} ongroup={() => group(many)} onskip={() => Recipe.skip_many(many.first, many.last)} onduplicate={() => duplicate(many)} oncopy={() => copy_ingredients(many.first, many.last)} onremove={remove} />
 {/if}
 {#if selection.jump !== ''}
     <div class="jump d-print-none" data-testid="SelectionKeys-jump">
