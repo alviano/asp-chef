@@ -33,6 +33,23 @@ export async function core_templates(): Promise<TemplateDescription[]> {
         ({ name, documentation, predicates, program: rules_of(text) })).sort((a, b) => a.name < b.name ? -1 : 1);
 }
 
+/** A predicate of a template, or a variable of its constraints. */
+export interface TemplatePredicate {
+    name: string;
+    arity: number;
+    kind: 'input' | 'output' | 'variable' | 'other';
+    optional?: boolean;
+    description: string;
+}
+
+/** What the core templates read and define, as they declare it. */
+export async function core_interfaces(): Promise<Map<string, { documentation: string, predicates: TemplatePredicate[] }>> {
+    const { templates }: TemplateLibrary = (await import('$lib/clingo6/templates.json')).default;
+    return new Map(Object.entries(templates).map(([name, { documentation, text }]) => [name, { documentation, predicates:
+        Array.from(text.matchAll(/^__(input|output|variable)__\(([\w']+),(\d+)(?:,"((?:[^"\\]|\\.)*)")?(,optional)?\)\.$/gm), ([, kind, name, arity, description = '', optional]) =>
+            ({ name, arity: Number(arity), kind: kind as TemplatePredicate['kind'], optional: !!optional, description })) }]));
+}
+
 /** Without the facts on the template, written before its rules by clingo6/templates.py. */
 const rules_of = (text: string) => text
     .replace(/^(__(template|static_id|shared_costs|theory|input|output|variable)__.*\n)*/, '')
