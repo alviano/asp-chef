@@ -62,6 +62,20 @@ export function lua_lib() {
     return [lua_lib_string(), lua_lib_expression()].join('\n\n');
 }
 
+/**
+ * The program with the library of the functions that it calls: @string_...(...), @expr(...) and the like are always
+ * there. The library goes first: a function of the program with the same name takes its place.
+ */
+export function with_lua_library(program: string): string {
+    // in a script they are called without @
+    const call = /#\s*script\b/.test(program) ? '\\b' : '@';
+    return [
+        ...new RegExp(`${call}string_\\w+\\s*\\(`).test(program) ? [lua_lib_string()] : [],
+        ...new RegExp(`${call}exprf?(?:_string)?\\s*\\(`).test(program) ? [lua_lib_expression()] : [],
+        // a program can have them already, e.g. from the ingredients that added them
+    ].filter(library => !program.includes(library)).concat(program).join('\n\n');
+}
+
 // used by both the libraries, that can be used alone
 const LUA_FORMAT = `
 -- numbers for %s and for concatenations are written as clingo does, with all their digits: Lua would write 14 of them
@@ -123,7 +137,7 @@ function ${prefix}concat(...)
 end
 
 function ${prefix}byte(s, i)
-  return string.byte(s.string, i.number)
+  return string.byte(s.string, i and i.number)
 end
 
 function ${prefix}char(...)
@@ -131,7 +145,7 @@ function ${prefix}char(...)
 end
 
 function ${prefix}find(s, p, i)
-  return string.find(s.string, p.string, i.number)
+  return string.find(s.string, p.string, i and i.number)
 end
 
 function ${prefix}format(fs, ...)
@@ -164,7 +178,7 @@ function ${prefix}lower(s)
 end
 
 function ${prefix}match(s, p, i)
-  return string.match(s.string, p.string, i.number)
+  return string.match(s.string, p.string, i and i.number)
 end
 
 function ${prefix}rep(s, n)
@@ -176,7 +190,7 @@ function ${prefix}reverse(s)
 end
 
 function ${prefix}sub(s, i, j)
-  return string.sub(s.string, i.number, j.number)
+  return string.sub(s.string, i.number, j and j.number)
 end
 
 function ${prefix}upper(s)

@@ -26,7 +26,7 @@ export const GROUPS: Group[] = [
     {id: 'solver', title: 'Solver settings', words: ['solver', 'settings'], operations: [
         'Set Configuration', 'Set Timeout', 'Set Optimization Strategy', 'Set SAT Preprocessing', 'Set Transformation of Extended Rules']},
     {id: 'programs', title: 'Programs and Lua', words: ['programs', 'lua'], operations: [
-        'Lua @-terms', 'Lua Expression @-terms', 'Lua String @-terms', 'Introspection Terms', 'Meta Stable Models', 'Meta Classical Models',
+        'Lua @-terms', 'Introspection Terms', 'Meta Stable Models', 'Meta Classical Models',
         'Meta Supported Models', 'Meta Here and There Models', 'Reify Program', 'Unreify Program', 'Pack Program', 'Predicate to Constants']},
     {id: 'atoms', title: 'Atoms', words: ['atoms'], operations: [
         'Select Predicates', 'Filter', 'Show', 'Project Argument', 'Index', 'Sort Canonical', 'Sort by Predicate or Argument',

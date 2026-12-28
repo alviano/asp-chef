@@ -362,7 +362,7 @@ export class TestRecipe {
     async lua_string_at_terms({
         predicate = '__base64__',
     } = {}) {
-        return this.ingredient('Lua String @-terms', { encode_predicate: predicate });
+        return this.ingredient('@deprecated/Lua String @-terms', { encode_predicate: predicate });
     }
 
     async regex_substitution({

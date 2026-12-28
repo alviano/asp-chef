@@ -3,7 +3,7 @@ import {type Model, parse_atoms, error_of} from "$lib/core/atoms";
 import {lua_lib_string} from "$lib/core/helpers";
 import {Base64} from "js-base64";
 
-export const operation = "Lua String @-terms";
+export const operation = "@deprecated/Lua String @-terms";
 export const default_extra_options = {
     encode_predicate: Option('__base64__', "Predicate to wrap the generated strings in (Base64)", "predicate_name"),
     prefix: Option('string_', "Prefix for the string labels", "string"),

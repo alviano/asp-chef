@@ -2,7 +2,8 @@
 import {input_lines} from "./input_text";
 import {get} from "svelte/store";
 import {error_of, type Model} from "$lib/core/atoms";
-import {ClingoFailure, warnings_of} from "$lib/core/clingo_errors";
+import {ClingoFailure, explained, warnings_of} from "$lib/core/clingo_errors";
+import {with_lua_library} from "$lib/core/helpers";
 import type {ServerAccess} from "$lib/core/operation";
 import {Dumbo} from "$lib/operations/@dumbo/dumbo";
 import {first_sentence} from "$lib/palette";
@@ -145,12 +146,15 @@ async function run(program: string): Promise<string> {
         return refused;
     }
     const expanded = APPLIES_TEMPLATES.test(program) ? await expand(program) : program;
-    const result = await Utils.clingo_run(expanded, 3, [], SECONDS) as any;
+    const complete = with_lua_library(expanded);
+    // lines are those of the program, without the library
+    const clear = (failure: ClingoFailure) => complete === expanded ? failure : explained(failure, () => [{name: '', text: expanded}]);
+    const result = await Utils.clingo_run(complete, 3, [], SECONDS) as any;
     if (result.Result === 'ERROR') {
-        throw new ClingoFailure(result.Error, expanded);
+        throw clear(new ClingoFailure(result.Error, complete));
     }
     return `${expanded === program ? '' : `The expanded program:\n${rules_text(shorten(expanded, 6000))}\n`}${
-        outcome_text(result, warnings_of(result.Warnings ?? [], expanded).map(({message}) => message))}`;
+        outcome_text(result, warnings_of(result.Warnings ?? [], complete).map(warning => clear(warning).message))}`;
 }
 
 const NO_SERVER = 'no server';
