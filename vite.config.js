@@ -8,6 +8,7 @@ import { pegjs } from './pegjs.vite.js';
 import sveltekit_options from './sveltekit.options.js';
 import { forget_dragged } from './scripts/forget-dragged.js';
 import { preload_home } from './scripts/preload-home.js';
+import { link_preview } from './scripts/link-preview.js';
 
 // The browser tests (tests/test.*.ts) also run in Node, with the recipe run by the Node runner: these files stand in for
 // '@playwright/test' and tests/utils.js. Tests that look at the page itself stay in the browser only.
@@ -48,7 +49,7 @@ const config = defineConfig(({ command }) => {
     const isProduction = command === 'build';
 
     return {
-        plugins: [pegjs(), tailwindcss(), mdsvex({ extensions: ['.md'] }), sveltekit(sveltekit_options), forget_dragged(), preload_home({ base: sveltekit_options.paths?.base }), svelteTesting()],
+        plugins: [pegjs(), tailwindcss(), mdsvex({ extensions: ['.md'] }), sveltekit(sveltekit_options), forget_dragged(), preload_home({ base: sveltekit_options.paths?.base }), link_preview({ base: sveltekit_options.paths?.base }), svelteTesting()],
         // SvelteKit 3 has no $lib of its own (for TypeScript it is in tsconfig.json)
         resolve: { alias: { $lib: fileURLToPath(new URL('./src/lib', import.meta.url)) } },
         optimizeDeps: {

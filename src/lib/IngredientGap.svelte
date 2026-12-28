@@ -9,7 +9,9 @@
     import {SHORTCUT, SHORTCUT_ABOVE} from "$lib/shortcut";
     import {RESTORE, STORE, store_above, store_name} from "$lib/stored";
     import {recipe} from "$lib/stores";
+    import {is_phone} from "$lib/phone.svelte";
     import {Icon} from "$lib/ui";
+    import Menu, {type MenuGroup} from "$lib/ui/Menu.svelte";
 
     let {index, hints = false}: {index: number, hints?: boolean} = $props();     // with the keys useful now
     let open = $state(false);
@@ -37,6 +39,15 @@
             Recipe.move_stop(first.id, second.id);
         }
     }
+
+    // on a phone, all in the menu of one button
+    const entries: MenuGroup[] = $derived([{entries: [
+        {label: 'Add an ingredient', icon: 'plus-lg', onclick: () => { ui.palette = {index: index + 1}; }},
+        ...index !== -1 && index + 1 < $recipe.length ? [{label: `Swap #${index + 1} and #${index + 2}`, icon: 'arrow-down-up', onclick: swap}] : [],
+        {label: 'Store the models', icon: 'bookmark-plus', onclick: add_store},
+        ...store !== -1 ? [{label: `Restore the models of #${store + 1}`, icon: 'reply', onclick: add_restore}] : [],
+        {label: 'New ingredients go here', icon: 'pin-angle', onclick: add_interceptor},
+    ]}]);
 </script>
 
 <div class="ingredient-gap" data-testid={index === -1 ? 'IngredientGap-start' : 'IngredientGap'}>
@@ -47,6 +58,11 @@
         <ShortcutHints place="left" />
         <ShortcutHints place="right" />
     {/if}
+    {#if is_phone()}
+    <span class="gap-buttons gap-menu">
+        <Menu label="Add or change {place}" groups={entries} data-testid="IngredientGap-menu"><Icon name="plus-lg" /></Menu>
+    </span>
+    {:else}
     <span class="gap-buttons">
         <button type="button" class="gap-add" title="Add an ingredient here ({SHORTCUT} adds after the ingredient in use, {SHORTCUT_ABOVE} above it)" aria-label="Add an ingredient {place}"
                 onclick={() => { ui.palette = {index: index + 1}; }}>
@@ -72,6 +88,7 @@
             <Icon name="pin-angle" />
         </button>
     </span>
+    {/if}
 </div>
 {#if open}
     <ModelsPeek {index} />
@@ -110,6 +127,10 @@
 
     .gap-buttons button:hover {
         background-color: var(--color-base-300);
+    }
+
+    .gap-menu :global(.btn) {
+        color: var(--color-warning);
     }
 
     .gap-buttons .gap-add {
