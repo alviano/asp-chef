@@ -12,6 +12,15 @@ export function is_shortcut(event: KeyboardEvent, letter: 'j' | 'k' = 'k'): bool
     return ctrl && !event.altKey && !event.shiftKey && event.key.toLowerCase() === letter;
 }
 
+// moves the selected ingredient (see SelectionKeys.svelte)
+export const MOVE = mac ? '⇧ ⌘ ↑, ⇧ ⌘ ↓' : 'Ctrl Shift ↑, Ctrl Shift ↓';
+
+/** Up (-1) or down (1). */
+export function move_step(event: KeyboardEvent): -1 | 1 | undefined {
+    const ctrl = mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
+    return ctrl && event.shiftKey && !event.altKey ? ({ArrowUp: -1, ArrowDown: 1} as const)[event.key as 'ArrowUp' | 'ArrowDown'] : undefined;
+}
+
 // of the ingredients (see UndoNotice.svelte)
 export const UNDO = mac ? '⌘ Z' : 'Ctrl Z';
 export const REDO = mac ? '⇧ ⌘ Z' : 'Ctrl Shift Z';
