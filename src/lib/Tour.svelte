@@ -5,7 +5,7 @@
     import {Button, portal} from "$lib/ui";
     import {Recipe} from "$lib/recipe";
     import {SHORTCUT} from "$lib/shortcut";
-    import {is_phone, is_tablet, show_part, type Part} from "$lib/phone.svelte";
+    import {has_mouse, is_phone, is_tablet, show_part, type Part} from "$lib/phone.svelte";
     import {ui} from "$lib/state.svelte";
 
     let {onclose}: {onclose: () => void} = $props();
@@ -92,6 +92,14 @@ __graph__(link(X,Y), undirected) :- border(X,Y).`;
                 await add('Graph', {height: 260});
             },
         },
+        // with a finger there is no Shift
+        ...(is_phone() || !has_mouse() ? [] : [{
+            title: 'Several at once',
+            text: 'The last two ingredients work together. Click on the title of one, then hold Shift and click on the title of the other: '
+                + 'a bar groups them into one Recipe, skips or copies them. Try it, or go on.',
+            part: 'recipe' as Part,
+            target: () => document.getElementById('recipe_panel_column'),     // with the bar
+        }]),
         {
             title: 'Bon appétit!',
             text: 'Your recipe is saved in the address of this page. Share gives a link to it, or to a page with only the results. '

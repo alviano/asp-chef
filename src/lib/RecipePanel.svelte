@@ -1,7 +1,9 @@
 <script>
     import {Recipe} from "$lib/recipe";
     import {flip} from "svelte/animate";
-    import {dndzone} from "svelte-dnd-action";
+    import {dndzone, TRIGGERS} from "svelte-dnd-action";
+    import {end_step, name_step} from "$lib/history.svelte";
+    import {gathered, is_ingredient} from "$lib/selected";
     import {fromAction} from "svelte/attachments";
     import {recipe} from "$lib/stores";
     import {reactive_options, settings, ui} from "$lib/state.svelte";
@@ -12,7 +14,7 @@
     import PlaceLine from "$lib/PlaceLine.svelte";
     import {read_shift, release_shift} from "$lib/shift.svelte";
     import {after, drag, PANELS} from "$lib/places.svelte";
-    import {left_id, selection} from "$lib/selection.svelte";
+    import {left_id, selected_range, selection} from "$lib/selection.svelte";
     import {INTERCEPTOR} from "$lib/insertion";
     import Nop from "$lib/operations/Nop.svelte";
     import {has_gap as has_line_below} from "$lib/ingredient_errors.svelte";
@@ -68,6 +70,15 @@
         return Array.from({length: last - first + 1}, (_, i) => first + i);
     }
 
+    const range = $derived.by(() => {
+        void items;
+        return selected_range() ?? {first: -1, last: -1};
+    });
+    // not one without height: the row of its group is selected
+    // while they are dragged, the indexes are others
+    const is_selected = (index) => dragged ? dragged.includes(items[index].id) || items[index].id === selection.id : index >= range.first && index <= range.last && (range.first === range.last || !hidden[index] || !hidden[index - 1]
+        || !!expanded[items[hidden_group(index)[0]].id]);
+
     // the space after an ingredient; the interceptor has its own line, and ingredients without title bar are together
     const has_gap = (index) => has_line_below(items, index);
 
@@ -85,21 +96,62 @@
     });
 
     const flipDurationMs = 300;
+
+    // the ids of many selected ingredients, if one of them is dragged: the others wait in their places, and go with it at the end
+    let dragged = $state.raw(undefined);
+    let under_pointer = $state.raw(undefined);     // the id of that one
+    function dragged_with(id) {
+        const {first, last} = selected_range() ?? {first: 0, last: 0};
+        const ids = $recipe.slice(first, last + 1).map(ingredient => ingredient.id);
+        return first < last && ids.includes(id) ? ids : undefined;
+    }
+
+    /** How many are dragged, on the one under the pointer. */
+    function show_how_many(element, data) {
+        const ids = data && dragged_with(data.id);
+        if (ids && !element.querySelector('.dragged-many')) {
+            const label = document.createElement('div');
+            label.className = 'dragged-many';
+            label.textContent = `${$recipe.filter(ingredient => ids.includes(ingredient.id) && is_ingredient(ingredient)).length} ingredients`;
+            element.append(label);
+        }
+    }
+
     async function handleDndConsider(e) {
+        if (e.detail.info.trigger === TRIGGERS.DRAG_STARTED) {
+            dragged = dragged_with(e.detail.info.id);
+            under_pointer = e.detail.info.id;
+        }
         items = e.detail.items;
         document.body.classList.add('dragging');
     }
     async function handleDndFinalize(e) {
         document.body.classList.remove('dragging');
+        const {id} = e.detail.info, many = dragged;
+        dragged = undefined;
+        const new_items = many ? gathered(e.detail.items, many, id) : e.detail.items;
         for (let index = 0; index < $recipe.length; index++) {
             // also from the dragged one, if it is again in its place: its component is a new one, with nothing to show
-            const id = e.detail.items[index]?.id;
-            if ($recipe[index]?.id !== id || id === e.detail.info.id) {
+            const new_id = new_items[index]?.id;
+            if ($recipe[index]?.id !== new_id || new_id === id) {
                 Recipe.invalidate_cached_output(index);
                 break;
             }
         }
-        recipe.set(e.detail.items);
+        if (many) {
+            end_step();
+        }
+        recipe.set(new_items);
+        if (many) {
+            name_step(`moved ${new_items.filter(item => many.includes(item.id) && is_ingredient(item)).length} ingredients`);
+            // still selected, also after the click that ends the drag; and the keys work
+            const {id, anchor} = selection;
+            setTimeout(() => {
+                /** @type {HTMLElement | null} */ (document.activeElement?.closest('#recipe_ingredients *, #recipe_ingredients'))?.blur();
+                selection.id = selection.last = id;
+                selection.anchor = anchor;
+            });
+        }
     }
 
     // a click in the empty space gives the focus to the list (dndzone makes it focusable), and the shortcuts of the page would not work
@@ -140,10 +192,10 @@
         {#if small_bars && items.length > 0 && items[0].operation !== INTERCEPTOR}
             <div class="recipe-start"><IngredientGap index={-1} /></div>
         {/if}
-        <section id="recipe_ingredients" style="padding-bottom: {output && ui.output_after === undefined ? 0 : '20em'};" {@attach fromAction(dndzone, () => ({items, dragDisabled, flipDurationMs, useCursorForDetection: true}))} onconsider={handleDndConsider} onfinalize={handleDndFinalize} onfocus={release_click}>
+        <section id="recipe_ingredients" style="padding-bottom: {output && ui.output_after === undefined ? 0 : '20em'};" {@attach fromAction(dndzone, () => ({items, dragDisabled, flipDurationMs, useCursorForDetection: true, transformDraggedElement: show_how_many}))} onconsider={handleDndConsider} onfinalize={handleDndFinalize} onfocus={release_click}>
             {#each items as item, index (item.id)}
                 <div animate:flip="{{duration: flipDurationMs}}"
-                     class={['ingredient-item', ui.show_ingredient_headers && !item.options.hide_header && 'ingredient-place', selection.id === item.id && 'ingredient-selected', selection.added === item.id && 'ingredient-added',
+                     class={['ingredient-item', ui.show_ingredient_headers && !item.options.hide_header && 'ingredient-place', is_selected(index) && 'ingredient-selected', dragged?.includes(item.id) && item.id !== under_pointer && 'ingredient-dragged-too', selection.added === item.id && 'ingredient-added',
                          with_hints && left_id() === item.id && 'ingredient-left']}>
                     {#if small_bars && item.options.hide_header && item.operation !== INTERCEPTOR}
                         {#if hidden[index]}

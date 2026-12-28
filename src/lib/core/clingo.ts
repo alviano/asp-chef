@@ -11,10 +11,25 @@ export type ClingoOutput = any;
 /** Run clingo on `program`, computing `number` models (0 for all), with additional command-line options. */
 export type ClingoRun = (program: string, number?: number, options?: string[]) => Promise<ClingoOutput>;
 
-/** The output without the witnesses that are only bounds of the cost (clingo 5.7+, with some optimization strategies). */
+/**
+ * The output without the witnesses that are only bounds of the cost (clingo 5.7+, with some optimization strategies), and with
+ * one call: programs solved step by step have a call for each step, and the answer is that of the last step with models.
+ */
 function only_models(result: ClingoOutput): ClingoOutput {
     for (const call of result.Call ?? []) {
         call.Witnesses = call.Witnesses?.filter((witness) => witness.Value !== undefined);
+    }
+    if (result.Call?.length > 1) {
+        const with_models = result.Call.filter((call) => call.Witnesses?.length > 0);
+        result.Call = [with_models.at(-1) ?? {}];
+        if (with_models.length > 1) {       // only with #const imin: clingo counts those of all the steps
+            const { Witnesses } = result.Call[0];
+            result.Models.Number = Witnesses.length;
+            if (result.Models.Optimal !== undefined) {
+                const cost = JSON.stringify(Witnesses.at(-1).Costs);
+                result.Models.Optimal = Math.min(result.Models.Optimal, Witnesses.filter((witness) => JSON.stringify(witness.Costs) === cost).length);
+            }
+        }
     }
     return result;
 }

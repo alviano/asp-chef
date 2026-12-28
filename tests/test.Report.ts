@@ -34,7 +34,7 @@ test.describe('Report or suggest', () => {
         await page.getByTestId('Report-text').fill('More colors\nPlease.');
         const issue = await go(page);
         expect(issue.get('title')).toBe('More colors');
-        expect(issue.get('body')).toMatch(/^More colors\nPlease\.\n\n---\nSuggestion from ASP Chef \d/);
+        expect(issue.get('body')).toMatch(/^More colors\nPlease\.\n\n---\nSuggestion from ASP Chef \d\S+ \(\w+\)$/);
         expect(issue.get('body')).not.toContain('#');
     });
 

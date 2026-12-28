@@ -52,8 +52,8 @@
         .reduce((sum, section) => sum + (section.open ? section.operations.length : 0), 0);
     const number_of_results = $derived(operations.length + found_commands.length);
 
-    function open() {
-        const index = ui.readonly_ingredients ? -1 : place_index();
+    function open(above: boolean) {
+        const index = ui.readonly_ingredients ? -1 : place_index(above);
         ui.palette = {commands: true, ...index !== -1 && {index: index + 1}};
     }
 
@@ -134,7 +134,7 @@
                 change_side();
             }
         } else if (!document.querySelector('dialog[open]')) {
-            open();
+            open(above);
             if (above && !is_above) {
                 change_side();
             }

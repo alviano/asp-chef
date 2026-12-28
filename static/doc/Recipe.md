@@ -4,7 +4,7 @@ The models in input go into the ingredients of that recipe, and its output is th
 
 If the recipe uses other names for the predicates, add a **Predicate mapping**: `edge` from `flight` renames `flight` to `edge` before the recipe starts.
 
-**Implode** moves the ingredients below into this one; **Explode** copies the ingredients of the recipe below this one.
+**Implode** moves the ingredients below into this one; **Explode** copies the ingredients of the recipe below this one, which is then skipped, and **Ungroup** puts them in its place.
 
 [Open an example](/example/Recipe)
 
@@ -41,17 +41,18 @@ reach(paris).
 reach(tokyo).
 ```
 
-#### Implode and Explode
+#### Implode, Explode and Ungroup
 
-- **Implode** takes the given number of ingredients below (0, the default, for all of them), removes them from your recipe, and makes them the recipe of this ingredient. The previous URL is replaced.
-- **Explode** adds a copy of the ingredients of the recipe below this ingredient, to read or change them. This ingredient stays: remove it, or everything is applied twice.
+- **Implode** takes the given number of ingredients below (0, the default, for all of them), removes them from your recipe, and makes them the recipe of this ingredient, which is used again if it was skipped. The previous URL is replaced.
+- **Explode** adds a copy of the ingredients of the recipe below this ingredient, to read or change them. This ingredient stays, but it is skipped, so that nothing is applied twice. The ingredients do not have its predicate mapping.
+- **Ungroup** puts the ingredients of the recipe in the place of this one, with the same results. Not if there is a predicate mapping. It is also in the menu of the ingredient.
 
-To change an imploded recipe: **Explode**, change the ingredients, **Implode** them again.
+To change an imploded recipe: **Explode**, change the ingredients, **Implode** them again. Or **Ungroup**, and later select them (`Shift+↑`, `Shift+↓`) and click on **Group into a Recipe**.
 
 #### Name, Register and Lock
 
 - **Register** saves the recipe in your browser as a new operation, called `&r/NAME`, to be found among the operations. The names on the left of the mapping become the predicates to be mapped. **@config/Register Recipes** does the same for many recipes, and with a documentation.
-- **Lock recipe** hides name, URL, **Implode** and **Explode**. Only the predicates in input of the mapping can be changed, until you click **Edit recipe**.
+- **Lock recipe** hides name, URL, **Implode**, **Explode** and **Ungroup**. Only the predicates in input of the mapping can be changed, until you click **Edit recipe**.
 
 #### Errors
 

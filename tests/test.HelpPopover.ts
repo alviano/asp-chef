@@ -1,4 +1,5 @@
 import {expect, test} from '@playwright/test';
+import { compress } from 'dumbo-svelte/compress';
 
 /*
  * The help of an operation, shown next to its button: the pointer can enter it, to follow a link or to copy the text.
@@ -68,6 +69,40 @@ test.describe("Help of the operations", () => {
         await expect(help).toHaveCount(0);
         await page.waitForTimeout(500);
         await expect(help).toHaveCount(0);
+        await expect(page.getByTestId('Operation')).toHaveCount(1);
+    });
+
+    test("no popover is empty in the main menu", async ({ page }) => {
+        const recipe = { version: 2, input: ['a.'], recipe: [{ id: '1', operation: 'Search Models', options: { rules: 'b.', height: 60, number: 1, apply: true, stop: false, show: true, readonly: false, hide_header: false } }] };
+        await page.addInitScript(() => localStorage.setItem('privacy-policy', 'accepted'));
+        await page.goto('about:blank');      // not only another hash in the same page
+        await page.goto(`/#${compress(recipe)}%21`);
+        await expect(page.getByTestId('Operation')).toHaveCount(1, { timeout: 15000 });
+        await page.getByRole('button', { name: 'Recipe menu' }).click();
+        const menu = page.getByRole('menu'), popover = page.locator('.help-popover');
+        const entries = menu.locator('[role^="menuitem"]');
+        let described = 0;
+        for (let i = 0; i < await entries.count(); i++) {
+            await entries.nth(i).hover();
+            await page.waitForTimeout(350);     // they are shown after a short pause
+            if (await popover.count() > 0) {
+                await expect(popover.locator('.help-popover-body')).toHaveText(/\w/);
+                described++;
+            }
+        }
+        expect(described).toBeGreaterThan(10);
+        await menu.getByRole('menuitem', { name: 'Report or suggest' }).hover();     // its name is enough
+        await page.waitForTimeout(400);
+        await expect(popover).toHaveCount(0);
+        await menu.getByRole('menuitem', { name: 'What is ASP Chef?' }).hover();
+        await expect(popover).toContainText(/Version \d\S+, build \w+\./);
+
+        await menu.getByRole('menuitem', { name: 'Remove all ingredients' }).hover();
+        await expect(popover).toContainText('The input is not removed. You can undo it.');
+        await menu.getByRole('menuitem', { name: 'Remove all ingredients' }).click();
+        await expect(page.getByTestId('Operation')).toHaveCount(0);
+        await expect(page.getByTestId('InputPanel').locator('.cm-content')).toContainText('a.');
+        await page.keyboard.press('ControlOrMeta+z');
         await expect(page.getByTestId('Operation')).toHaveCount(1);
     });
 });

@@ -1,0 +1,15 @@
+{
+    "name": "Shortest plan",
+    "input": "% to hang a picture that is in the store\nstart(closed). start(hands_free). start(in_store(ladder)). start(in_store(map)).\nwanted(hung(map)). wanted(closed).\n\nact(open).          needs(open,closed).               makes(open,opened).            undoes(open,closed).\nact(close).         needs(close,(opened;hands_free)). makes(close,closed).           undoes(close,opened).\nact(fetch(X)) :- start(in_store(X)).\nneeds(fetch(X),(opened;hands_free;in_store(X))) :- act(fetch(X)).\nmakes(fetch(X),holding(X)) :- act(fetch(X)).\nundoes(fetch(X),(hands_free;in_store(X))) :- act(fetch(X)).\nact(place(ladder)). needs(place(ladder),holding(ladder)). makes(place(ladder),(ladder_ready;hands_free)). undoes(place(ladder),holding(ladder)).\nact(hang(map)).     needs(hang(map),(holding(map);ladder_ready)). makes(hang(map),(hung(map);hands_free)). undoes(hang(map),holding(map)).",
+    "recipe": [
+        {
+            "operation": "Search Models",
+            "options": {
+                "rules": "% one action for each step, up to the first step where all that is wanted is true\n__apply_template__(\"@dumbo/incremental STRIPS planning\",\n    (action, act), (init, start), (precondition, needs), (adds, makes), (deletes, undoes), (goal, wanted),\n    (occurs, do), (holds, state)).\n\n#show do/2.",
+                "number": 0,
+                "raises": false
+            }
+        }
+    ],
+    "output": "do(open,1).\ndo(fetch(ladder),2).\ndo(place(ladder),3).\ndo(fetch(map),4).\ndo(hang(map),5).\ndo(close,6)."
+}

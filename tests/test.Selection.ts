@@ -60,6 +60,72 @@ test.describe('Selecting ingredients with the keyboard', () => {
         await expect_selected(page, 3);
     });
 
+    test("the arrows go to the previous and to the next if an ingredient is selected, else they scroll", async ({ page }) => {
+        await open(page);
+        const scroll_top = () => page.locator('#recipe_panel_column').evaluate(element => element.scrollTop);
+        await page.keyboard.press('ArrowDown');
+        await expect.poll(scroll_top).toBeGreaterThan(0);
+        await expect(selected(page)).toHaveCount(0);
+        await page.keyboard.press('ArrowUp');
+        await expect.poll(scroll_top).toBe(0);
+        for (const [key, number] of [['g', 1], ['ArrowDown', 2], ['ArrowDown', 3], ['k', 4], ['ArrowUp', 3], ['ArrowUp', 2], ['ArrowUp', 1], ['ArrowUp', 1]] as const) {
+            await page.keyboard.press(key);
+            await expect_selected(page, number);
+        }
+        await page.keyboard.press('Escape');    // only the outline: they scroll again
+        await page.waitForTimeout(700);     // the scroll to the selected one is over
+        const before = await scroll_top();
+        await page.keyboard.press('ArrowDown');
+        await expect.poll(scroll_top).toBeGreaterThan(before);
+        await expect(selected(page)).toHaveCount(0);
+    });
+
+    test("Ctrl Shift and the arrows move the selected ingredient", async ({ page }) => {
+        await open(page, { recipe: twelve.slice(0, 4) });
+        const rules = page.locator('#recipe_ingredients .cm-content');
+        const expect_order = (...order: number[]) => expect(rules).toHaveText(order.map(i => `r${i}.`));
+        const [up, down] = ['ControlOrMeta+Shift+ArrowUp', 'ControlOrMeta+Shift+ArrowDown'];
+        await expect_order(1, 2, 3, 4);
+        await page.keyboard.press(down);        // nothing is selected
+        await page.keyboard.press('2');
+        await page.keyboard.press(down);
+        await expect_order(1, 3, 2, 4);
+        await expect_selected(page, 3);
+        await page.keyboard.press(down);
+        await page.keyboard.press(down);        // it is the last one
+        await expect_order(1, 3, 4, 2);
+        await expect_selected(page, 4);
+        await page.keyboard.press('ControlOrMeta+z');       // one move
+        await expect_order(1, 3, 2, 4);
+        await page.keyboard.press('ControlOrMeta+z');
+        await expect_order(1, 2, 3, 4);
+        await page.keyboard.press('2');
+        await page.keyboard.press('Escape');    // only the outline
+        await page.keyboard.press(up);
+        await page.keyboard.press(up);          // it is the first one
+        await expect_order(2, 1, 3, 4);
+        await expect_selected(page, 1);
+        await expect(page.getByTestId('OutputPanel-textarea')).toContainText('r2.');
+
+        const select_text = (on: boolean) => page.evaluate((on) => on ? document.getSelection().selectAllChildren(document.querySelector('.ingredient-name'))
+            : document.getSelection().removeAllRanges(), on);
+        await select_text(true);    // the keys are for the text
+        await page.keyboard.press(down);
+        await expect_order(2, 1, 3, 4);
+        await select_text(false);
+
+        await page.keyboard.press('Enter');     // not from a field
+        await expect(rules.first()).toBeFocused();
+        await page.keyboard.press(down);
+        await expect_order(2, 1, 3, 4);
+        await page.keyboard.press('Escape');
+        await expect_selected(page, 1);
+        await page.keyboard.press('e');         // editing is not allowed
+        await page.keyboard.press(down);
+        await page.keyboard.press('e');
+        await expect_order(2, 1, 3, 4);
+    });
+
     test("Enter edits the selected ingredient, Esc goes back to it, and the other shortcuts work", async ({ page }) => {
         await open(page);
         await page.keyboard.press('2');

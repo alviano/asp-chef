@@ -3,6 +3,7 @@
     // Also the keyboard shortcuts of these commands.
     import { supports_64_bits } from '$lib/core/clingo6';
     import {resolve} from "$app/paths";
+    import {version, version_text} from "$lib/app_version";
     import AboutModal from "$lib/AboutModal.svelte";
     import logo_mark from "$lib/images/logo-mark.webp";
     import ReportModal from "$lib/ReportModal.svelte";
@@ -181,7 +182,8 @@
     };
 
     const FIND = 'Find an operation or a command';
-    const about_entry: MenuEntry = {label: 'What is ASP Chef?', icon: 'question-circle', onclick: () => { about = true; }};
+    const about_entry: MenuEntry = {label: 'What is ASP Chef?', icon: 'question-circle', note: version, onclick: () => { about = true; },
+        help: `${version_text}.`};
     const report_entry: MenuEntry = {label: 'Report or suggest', icon: 'chat-left-text', onclick: () => { report = true; }, testid: 'TopBar-report'};
     const reload_entry: MenuEntry = $derived({label: 'Reload recipe', icon: 'arrow-repeat', key: 'R', onclick: shortcuts.R, help: reload_help});
 
@@ -192,7 +194,7 @@
             {label: 'Copy link', icon: 'clipboard-plus', key: 'C', onclick: shortcuts.C},
             {...reload_entry, help: undefined},
         ]},
-        {entries: [report_entry, about_entry]},
+        {entries: [report_entry, {...about_entry, help: undefined}]},
     ]);
 
     const share_commands: MenuGroup = $derived({entries: [
@@ -217,16 +219,19 @@
             reload_entry,
             {label: 'Preview as a page', icon: 'eye', key: 'V', onclick: shortcuts.V, testid: 'TopBar-preview',
                 help: 'What readers see if you share the recipe as a page, in a new tab. For other choices, and the link, use Share.'},
-            {label: FIND, icon: 'search', onclick: () => { ui.palette = {commands: true}; }},
+            {label: FIND, icon: 'search', onclick: () => { ui.palette = {commands: true}; },
+                help: 'Type a part of its name: operations are added to the recipe, commands are those of this menu.'},
         ]},
         {title: 'Show', entries: [
             ...(is_phone() ? [] : [     // on a phone, there are no columns
-                {label: 'Operations', key: 'ArrowLeft', checked: show_operations, onclick: () => { show_operations = !show_operations; }},
+                {label: 'Operations', key: 'ArrowLeft', checked: show_operations, onclick: () => { show_operations = !show_operations; },
+                    help: 'The list at the left, to add ingredients.'},
             ]),
             ...PANELS.map(panel => ({label: NAMES[panel], checked: place_of(panel) !== 'hidden', onclick: () => {
                 const place = place_of(panel) === 'hidden' ? 'side' : 'hidden';
                 if (panel === 'input') { ui.input_place = place; } else { ui.output_place = place; }
-            }})),
+            }, help: panel === 'input' ? 'The panel with the models that enter the recipe. They are still used if it is hidden.'
+                : 'The panel with the models that leave the recipe.'})),
             {label: 'Ingredient details', key: 'D', checked: ui.show_ingredient_details, onclick: shortcuts.D,
                 help: 'You may want to hide details when ordering your recipe. It also runs the recipe again.'},
             {label: 'Title bars', key: 'B', checked: ui.show_ingredient_headers, onclick: shortcuts.B, help: title_bars_help},
@@ -246,9 +251,10 @@
         {entries: [
             {label: 'Take the tour', icon: 'signpost-split', href: `${resolve('/')}?tour`,
                 help: 'Cook a small recipe, step by step (in a new tab).'},
-            {label: 'Keyboard shortcuts', icon: 'keyboard', key: '?', onclick: shortcuts['?']},
-            {label: 'Examples and tutorials', icon: 'book', href: '/s'},
-            {label: "What's new in version 2", icon: 'stars', onclick: () => { ui.whats_new = true; }},
+            {label: 'Keyboard shortcuts', icon: 'keyboard', key: '?', onclick: shortcuts['?'], help: 'All the keys, for the recipe and for the selected ingredients.'},
+            {label: 'Examples and tutorials', icon: 'book', href: '/s', help: 'Recipes to open and change (in a new tab).'},
+            {label: "What's new in version 2", icon: 'stars', onclick: () => { ui.whats_new = true; },
+                help: 'What changed from version 1, and where to find what you used.'},
             // only in the site: elsewhere there is no other version
             ...(import.meta.env.VITE_ALL_VERSIONS === 'true' ? [{label: 'Open in version 1', icon: 'clock-history', onclick: open_in_v1,
                 help: 'A copy of this recipe in the previous version, in a new tab. This one does not change.'}] : []),
@@ -260,7 +266,8 @@
                 onclick: () => Recipe.undo(), help: `Last change: ${recipe_history.undo.at(-1).label}.`}] : []),
             ...(recipe_history.redo.length > 0 && !ui.readonly_ingredients ? [{label: 'Redo', icon: 'arrow-clockwise', key: REDO,
                 onclick: () => Recipe.undo(true), help: `Undone: ${recipe_history.redo.at(-1).label}.`}] : []),
-            {label: 'Remove all ingredients', icon: 'trash', danger: true, onclick: () => Recipe.remove_all_operations()},
+            {label: 'Remove all ingredients', icon: 'trash', danger: true, onclick: () => Recipe.remove_all_operations(),
+                help: 'The input is not removed. You can undo it.'},
         ]},
     ]);
 

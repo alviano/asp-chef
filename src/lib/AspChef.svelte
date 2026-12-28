@@ -23,6 +23,7 @@
     import UndoNotice from "$lib/UndoNotice.svelte";
     import {edit_input} from "$lib/history.svelte";
     import SelectionKeys from "$lib/SelectionKeys.svelte";
+    import {selected_index} from "$lib/selection.svelte";
     import ColumnGrip from "$lib/ColumnGrip.svelte";
     import {look_for_updates} from "$lib/registered.svelte";
     import RegisteredUpdates from "$lib/RegisteredUpdates.svelte";
@@ -244,6 +245,9 @@
         delayed_process(ui.recipe_input, ui.encode_input, ui.decode_output, ui.pause_baking);
     }
 
+    // else they select ingredients: SelectionKeys.svelte
+    const arrows_scroll = (event) => !event.shiftKey && selected_index() === -1;
+
     onMount(() => {
         $keydown.push([keydown_uuid, (event) => {
             const recipe_panel = document.getElementById('recipe_panel_column');
@@ -264,10 +268,10 @@
             } else if (event.key === 'PageUp') {
                 recipe_panel.scrollTop -= recipe_panel.offsetHeight * 0.9;
                 return true;
-            } else if (event.key === 'ArrowDown') {
+            } else if (event.key === 'ArrowDown' && arrows_scroll(event)) {
                 recipe_panel.scrollTop += recipe_panel.offsetHeight * 0.1;
                 return true;
-            } else if (event.key === 'ArrowUp') {
+            } else if (event.key === 'ArrowUp' && arrows_scroll(event)) {
                 recipe_panel.scrollTop -= recipe_panel.offsetHeight * 0.1;
                 return true;
             } else if (event.key === 'Home') {

@@ -66,7 +66,7 @@ export class TestRecipe {
         }
         await this.complete_baking();
         await with_d_test_elements(this.page.getByTestId("OutputPanel-textarea"), async (location) => {
-            await expect(await location.locator('.d-test')).toHaveText(the_output, { timeout: 5000 });
+            await expect(await location.locator('.d-test')).toHaveText(the_output, { timeout: 15000 });     // it can be still baking: "Ready!" may be from before the last change
         });
 
         await this.delay(150);    // wait for the URL to update

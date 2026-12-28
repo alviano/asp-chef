@@ -10,6 +10,7 @@ import {get} from "svelte/store";
 
 export const selection = $state({
     id: undefined as string | undefined,
+    anchor: undefined as string | undefined,    // the other end, if many consecutive ones are selected: `id` is the end that the keys move
     last: undefined as string | undefined,      // the ingredient used last, selected or not
     added: undefined as string | undefined,     // just added, while who added it is still in another field: G selects it
     focus: undefined as 'ingredient' | 'elsewhere' | undefined,     // what has the focus of the browser: these keys do not work
@@ -25,6 +26,18 @@ const index_of = (id: string | undefined) => id === undefined ? -1 : ingredients
 /** Its index, or -1. */
 export const selected_index = () => index_of(selection.id);
 
+/** The first and the last of those selected (the same, if it is one). */
+export function selected_range(): {first: number, last: number} | undefined {
+    const index = selected_index(), anchor = index_of(selection.anchor);
+    return index === -1 ? undefined : anchor === -1 ? {first: index, last: index} : {first: Math.min(index, anchor), last: Math.max(index, anchor)};
+}
+
+/** Those with an outline: selected, or used last. */
+export function outlined_range(): {first: number, last: number} | undefined {
+    const index = outlined_index();
+    return selected_range() ?? (index === -1 ? undefined : {first: index, last: index});
+}
+
 /** The ingredient used last, that G selects again, if nothing is selected or in use. */
 export const left_id = () => selection.focus === undefined && selection.id === undefined && selection.added === undefined ? selection.last : undefined;
 
@@ -33,12 +46,14 @@ export const outlined_index = () => selected_index() !== -1 ? selected_index() :
 
 /**
  * The index of the ingredient that has a new one after it or above it: the one in use, else the outlined one. Or -1, for the end.
+ * If many are selected: the last of them or, for a place `above`, the first.
  * Who uses an ingredient without title bar (the slider or the text of a tutorial) is not there to edit: it must be selected.
  */
-export function place_index(): number {
-    const in_use = index_of(ingredient_around(document.activeElement)), index = in_use !== -1 ? in_use : outlined_index();
+export function place_index(above = false): number {
+    const in_use = index_of(ingredient_around(document.activeElement));
+    const index = in_use !== -1 ? in_use : outlined_range()?.[above ? 'first' : 'last'] ?? -1;
     const ingredient = ingredients()[index];
-    return ingredient?.options.hide_header && ingredient.id !== selection.id ? -1 : index;
+    return ingredient?.options.hide_header && selected_range() === undefined ? -1 : index;
 }
 
 /** What is typed after `text`, if `key` can be a part of it. */
@@ -94,9 +109,45 @@ export function select(index: number, block: ScrollLogicalPosition = 'nearest') 
         return;
     }
     selection.id = selection.last = ingredient.id;
-    selection.added = undefined;
+    selection.added = selection.anchor = undefined;
     scroll_to(index, block, () => selection.id === ingredient.id);
 }
+
+/** Selects from one to the other: the keys go on from `end`. */
+export function select_range(start: number, end: number) {
+    select(end);
+    selection.anchor = start === end ? undefined : ingredients()[start]?.id;
+}
+
+/** Selects also those until `index`, from the end that does not move: by default, of what is selected or was used last. */
+export function extend_to(index: number, start = [selection.anchor, selection.id, selection.last].map(index_of).find(index => index !== -1) ?? index) {
+    const items = elements();
+    while (index > start && items[index + 1] && !is_shown(items[index + 1])) {      // a closed group of hidden ingredients: all of them
+        index++;
+    }
+    select_range(start, index);
+}
+
+/** The next one is selected too, or the last one is not anymore. */
+export function extend(step: 1 | -1) {
+    const items = elements();
+    let from = outlined_index();
+    if (from === -1) {
+        select(current_index());
+        return;
+    }
+    while (step === -1 && from > 0 && !is_shown(items[from])) {     // the row of a closed group is in the first one
+        from--;
+    }
+    const index = next_index(from, step);
+    if (index !== -1) {
+        extend_to(index);
+    }
+}
+
+/** How many of them are in a closed group of hidden ingredients. */
+export const hidden_among = (first: number, last: number) => elements().slice(first, last + 1)
+    .filter(item => ![...item.children as HTMLCollectionOf<HTMLElement>].some(child => child.matches('.ingredient-content, .hidden-ingredient') && child.offsetHeight > 0)).length;
 
 function scroll_to(index: number, block: ScrollLogicalPosition, still_wanted: () => boolean) {
     const element = elements()[index];
