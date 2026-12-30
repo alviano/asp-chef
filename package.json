@@ -64,7 +64,7 @@
         "@codemirror/lang-python": "^6.2.1",
         "@fontsource/lato": "^5.3.1",
         "@fontsource/paytone-one": "^5.3.1",
-        "@fontsource/roboto": "^5.3.1",
+        "@fontsource/roboto": "^6.0.0",
         "@fontsource/rock-salt": "^5.3.1",
         "@langchain/core": "^1.1.22",
         "@langchain/openai": "^1.2.7",
