@@ -35,6 +35,7 @@ add_subdirectory("$PWD/$folder" theory)
 EOF
 done
 sed -i 's/CLINGOCON_/CLINGCON_/' with-clingcon/CMakeLists.txt
+git -C clingo-dl submodule update -q --init --depth 1 third_party/catch
 git -C clingcon submodule update -q --init --depth 1 third_party/catch
 git -C clingo-lpx submodule update -q --init --depth 1 third_party/{catch,imath}
 build original original Release "" & builds=$!

@@ -6,6 +6,9 @@
 # one more build) if something changed since the last build: see clingo.sha256.
 set -euo pipefail
 CLINGO_COMMIT=efd47ffee8fbf9d21b9b0a1ace6145838aaa0546      # branch wip-20 of potassco/clingo, 2026-12-23 (no release yet)
+# branch dev-20 of potassco/clasp, 2027-01-02: four commits after the one of clingo, for the alignment of pointers with 64 bits
+# (see README.md) and some wrong answers. Remove it when clingo has this commit or a later one
+CLASP_COMMIT=52b22d6117524f3dbf11361738d3261bc6f3bb13
 CLINGO_DL_COMMIT=03592190c5ea0b8b7cc5f9b15d08cf03cb8a27cc   # branch wip-20 of potassco/clingo-dl, 2026-12-27 (no release yet)
 CLINGCON_COMMIT=6fe00bb5c1738e2ce118c3d27b5ebba80e7113cc    # branch wip-20 of potassco/clingcon, 2026-12-28 (no release yet)
 CLINGO_LPX_COMMIT=ef7fa4a11a5b6b5860a5e8338e553fe09cb54309  # branch master-20 of potassco/clingo-lpx, 2026-12-27 (no release yet)
@@ -26,6 +29,12 @@ if [ "$(git -C clingo rev-parse HEAD)" != "$CLINGO_COMMIT" ]; then
     echo "$work/clingo has another commit of clingo: remove it, or use another work folder" >&2
     exit 1
 fi
+clasp=clingo/third_party/clasp
+if [ "$(git -C $clasp rev-parse HEAD)" != "$CLASP_COMMIT" ]; then
+    git -C $clasp fetch -q --depth 1 https://github.com/potassco/clasp.git "$CLASP_COMMIT"
+    git -C $clasp checkout -q --force FETCH_HEAD
+    git -C $clasp submodule update -q --init --depth 1 --recursive libpotassco
+fi
 for name in clingo-dl clingcon clingo-lpx; do
     case $name in clingo-dl) commit=$CLINGO_DL_COMMIT ;; clingcon) commit=$CLINGCON_COMMIT ;; *) commit=$CLINGO_LPX_COMMIT ;; esac
     if [ ! -d $name ]; then
@@ -44,10 +53,8 @@ if [ ! -d $LUA ]; then
     echo "$LUA_SHA256  $LUA.tar.gz" | sha256sum -c --quiet
     tar xf $LUA.tar.gz
 fi
-# without it the 64-bit version crashes: malloc of Emscripten aligns to 8 bytes, clasp needs 16
-git -C clingo/third_party/clasp checkout -q . && git -C clingo/third_party/clasp apply "$here/clasp-64.patch"
 # decimals (1.5), and 64 bits for weights: see README.md
-git -C clingo checkout -q lib && git -C clingo/third_party/clasp/libpotassco checkout -q . && rm -f clingo/third_party/clasp/clasp/cost_scale.h
+git -C clingo checkout -q lib && git -C $clasp checkout -q . && git -C $clasp/libpotassco checkout -q . && rm -f $clasp/clasp/cost_scale.h
 patch -d clingo -p1 --batch --quiet < "$here/decimals.patch"
 # exact decimals in &diff
 git -C clingo-dl checkout -q . && git -C clingo-dl clean -fdq lib && git -C clingo-dl apply "$here/clingo-dl.patch"
@@ -69,7 +76,7 @@ build() {   # name, flags, maximum memory, more options of the linker, names of 
 # what the engines are made from, and the results: a unit test checks that clingo.sha256 is up to date
 sources() {
     echo "# $(emcc --version | head -n 1)"
-    (cd "$here" && sha256sum build.sh train.mjs clasp-64.patch decimals.patch clingo-dl.patch clingcon.patch clingo-lpx.patch CMakeLists.txt main.cc output.js lua_script.cc lua_script.hh templates.cc templates.hh theory.cc theory.hh)
+    (cd "$here" && sha256sum build.sh train.mjs decimals.patch clingo-dl.patch clingcon.patch clingo-lpx.patch CMakeLists.txt main.cc output.js lua_script.cc lua_script.hh templates.cc templates.hh theory.cc theory.hh)
 }
 results() { (cd "$here" && sha256sum clingo.profdata ../src/lib/clingo6/{clingo,clingo64,clingo-dl,clingo-dl64,clingcon,clingcon64,clingo-lpx,clingo-lpx64}.{js,wasm}); }
 sources=$(sources)
