@@ -22,9 +22,15 @@ describe.each([['clingo', clingo], ['clingo with 64-bit addresses', clingo64]])(
     });
 
     it('simplifies rules with the same head', async () => {
-        // it crashed with 64 bits, without clingo6/clasp-64.patch
+        // it crashed with 64 bits: see "The commit of clasp" in clingo6/README.md
         expect((await calls.search_models('a :- not b. b :- not a. c :- a. c :- b. d :- a. d :- b. d :- c.', 0, false))
             .map(model => [...model].sort())).toEqual([['b', 'c', 'd'], ['a', 'c', 'd']]);
+    });
+
+    it('has no models with atoms that support each other', async () => {
+        // clasp#147: {a, b, c} was a model, and in it b and c have no other reason than each other
+        expect((await calls.search_models(`{a}. {d}. b :- not a. b :- c. c :- a, b.
+            :- #count{ 1: a; 2: not c; 3: d; 4: not a; 5: c; 6: not b } >= 3.`, 0, false))).toEqual([['b']]);
     });
 
     it('reifies programs, without the JSON of the output', async () => {

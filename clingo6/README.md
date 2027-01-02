@@ -111,11 +111,17 @@ first time, 19% less the second, 23% less from the third (JavaScript engines com
 and the worker of clingo stays alive between the bakes). `clingo.wasm` has 1047 KB instead of 896, compressed with Brotli.
 Many models with few atoms take 3-5% more.
 
-## The patch for 64 bits
+## The commit of clasp
 
-`clasp-64.patch`: `SboEdgeVec` of clasp marks its pointers with the bits 2 and 3, so blocks of memory must start at multiples
-of 16. `malloc` of Emscripten guarantees 8: bit 3 was lost, and clasp crashed, e.g., on
-`a :- not b. b :- not a. c :- a. c :- b.` The patch asks for the alignment. 32-bit clasp does not have the problem.
+`build.sh` takes clasp from its branch `dev-20`, four commits after the one that our commit of clingo has:
+
+- `SboEdgeVec` marked its pointers with the bits 2 and 3, so blocks of memory had to start at multiples of 16. `malloc` of
+  Emscripten guarantees 8: with 64 bits, bit 3 was lost and clasp crashed, e.g., on `a :- not b. b :- not a. c :- a. c :- b.`
+  We had a patch (https://github.com/potassco/clasp/pull/145); clasp solved it by using the bits 0-2.
+- A wrong optimum with an initial bound (clasp#144), atoms and bodies skipped in the search of cycles (clasp#147), and
+  clingo#738.
+
+When `CLINGO_COMMIT` changes, remove `CLASP_COMMIT` if clingo has that commit or a later one.
 
 ## Compared with clingo 5.8.1 (clingo-wasm 0.6.0), 2026-12-25
 
